@@ -496,16 +496,48 @@ class R10Violation(unittest.TestCase):
         self.assertEqual([(p['refers_to'], p['subject']) for p in refused], [('violation-1', TASK)])
 
     def test_two_runs_with_a_violation_are_equal(self):
-        """TASK-052 AC7, TASK-052 AC11: two replays with a violation over equal documents and equal empty stand-in
-        roots give equal steps and equal logs (fixed seeds)."""
+        """TASK-052 AC7, TASK-052 AC11, TASK-180 AC4 (DEF-0067 D7): two replays with a violation over equal documents
+        and equal empty stand-in roots give equal steps and equal logs (fixed seeds), over documents that vary the
+        violation's event_id and time and the observation's refers_to and record_id, and the log holds those values."""
         rng = random.Random(52)
+        seen = set()
         for _ in range(10):
-            doc = violation_doc(violation={'event_id': 'violation-%d' % rng.randrange(1000)})
+            obs = dict(violation_doc()['violation']['observation'], refers_to='src/out%d.py' % rng.randrange(1000),
+                       record_id='obs-%d' % rng.randrange(1000))
+            at = '2026-10-16T10:%02d:%02dZ' % (rng.randrange(1, 40), rng.randrange(60))
+            doc = violation_doc(violation={'event_id': 'violation-%d' % rng.randrange(1000), 'at': at,
+                                           'observation': obs})
             r1, _, m1 = run(copy.deepcopy(doc))
             r2, _, m2 = run(copy.deepcopy(doc))
             self.assertEqual(r1, r2)
             self.assertEqual(m1.log, m2.log)
             self.assertEqual(r1['result'], 'done')
+            logged = [line.event for line in m1.lines() if line.event['type'] == 'violation.detected']
+            self.assertEqual([(e['event_id'], e['appended_at'], e['payload']) for e in logged],
+                             [(doc['violation']['event_id'], at, obs)])
+            seen.add((at, obs['refers_to'], obs['record_id']))
+        self.assertGreater(len(seen), 5)  # not vacuous: the varied values differ
+
+    def test_a_violation_when_no_lease_was_granted(self):
+        """TASK-052 AC7, TASK-180 AC5 (DEF-0067 D9, reading c1): a session start that is done and grants no lease (the
+        Resume Check stand-in answers a decision that does not continue) with a violation gives "violation", records no
+        violation.detected and still calls end."""
+        def stale(inputs, code_sha256):
+            altered = copy.deepcopy(inputs)
+            altered['dependencies']['TASK-099']['state'] = 'STALE'
+            return resume_check.check(altered, code_sha256)
+        store = Store()
+        mem = Memory(store)
+        fns = functions(store, mem)
+        fns['resume_check.check'] = stale
+        r = replay.replay(violation_doc(), ROOT, fns)
+        self.assertEqual([s['step'] for s in r['steps']][-2:], ['start', 'end'])
+        self.assertNotIn(r['steps'][-2]['result']['decision'], ('CONTINUE', 'CONTINUE_WITH'))
+        self.assertEqual((r['result'], r['reason']), ('refused', 'violation'))
+        self.assertEqual(r['findings'], ['violation: no lease was granted, so no session can be stopped'])
+        self.assertNotIn('violation.detected', [line.event['type'] for line in mem.lines()])
+        self.assertEqual(store.leases, {})
+        self.assertIsNotNone(store.sessions['session-1'][1])
 
 
 class R9Purity(unittest.TestCase):

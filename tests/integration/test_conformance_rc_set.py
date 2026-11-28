@@ -55,6 +55,14 @@ OTHERS = ('src/aieos_bootstrap/conformance.py', 'tests/unit/test_runner_rc.py',
 # TASK-174: the three modules of OTHERS that are allowed as TASK-006's.
 TASK_006_MODULES = ('tests/unit/test_runner_rc.py', 'tests/integration/test_runner_rc_run.py',
                     'tests/property/test_runner_rc_properties.py')
+# TASK-180 AC2 (DEF-0027 R3-2): the sha256 of three files that TASK-005's tests read from the tree, as they stand at
+# TASK-180's base commit; the scenario file's value is the one TASK-005's intent_versions names. A change of one of the
+# three fails the test on purpose and is made with a new pin under its own task.
+PINNED = {
+    SCENARIO_FILE: '6b5c0666a1f364f5ecec9ad516c9a749969a1963f4e5dbef566adcbc8c80e24d',
+    SET_FILE: 'f3297aec6d9ba78df02c7e335cb64e26dd43ee5583b94f8ba45ac9bdaaa5e5ec',
+    SET_FREEZE_RECORDS: 'a7c49e1f14981b24a0debc1fc234fd7e7b077edf1b4dfc5c4d8878248b7af4ca',
+}
 
 
 def read(path):
@@ -86,6 +94,11 @@ def module_path(sid):
     return FIXTURE_DIR + '/' + sid.lower().replace('-', '_') + '.py'
 
 
+def differing(contents):
+    """The pinned paths whose given bytes do not have the pinned sha256, sorted."""
+    return sorted(p for p, digest in PINNED.items() if sha256(contents[p]) != digest)
+
+
 def not_allowed(paths):
     """The given repository paths that are not allowed to name the folder (OWN and OTHERS, by name), sorted."""
     return sorted(p for p in paths if p not in OWN + OTHERS)
@@ -98,6 +111,16 @@ class RcSetTest(unittest.TestCase):
         self.assertEqual(len(rows), 11)
         names = sorted(p.name for p in (ROOT / FIXTURE_DIR).iterdir() if p.is_file())
         self.assertEqual(names, sorted(module_path(s).rsplit('/', 1)[1] for s in rows))
+
+    def test_the_files_read_from_the_tree_have_their_pinned_hashes(self):
+        """TASK-180 AC2 (DEF-0027 R3-2): the scenario file, the set file and TASK-002's records have the pinned sha256,
+        and an altered copy of any one of them, built in memory, does not."""
+        contents = {p: read(p) for p in PINNED}
+        self.assertEqual(len(contents), 3)
+        self.assertEqual(differing(contents), [])
+        for path in PINNED:
+            altered = dict(contents, **{path: contents[path] + b' '})
+            self.assertEqual(differing(altered), [path])
 
     def test_each_file_names_its_bound_row_and_expects_its_cell(self):
         for sid, (row_hash, cell) in rc_rows().items():
