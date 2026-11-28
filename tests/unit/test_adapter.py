@@ -27,6 +27,9 @@ LATER = NOW + datetime.timedelta(hours=1)
 REC = 'aieos-adapter (unit)'
 TOKEN = {'epoch': 'e1', 'counter': 1}
 LEASE = {'task_id': TASK, 'fencing_token': TOKEN, 'expires_at': LATER}
+# TASK-181 AC10: the one pattern of R9OwnTests' exception, used by its loop and by its self-checks: another task's AC in
+# qualified form, TASK-051's, TASK-052's, TASK-053's and TASK-181's excepted.
+OTHER_TASKS = r'TASK-(?!051 |052 |053 |181 )[0-9]+ AC[0-9]+'
 
 
 class Calls:
@@ -347,10 +350,10 @@ class R9Purity(unittest.TestCase):
 
 class R9OwnTests(unittest.TestCase):
     def test_every_test_names_its_criteria_and_no_other_tasks(self):
-        """TASK-051 AC11, TASK-051 AC12, TASK-052 AC10, TASK-053 AC9: every test function of the three test modules
-        (TASK-052 adds test_violation.py) names at least one "TASK-051 ACn" or "TASK-052 ACn" in its own docstring and
-        no other task's AC in qualified form but TASK-053's; together they name TASK-051's AC1 to AC12 and TASK-052's
-        AC1 to AC11 (the failing case: a docstring naming another task's AC is found)."""
+        """TASK-051 AC11, TASK-051 AC12, TASK-052 AC10, TASK-053 AC9, TASK-181 AC10: every test function of the three
+        test modules (TASK-052 adds test_violation.py) names at least one "TASK-051 ACn" or "TASK-052 ACn" in its own
+        docstring and no other task's AC in qualified form but TASK-053's and TASK-181's; together they name TASK-051's
+        AC1 to AC12 and TASK-052's AC1 to AC11 (the failing case: a docstring naming another task's AC is found)."""
         here = pathlib.Path(__file__).resolve().parent
         named = {'051': set(), '052': set()}
         for name in ('test_adapter.py', 'test_replay.py', 'test_violation.py'):
@@ -359,14 +362,17 @@ class R9OwnTests(unittest.TestCase):
                 doc = ast.get_docstring(fn) or ''
                 ids = re.findall(r'TASK-(051|052) (AC[0-9]+)', doc)
                 self.assertTrue(ids, (name, fn.name))
-                self.assertEqual(re.findall(r'TASK-(?!051 |052 |053 )[0-9]+ AC[0-9]+', doc), [], (name, fn.name))
+                self.assertEqual(re.findall(OTHER_TASKS, doc), [], (name, fn.name))
                 for task, ac in ids:
                     named[task].add(ac)
         self.assertEqual(named['051'], {'AC%d' % i for i in range(1, 13)})
         self.assertEqual(named['052'], {'AC%d' % i for i in range(1, 12)})
-        self.assertEqual(re.findall(r'TASK-(?!051 |052 |053 )[0-9]+ AC[0-9]+', 'TASK-032 AC6'), ['TASK-032 AC6'])
-        self.assertEqual(re.findall(r'TASK-(?!051 |052 |053 )[0-9]+ AC[0-9]+', 'TASK-053 AC6 and TASK-0530 AC1'),
-                         ['TASK-0530 AC1'])
+        self.assertEqual(re.findall(OTHER_TASKS, 'TASK-032 AC6'), ['TASK-032 AC6'])
+        self.assertEqual(re.findall(OTHER_TASKS, 'TASK-053 AC6 and TASK-0530 AC1'), ['TASK-0530 AC1'])
+        self.assertEqual(re.findall(OTHER_TASKS, 'TASK-181 AC1'), [])
+        self.assertEqual(re.findall(OTHER_TASKS, 'TASK-179 AC1'), ['TASK-179 AC1'])
+        self.assertEqual(re.findall(OTHER_TASKS, 'TASK-180 AC1'), ['TASK-180 AC1'])
+        self.assertEqual(re.findall(OTHER_TASKS, 'TASK-182 AC1'), ['TASK-182 AC1'])
 
 
 if __name__ == '__main__':

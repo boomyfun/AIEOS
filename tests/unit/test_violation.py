@@ -265,6 +265,65 @@ class R3Order(unittest.TestCase):
         self.assertEqual(mem.lease, other)
 
 
+class Answer:
+    """A write result with the given result and reason, as an append may answer."""
+
+    def __init__(self, result, reason):
+        self.result, self.reason, self.findings = result, reason, ['broken']
+
+
+class R3RefusedWrite(unittest.TestCase):
+    def refusing_from(self, number):
+        """A stand-in over Memory whose append number `number` (0 the violation, 1 the decision) is refused "store"."""
+        mem = Memory(held())
+        count = [0]
+
+        def append(*args, **kwargs):
+            bound(writer.append_event, args, kwargs)
+            count[0] += 1
+            if count[0] == number + 1:
+                mem.calls.append(('append', args[1], args[3], kwargs.get('fencing_token')))
+                return Answer('refused', 'store')
+            return mem.append(*args, **kwargs)
+        r = violation.record(ROOT, TASK, dict(TOKEN), observation(), EVENT, REC, NOW, append=append,
+                             release=mem.release)
+        return r, mem
+
+    def test_a_refused_write_that_is_no_fence_refusal_stops_at_that_step(self):
+        """TASK-052 AC3, TASK-181 AC3 (DEF-0067 D6): a refusal other than the fence at the violation.detected append
+        gives that step's reason and no later call; at the decision append the same, with the first event appended and
+        no release."""
+        r, mem = self.refusing_from(0)
+        self.assertEqual((r['result'], r['reason'], r['appended'], r['duplicate']), ('refused', 'violation', [], []))
+        self.assertEqual([c[:2] for c in mem.calls], [('append', 'violation.detected')])
+        r, mem = self.refusing_from(1)
+        self.assertEqual((r['result'], r['reason'], r['appended'], r['duplicate']),
+                         ('refused', 'decision', [EVENT], []))
+        self.assertEqual([c[:2] for c in mem.calls],
+                         [('append', 'violation.detected'), ('append', 'decision.execution')])
+        self.assertIsNotNone(mem.lease)
+
+    def test_a_fence_refusal_at_the_decision_append(self):
+        """TASK-052 AC3, TASK-181 AC3 (DEF-0067 D6): the lease passes to another token after the first append, so the
+        decision append is refused by the fence: "fence", the first event appended, the refusal recorded and no
+        release."""
+        mem = Memory(held())
+        other = held(token={'epoch': 'e1', 'counter': 4})
+
+        def append(*args, **kwargs):
+            w = mem.append(*args, **kwargs)
+            if args[1] == 'violation.detected':
+                mem.lease = other
+            return w
+        r = violation.record(ROOT, TASK, dict(TOKEN), observation(), EVENT, REC, NOW, append=append,
+                             release=mem.release)
+        self.assertEqual((r['result'], r['reason'], r['appended'], r['duplicate']), ('refused', 'fence', [EVENT], []))
+        self.assertEqual([c[:2] for c in mem.calls],
+                         [('append', 'violation.detected'), ('append', 'decision.execution')])
+        self.assertEqual([e['type'] for e in mem.events()], ['violation.detected', 'record.added'])
+        self.assertEqual(mem.lease, other)
+
+
 class R4Fence(unittest.TestCase):
     def test_a_session_not_holding_the_lease_is_refused_by_the_fence(self):
         """TASK-052 AC4, TASK-052 AC3, TASK-052 AC11: a foreign token, a lease on another task, an expired lease and no

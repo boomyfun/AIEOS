@@ -386,9 +386,9 @@ def check_placeholders(value, sid):
         mr = i['runtime']['max_risk']
         if mr is None or RISKS.index(rule_risk(i)) > RISKS.index(mr):
             errors.append('the task risk is above runtime.max_risk')
-        for w in c['write_set']['paths']:
-            if not any(meets(p, w) for r in i['risk_rules'] for p in r['match'].get('paths', [])):
-                errors.append('a write_set pattern is met by no risk rule')
+    for w in c['write_set']['paths']:
+        if not any(meets(p, w) for r in i['risk_rules'] for p in r['match'].get('paths', [])):
+            errors.append('a write_set pattern is met by no risk rule')
     for s in i['symbols'] + i['schemas']:
         if s['base'] in (None, 'ambiguous') or s['head'] in (None, 'ambiguous'):
             errors.append('an interface or schema entry does not resolve at both commits')
@@ -659,6 +659,17 @@ class PlaceholderTest(unittest.TestCase):
                             ('RC-10', lambda i: i['budget_use']['retries'].update(used=3))):
             self.assertEqual(self.failing(sid, change), [], sid)
             self.assertNotEqual(self.failing('RC-01', change), [], sid + ' on RC-01')
+
+    def test_the_write_path_coverage_holds_for_every_scenario(self):
+        """TASK-181 AC1 (DEF-0027 R5-3): RC-09 is excepted from the max_risk part only, so a write pattern that no risk
+        rule meets fails every scenario, RC-09 included, and the real eleven fixtures pass."""
+        unmatched = 'a write_set pattern is met by no risk rule'
+        for sid in EXPECTED:
+            self.assertEqual(check_placeholders(real(sid), sid), [], sid)
+            self.assertIn(unmatched, self.failing(sid, lambda i: i['contract']['write_set']['paths'].append('lib/**')),
+                          sid)
+        self.assertEqual(self.failing('RC-09', lambda i: i['contract']['write_set']['paths'].append('lib/**')),
+                         [unmatched])
 
 
 class GivenTest(unittest.TestCase):

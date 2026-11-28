@@ -85,6 +85,21 @@ class Store:
     def __init__(self, lease=None):
         self.log = b''
         self.lease = lease
+        self.counter = 0
+
+    def grant_lease(self, *args, **kwargs):
+        """A grant by the rules of writer.grant_lease that this module needs: only in a grant state, only when no lease
+        on the task is held, with a rising counter."""
+        bound(writer.grant_lease, args, kwargs)
+        root, task_id, task_state, holder, session_id, now, expires_at = args
+        if task_state not in writer.GRANT_STATES:
+            return writer.StoreResult('refused', 'state', ['not a grant state'])
+        if self.lease is not None and self.lease['task_id'] == task_id:
+            return writer.StoreResult('refused', 'held', ['a lease is held'])
+        self.counter += 1
+        self.lease = {'task_id': task_id, 'fencing_token': {'epoch': 'e1', 'counter': self.counter},
+                      'expires_at': expires_at}
+        return writer.StoreResult('done', value=dict(self.lease))
 
     def read_log(self, *args, **kwargs):
         bound(writer.read_log, args, kwargs)
@@ -127,8 +142,9 @@ def approved(store, eid='approved-1'):
                      eid)
 
 
-def submitted(store, eid='submitted-1', token=SECOND):
-    store.lease = lease(token)
+def submitted(store, eid='submitted-1', token=SECOND, assign=True):
+    if assign:
+        store.lease = lease(token)
     return store.add('task.submitted', {'commit': cid(2), 'compensating': False}, eid, fencing_token=token)
 
 
@@ -285,6 +301,70 @@ class R5Unchanged(unittest.TestCase):
             store.add('violation.detected', observation('obs-%d' % seed), 'v-%d' % seed)
             self.assertNotEqual(evaluation._task_events(store.read_log, FS_ROOT, TASK)[5], base, seed)
 
+    def test_property_blocking_records_and_repeated_ids(self):
+        """TASK-181 AC7 (DEF-0069 D4): over generated logs (fixed seeds) with blocking record.added records, repeated
+        record ids and violation.detected events, the selection equals the payloads of the task's record.added and
+        violation.detected events in log order; an evaluation with a kept violation gives REJECT, except that it is
+        refused "records" exactly where a record is left out that the rule of evaluation._kept hides."""
+        seen_results = set()
+        for seed in range(150):
+            rnd = random.Random(seed)
+            store = approved(Store())
+            for n in range(rnd.randint(1, 7)):
+                rid = 'rec-%d' % rnd.randrange(4)
+                what = rnd.choice(('pass', 'fail', 'blocking', 'violation', 'violation', 'another'))
+                if what == 'violation':
+                    store.add('violation.detected', observation(rid), 'e-%d' % n)
+                elif what == 'blocking':
+                    store.add('record.added', dict(observation(rid), blocking_kind=rnd.choice(('violation', 'other'))),
+                              'e-%d' % n)
+                elif what == 'another':
+                    store.add('record.added', dict(ci_record(rid), subject='TASK-399'), 'e-%d' % n,
+                              task_id='TASK-399')
+                else:
+                    store.add('record.added', dict(ci_record(rid), outcome=what, gate=rnd.choice(('G0', 'G1'))),
+                              'e-%d' % n)
+            submitted(store)
+            report = records.check_log(store.log)
+            self.assertEqual(report.findings(), [], seed)
+            events = [line.event for line in report.lines if line.duplicate_of is None]
+            want = [e['payload'] for e in events
+                    if e['type'] in ('record.added', 'violation.detected') and e.get('task_id') == TASK]
+            self.assertEqual(evaluation._task_events(store.read_log, FS_ROOT, TASK)[5], want, seed)
+            kept_violation, hidden = reading(events, want)
+            if not kept_violation:
+                continue
+            r, _ = evaluate(store)
+            if hidden:
+                self.assertEqual((r['result'], r['reason']), ('refused', 'records'), seed)
+                seen_results.add('records')
+            else:
+                self.assertEqual((r['result'], r['decision']), ('evaluated', 'REJECT'), seed)
+                seen_results.add('REJECT')
+        self.assertEqual(seen_results, {'records', 'REJECT'})  # not vacuous: both outcomes are reached
+
+
+def reading(events, payloads):
+    """The test's own reading of which of the task's payloads, all of them in form, are kept and hidden: the first
+    record of a record_id is kept; a later one is left out, and it is hidden when it is blocking and no kept blocking
+    record of that id has its subject and blocking_kind, or when it is a "fail" record that differs from the kept one.
+    Returns (whether a violation.detected payload is kept, whether any record is hidden)."""
+    first, hidden, kept_violation = {}, False, False
+    violations = [e['payload'] for e in events if e['type'] == 'violation.detected']
+    for rec in payloads:
+        earlier = first.get(rec['record_id'])
+        if earlier is None:
+            first[rec['record_id']] = rec
+            kept_violation = kept_violation or rec in violations
+            continue
+        if rec['outcome'] == 'fail' and rec != earlier:
+            hidden = True
+        if rec['outcome'] == 'blocking' and not (
+                earlier['outcome'] == 'blocking'
+                and (earlier['subject'], earlier.get('blocking_kind')) == (rec['subject'], rec.get('blocking_kind'))):
+            hidden = True
+    return kept_violation, hidden
+
 
 def code_hash(name):
     text = (SRC / name).read_bytes().decode('utf-8')
@@ -356,14 +436,23 @@ class EndToEnd(unittest.TestCase):
     def test_violation_record_then_evaluation_rejects(self):
         """TASK-053 AC2, TASK-053 AC4, TASK-053 AC10: task.approved; a first lease; violation.record with its token
         (violation.detected, the decision STOP: violation, the release); a second lease; a task.submitted with its
-        token; then evaluate_task in VERIFYING gives REJECT with the violation's record_id kept."""
+        token; then evaluate_task in VERIFYING gives REJECT with the violation's record_id kept. TASK-181 AC7
+        (DEF-0069 D9): both leases come from a grant bound to writer.grant_lease and keeping its rules."""
         store = approved(Store())
-        store.lease = lease(FIRST)
-        v = violation.record(FS_ROOT, TASK, dict(FIRST), observation('obs-1'), 'violation-1', HOOK, NOW,
-                             append=store.append, release=store.release)
+
+        def grant(state, session):
+            return store.grant_lease(FS_ROOT, TASK, state, 'agent-1', session, NOW, LATER)
+        self.assertEqual(grant('VERIFYING', 's-0').reason, 'state')
+        first = grant('READY', 's-1').value
+        self.assertEqual(first['fencing_token'], FIRST)
+        self.assertEqual(grant('READY', 's-2').reason, 'held')
+        v = violation.record(FS_ROOT, TASK, dict(first['fencing_token']), observation('obs-1'), 'violation-1', HOOK,
+                             NOW, append=store.append, release=store.release)
         self.assertEqual((v['result'], v['appended']), ('done', ['violation-1', 'violation-1/decision']))
         self.assertIsNone(store.lease)
-        submitted(store, token=SECOND)
+        second = grant('READY', 's-2').value
+        self.assertEqual(second['fencing_token'], SECOND)
+        submitted(store, token=second['fencing_token'], assign=False)
         r, writes = evaluate(store)
         self.assertEqual((r['result'], r['decision'], r['next_task_state']), ('evaluated', 'REJECT', 'REJECTED'))
         self.assertEqual(r['event_id'], evaluation.event_id_of(TASK, 'submitted-1', ['obs-1']))
