@@ -12,6 +12,17 @@ The naming rules are the decision agent's reading (decision D-529 C2), not the s
 that "A test names the ACs it stands for in its name or docstring":
 - A test is a function whose name starts with "test", at a module's top level or directly in a top-level class. It
   names ACs only by its own name and its own docstring; module docstrings, class docstrings and comments do not count.
+- Only the last binding of a name counts, in the module's scope and in the body of each top-level class (task TASK-178;
+  decision D-536 C2: the last definition only). A direct def whose name starts with "test" binds the name to that test,
+  and a direct class binds its name to that class and its tests; every later binding of the name discards what the name
+  held: a def or a class, an assignment, an augmented or annotated assignment with a value, a del, a walrus, an import,
+  a for, with, except or match target, a type alias statement, and any binding, def or class inside a compound statement
+  of the same scope, whether or not it runs. Bindings inside the body of a function, a class or a lambda are another
+  scope's, and so are a comprehension's own targets. A star import at module level discards everything bound before it.
+  Where the text cannot tell whether a binding runs, the earlier content is discarded (the safe side: the criterion is
+  reported untested). Not followed: a binding made at run time (setattr, globals or vars, a decorator's returned
+  object, a global statement inside a function), and an attribute assignment, augmented assignment or del on a class
+  from outside its body (for example Case.test_m = None), after which the listing still counts the method.
 - A qualified mention, "TASK-" with three digits, one space and an AC id, in the docstring counts for that task, in
   any test file; a docstring may name several.
 - A bare mention, an AC id in the docstring outside a qualified mention or a name part "ac<digits>", counts only when
@@ -24,7 +35,8 @@ that "A test names the ACs it stands for in its name or docstring":
 
 ``listing_record`` returns, when there are findings, the one record of specification 2 section 6.2 in section 6 item
 1's form: an observation with outcome blocking and blocking_kind other. It returns the record; it writes and appends
-nothing.
+nothing. An element of findings that is not a finding as listing gives it (a dict with exactly kind, one of KINDS, and
+ref and detail, non-empty strings) raises ValueError (task TASK-178).
 
 Limits (TASK-022 AC6 and AC9):
 - "a name-based mapping shows that a test claims an AC, not that it tests it" (specification 4 section 6). The
@@ -34,6 +46,7 @@ Limits (TASK-022 AC6 and AC9):
   There is no caller in the core and no reader of contract or test files.
 - It reads no file, no clock and no environment, and makes no process, network or model call (INV-001 to INV-003).
   It builds syntax trees with ast.parse and runs none of the code it reads.
+- It needs Python 3.10 or later (it reads match patterns).
 """
 
 import ast
@@ -51,6 +64,7 @@ _BARE = re.compile(r'\bAC[0-9]+[a-z]?\b')
 _NAME_PART = re.compile(r'ac([0-9]+[a-z]?)')
 _AC = re.compile(r'AC[0-9]+[a-z]?')
 _VERSION = re.compile(r'v[0-9]+')
+_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
 def _text(value):
@@ -77,18 +91,65 @@ def _parse(source):
         return None
 
 
+def _bound(node):
+    """The names that a node of a scope binds in that scope, "*" for a star import (TASK-178 AC1). The walk does not
+    enter the body of a function, a class or a lambda, nor a comprehension's own targets."""
+    names = []
+    pending = [node]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, _SCOPES):
+            names.append(item.name)
+            pending.extend(c for c in ast.iter_child_nodes(item) if c not in item.body)
+            continue
+        if isinstance(item, ast.Lambda):
+            pending.append(item.args)
+            continue
+        if isinstance(item, ast.comprehension):
+            pending.append(item.iter)
+            pending.extend(item.ifs)
+            continue
+        if isinstance(item, ast.AnnAssign) and item.value is None:
+            continue
+        if isinstance(item, ast.Name) and isinstance(item.ctx, (ast.Store, ast.Del)):
+            names.append(item.id)
+        elif isinstance(item, ast.alias):
+            names.append(item.asname or item.name.split('.')[0])
+        elif isinstance(item, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and item.name:
+            names.append(item.name)
+        elif isinstance(item, ast.MatchMapping) and item.rest:
+            names.append(item.rest)
+        pending.extend(ast.iter_child_nodes(item))
+    return names
+
+
+def _last(body):
+    """The direct defs and classes of a scope that are the last binding of their name, by name (TASK-178 AC1). Every
+    later binding of a name discards what the name held, and a star import discards everything bound before it."""
+    held = {}
+    for node in body:
+        for name in _bound(node):
+            if name == '*':
+                held.clear()
+            else:
+                held.pop(name, None)
+        if isinstance(node, _SCOPES):
+            held[node.name] = node
+    return held
+
+
 def _tests(tree):
     """The tests of one module as (key part, name, docstring): functions named test* at the top level or directly in a
-    top-level class (TASK-022 AC2)."""
+    top-level class (TASK-022 AC2), each the last binding of its name, as is the class (TASK-178 AC1)."""
     out = []
     funcs = (ast.FunctionDef, ast.AsyncFunctionDef)
-    for node in tree.body:
-        if isinstance(node, funcs) and node.name.startswith('test'):
-            out.append((node.name, node.name, ast.get_docstring(node) or ''))
+    for name, node in _last(tree.body).items():
+        if isinstance(node, funcs) and name.startswith('test'):
+            out.append((name, name, ast.get_docstring(node) or ''))
         elif isinstance(node, ast.ClassDef):
-            for item in node.body:
-                if isinstance(item, funcs) and item.name.startswith('test'):
-                    out.append((node.name + '.' + item.name, item.name, ast.get_docstring(item) or ''))
+            for part, item in _last(node.body).items():
+                if isinstance(item, funcs) and part.startswith('test'):
+                    out.append((name + '.' + part, part, ast.get_docstring(item) or ''))
     return out
 
 
@@ -183,7 +244,8 @@ def listing(task_id, contract, tests, write_sets):
 
 def listing_record(task_id, contract_version, findings, recorder, source_class):
     """The one blocking record for a contract version's findings, or None when there are none (TASK-022 AC5). It is
-    returned, never written. Raises ValueError for an argument out of its form."""
+    returned, never written. Raises ValueError for an argument out of its form, an element of findings included: each
+    is a dict with exactly the keys kind (one of KINDS), ref and detail (non-empty strings) (TASK-178 AC3)."""
     if not _full(_TASK, task_id):
         raise ValueError('task_id is not TASK- followed by three digits')
     if not _full(_VERSION, contract_version):
@@ -194,6 +256,10 @@ def listing_record(task_id, contract_version, findings, recorder, source_class):
         raise ValueError('source_class is not deterministic_tool_local or deterministic_tool_external_ci')
     if not isinstance(findings, list):
         raise ValueError('findings is not a list')
+    for found in findings:
+        if not (isinstance(found, dict) and set(found) == {'kind', 'ref', 'detail'} and found['kind'] in KINDS
+                and _text(found['ref']) and _text(found['detail'])):
+            raise ValueError('an element of findings is not a finding')
     if not findings:
         return None
     record_id = hashlib.sha256('\n'.join(('ac-tests', task_id, contract_version)).encode('utf-8')).hexdigest()

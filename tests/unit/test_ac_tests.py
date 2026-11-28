@@ -1,10 +1,12 @@
-"""Unit tests of aieos_bootstrap.ac_tests (task TASK-022, its rules R1 to R6); every rule has at least one passing
-case and one failing case. Each test names the criteria it stands for in its own docstring."""
+"""Unit tests of aieos_bootstrap.ac_tests (task TASK-022, its rules R1 to R6, and task TASK-178 AC1 and AC3); every
+rule has at least one passing case and one failing case. Each test names the criteria it stands for in its own
+docstring."""
 
 import ast
 import copy
 import hashlib
 import pathlib
+import sys
 import unittest
 
 from aieos_bootstrap import ac_tests, records
@@ -171,6 +173,84 @@ class R2Naming(unittest.TestCase):
         self.assertEqual(run(tests=tests, ws=ws, task='TASK-098', c=contract())['ambiguous'], [P + '::test_a'])
 
 
+def named(text):
+    """The AC1 tests the listing names for a module text of one task's test file."""
+    return run(c=contract(acs=('AC1',)), tests={P: text})['named']['AC1']
+
+
+TOP = 'def test_a():\n    """AC1"""\n'
+CASE = 'class Case:\n    def test_m(self):\n        """AC1"""\n'
+
+
+class LastBinding(unittest.TestCase):
+
+    def test_only_the_last_definition_counts(self):
+        """TASK-178 AC1: of two definitions of a name in one scope only the last counts, at module level, in a class
+        body and for two classes of one name."""
+        self.assertEqual(named(TOP), [P + '::test_a'])
+        self.assertEqual(named(TOP + 'def test_a():\n    pass\n'), [])
+        self.assertEqual(named('def test_a():\n    pass\n' + TOP), [P + '::test_a'])
+        self.assertEqual(named(CASE + '    def test_m(self):\n        pass\n'), [])
+        self.assertEqual(named(CASE + 'class Case:\n    def test_n(self):\n        pass\n'), [])
+        self.assertEqual(named('class Case:\n    def test_m(self):\n        pass\n' + CASE), [P + '::Case.test_m'])
+        self.assertEqual(named(TOP + 'class test_a:\n    pass\n'), [])
+        self.assertEqual(named(CASE + 'def Case():\n    pass\n'), [])
+        self.assertEqual(named('def Case():\n    pass\n' + CASE), [P + '::Case.test_m'])
+
+    def test_every_later_binding_discards_the_test(self):
+        """TASK-178 AC1: a later binding of the name that is not a direct definition discards the earlier test."""
+        later = ('test_a = None', 'test_a += 1', 'test_a: int = 1', 'del test_a', '(test_a := 1)',
+                 '[(test_a := x) for x in ()]', 'x = test_a = 1', 'a, (b, *test_a) = c', 'import test_a',
+                 'import os as test_a', 'import test_a.b', 'from os import path as test_a', 'from os import test_a',
+                 'from os import *', 'for test_a in ():\n    pass', 'with x as test_a:\n    pass',
+                 'try:\n    pass\nexcept Exception as test_a:\n    pass', 'match x:\n    case test_a:\n        pass',
+                 'match x:\n    case [*test_a]:\n        pass', 'match x:\n    case {1: 2, **test_a}:\n        pass',
+                 'match x:\n    case 1 as test_a:\n        pass', 'if x:\n    test_a = 1', 'if x:\n    def test_a():\n        """AC1"""',
+                 'while x:\n    class test_a:\n        pass', 'try:\n    from os import *\nfinally:\n    pass',
+                 '@(test_a := x)\ndef other():\n    pass', 'def other(a=(test_a := 1)):\n    pass',
+                 'async def test_a():\n    pass')
+        for text in later:
+            with self.subTest(later=text):
+                self.assertEqual(named(TOP + text + '\n'), [])
+        for text in ('test_a = None', 'del test_a', 'import test_a', 'if x:\n    test_a = 1'):
+            body = ''.join('    ' + line + '\n' for line in text.split('\n'))
+            with self.subTest(in_class=text):
+                self.assertEqual(named('class Case:\n    def test_a(self):\n        """AC1"""\n' + body), [])
+        for text in ('Case = None', 'del Case', 'import Case', 'if x:\n    class Case:\n        pass'):
+            with self.subTest(class_name=text):
+                self.assertEqual(named(CASE + text + '\n'), [])
+
+    @unittest.skipUnless(sys.version_info >= (3, 12), 'a type alias statement needs Python 3.12')
+    def test_a_later_type_alias_discards_the_test(self):
+        """TASK-178 AC1: a later type alias statement of the name discards the earlier test, in a module and a class."""
+        self.assertEqual(named(TOP + 'type test_a = int\n'), [])
+        self.assertEqual(named(CASE + '    type test_m = int\n'), [])
+        self.assertEqual(named(CASE + 'type Case = int\n'), [])
+
+    def test_a_binding_of_another_scope_or_before_keeps_the_test(self):
+        """TASK-178 AC1: a binding inside a function, class or lambda body, a comprehension's own target, a name only
+        read, an annotation without a value and a binding before the definition leave the test counted."""
+        keep = ('def helper():\n    test_a = 1', 'class Other:\n    test_a = 1', 'x = lambda: (test_a := 1)',
+                'x = [test_a for test_a in ()]', 'x = test_a', 'test_a.y = 1', 'test_a: int', 'x = lambda test_a: 1',
+                'def helper(test_a):\n    pass')
+        for text in keep:
+            with self.subTest(later=text):
+                self.assertEqual(named(TOP + text + '\n'), [P + '::test_a'])
+        for text in ('test_a = None', 'del test_a', 'from os import *'):
+            with self.subTest(before=text):
+                self.assertEqual(named(text + '\n' + TOP), [P + '::test_a'])
+        self.assertEqual(named('@(test_a := x)\n' + TOP), [P + '::test_a'])
+        self.assertEqual(named(CASE + 'test_m = None\n'), [P + '::Case.test_m'])
+
+    def test_the_docstring_states_the_rule_and_what_it_does_not_follow(self):
+        """TASK-178 AC1: the module docstring states the last-binding rule and the run-time bindings it does not
+        follow."""
+        doc = ' '.join(ac_tests.__doc__.split())
+        for part in ('Only the last binding of a name counts', 'A star import at module level discards',
+                     'Not followed: a binding made at run time'):
+            self.assertIn(part, doc)
+
+
 class R3Untested(unittest.TestCase):
 
     def test_untested_in_plan_order_once_each(self):
@@ -240,6 +320,23 @@ class R5Record(unittest.TestCase):
             with self.subTest(i=i):
                 with self.assertRaises(ValueError):
                     ac_tests.listing_record(*args)
+
+    def test_an_element_that_is_not_a_finding_is_refused(self):
+        """TASK-178 AC3: an element of findings that is not a finding raises ValueError, alone or beside a good one; an
+        empty list still gives None and a good list the record."""
+        good = {'kind': 'untested', 'ref': 'AC1', 'detail': 'x'}
+        bad = ('x', None, ['kind', 'ref', 'detail'], {}, {'kind': 'untested', 'ref': 'AC1'},
+               dict(good, extra=1), dict(good, kind='other'), dict(good, kind=None), dict(good, ref=''),
+               dict(good, ref=1), dict(good, detail=''), dict(good, detail=None))
+        for element in bad:
+            for findings in ([element], [good, element]):
+                with self.subTest(findings=findings):
+                    with self.assertRaises(ValueError):
+                        ac_tests.listing_record(T, 'v1', findings, 'r', 'deterministic_tool_local')
+        self.assertIsNone(ac_tests.listing_record(T, 'v1', [], 'r', 'deterministic_tool_local'))
+        for kind in ac_tests.KINDS:
+            self.assertIsNotNone(ac_tests.listing_record(T, 'v1', [dict(good, kind=kind)], 'r',
+                                                         'deterministic_tool_local'))
 
 
 class R6ModuleText(unittest.TestCase):

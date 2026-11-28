@@ -690,6 +690,59 @@ class CarriedFindingTests(unittest.TestCase):
         self.assertIn('decision records: 2, replayed and passed: 0, failed: 2, not replayed (violation path): 0', lines[-1])
 
 
+class UnusableEarlierLineTests(unittest.TestCase):
+    """TASK-178 AC4: DEF-0144 items 15 and 13."""
+    entry = ViolationPathTests.entry
+
+    def test_an_earlier_line_that_is_no_object_leaves_the_record_to_fail_by_its_own_finding(self):
+        """TASK-178 AC4: item 15 (i). Through the entry with the real replay_detail (the helper stubs check_log): where
+        the violation.detected line stands there is a line in the writer's form that is no object and names no decision
+        record; the STOP record is replayed and fails by its own record finding."""
+        for line in (b'[1,2]', b'7', b'"x"'):
+            with self.subTest(line):
+                rc, lines = self.entry((line + b'\n' + _line(STOP) + b'\n').decode('utf-8'))
+                self.assertEqual(rc, 1, lines)
+                self.assertFalse(any(l.startswith('NOT REPLAYED: violation-path record') for l in lines), lines)
+                self.assertTrue(any(l.startswith('FAIL ') and l.endswith(': record: head_commit is not a commit id')
+                                    for l in lines), lines)
+                self.assertIn('decision records: 1, replayed and passed: 0, failed: 1, not replayed (violation path): 0',
+                              lines[-1])
+
+    def test_a_detected_line_after_an_unusable_one_is_still_found(self):
+        """TASK-178 AC4: item 15 (i). A line that is no object before the violation.detected line does not stop the
+        search for it: the STOP record is recognised and reported NOT REPLAYED."""
+        rc, lines = self.entry((b'[1,2]\n' + _line(DETECTED) + b'\n' + _line(STOP) + b'\n').decode('utf-8'))
+        self.assertEqual(rc, 0, lines)
+        self.assertTrue(any(l.startswith('NOT REPLAYED: violation-path record') for l in lines), lines)
+        self.assertIn('decision records: 1, replayed and passed: 0, failed: 0, not replayed (violation path): 1',
+                      lines[-1])
+
+    def test_an_unparsable_earlier_line_fails_the_record_by_the_form_of_the_file(self):
+        """TASK-178 AC4: item 15 (ii). Through the entry (the helper stubs check_log): an unparsable line that names no
+        decision record, where the violation.detected line stands, is not in the writer's form, so the STOP record fails
+        for the file's form before violation_path_record is reached."""
+        for line in (b'not json', b'{', b'\xc3\xa9'):
+            with self.subTest(line):
+                rc, lines = self.entry((line + b'\n' + _line(STOP) + b'\n').decode('utf-8'))
+                self.assertEqual(rc, 1, lines)
+                self.assertFalse(any(l.startswith('NOT REPLAYED: violation-path record') for l in lines), lines)
+                self.assertTrue(any(l.startswith('FAIL ') and l.endswith(': ' + NOT_WRITTEN) for l in lines), lines)
+                self.assertIn('replayed and passed: 0, failed: ', lines[-1])
+                self.assertIn('not replayed (violation path): 0', lines[-1])
+
+    def test_the_recognised_values_are_read_from_the_violation_module_when_called(self):
+        """TASK-178 AC4: item 13. With violation.DECISION and violation.RECORDER patched, a record built with the
+        patched values is recognised and the original STOP record is not."""
+        def recognised(stop):
+            return decision_replay.violation_path_record([_line(DETECTED), _line(stop)], 1)
+        self.assertTrue(recognised(STOP))
+        with mock.patch.object(violation, 'DECISION', 'STOP: patched'), \
+                mock.patch.object(violation, 'RECORDER', 'a patched recorder'):
+            self.assertTrue(recognised(_payload_changed(STOP, decision='STOP: patched', recorder='a patched recorder')))
+            self.assertFalse(recognised(STOP))
+        self.assertTrue(recognised(STOP))
+
+
 class SourceTests(unittest.TestCase):
     def test_the_module_has_no_dynamic_act_and_names_no_state_folder(self):
         import ast
