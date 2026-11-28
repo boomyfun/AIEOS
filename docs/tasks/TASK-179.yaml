@@ -1,0 +1,527 @@
+# Task contract TASK-179 (B2-1, the first task of the second batch's clean-up series: DEF-0027, DEF-0067 and DEF-0069;
+# D-7967, D-7973; session 228f426b, 2026-11-29). Draft v2: v1 changed under D-7974 (M1, M2) and the contract review;
+# made by fill_contract_179.py: base_commit, intent_versions, forbidden and the touch list are computed there; the rest
+# is the worker's text. Whether it is approved is recorded in the decision files, not here. Line numbers below are those of base_commit. The touch list counts an item that names a
+# file of the write set by its file name, as earlier contracts did.
+# The touch list (master plan section 6 point (6) (b)), the open items that name a file of the write set by file name at
+# base_commit: DEF-0027 (test_conformance_rc_files.py, test_conformance_rc_set.py); DEF-0047 (test_conformance_rc_set.py); DEF-0067 (test_violation.py, test_replay.py).
+task: TASK-179
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close the open points of DEF-0027, DEF-0067 and DEF-0069 as D-7973 rules them, by tests only: apply the write-path
+  coverage check of the Resume Check fixtures to every scenario, pin the three files DEF-0027 R3-2 names, add the
+  missing tests of the violation path, of the replay and of the evaluation's selection, and one integration test of the
+  violation path over the real writer. The other open points are closed by record notes, accepted limits or a cited open
+  item, as AC8 lists them. No file of src, bench, native or .github changes.
+traces_to:
+  - docs/Deferred/DEF-0027-fixture-review-carry-list.md
+  - docs/Deferred/DEF-0067-the-review-findings-and-limits-carried-from-task-052.md
+  - docs/Deferred/DEF-0069-the-findings-and-limits-carried-from-task-053.md
+  - docs/plan/master-plan.md
+input_state:
+  base_commit: 856e25eeff09fd844fde28e993c686f49286dfaf
+  depends_on: [TASK-178]
+  intent_versions:
+    tests/unit/test_conformance_rc_files.py: 02361b2430d05d6aaf48361cfcf36a7af3d492d23b0b69939ca110c4c5a22f78
+    tests/integration/test_conformance_rc_set.py: b02c0ec652f5cd4a9271d00bb41e772bab2029aa2f4fc1e43b26de53b41acdd0
+    tests/unit/test_violation.py: 3b4ba091ec65b37a9626febe13943d78aaa48b0d28a6ed91c9afdae49991ce25
+    tests/unit/test_replay.py: b4a62ff8db9d955063f3be7a5591ad62280746143100b8593033a833bd9b0a9c
+    tests/unit/test_evaluation_violation.py: ffbd7236b10d4516e84a4ffc85b2d9d22ef2350895882b4b394b361c50034909
+    src/aieos_bootstrap/violation.py: 60335d248da2b7c3e3fa94bff0529661efd78ce405e24ef08037c79a51df9736
+    src/aieos_bootstrap/replay.py: 9d2fcb132b93ff2fac90bae603431723a8ee4194359939e8043edd773e438782
+    src/aieos_bootstrap/evaluation.py: 9ea5969d8da752d4232ec3b282307437173631aa6650bcee15c27341502b8469
+    src/aieos_bootstrap/adapter.py: cc0400b2dc8dd45092a72c7d7470aa809022bbfe728f0ef23f1c39af75a7045f
+    src/aieos_bootstrap/writer.py: 55668d33627559759cee3de0103b1ce990539338978302ecf600d499f8155c9b
+    src/aieos_bootstrap/records.py: e28029dc2d8185cf2865a68c7611fea918b675411e7eb907faf6e11c2f3f27f3
+    src/aieos_bootstrap/resume_check.py: b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76
+    src/aieos_bootstrap/claude_code_channel.py: c1f4a3773f0beec75a74f0a2a0097eed2325215fdd8e68ca903dc49260c0e814
+    src/aieos_bootstrap/session_violation.py: fff898aede68ba097e1970ce78b3ebc60f0af60a8d10272c2d9cd15390eefd86
+    tests/integration/test_writer_files.py: 69b1cd061800854bbc5b7b9d5150675379ee1c3ff6c9f34ecb22add9b2a940fd
+    tests/unit/test_evaluation.py: 07a5fd70968fa62f9574ad3d85affca9452ff4bdba133dfa71c0eb576bdb6cfe
+    tests/conformance/set.py: f3297aec6d9ba78df02c7e335cb64e26dd43ee5583b94f8ba45ac9bdaaa5e5ec
+    src/aieos_bootstrap/execution.py: 84585f7fa2a9283012f4d1d8a0c3e9ea45fb92fb5739bcc665b4ca6b4f354d42
+    tests/conformance/fixtures_rc/rc_09.py: 0926b69ae605bccf4c00d1d157dff1e9b9ed44f6700ea53b6faa329714e4a8b0
+    docs/pre-genesis/constitution.md: 9b396c3c0f31d3a3fbccf9433cf81eb820b6e0f0a3a7d099e2899043abfe1f5a
+    docs/pre-genesis/decision-matrix.md: b030133de80d0b00b666b7d03ed7f3f6dfa0ab7fa99be560922506d2bc5ed664
+    docs/plan/master-plan.md: 92300ebd92ba4550892c62976b56a211f1856f618e1ca26eeddfffb32b575855
+    docs/specs/risk-rules-gov-aieos.md: 9a740f4d882f5519b9d5c28227c89a7a47eeb360416cff81904b37f2c71e205b
+    docs/runs/TASK-178-acceptance.md: 3db9dd9b20d08addf15596d15672cb8f1cdd26813a792924064d30af6ac4ef63
+    docs/tasks/TASK-178.yaml: 2e31ac316078b191de7141b3f69c7095a597290aab88568c16ee5d56ab673d5d
+    docs/tasks/TASK-005.yaml: acc393999b82a7030ef3bee61a2e710ffb751395c9b215d5a13d1b066812fa89
+    docs/tasks/TASK-052.yaml: 599020c5768d05ee7ab88a748132e47b8f7d80a80d17a988f421c468fce1d0d9
+    docs/tasks/TASK-053.yaml: fb01051653487512d96016dd1c2dcabe1f5ace763dfc04d497fed7b75818b943
+    docs/specs/conformance-files.md: 0b4c2d93b1517f05ff4e131e2a1c576fba5d8d4a103de97414e875197fe20a1c
+    docs/specs/spec-03-resume-check-and-decision-engine.md: fc65d9a6490fa740072bb47dce142e17c6d82dcf0a5c7bc515965c97015eb59a
+    docs/specs/spec-05-adapter-contract.md: 5a0d6f03130b973d137fbf2012ab2d3436c37ef4663296479603fb8af9802056
+    docs/pre-genesis/conformance-scenarios-initial.md: 6b5c0666a1f364f5ecec9ad516c9a749969a1963f4e5dbef566adcbc8c80e24d
+    docs/records/TASK-002.jsonl: a7c49e1f14981b24a0debc1fc234fd7e7b077edf1b4dfc5c4d8878248b7af4ca
+    docs/History/2026-10/2026-10-16-1712-the-violation-path-on-main-and-the-rejection-task-on-its-branch.md: 9e8cb11bc6bdf87bf010ffc9a9a5465fccc9f165083f8b35d7b3b3a91ff6f1a4
+    docs/Deferred/DEF-0065-the-limits-carried-from-the-adapter-and-replay.md: b914977af29e64e0667bdae25e535f36adfe48e7ffa3ca77326ba6d036d8588a
+    docs/Deferred/DEF-0068-the-carried-reviews-of-the-rejection-task.md: a192881653d4c8ad78f9e8fd10aee4dc0eb74eda80474f03e30667743a66ca7c
+    docs/Deferred/DEF-0070-the-fail-gap-and-the-carried-contract-of-the-next-change.md: abff941683166d85d527b71a260f5e533b9b78745f6bfa9135548b0c111aa653
+    docs/Deferred/DEF-0027-fixture-review-carry-list.md: c39183db4eb457b62b079cc8d527ffe6501e1fedadc7275a685fc38064272266
+    docs/Deferred/DEF-0067-the-review-findings-and-limits-carried-from-task-052.md: 1e6300ae9f20901917c13ac8ebd563fab294f484a8a02855d28fdfc58c1875aa
+    docs/Deferred/DEF-0069-the-findings-and-limits-carried-from-task-053.md: a273f3839837aa5767acb92f42cae3e6618c15a0581f4c0a81c2fe98c05c4668
+write_set:
+  paths:
+    - tests/unit/test_conformance_rc_files.py
+    - tests/integration/test_conformance_rc_set.py
+    - tests/unit/test_violation.py
+    - tests/unit/test_replay.py
+    - tests/unit/test_evaluation_violation.py
+    - tests/integration/test_violation_writer.py
+read_set:
+  paths:
+    - tests/unit/test_conformance_rc_files.py
+    - tests/integration/test_conformance_rc_set.py
+    - tests/unit/test_violation.py
+    - tests/unit/test_replay.py
+    - tests/unit/test_evaluation_violation.py
+    - tests/integration/test_violation_writer.py
+    - src/aieos_bootstrap/violation.py
+    - src/aieos_bootstrap/replay.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/adapter.py
+    - src/aieos_bootstrap/writer.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/claude_code_channel.py
+    - src/aieos_bootstrap/session_violation.py
+    - tests/integration/test_writer_files.py
+    - tests/unit/test_evaluation.py
+    - tests/conformance/set.py
+    - src/aieos_bootstrap/execution.py
+    - tests/conformance/fixtures_rc/rc_09.py
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/plan/master-plan.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/runs/TASK-178-acceptance.md
+    - docs/tasks/TASK-178.yaml
+    - docs/tasks/TASK-005.yaml
+    - docs/tasks/TASK-052.yaml
+    - docs/tasks/TASK-053.yaml
+    - docs/specs/conformance-files.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - docs/specs/spec-05-adapter-contract.md
+    - docs/pre-genesis/conformance-scenarios-initial.md
+    - docs/records/TASK-002.jsonl
+    - docs/History/2026-10/2026-10-16-1712-the-violation-path-on-main-and-the-rejection-task-on-its-branch.md
+    - docs/Deferred/DEF-0065-the-limits-carried-from-the-adapter-and-replay.md
+    - docs/Deferred/DEF-0068-the-carried-reviews-of-the-rejection-task.md
+    - docs/Deferred/DEF-0070-the-fail-gap-and-the-carried-contract-of-the-next-change.md
+    - docs/Deferred/DEF-0027-fixture-review-carry-list.md
+    - docs/Deferred/DEF-0067-the-review-findings-and-limits-carried-from-task-052.md
+    - docs/Deferred/DEF-0069-the-findings-and-limits-carried-from-task-053.md
+    - docs/Deferred/DEF-0047-the-review-findings-carried-from-task-020.md
+    - tests/run_tests.py
+  interfaces: []
+  schemas: []
+# forbidden governs writes; reading a forbidden path that the read_set lists is allowed.
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-checks.yml
+  - .github/workflows/aieos-native.yml
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/__init__.py
+  - src/aieos_runtime/claude_starter.py
+  - src/aieos_runtime/task_capture.py
+  - tests/integration/test_ac_coverage_contracts.py
+  - tests/integration/test_ac_tests_tree.py
+  - tests/integration/test_base_files_repo.py
+  - tests/integration/test_base_inputs_repo.py
+  - tests/integration/test_ci_governor_pin_logic.py
+  - tests/integration/test_ci_lint_step.py
+  - tests/integration/test_ci_resume_pin_logic.py
+  - tests/integration/test_claude_code_channel_flow.py
+  - tests/integration/test_claude_code_hook_inputs.py
+  - tests/integration/test_claude_code_inputs.py
+  - tests/integration/test_claude_code_reads_inputs.py
+  - tests/integration/test_conformance_cb_set.py
+  - tests/integration/test_conformance_risk_set.py
+  - tests/integration/test_conformance_set.py
+  - tests/integration/test_decision_replay_real_record.py
+  - tests/integration/test_drift_log.py
+  - tests/integration/test_evaluation_repo.py
+  - tests/integration/test_eventlog_log.py
+  - tests/integration/test_execution_store.py
+  - tests/integration/test_g0_detect_copies.py
+  - tests/integration/test_gitread_repo.py
+  - tests/integration/test_governor_conformance.py
+  - tests/integration/test_launcher_repo.py
+  - tests/integration/test_mcp_server_work_order_repo.py
+  - tests/integration/test_read_set_record_store.py
+  - tests/integration/test_reconcile_log.py
+  - tests/integration/test_records_log.py
+  - tests/integration/test_recovery_log.py
+  - tests/integration/test_resume_check_fixtures.py
+  - tests/integration/test_resume_inputs_repo.py
+  - tests/integration/test_resume_log_inputs_repo.py
+  - tests/integration/test_runner_cb_run.py
+  - tests/integration/test_runner_rc_run.py
+  - tests/integration/test_runner_risk_run.py
+  - tests/integration/test_runner_run.py
+  - tests/integration/test_scope_drift_log.py
+  - tests/integration/test_scope_reconcile_log.py
+  - tests/integration/test_stale_records.py
+  - tests/integration/test_startup_repo.py
+  - tests/integration/test_submit_repo.py
+  - tests/integration/test_t0_session.py
+  - tests/integration/test_task_contract_repo.py
+  - tests/integration/test_writer_files.py
+  - tests/property/test_ac_coverage_properties.py
+  - tests/property/test_ac_tests_properties.py
+  - tests/property/test_autonomy_properties.py
+  - tests/property/test_base_files_properties.py
+  - tests/property/test_base_inputs_properties.py
+  - tests/property/test_claude_code_channel_properties.py
+  - tests/property/test_claude_code_hook_properties.py
+  - tests/property/test_claude_code_pretool_hook_properties.py
+  - tests/property/test_claude_code_properties.py
+  - tests/property/test_claude_code_read_hook_properties.py
+  - tests/property/test_claude_code_reads_properties.py
+  - tests/property/test_claude_code_shell_allow_properties.py
+  - tests/property/test_claude_code_store_properties.py
+  - tests/property/test_claude_starter_properties.py
+  - tests/property/test_conformance_cb_properties.py
+  - tests/property/test_conformance_properties.py
+  - tests/property/test_conformance_rc_properties.py
+  - tests/property/test_conformance_risk_properties.py
+  - tests/property/test_context_compiler_properties.py
+  - tests/property/test_contract_path_properties.py
+  - tests/property/test_drift_properties.py
+  - tests/property/test_evaluation_properties.py
+  - tests/property/test_eventlog_properties.py
+  - tests/property/test_execution_properties.py
+  - tests/property/test_gitread_properties.py
+  - tests/property/test_governor_properties.py
+  - tests/property/test_mcp_server_properties.py
+  - tests/property/test_read_set_record_properties.py
+  - tests/property/test_reconcile_properties.py
+  - tests/property/test_records_execution_properties.py
+  - tests/property/test_records_properties.py
+  - tests/property/test_recovery_properties.py
+  - tests/property/test_resume_check_properties.py
+  - tests/property/test_runner_cb_properties.py
+  - tests/property/test_runner_properties.py
+  - tests/property/test_runner_rc_properties.py
+  - tests/property/test_runner_risk_properties.py
+  - tests/property/test_scope_drift_properties.py
+  - tests/property/test_scope_reconcile_properties.py
+  - tests/property/test_session_violation_properties.py
+  - tests/property/test_stale_properties.py
+  - tests/property/test_startup_properties.py
+  - tests/property/test_submit_properties.py
+  - tests/property/test_t0_properties.py
+  - tests/property/test_task_contract_properties.py
+  - tests/property/test_verification_records_properties.py
+  - tests/property/test_writer_properties.py
+  - tests/unit/test_ac_coverage.py
+  - tests/unit/test_ac_tests.py
+  - tests/unit/test_adapter.py
+  - tests/unit/test_adapter_declaration.py
+  - tests/unit/test_autonomy.py
+  - tests/unit/test_base_files.py
+  - tests/unit/test_base_inputs.py
+  - tests/unit/test_bench_isolation.py
+  - tests/unit/test_capture_submit.py
+  - tests/unit/test_ci_evidence.py
+  - tests/unit/test_claude_code.py
+  - tests/unit/test_claude_code_channel.py
+  - tests/unit/test_claude_code_hook.py
+  - tests/unit/test_claude_code_pretool_hook.py
+  - tests/unit/test_claude_code_read_hook.py
+  - tests/unit/test_claude_code_reads.py
+  - tests/unit/test_claude_code_shell_allow.py
+  - tests/unit/test_claude_code_store.py
+  - tests/unit/test_claude_starter.py
+  - tests/unit/test_cli.py
+  - tests/unit/test_cli_approve.py
+  - tests/unit/test_cli_evaluate.py
+  - tests/unit/test_cli_import.py
+  - tests/unit/test_cli_init.py
+  - tests/unit/test_cli_launch.py
+  - tests/unit/test_cli_run.py
+  - tests/unit/test_conformance_cb_files.py
+  - tests/unit/test_conformance_files.py
+  - tests/unit/test_conformance_risk_files.py
+  - tests/unit/test_context_compiler.py
+  - tests/unit/test_contract_path.py
+  - tests/unit/test_decision_replay.py
+  - tests/unit/test_decision_replay_acceptance.py
+  - tests/unit/test_done.py
+  - tests/unit/test_drift.py
+  - tests/unit/test_eval_inputs.py
+  - tests/unit/test_evaluate_command.py
+  - tests/unit/test_evaluation.py
+  - tests/unit/test_evaluation_derive.py
+  - tests/unit/test_evaluation_failed.py
+  - tests/unit/test_evaluation_intake.py
+  - tests/unit/test_evaluation_policy.py
+  - tests/unit/test_evaluation_policy_file.py
+  - tests/unit/test_evaluation_repeated.py
+  - tests/unit/test_evaluation_sources.py
+  - tests/unit/test_evaluator_covers_evidence_paths.py
+  - tests/unit/test_eventlog.py
+  - tests/unit/test_execution.py
+  - tests/unit/test_execution_list_tasks.py
+  - tests/unit/test_execution_status.py
+  - tests/unit/test_export_fixtures.py
+  - tests/unit/test_export_governor.py
+  - tests/unit/test_export_reference.py
+  - tests/unit/test_export_resume.py
+  - tests/unit/test_export_round2.py
+  - tests/unit/test_gate_records.py
+  - tests/unit/test_gitread.py
+  - tests/unit/test_governor.py
+  - tests/unit/test_handoff_file.py
+  - tests/unit/test_intent_map.py
+  - tests/unit/test_launcher.py
+  - tests/unit/test_launcher_end.py
+  - tests/unit/test_launcher_gone.py
+  - tests/unit/test_launcher_outside.py
+  - tests/unit/test_mcp_server.py
+  - tests/unit/test_mcp_server_work_order.py
+  - tests/unit/test_metrics_report.py
+  - tests/unit/test_native_isolation.py
+  - tests/unit/test_read_set_gone.py
+  - tests/unit/test_read_set_record.py
+  - tests/unit/test_reconcile.py
+  - tests/unit/test_records.py
+  - tests/unit/test_records_audit_copies.py
+  - tests/unit/test_records_execution.py
+  - tests/unit/test_records_read_set.py
+  - tests/unit/test_records_session_claims.py
+  - tests/unit/test_recovery.py
+  - tests/unit/test_resume_check.py
+  - tests/unit/test_resume_inputs.py
+  - tests/unit/test_resume_log_inputs.py
+  - tests/unit/test_runner.py
+  - tests/unit/test_runner_cb.py
+  - tests/unit/test_runner_rc.py
+  - tests/unit/test_runner_risk.py
+  - tests/unit/test_scope_drift.py
+  - tests/unit/test_scope_reconcile.py
+  - tests/unit/test_session_violation.py
+  - tests/unit/test_session_violation_hardening.py
+  - tests/unit/test_stale.py
+  - tests/unit/test_startup.py
+  - tests/unit/test_submit.py
+  - tests/unit/test_t0.py
+  - tests/unit/test_task_capture.py
+  - tests/unit/test_task_contract.py
+  - tests/unit/test_verification_records.py
+  - tests/unit/test_writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, GOV-001, GOV-002, GOV-003, GOV-004, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0027 R5-3 (docs/Deferred/DEF-0027-fixture-review-carry-list.md, its What list; a wrong result kept in M8, :37). In
+      tests/unit/test_conformance_rc_files.py, check_placeholders (:373-:414) applies the check "every write_set.paths
+      pattern is met by at least one rule" (:389-:391) to every scenario, RC-09 included; the check that the task's risk
+      is not above runtime.max_risk (:385-:388) still skips RC-09, whose Given is that max_risk is below the contract's
+      risk (:458-:460); the coverage loop moves out of that condition. The real RC-09 fixture's write path
+      src/app/core/** is met by its rule src/** (tests/conformance/fixtures_rc/rc_09.py). This reads "(RC-09 apart)" of TASK-005 AC4 (docs/tasks/TASK-005.yaml :207-:209) and of
+      conformance-files.md section 9 (:100) as covering the max_risk part only (D-7973). A test shows that an altered
+      copy of RC-09 with a write pattern that no rule meets fails, and that the real eleven fixtures pass. No fixture is
+      changed (DM F29); if the real RC-09 fixture fails, the task stops and the failure is brought to the decision agent.
+  - AC2: >-
+      DEF-0027 R3-2. In tests/integration/test_conformance_rc_set.py a test asserts three sha256 values, written as
+      literals in the module, of the files the fixture tests read from the tree: the bound scenario file
+      (6b5c0666a1f364f5ecec9ad516c9a749969a1963f4e5dbef566adcbc8c80e24d, TASK-005.yaml :98), the set file tests/conformance/set.py (f3297aec6d9ba78df02c7e335cb64e26dd43ee5583b94f8ba45ac9bdaaa5e5ec) and TASK-002's records
+      docs/records/TASK-002.jsonl (a7c49e1f14981b24a0debc1fc234fd7e7b077edf1b4dfc5c4d8878248b7af4ca), each the blob at base_commit; the same check fails for an altered copy of
+      each, built in memory. A later change of one of the three files fails the test on purpose and is made with a new
+      pin under its own task. The other freeze records the module reads (TASK-014, TASK-020, TASK-040, TASK-059 and
+      TASK-099) are not among the files R3-2 names. The existing tests stay unchanged.
+  - AC3: >-
+      DEF-0067 D6. In tests/unit/test_violation.py: a refused write result other than a fence refusal at the
+      violation.detected append gives result "refused" with that step's reason and no later call; the same at the
+      decision append, with the first event listed as appended and no release; and a fence refusal at the decision append
+      gives reason "fence", the first event listed as appended, and no release (violation.py :137-:158, :188-:201).
+  - AC4: >-
+      DEF-0067 D7. In tests/unit/test_replay.py the property of replays with a violation (:498-:508) varies, over a fixed
+      seed, more than the event_id: at least the violation's time and the observation's refers_to or record_id within
+      the forms the replay accepts (the subject is the session's task and cannot vary, violation.py :127-:128), and the
+      log then holds those varied values; equal documents still give equal steps and logs.
+  - AC5: >-
+      DEF-0067 D9 (reading c1). A test in tests/unit/test_replay.py gives a document with a violation whose session start
+      is done and grants no lease (the replay's resume_check.check stand-in answers a decision that does not continue,
+      execution.py :416-:432): the replay is refused with reason "violation" and the finding "no lease was granted"
+      (replay.py :312-:314), nothing named violation.detected is in the log, and the end step still runs.
+  - AC6: >-
+      DEF-0067 AC8's and DEF-0069 AC7's "the real writer's files not tested", and DEF-0067 D13's reason. A new module
+      tests/integration/test_violation_writer.py runs, over a fresh temporary folder that it creates and never over the
+      repository root (F-a, replay.py :57-:60), the writer's own functions: a store, a session, a granted lease,
+      violation.record with its default append and release, then reads the log and the store: violation.detected and the
+      STOP: violation decision are in the log under the lease's token, no lease is held, and records.check_log finds
+      nothing; a repeat of the call with the same event_id and the old token while another lease is held gives "done" with
+      both event ids under duplicate, nothing appended and that lease kept (violation.py :20-:21); a call under the old
+      token with a new event id is refused with reason "fence" by the writer's fence (violation.py :12-:14,
+      :152-:156), with the writer's refusal record in the log and no decision appended.
+  - AC7: >-
+      DEF-0069 D4 and D9, in tests/unit/test_evaluation_violation.py. D4: a property over generated logs (fixed seeds)
+      holds blocking record.added records, repeated record ids and violation.detected events; for each log the selection
+      evaluation._task_events gives equals the payloads of the task's record.added and violation.detected events in log
+      order computed in the test from records.check_log's lines with duplicate_of None (evaluation.py :228); every
+      generated log passes records.check_log with no finding. For each evaluable log with a kept violation the
+      evaluation gives REJECT, except that it is refused with reason "records" exactly where the test's own reading of
+      evaluation._kept's rule (:323-:355) finds a hidden record: a left-out blocking record, unless its record_id is
+      that of an earlier kept blocking record with the same subject and blocking_kind (:348-:354), or a left-out "fail"
+      record whose record_id is an earlier kept record's and whose content differs (:337-:340). The generated logs reach
+      both outcomes. The existing property (:268-:285) stays. D9: in the end-to-end test (:355-:368) both leases, the one
+      the helper submitted (:130-:132) assigns included, come from a stand-in grant bound to writer.grant_lease's
+      signature that keeps its rules (only in READY or REWORK, no held lease, a rising counter), in place of assigning
+      store.lease; the without-violation test stays and other tests that use the helper keep their results.
+  - AC8: >-
+      Records, in a records commit after the acceptance: not the task commit, without an AIEOS-Task trailer, outside this
+      task's write set, under its own decisions. The acceptance states every open point of the three items with its form
+      of D-7753 Q0 and its cited line, each limit with 'Blocks v0.1: no', one line why, and the reason why it cannot be
+      fixed in this task (revision 14), and each item is marked done only if every open point is in one of the forms.
+      DEF-0027: R5-3 and R3-2 done (form 1); a record note that its Resume when names TASK-005b, which does not exist;
+      the D-278 point a record note: TASK-014 changed the two tests (test_conformance_rc_set.py :21, :110, :158); R4-1 a
+      record note (overtaken: the Resume Check exists and no module docstring of TASK-005's three says otherwise); R5-1 a
+      limit (frozen fixtures, DM F29; no expected element depends on it); the stale sentence naming TASK-005b at
+      src/aieos_bootstrap/resume_check.py :31 a limit (a file pinned by hash, changed only by its own upgrade).
+      DEF-0067: D6, D7, D9 and the real-writer test done (form 1); "acceptance does not reject" a note (TASK-053,
+      test_evaluation_violation.py :201-:222); "record called only by adapter.violation" a note (adapter.py :287;
+      claude_code_channel.py :263 and session_violation.py :190 now call adapter.violation); F-a carried by DEF-0065 :11
+      (form 4); readings c2 and c3 (DEF-0067 :12) and D3's reading (:15) record notes; D1 (:15) a record note (no defect
+      exists unless the name is changed); D5 settled by TASK-102 (:22; test_replay.py :433 adds the case without a
+      submission); limits: READY after STOP: violation and no bound on repeated
+      stops (a fix needs a revision of specification 3 or 5, spec-05 :127; the governor rejects every later evaluation,
+      violation.py :32-:35), the refused_submission label (an event-log change), no hook observed (C6 unmeasured) and no
+      observed read-set call (a hook or a measurement, not made here), D4 (the writer checks form and fence again, so
+      nothing fails open; a change rewrites violation.py, whose code test_evaluation_violation.py :294-:310 pins), D13
+      (unreachable with the real writer by the item's reading; AC6's test runs the real writer); D11 not open.
+      DEF-0069: D4 and D9 and the real-writer test done (form 1); TASK-054's part (:11) and D1 (:12) record notes (done,
+      :21; D1 closed for blocking records, its "fail" gap carried by DEF-0070, done; evaluation.py :337-:340); D10 a
+      record note: erratum E1 to AC2 of TASK-053, decision D-1016 (not the "E1 to E3" of its contract revision 1,
+      D-1013, TASK-053.yaml :8), recorded in the decision files with the contract file unchanged (D-359), already says
+      that a rerun while the task is still evaluable gives "duplicate" and after a REJECT is refused with reason "state"
+      (evaluation.py :45-:46; test_evaluation_violation.py :213-:214 and :336-:337;
+      docs/History/2026-10/2026-10-16-1712-the-violation-path-on-main-and-the-rejection-task-on-its-branch.md :40 and
+      :42; DEF-0068 :9 and :19); the whole-log span a limit (a narrower span was rejected because a violation could be
+      laundered by re-approving, TASK-053.yaml :19-:23; it fails closed); the limits shared with DEF-0067 (READY, no
+      bound, refused_submission, C6, observed read-set) stated once above and cited by both items; F-a carried by
+      DEF-0065 :11; "no conformance set or fixture changed" a note (ADV-02's fixture frozen by TASK-059,
+      test_conformance_rc_set.py :30-:32); D6 not open. A record note: violation.py :49, replay.py :56 and evaluation.py
+      :133 with :138-:139 state the limits of TASK-052, of TASK-051 and TASK-052, and of TASK-053, true as stated and
+      now complemented by AC6's test. DEF-0047 (touched): not done, its Resume when met by this task, because F4 is a
+      method point on a scratch line checker and F7 a recorded reading (DEF-0047 :27-:28). Under master plan section 6
+      point (6) with revision 14: the touch list with why each item is not done; the counts at the contract commit (77 open,
+      resumed or waiting-owner, 14 'Blocks v0.1: yes') and after; the second batch's closures toward its 12 (3
+      here) and the candidates left; the first batch's running total unchanged (24 of 36); this task as the first of the
+      fourth batch, whose start is 77, the open count after TASK-178's records, as the third batch's end was counted (to
+      be checked by the records script), its limits counted under (d) and not in the rise. A history page of D-7963 onward goes into the records commit.
+  - AC9: >-
+      Checks and evidence. Each new or changed test is shown to fail on a scratch copy without the thing it holds, the
+      output returned unedited: AC1 on the base module (the coverage check skipping RC-09); AC2 on a copy of each pinned
+      file with one byte changed; AC3 on copies of violation.py that treat a non-fence refusal as appended, or that go on
+      to release after a refusal at the decision append; AC4 on a copy of replay.py that fixes the violation's time or
+      observation; AC5 on a copy of replay.py without the "no lease was granted" branch; AC6 on a copy of violation.py
+      that releases without recording the decision; AC7 on copies of evaluation.py whose selection leaves out blocking
+      records or violations, and on the base end-to-end test's assigned lease where the stand-in grant's rules are broken.
+      Each new or changed test names "TASK-179 ACn" in its docstring beside any earlier id. The whole suite passes by the
+      slice method (each slice under timeout 110) on the task tree before the task commit, and the base tests are run on
+      the task tree; the added lines are scanned with the workflow's SEC-001, SEC-002 and OPS-003 patterns, each 0.
+      Profile of risk high: unit_test, integration_test, property_test, deterministic_rule, static_security_analysis (CI),
+      an other_model_review (the task work by claude-sonnet-5-5, the review by a way-2 review of a claude-haiku-5-5
+      reviewer in its own session; another model of the same vendor, not an independent review) and a separate
+      decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of
+      main. The first run is on refs/heads/task/TASK-179. GOV-003 is a stated departure (tests/** is on the evaluator
+      list; DEF-0110); the acceptance gives the base-tests step's printed line. The task commit has exactly one
+      AIEOS-Task trailer line. The pushes are the worker's route under their own decisions, outside the task's
+      capabilities. The task runs neither a hook, the runtime program nor a launch.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [tests/unit/test_conformance_rc_files.py, tests/integration/test_conformance_rc_set.py, tests/unit/test_violation.py, tests/unit/test_replay.py, tests/unit/test_evaluation_violation.py, tests/integration/test_violation_writer.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+# Risk: tests/**: risk-rules-gov-aieos.md R3, unevaluable and therefore matching src/** and tests/**; not critical (no
+# docs/specs, no .github, no .claude and no tests/conformance path in the write set).
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 6h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC9]}
+  - {gate: G3, check: constitution, args: [AC8, INV-001, INV-002, INV-003, INV-004, GOV-001, GOV-002, GOV-003, GOV-004, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the CI runs of the accepted commit succeed
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
