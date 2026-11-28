@@ -1,6 +1,6 @@
 # DEF-0069: the findings and limits carried from TASK-053, and TASK-054's code
 
-- Status: open
+- Status: done
 - Opened: 2026-10-16 (decisions D-1025, D-1028 amendment 1)
 - Deferred by: decision agent (A41), D-1025 (TASK-053's acceptance) and D-1027 amendment 1 (TASK-054's code carried to the next session).
 - Decision group: A (limits of an accepted task; the order of work within an approved contract).
@@ -22,3 +22,4 @@
 - 2026-10-30: TASK-102 (accepted by decision D-3707 at f25b4576; range fb90baaf..f25b4576; records d3a328bd; the map is docs/records/TASK-102.jsonl :44): settled D6 (tests/unit/test_adapter.py:368-369); open D4, D9, D10 and TASK-053's AC7 limits. Status stays open.
 - 2026-11-06 (session ce14b08a; triage decision D-5143 C3, pass A batch 3, decision D-5266): read in full; TASK-054's part is done (Log of 2026-10-16); evaluation.py is unchanged since TASK-102 and the named hardening task was never opened, so the event is not met; open per the Log of 2026-10-30: D4, D9, D10 and TASK-053's AC7 limits. State: open; Blocks v0.1: no (a non-blocking review finding or limit of an accepted task); Scheduled in: M8, the verification-path fix task (ac_coverage, ac_tests, stale, drift, reconcile, execution, evaluation, verification_records, scope_reconcile), before the M8 exit review.
 - 2026-11-27 (session 228f426b; closure pass 2 of the deferred items, D-7443, D-7485; decided by: decision agent (A41, A51), D-7485, D-7487): moved to "v0.2 or later (concept section 16)" under master plan section 6 point (6) (f): the item names no concrete wrong result of the kind of point (6) (a). Status and Resume when unchanged.
+- 2026-11-29 (session 228f426b; TASK-181, accepted at D-8003, commit 97731c878780bc8f81c23562afde56cc1e585a39, docs/runs/TASK-181-acceptance.md; main CI runs 46199626548 and 46199626673 success): closed, done, point by point (D-7753 Q0). D4, D9 and the real-writer test done: tests/unit/test_evaluation_violation.py :304 and :436, tests/integration/test_writer_files.py :1176. F-a is carried by DEF-0065 :11. D10, TASK-054's part, D1 and the other notes are record notes there; the whole-log span is accepted limit L10; the limits shared with DEF-0067 are L3 to L7 there.

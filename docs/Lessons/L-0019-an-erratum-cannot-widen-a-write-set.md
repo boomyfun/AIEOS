@@ -17,6 +17,10 @@ One in session 2026-10-23-1555 (../History/2026-10/2026-10-23-1555-the-pages-d19
 - **2026-10-23 (D-1979).** The missed R8 pin of TASK-075 (L-0026) needed `tests/unit/test_writer.py` in the write-set; G0 reads the contract only at its adding commit 6eb56b29, so TASK-076's contract, with TASK-075's content and the wider write-set, superseded TASK-075 before any code commit.
 - **2026-10-31 (../History/2026-10/2026-10-31-1018-m8-stage-8-task-107-the-shared-resolution-of-a-task-contract-s-path.md, D-4036, D-4037).** A contract revision (v2 of TASK-105 with the fifteenth path) could not widen the write set, because G0 reads only the commit that added the contract; the task restarted under a new id, TASK-107, and TASK-105's contract stays on main, never run.
 
+Two in session 2026-11-29 (../History/2026-11/2026-11-29-0620-m8-stage-8-task-181-b2-1-accepted-and-landed-three-items-closed-228f426b.md), where a contract that had to name other paths was met by a new contract:
+- **2026-11-29 (D-7981, D-7982).** TASK-179 needed tests/unit/test_adapter.py in its write set; a contract revision was first ruled, which G0 cannot read; TASK-180 superseded TASK-179 before any task commit.
+- **2026-11-29 (D-7993).** TASK-180's AC6 put its test in a new module whose import of tempfile the CI's deterministic_rule step refuses, found only by its task CI; TASK-181 superseded it with the test in an allowed module.
+
 ## Why it happens
 An erratum is a recorded reading of a contract; the CI's G0 step reads the contract's bytes at the commit that added them, and no erratum reaches it.
 
