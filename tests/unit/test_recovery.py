@@ -155,6 +155,58 @@ class TrailerTest(unittest.TestCase):  # R2 AC2
         m = 'Head\n\nThe commit carries "AIEOS-Task: TASK-009" in its trailer.\n\nAIEOS-Task: TASK-009\n'
         self.assertEqual(recovery.trailers(m), ({'task': TASK, 'fence': None}, []))
 
+    def test_an_inexact_task_line_gives_a_finding_and_no_task(self):
+        """TASK-183 AC6: each inexact task line gives a finding naming the task key, no task and no event."""
+        for line in ('AIEOS-Task:TASK-009', 'AIEOS-Task: TASK-009\r', ' AIEOS-Task: TASK-009', 'AIEOS-Task: TASK-009 ',
+                     'AIEOS-Task:  TASK-009', 'AIEOS-Task : TASK-009'):
+            m = 'Head\n\n%s\n' % line
+            with self.subTest(line=line):
+                t, findings = recovery.trailers(m)
+                self.assertIsNone(t['task'])
+                self.assertTrue(findings and all('AIEOS-Task' in f for f in findings), findings)
+                r = run(commits=[{'commit': C1, 'message': m}])
+                self.assertEqual(r.events, ())
+                self.assertTrue(r.findings)
+
+    def test_an_inexact_fence_line_keeps_the_task_and_gives_no_fence(self):
+        """TASK-183 AC6: a finding on the fence key alone keeps the task, gives no fence, and reconcile makes no
+        event."""
+        for line in ('AIEOS-Fence:store-1:3', 'AIEOS-Fence: store-1:3\r', ' AIEOS-Fence: store-1:3',
+                     'AIEOS-Fence: store-1:3 ', 'AIEOS-Fence:  store-1:3', 'AIEOS-Fence: store-1 :3'):
+            m = 'Head\n\nAIEOS-Task: TASK-009\n%s\n' % line
+            with self.subTest(line=line):
+                t, findings = recovery.trailers(m)
+                self.assertEqual(t, {'task': TASK, 'fence': None})
+                self.assertTrue(findings and all('AIEOS-Task' not in f for f in findings), findings)
+                self.assertEqual(run(commits=[{'commit': C1, 'message': m}]).events, ())
+
+    def test_the_exact_lines_are_read(self):
+        """TASK-183 AC6: the exact lines are read, an epoch holding a space or ":" included."""
+        m = 'Head\n\nAIEOS-Task: TASK-009\nAIEOS-Fence: a b:c:7\n'
+        self.assertEqual(recovery.trailers(m),
+                         ({'task': TASK, 'fence': {'epoch': 'a b:c', 'counter': 7}}, []))
+
+    def test_a_task_finding_from_an_earlier_paragraph_gives_no_task(self):
+        """TASK-183 AC6: an exact task line in the last paragraph gives no task when another stands earlier."""
+        m = 'Head\n\nAIEOS-Task: TASK-010\n\nAIEOS-Task: TASK-009\n'
+        self.assertIsNone(recovery.trailers(m)[0]['task'])
+
+    def test_a_fence_finding_beside_an_exact_fence_line_gives_no_fence(self):
+        """TASK-183 AC6: a finding on the fence key keeps the task and gives no fence, also when the last paragraph
+        holds an exact fence line and the finding comes from another line."""
+        for m in ('Head\n\nAIEOS-Fence: store-1:4\n\nAIEOS-Task: TASK-009\nAIEOS-Fence: store-1:3\n',
+                  'Head\n\nAIEOS-Task: TASK-009\nAIEOS-Fence: store-1:3\nAIEOS-FENCE: store-1:4\n'):
+            with self.subTest(m=m):
+                t, findings = recovery.trailers(m)
+                self.assertEqual(t, {'task': TASK, 'fence': None})
+                self.assertTrue(findings)
+
+    def test_the_module_says_which_lines_give_a_value(self):
+        """TASK-183 AC6: the module docstring states the exact lines and no longer reads a leading space."""
+        doc = ' '.join(recovery.__doc__.split())
+        self.assertIn('is exactly "AIEOS-Task: " followed by TASK- and digits', doc)
+        self.assertNotIn('only leading spaces before it is read', doc)
+
     def test_a_message_not_a_string(self):
         with self.assertRaises(TypeError):
             recovery.trailers(b'x')

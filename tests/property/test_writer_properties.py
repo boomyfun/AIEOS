@@ -1,7 +1,7 @@
 """Property tests of aieos_bootstrap.writer (TASK-016 AC12), standard library only, fixed seeds: for random sequences
-of appends, grants and releases, the log file's bytes only grow and every earlier prefix is kept (INV-009),
-records.check_log finds nothing, and no two grants ever carry the same token, also across a store that is recreated
-in another folder."""
+of appends, grants, releases, expiries and session ends, the log file's bytes only grow and every earlier prefix is
+kept (INV-009), records.check_log finds nothing, the held leases are the model's (TASK-183 AC4), and no two grants ever
+carry the same token, also across a store that is recreated in another folder."""
 
 import datetime
 import hashlib
@@ -27,25 +27,66 @@ def read(path):
         return f.read()
 
 
-def run(root, rng, tokens):
-    """One random sequence under one root; checks the log after each step and collects every granted token."""
+def expect(condition, what):
+    """TASK-183 AC4: a check that holds with assertions disabled too."""
+    if not condition:
+        raise AssertionError(what)
+
+
+def by_counter(leases):
+    return sorted(leases, key=lambda x: x['fencing_token']['counter'])
+
+
+def run(root, rng, tokens, released):
+    """One random sequence under one root; checks the log and the held leases after each step, collects every granted
+    token and counts the leases that expiries and session ends release."""
     writer.open_store(root)
+    number = 1
     writer.start_session(root, 's-1', 'agent-1', T0)
     held = {}
+    owner = {}  # task -> the session its held lease was granted to
     previous = b''
     for step in range(STEPS):
         at = T0 + datetime.timedelta(seconds=step)
         task = rng.choice(TASKS)
-        kind = rng.choice(('draft', 'grant', 'release', 'submit', 'submit_bad', 'repeat'))
+        kind = rng.choice(('draft', 'grant', 'release', 'submit', 'submit_bad', 'repeat', 'expire', 'end'))
         if kind == 'grant':
-            r = writer.grant_lease(root, task, rng.choice(('READY', 'REWORK', 'DONE')), 'agent-1', 's-1', at,
+            state = rng.choice(('READY', 'REWORK', 'DONE'))
+            free = task not in held
+            r = writer.grant_lease(root, task, state, 'agent-1', 's-%d' % number, at,
                                    at + datetime.timedelta(hours=1))
+            expect((r.result == 'done') == (state != 'DONE' and free), 'a grant differs from the model')
             if r.result == 'done':
+                expect((r.value['task_id'], r.value['expires_at']) == (task, at + datetime.timedelta(hours=1)),
+                       'a grant gives another task or expiry')
                 tokens.append((r.value['fencing_token']['epoch'], r.value['fencing_token']['counter']))
                 held[task] = r.value
+                owner[task] = 's-%d' % number
         elif kind == 'release':
-            writer.release_lease(root, task)
-            held.pop(task, None)
+            expect(writer.release_lease(root, task) == held.pop(task, None), 'a release differs from the model')
+        elif kind == 'expire':
+            later = at + datetime.timedelta(hours=1, seconds=-rng.randrange(STEPS // 2))
+            gone = sorted((x for x in held.values() if not x['expires_at'] > later),
+                          key=lambda x: (x['expires_at'], x['fencing_token']['counter']))
+            expect(writer.expire_leases(root, later) == gone, 'expire_leases differs from the model')
+            for x in gone:
+                del held[x['task_id']]
+            released['expire'] += len(gone)
+        elif kind == 'end':
+            ended = 's-%d' % number
+            want = by_counter(v for t, v in held.items() if owner[t] == ended)
+            r = writer.end_session(root, ended, at)
+            expect((r.result, r.value) == ('done', want), 'end_session differs from the model')
+            released['end'] += len(want)
+            for x in want:
+                del held[x['task_id']]
+            before = (writer.held_leases(root), writer.open_store(root))
+            r = writer.grant_lease(root, task, 'READY', 'agent-1', ended, at, at + datetime.timedelta(hours=1))
+            expect((r.result, r.reason) == ('refused', 'session'), 'a grant for an ended session is not refused')
+            expect((writer.held_leases(root), writer.open_store(root)) == before, 'a refused grant changed the store')
+            number += 1
+            r = writer.start_session(root, 's-%d' % number, 'agent-1', at)
+            expect(r.result == 'done', 'a new session did not start')
         elif kind == 'draft':
             writer.append_event(root, 'task.drafted', {'contract_version': 'v1', 'contract_hash': H64},
                                 'ev-%d' % step, at, REC, task_id=task)
@@ -58,23 +99,32 @@ def run(root, rng, tokens):
                                 REC, task_id=task, fencing_token=token)
         path = writer.log_path(root)
         log = read(path) if os.path.exists(path) else b''
-        assert log[:len(previous)] == previous, 'an earlier prefix changed'
-        assert records.check_log(log).findings() == [], 'the log has a finding'
+        expect(log[:len(previous)] == previous, 'an earlier prefix changed')
+        expect(records.check_log(log).findings() == [], 'the log has a finding')
+        expect(writer.held_leases(root) == by_counter(held.values()), 'the held leases differ from the model')
+        current = 's-%d' % number
+        r = writer.session_leases(root, current, at)
+        mine = by_counter(v for t, v in held.items() if owner[t] == current)
+        expect((r.result, r.reason) == ('done', 'rows') and r.value['leases'] == mine,
+               'the leases of the session differ from the model')
         previous = log
 
 
 class Properties(unittest.TestCase):
 
     def test_the_log_only_grows_and_tokens_never_repeat(self):
+        """TASK-183 AC4: over the fixed seeds, expiries and session ends release leases too."""
+        released = {'expire': 0, 'end': 0}
         for seed in SEEDS:
             tokens = []
             rng = random.Random(seed)
             with tempfile.TemporaryDirectory() as first:
-                run(first, rng, tokens)
+                run(first, rng, tokens, released)
             with tempfile.TemporaryDirectory() as second:
-                run(second, rng, tokens)
+                run(second, rng, tokens, released)
             self.assertEqual(len(tokens), len(set(tokens)), seed)
             self.assertTrue(tokens, seed)
+        self.assertTrue(released['expire'] and released['end'], released)
 
 
 class LookupProperties(unittest.TestCase):

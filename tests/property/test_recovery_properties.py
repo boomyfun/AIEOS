@@ -6,6 +6,7 @@ compensating only under a counting lease; and the arguments are never changed.""
 import copy
 import datetime
 import random
+import re
 import unittest
 
 from aieos_bootstrap import eventlog, records, recovery
@@ -15,6 +16,12 @@ T0 = datetime.datetime(2026, 10, 11, 0, 0, 0, tzinfo=UTC)
 H64 = '0f' * 32
 REC = 'the recovery (aieos_bootstrap.recovery)'
 RUNS = 150
+# The CI's rule for a task trailer (.github/workflows/aieos-checks.yml, TRAILER), applied to the whole message.
+CI_TRAILER = re.compile(r'^AIEOS-Task: (TASK-[0-9]+)$', re.M)
+LINES = ('AIEOS-Task: TASK-200', 'AIEOS-Task: TASK-201', 'AIEOS-Task:TASK-200', 'AIEOS-Task: TASK-200\r',
+         ' AIEOS-Task: TASK-200', 'AIEOS-Task: TASK-200 ', 'AIEOS-Task:  TASK-200', 'aieos-task: TASK-200',
+         'AIEOS-Task : TASK-200', 'AIEOS-Task: task-200', 'AIEOS-Fence: e1:1', 'AIEOS-Fence:e1:1', 'AIEOS-Fence: e1:1 ',
+         'Body text', 'Co-Authored-By: someone')
 
 
 def build(rng):
@@ -97,6 +104,25 @@ class RecoveryPropertiesTest(unittest.TestCase):
                     used.add((trailer['task'], token))
                 with self.subTest(run=i, commit=c['commit']):
                     self.assertEqual(recovery._id(c['commit'], 'task.submitted') in submitted, counts)
+
+    def test_a_given_task_is_the_one_the_ci_reads(self):
+        """TASK-183 AC6: over generated messages of exact and inexact lines in one to three paragraphs, whenever
+        trailers gives a task, the CI's rule finds exactly that one task in the whole message."""
+        rng = random.Random(183)
+        given = refused = two = 0
+        for i in range(3000):
+            paragraphs = ['\n'.join(rng.choice(LINES) for _ in range(rng.randint(1, 3)))
+                          for _ in range(rng.randint(1, 3))]
+            m = 'Head\n\n' + '\n\n'.join(paragraphs) + '\n'
+            task = recovery.trailers(m)[0]['task']
+            found = sorted(set(CI_TRAILER.findall(m)))
+            if task is not None:
+                given += 1
+                self.assertEqual(found, [task], (i, m))
+            elif found:
+                refused += 1
+            two += len(found) > 1
+        self.assertTrue(given and refused and two, (given, refused, two))
 
     def test_logs_that_already_hold_submissions(self):
         rng = random.Random(9010)

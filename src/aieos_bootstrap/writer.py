@@ -24,8 +24,8 @@ Limits (AC10):
   ``append_event`` holds a present store's write lock, such a transaction, from before it reads the log until after its
   last append; a root without a store takes no lock, and writers outside ``append_event`` are not excluded.
 - The caller runs the Resume Check before a grant and gives the task's state; the store projects no state from the log.
-- Its callers are the core's modules (every write of the project-state directory goes through it); ``.gitignore``
-  is not changed here.
+- Its callers are the core's modules (every write of the project-state directory goes through it); the repository's
+  root .gitignore, set by TASK-113, ignores .aieos/local/, and this module writes no ignore file.
 - ``session_lease`` (task TASK-066) reads the store only, through SQLite's read-only mode and a deferred transaction:
   it writes, creates and removes nothing, takes only a shared lock at its first read, and refuses ("unreadable") when
   a writer holds an exclusive or pending lock longer than its timeout, or when a hot journal or a journal or WAL state
@@ -148,8 +148,8 @@ class WriteResult:
     - ``result``, ``reason``, ``seq`` and ``findings``: those of ``eventlog.append`` for the event (``line`` is the
       appended line when appended, else None).
     - ``refusal``: for a ``fence`` refusal whose record ``eventlog.append`` built, the AppendResult of appending that
-      record as a ``record.added`` event (``appended``, or ``duplicate`` on a retry); else None, and the findings say
-      why no record exists (AC3).
+      record as a ``record.added`` event (``appended``, or ``duplicate`` on a retry); else None. For a ``fence``
+      refusal without a refusal record, the findings say why none exists (AC3).
     """
 
     __slots__ = ('result', 'reason', 'seq', 'line', 'findings', 'refusal')
@@ -315,8 +315,9 @@ def append_event(root, event_type, payload, event_id, appended_at, recorder, tas
     sqlite3.OperationalError; for an event that names no task in the writer's form, a present store without the table
     store (an empty file among them) raises sqlite3.OperationalError (an event that names a task in that form raises
     ValueError, as before); a store path that ``_store_uri`` refuses raises ValueError. No
-    realpath or link check is made on the store path. A root without a store takes no lock, and a call that started
-    before a store existed writes without one.
+    realpath or link check is made on the store path. Nor is one made on the log's path or on the .aieos/ and
+    .aieos/local/ folders, so a symbolic link there makes the log or the store be read and written outside the root.
+    A root without a store takes no lock, and a call that started before a store existed writes without one.
 
     ``expected_log_sha256`` (task TASK-161) is None or 64 lowercase hex digits, else ValueError before anything is
     created or read: the SHA-256 of the log bytes the caller read (of b"" for no log). With it given, a root without a
@@ -526,9 +527,10 @@ def end_session(root, session_id, now):
 def grant_lease(root, task_id, task_state, holder, session_id, now, expires_at):
     """Grant one lease on ``task_id`` (AC5): only for a task in READY or REWORK (the caller's reading of the log; the
     store does not project it), when no lease on the task is held, ``expires_at`` is after ``now``, and the session is
-    the holder's, started and not ended. The counter increases by one and the lease is inserted in one transaction;
-    the lease is returned in eventlog.LEASE_KEYS' form. Any other case is refused and changes nothing. The caller runs
-    the Resume Check first (specification 3 section 1); the store does not."""
+    the holder's, started and not ended. A lease past its expiry that no call has removed counts as held, so the task
+    is refused. The counter increases by one and the lease is inserted in one transaction; the lease is returned in
+    eventlog.LEASE_KEYS' form. Any other case is refused and changes nothing. The caller runs the Resume Check first
+    (specification 3 section 1); the store does not."""
     _check_task(task_id)
     if not _is_str(holder) or not _is_str(session_id):
         raise ValueError('holder and session_id are not both non-empty strings')

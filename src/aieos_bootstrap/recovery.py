@@ -25,10 +25,14 @@ commit made under a lease past its expiry gives the observation, never a compens
 
 Recorded behaviours of the trailer reading and of the checks:
 - A message with CR LF line ends is read as one paragraph, since an empty line of CR LF does not separate
-  paragraphs here.
-- A line with text before a key is not read as a trailer; a line whose key has only leading spaces before it is
-  read, with the finding that it "is not at the start of its line". The CI's line-anchored trailer rule reads
-  neither.
+  paragraphs here; a line that names a key and ends with a carriage return gives a finding and no value.
+- A line with text before a key is not read as a trailer. A task is read only from a line of the last paragraph that
+  is exactly "AIEOS-Task: " followed by TASK- and digits, and a fence only from a line that is exactly
+  "AIEOS-Fence: " followed by a non-empty epoch that neither starts nor ends with a space, ":" and digits, the form
+  capture_submit writes; a line with a carriage return or a leading or trailing space is not exact. Every other line
+  of the last paragraph that names either key gives a finding that names the key first, and no value. Whenever a
+  finding concerns the AIEOS-Task key, no task is given; a finding on the fence key alone keeps the task and gives no
+  fence (TASK-183 AC6).
 - Findings echo message text with %r.
 - The import check of tests/unit/test_recovery.py (ImportsTest) needs Python 3.10 or later
   (sys.stdlib_module_names).
@@ -51,6 +55,9 @@ from aieos_bootstrap import records
 _TASK = re.compile(r'TASK-[0-9]+')
 _COMMIT = re.compile(r'[0-9a-f]{40}')
 _COUNTER = re.compile(r'[0-9]+')
+# TASK-183 AC6: the only lines that give a value, matched against a whole line.
+_TASK_LINE = re.compile(r'AIEOS-Task: (TASK-[0-9]+)')
+_FENCE_LINE = re.compile(r'AIEOS-Fence: ([^ \r](?:[^\r]*[^ \r])?):([0-9]+)')
 _ZERO = datetime.timedelta(0)
 TASK_KEY = 'AIEOS-Task'
 FENCE_KEY = 'AIEOS-Fence'
@@ -106,7 +113,10 @@ def trailers(message):
     list of text, not empty when a line names either key in another form or names a key twice. A line naming either key
     (ignoring letter case) outside the last paragraph, or in it in another letter case, is such a form (decision D-393
     C2): the CI's own trailer rule reads an AIEOS-Task line anywhere in the message, so recovery reports it rather
-    than leave the commit alone (fail closed)."""
+    than leave the commit alone (fail closed).
+
+    TASK-183 AC6: a value is given only by the exact line (see the module docstring), and no task is given whenever a
+    finding concerns the AIEOS-Task key."""
     if not isinstance(message, str):
         raise TypeError('the message is given as a string, not %s' % type(message).__name__)
     paragraphs = [p for p in re.split(r'\n[ \t]*\n', message.strip('\n')) if p.strip()]
@@ -114,38 +124,59 @@ def trailers(message):
     keys = {k.lower(): k for k in (TASK_KEY, FENCE_KEY)}
     found = {TASK_KEY: [], FENCE_KEY: []}
     findings = []
+    about = set()  # the keys the findings concern
+
+    def report(key, text):
+        about.add(key)
+        findings.append(text)
+
     for paragraph in paragraphs[:-1]:
         for line in paragraph.split('\n'):
             key, sep, _ = line.partition(':')
-            if sep and key.strip().lower() in keys:
-                findings.append('trailer: %r is named outside the last paragraph' % key.strip())
+            name = key.strip()
+            if sep and name.lower() in keys:
+                report(keys[name.lower()], 'trailer: %r is named outside the last paragraph' % name)
     for line in last:
-        key, sep, value = line.partition(':')
+        key, sep, _ = line.partition(':')
         name = key.strip()
         if not (sep and name.lower() in keys):
             continue
         if name != keys[name.lower()]:
-            findings.append('trailer: %r is not spelled %r' % (name, keys[name.lower()]))
+            report(keys[name.lower()], 'trailer: %r is not spelled %r' % (name, keys[name.lower()]))
             continue
         if key != name:
-            findings.append('trailer: %r is not at the start of its line' % name)
-        found[name].append(value.strip())
+            report(name, 'trailer: %r is not at the start of its line' % name)
+        found[name].append(line)
     trailer = {'task': None, 'fence': None}
     for key in (TASK_KEY, FENCE_KEY):
         if len(found[key]) > 1:
-            findings.append('trailer: %s is given %d times' % (key, len(found[key])))
+            report(key, 'trailer: %s is given %d times' % (key, len(found[key])))
     if len(found[TASK_KEY]) == 1:
-        task = found[TASK_KEY][0]
-        if _TASK.fullmatch(task):
-            trailer['task'] = task
-        else:
-            findings.append('trailer: %s %r is not TASK- followed by digits' % (TASK_KEY, task))
+        line = found[TASK_KEY][0]
+        exact = _TASK_LINE.fullmatch(line)
+        value = line.partition(':')[2].strip()
+        if exact:
+            trailer['task'] = exact.group(1)
+        elif not _TASK.fullmatch(value):
+            report(TASK_KEY, 'trailer: %s %r is not TASK- followed by digits' % (TASK_KEY, value))
+        elif line.startswith(TASK_KEY + ':'):
+            report(TASK_KEY, 'trailer: %s line %r is not exactly "%s: <task>"' % (TASK_KEY, line, TASK_KEY))
     if len(found[FENCE_KEY]) == 1:
-        epoch, sep, counter = found[FENCE_KEY][0].rpartition(':')
-        if sep and epoch and _COUNTER.fullmatch(counter):
-            trailer['fence'] = {'epoch': epoch, 'counter': int(counter)}
-        else:
-            findings.append('trailer: %s %r is not <epoch>:<counter>' % (FENCE_KEY, found[FENCE_KEY][0]))
+        line = found[FENCE_KEY][0]
+        exact = _FENCE_LINE.fullmatch(line)
+        value = line.partition(':')[2].strip()
+        epoch, sep, counter = value.rpartition(':')
+        if exact:
+            trailer['fence'] = {'epoch': exact.group(1), 'counter': int(exact.group(2))}
+        elif not (sep and epoch and _COUNTER.fullmatch(counter)):
+            report(FENCE_KEY, 'trailer: %s %r is not <epoch>:<counter>' % (FENCE_KEY, value))
+        elif line.startswith(FENCE_KEY + ':'):
+            report(FENCE_KEY, 'trailer: %s line %r is not exactly "%s: <epoch>:<counter>"'
+                   % (FENCE_KEY, line, FENCE_KEY))
+    if TASK_KEY in about:
+        trailer['task'] = None
+    if FENCE_KEY in about:
+        trailer['fence'] = None
     return trailer, findings
 
 

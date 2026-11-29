@@ -150,6 +150,23 @@ class R2AppendEvent(Case):
         with self.assertRaises(RuntimeError):
             writer._append_line(path, log + b'x', b'{}\n')
 
+    def test_a_failed_read_back_through_append_event_raises_and_repairs_nothing(self):
+        """TASK-183 AC1: a byte added to the log before the read-back makes the public append_event raise, and the file
+        keeps the earlier bytes, the new line and the added byte."""
+        path = writer.log_path(self.root)
+        self.draft('ev-1')
+        before = read(path)
+        line = eventlog.append(before, 'task.drafted', DRAFTED, 'ev-2', T0, task_id=TASK, recorder=REC).line
+
+        def add_a_byte(_):
+            with open(path, 'ab') as f:
+                f.write(b'?')
+
+        with mock.patch.object(writer.os, 'fsync', add_a_byte):
+            with self.assertRaises(RuntimeError):
+                self.draft('ev-2')
+        self.assertEqual(read(path), before + line + b'?')
+
     def test_a_lease_holding_submission_is_appended(self):
         self.store()
         self.session()
@@ -421,6 +438,50 @@ def opens_and_strings(path):
     return opens, strings, imports
 
 
+# TASK-183 AC3: the forms that change a file or start a process, as the CI's deterministic_rule step lists its os
+# names and attribute calls, and the modules that step does not all refuse.
+WRITE_MODULES = frozenset({'shutil', 'tempfile', 'zipfile', 'tarfile', 'logging', 'gzip', 'bz2', 'lzma', 'mmap',
+                           'sqlite3', 'io', 'csv', 'pickle', 'marshal', 'shelve', 'dbm'})
+WRITE_OS = frozenset({'system', 'popen', 'fork', 'forkpty', 'kill', 'remove', 'unlink', 'rename', 'renames', 'replace',
+                      'mkdir', 'makedirs', 'rmdir', 'removedirs', 'chmod', 'chown', 'write', 'open', 'fdopen',
+                      'truncate', 'link', 'symlink'})
+WRITE_ATTRS = frozenset({'write_text', 'write_bytes', 'touch', 'mkdir', 'unlink', 'rmdir', 'rename', 'symlink_to',
+                         'hardlink_to', 'open', 'fdopen', 'chmod', 'lchmod'})
+
+
+def changes_by_os(name):
+    return name == '*' or name in WRITE_OS or name.startswith(('spawn', 'exec', 'posix_spawn'))
+
+
+def file_changing_uses(path):
+    """The listed forms one source file holds: module imports, os names (through os or an alias of it, or imported
+    from os), attribute uses, and a .replace call in the form of Path.replace."""
+    tree = ast.parse(read(path).decode('utf-8'))
+    os_names = {'os'} | {a.asname for n in ast.walk(tree) if isinstance(n, ast.Import)
+                         for a in n.names if a.name == 'os' and a.asname}
+    found = set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            found.update('import ' + a.name.split('.')[0] for a in n.names if a.name.split('.')[0] in WRITE_MODULES)
+        elif isinstance(n, ast.ImportFrom) and not n.level:
+            top = (n.module or '').split('.')[0]
+            if top in WRITE_MODULES:
+                found.add('import ' + top)
+            if n.module == 'os':
+                found.update('os.' + a.name for a in n.names if changes_by_os(a.name))
+        elif (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'replace'
+              and ((len(n.args) == 1 and not isinstance(n.args[0], ast.Starred) and not n.keywords)
+                   or (not n.args and [k.arg for k in n.keywords] == ['target']))):
+            found.add('.replace')
+        elif isinstance(n, ast.Attribute):
+            if isinstance(n.value, ast.Name) and n.value.id in os_names:
+                if changes_by_os(n.attr):
+                    found.add('os.' + n.attr)
+            elif n.attr in WRITE_ATTRS:
+                found.add('.' + n.attr)
+    return found
+
+
 class R8SingleWriter(unittest.TestCase):
 
     def test_only_the_writer_opens_files_or_names_the_directory(self):
@@ -439,14 +500,42 @@ class R8SingleWriter(unittest.TestCase):
                 self.assertEqual((name, opens, strings), (name, [], []))
 
     def test_the_writers_imports(self):
+        """TASK-183 AC3: the name json, which writer.py does not import, is no longer allowed."""
         _, _, imports = opens_and_strings(os.path.join(SRC, 'writer.py'))
-        allowed = {'datetime', 'hashlib', 'json', 'os', 're', 'secrets', 'sqlite3', 'aieos_bootstrap'}
+        allowed = {'datetime', 'hashlib', 'os', 're', 'secrets', 'sqlite3', 'aieos_bootstrap'}
         self.assertLessEqual(imports, allowed)
         self.assertIn('sqlite3', imports)
 
     def test_the_writers_imports_are_exactly_these(self):
         _, _, imports = opens_and_strings(os.path.join(SRC, 'writer.py'))
         self.assertEqual(imports, {'datetime', 'hashlib', 'os', 're', 'secrets', 'sqlite3', 'aieos_bootstrap'})
+
+    def test_no_other_module_holds_a_file_changing_form(self):
+        """TASK-183 AC3: writer.py holds exactly the module sqlite3 and the os name makedirs of the listed forms, and
+        no other module of the core holds any."""
+        for name in sorted(n for n in os.listdir(SRC) if n.endswith('.py')):
+            want = {'import sqlite3', 'os.makedirs'} if name == 'writer.py' else set()
+            with self.subTest(name=name):
+                self.assertEqual(file_changing_uses(os.path.join(SRC, name)), want)
+
+    def test_the_scan_finds_each_form(self):
+        """TASK-183 AC3: each listed form is found in a made-up source, and the allowed forms are not."""
+        forms = [('import %s\n' % m, {'import ' + m}) for m in sorted(WRITE_MODULES)]
+        forms += [('from %s import x\n' % m, {'import ' + m}) for m in sorted(WRITE_MODULES)]
+        forms += [('import os\nos.%s\n' % n, {'os.' + n}) for n in sorted(WRITE_OS)]
+        forms += [('from os import %s\n' % n, {'os.' + n}) for n in sorted(WRITE_OS)]
+        forms += [('import os as o\no.remove\n', {'os.remove'}), ('import os\nos.spawnl\n', {'os.spawnl'}),
+                  ('import os\nos.execv\n', {'os.execv'}), ('from os import *\n', {'os.*'})]
+        forms += [('p.%s\n' % a, {'.' + a}) for a in sorted(WRITE_ATTRS)]
+        forms += [('p.replace(q)\n', {'.replace'}), ('p.replace(target=q)\n', {'.replace'})]
+        forms += [('import os\nos.path.join("a", "b")\n"a".replace("a", "b")\np.replace(*q)\n', set())]
+        with tempfile.TemporaryDirectory() as d:
+            for i, (text, want) in enumerate(forms):
+                path = os.path.join(d, 'm%d.py' % i)
+                with open(path, 'ab') as f:
+                    f.write(text.encode('utf-8'))
+                with self.subTest(text=text):
+                    self.assertEqual(file_changing_uses(path), want)
 
     def test_the_check_finds_an_open_elsewhere(self):
         with tempfile.TemporaryDirectory() as d:
@@ -933,6 +1022,35 @@ class R14WhatTheWriterSays(unittest.TestCase):
                       'fail-open direction', 'process clock', 'No hook is placed', 'nothing measured', 'CC-3', 'C6'):
             with self.subTest(words=words):
                 self.assertIn(words, doc)
+
+
+class TASK183WhatTheWriterSays(unittest.TestCase):
+    """TASK-183's sentences of writer.py's docstrings (whitespace collapsed)."""
+
+    def doc(self, name=None):
+        tree = ast.parse(read(os.path.join(SRC, 'writer.py')).decode('utf-8'))
+        node = tree if name is None else next(
+            n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name == name)
+        return ' '.join(ast.get_docstring(node).split())
+
+    def test_no_link_check_on_the_log_or_the_folders(self):
+        """TASK-183 AC2: append_event says that the log's path and the two folders get no link check either."""
+        self.assertIn('No realpath or link check is made on the store path. Nor is one made on the log\'s path or '
+                      'on the .aieos/ and .aieos/local/ folders, so a symbolic link there makes the log or the store '
+                      'be read and written outside the root.', self.doc('append_event'))
+
+    def test_the_result_the_grant_and_the_ignore_file(self):
+        """TASK-183 AC5: the three corrected statements."""
+        result = self.doc('WriteResult')
+        self.assertIn('else None. For a ``fence`` refusal without a refusal record, the findings say why none exists',
+                      result)
+        self.assertNotIn('else None, and the findings say', result)
+        self.assertIn('A lease past its expiry that no call has removed counts as held, so the task is refused.',
+                      self.doc('grant_lease'))
+        module = self.doc()
+        self.assertIn('the repository\'s root .gitignore, set by TASK-113, ignores .aieos/local/, and this module '
+                      'writes no ignore file.', module)
+        self.assertNotIn('``.gitignore`` is not changed here', module)
 
 
 # ---- task TASK-067: the reads table and the read-set accumulation ----

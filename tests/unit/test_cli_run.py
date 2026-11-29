@@ -1244,7 +1244,8 @@ class TASK115AC4Stale(unittest.TestCase):
     def test_the_ten_replaced_sentences(self):
         """TASK-115 AC4 (the docstrings of TASK-098 AC6): over each source file with its whitespace folded, each of
         the ten NEW sentences of the contract is present (the sentence of items 3 and 5 twice in cli.py), each OLD
-        sentence is absent, and cli.NO_STARTER is the NEW text of item 7."""
+        sentence is absent, and cli.NO_STARTER is the NEW text of item 7. TASK-183 AC5: the NEW sentence of writer.py
+        about .gitignore is the one that task corrects it to."""
         text = {name: ' '.join((SRC / name).read_bytes().decode('utf-8').split())
                 for name in ('cli.py', 'launcher.py', 'writer.py')}
         used = "Its use on a real project is not decided by this text."
@@ -1276,8 +1277,9 @@ class TASK115AC4Stale(unittest.TestCase):
              "as specification 7 :35 says.", 1),
             ('writer.py', 'No caller in the core yet; ``.gitignore`` is not changed here (carried to the task that '
              'first creates a real project-state directory).',
-             "Its callers are the core's modules (every write of the project-state directory goes through it); "
-             "``.gitignore`` is not changed here.", 1))
+             "Its callers are the core's modules (every write of the project-state directory goes through it); the "
+             "repository's root .gitignore, set by TASK-113, ignores .aieos/local/, and this module writes no ignore "
+             "file.", 1))
         for name, old, new, count in pairs:
             self.assertEqual(text[name].count(new), count, new)
             self.assertNotIn(old, text[name], old)
