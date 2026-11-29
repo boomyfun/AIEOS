@@ -1,0 +1,469 @@
+# Task contract TASK-184 (B2-2, the second part of the second batch's clean-up series: DEF-0160; D-7967, D-8009,
+# D-8010, D-8032 to D-8046; session 228f426b, 2026-11-29). D-8010 C7 named this task "TASK-183"; that id went to the
+# contract that superseded TASK-182, so this task is TASK-184. Before this text the whole change was tried four times on
+# a scratch clone, never committed, and the suite and the base tests ran on it (D-8032 to D-8034, D-8036 to D-8041). A
+# claude-haiku-5-5 review of draft v1 found gaps; D-8036 ruled each. The CI's G0 refuses a contract commit whose one
+# parent is not base_commit, so this contract's commit must be the next commit on main. The workflow
+# .github/workflows/aieos-checks.yml is read but not pinned under intent_versions: the core's contract reader refuses a
+# key that starts "." (src/aieos_bootstrap/base_inputs.py :85); its cited lines are checked when this text is filled.
+# Made by fill_contract_184_v3.py from the worker's text: base_commit, intent_versions, forbidden and the touch list
+# are computed; the rest is the worker's text. Whether it is approved is recorded in the decision files, not here. Line
+# numbers below are those of base_commit. The touch list counts an item that names a file of the write set by its file
+# name, as earlier contracts did.
+# The touch list (master plan section 6 point (6) (b)), the open items that name a file of the write set by file name at
+# base_commit: DEF-0115 (ac_tests.py); DEF-0160 (ac_tests.py).
+task: TASK-184
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close DEF-0160 as D-8010 C7, D-8032 and D-8036 rule it: the test-to-AC listing counts a top-level test class's tests
+  only when the text of its module and of the other test files shows none of the stated forms that replace or remove
+  them; run-time routes that the module docstring names are not followed. No file of bench, native or .github changes.
+traces_to:
+  - docs/Deferred/DEF-0160-the-listing-does-not-follow-an-attribute-store-on-a-test-class-from-outside-its-body.md
+  - docs/plan/master-plan.md
+input_state:
+  base_commit: 78e32338769fa73f0104f0a052ca4d52be7fd506
+  depends_on: [TASK-183]
+  intent_versions:
+    src/aieos_bootstrap/ac_tests.py: 5e938033e2f3eb59e18066a4ee8bb0c9801a30228ff44d87a365afda3bd404d9
+    tests/unit/test_ac_tests.py: 98e31e8cae46992f56bef3a4825890790c0cb681ab675840305883271be6ea71
+    tests/property/test_ac_tests_properties.py: 5323f0a7aeda3a7ec61ce1b732aecf831d0e40d8c272bb9cd197afdb360c4a52
+    tests/integration/test_ac_tests_tree.py: a851fdb28067bf02e6ac6691d7c967b49fdd7f6245820fae611725d67f5e4a29
+    src/aieos_bootstrap/records.py: e28029dc2d8185cf2865a68c7611fea918b675411e7eb907faf6e11c2f3f27f3
+    src/aieos_bootstrap/ac_coverage.py: e07ec321c3df072ac35428ab5a4a50401f32639bad8ce993e50f115b03153e88
+    src/aieos_bootstrap/__init__.py: 8155f8ab2983a63522250d6bbac770d071caf5d9b93dea15149f5dd03770b75b
+    tests/integration/test_runner_rc_run.py: cfe13733f95db9b916e4f8782269b8e9ea002d36d0cf75aed14a246f66f35672
+    tests/run_tests.py: 13e0b22b11cfb12dc9c5f536ea0b4d61bd57641ce51cc5702840f1cb1fbdccfe
+    docs/pre-genesis/constitution.md: 9b396c3c0f31d3a3fbccf9433cf81eb820b6e0f0a3a7d099e2899043abfe1f5a
+    docs/pre-genesis/decision-matrix.md: b030133de80d0b00b666b7d03ed7f3f6dfa0ab7fa99be560922506d2bc5ed664
+    docs/plan/master-plan.md: 92300ebd92ba4550892c62976b56a211f1856f618e1ca26eeddfffb32b575855
+    docs/specs/risk-rules-gov-aieos.md: 9a740f4d882f5519b9d5c28227c89a7a47eeb360416cff81904b37f2c71e205b
+    docs/runs/TASK-183-acceptance.md: d3be167aa4e03f95e90607000c32726bf5d765b824e755b16602e8833f7c8b59
+    docs/runs/TASK-178-acceptance.md: 3db9dd9b20d08addf15596d15672cb8f1cdd26813a792924064d30af6ac4ef63
+    docs/tasks/TASK-183.yaml: 5c06c18d5f8cc0edaca0d6837d56759408e39482d6ae8ae49497dfa4ee396db8
+    docs/tasks/TASK-178.yaml: 2e31ac316078b191de7141b3f69c7095a597290aab88568c16ee5d56ab673d5d
+    docs/Deferred/DEF-0049-carried-findings-of-the-test-listing-and-the-untested-criteria.md: 5bddba43dd5b778540f0d6cd51f1a08be7c2b94a6bc0589f99cfcd22fbc504ca
+    docs/Deferred/DEF-0115-a-task-commit-pushed-straight-to-main-makes-the-task-gated-ci-steps-hollow.md: 9529ee44f3036706c3ff29a2f80925ff9ea7f3eb0a3dfd3abb4fea5af9426723
+    docs/Deferred/DEF-0160-the-listing-does-not-follow-an-attribute-store-on-a-test-class-from-outside-its-body.md: d00fad2fc25fb4b5908995dc82f7b5c7e00504fc811d6efa8516d1f58d4fcfac
+write_set:
+  paths:
+    - src/aieos_bootstrap/ac_tests.py
+    - tests/unit/test_ac_tests.py
+    - tests/property/test_ac_tests_properties.py
+    - tests/integration/test_ac_tests_tree.py
+read_set:
+  paths:
+    - src/aieos_bootstrap/ac_tests.py
+    - tests/unit/test_ac_tests.py
+    - tests/property/test_ac_tests_properties.py
+    - tests/integration/test_ac_tests_tree.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/ac_coverage.py
+    - src/aieos_bootstrap/__init__.py
+    - tests/integration/test_runner_rc_run.py
+    - tests/run_tests.py
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/plan/master-plan.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/runs/TASK-183-acceptance.md
+    - docs/runs/TASK-178-acceptance.md
+    - docs/tasks/TASK-183.yaml
+    - docs/tasks/TASK-178.yaml
+    - docs/Deferred/DEF-0049-carried-findings-of-the-test-listing-and-the-untested-criteria.md
+    - docs/Deferred/DEF-0115-a-task-commit-pushed-straight-to-main-makes-the-task-gated-ci-steps-hollow.md
+    - docs/Deferred/DEF-0160-the-listing-does-not-follow-an-attribute-store-on-a-test-class-from-outside-its-body.md
+    - .github/workflows/aieos-checks.yml
+  interfaces: []
+  schemas: []
+# forbidden governs writes; reading a forbidden path that the read_set lists is allowed.
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-checks.yml
+  - .github/workflows/aieos-native.yml
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/__init__.py
+  - src/aieos_runtime/claude_starter.py
+  - src/aieos_runtime/task_capture.py
+  - tests/integration/test_ac_coverage_contracts.py
+  - tests/integration/test_base_files_repo.py
+  - tests/integration/test_base_inputs_repo.py
+  - tests/integration/test_ci_governor_pin_logic.py
+  - tests/integration/test_ci_lint_step.py
+  - tests/integration/test_ci_resume_pin_logic.py
+  - tests/integration/test_claude_code_channel_flow.py
+  - tests/integration/test_claude_code_hook_inputs.py
+  - tests/integration/test_claude_code_inputs.py
+  - tests/integration/test_claude_code_reads_inputs.py
+  - tests/integration/test_conformance_cb_set.py
+  - tests/integration/test_conformance_rc_set.py
+  - tests/integration/test_conformance_risk_set.py
+  - tests/integration/test_conformance_set.py
+  - tests/integration/test_decision_replay_real_record.py
+  - tests/integration/test_drift_log.py
+  - tests/integration/test_evaluation_repo.py
+  - tests/integration/test_eventlog_log.py
+  - tests/integration/test_execution_store.py
+  - tests/integration/test_g0_detect_copies.py
+  - tests/integration/test_gitread_repo.py
+  - tests/integration/test_governor_conformance.py
+  - tests/integration/test_launcher_repo.py
+  - tests/integration/test_mcp_server_work_order_repo.py
+  - tests/integration/test_read_set_record_store.py
+  - tests/integration/test_reconcile_log.py
+  - tests/integration/test_records_log.py
+  - tests/integration/test_recovery_log.py
+  - tests/integration/test_resume_check_fixtures.py
+  - tests/integration/test_resume_inputs_repo.py
+  - tests/integration/test_resume_log_inputs_repo.py
+  - tests/integration/test_runner_cb_run.py
+  - tests/integration/test_runner_rc_run.py
+  - tests/integration/test_runner_risk_run.py
+  - tests/integration/test_runner_run.py
+  - tests/integration/test_scope_drift_log.py
+  - tests/integration/test_scope_reconcile_log.py
+  - tests/integration/test_stale_records.py
+  - tests/integration/test_startup_repo.py
+  - tests/integration/test_submit_repo.py
+  - tests/integration/test_t0_session.py
+  - tests/integration/test_task_contract_repo.py
+  - tests/integration/test_writer_files.py
+  - tests/property/test_ac_coverage_properties.py
+  - tests/property/test_autonomy_properties.py
+  - tests/property/test_base_files_properties.py
+  - tests/property/test_base_inputs_properties.py
+  - tests/property/test_claude_code_channel_properties.py
+  - tests/property/test_claude_code_hook_properties.py
+  - tests/property/test_claude_code_pretool_hook_properties.py
+  - tests/property/test_claude_code_properties.py
+  - tests/property/test_claude_code_read_hook_properties.py
+  - tests/property/test_claude_code_reads_properties.py
+  - tests/property/test_claude_code_shell_allow_properties.py
+  - tests/property/test_claude_code_store_properties.py
+  - tests/property/test_claude_starter_properties.py
+  - tests/property/test_conformance_cb_properties.py
+  - tests/property/test_conformance_properties.py
+  - tests/property/test_conformance_rc_properties.py
+  - tests/property/test_conformance_risk_properties.py
+  - tests/property/test_context_compiler_properties.py
+  - tests/property/test_contract_path_properties.py
+  - tests/property/test_drift_properties.py
+  - tests/property/test_evaluation_properties.py
+  - tests/property/test_eventlog_properties.py
+  - tests/property/test_execution_properties.py
+  - tests/property/test_gitread_properties.py
+  - tests/property/test_governor_properties.py
+  - tests/property/test_mcp_server_properties.py
+  - tests/property/test_read_set_record_properties.py
+  - tests/property/test_reconcile_properties.py
+  - tests/property/test_records_execution_properties.py
+  - tests/property/test_records_properties.py
+  - tests/property/test_recovery_properties.py
+  - tests/property/test_resume_check_properties.py
+  - tests/property/test_runner_cb_properties.py
+  - tests/property/test_runner_properties.py
+  - tests/property/test_runner_rc_properties.py
+  - tests/property/test_runner_risk_properties.py
+  - tests/property/test_scope_drift_properties.py
+  - tests/property/test_scope_reconcile_properties.py
+  - tests/property/test_session_violation_properties.py
+  - tests/property/test_stale_properties.py
+  - tests/property/test_startup_properties.py
+  - tests/property/test_submit_properties.py
+  - tests/property/test_t0_properties.py
+  - tests/property/test_task_contract_properties.py
+  - tests/property/test_verification_records_properties.py
+  - tests/property/test_writer_properties.py
+  - tests/unit/test_ac_coverage.py
+  - tests/unit/test_adapter.py
+  - tests/unit/test_adapter_declaration.py
+  - tests/unit/test_autonomy.py
+  - tests/unit/test_base_files.py
+  - tests/unit/test_base_inputs.py
+  - tests/unit/test_bench_isolation.py
+  - tests/unit/test_capture_submit.py
+  - tests/unit/test_ci_evidence.py
+  - tests/unit/test_claude_code.py
+  - tests/unit/test_claude_code_channel.py
+  - tests/unit/test_claude_code_hook.py
+  - tests/unit/test_claude_code_pretool_hook.py
+  - tests/unit/test_claude_code_read_hook.py
+  - tests/unit/test_claude_code_reads.py
+  - tests/unit/test_claude_code_shell_allow.py
+  - tests/unit/test_claude_code_store.py
+  - tests/unit/test_claude_starter.py
+  - tests/unit/test_cli.py
+  - tests/unit/test_cli_approve.py
+  - tests/unit/test_cli_evaluate.py
+  - tests/unit/test_cli_import.py
+  - tests/unit/test_cli_init.py
+  - tests/unit/test_cli_launch.py
+  - tests/unit/test_cli_run.py
+  - tests/unit/test_conformance_cb_files.py
+  - tests/unit/test_conformance_files.py
+  - tests/unit/test_conformance_rc_files.py
+  - tests/unit/test_conformance_risk_files.py
+  - tests/unit/test_context_compiler.py
+  - tests/unit/test_contract_path.py
+  - tests/unit/test_decision_replay.py
+  - tests/unit/test_decision_replay_acceptance.py
+  - tests/unit/test_done.py
+  - tests/unit/test_drift.py
+  - tests/unit/test_eval_inputs.py
+  - tests/unit/test_evaluate_command.py
+  - tests/unit/test_evaluation.py
+  - tests/unit/test_evaluation_derive.py
+  - tests/unit/test_evaluation_failed.py
+  - tests/unit/test_evaluation_intake.py
+  - tests/unit/test_evaluation_policy.py
+  - tests/unit/test_evaluation_policy_file.py
+  - tests/unit/test_evaluation_repeated.py
+  - tests/unit/test_evaluation_sources.py
+  - tests/unit/test_evaluation_violation.py
+  - tests/unit/test_evaluator_covers_evidence_paths.py
+  - tests/unit/test_eventlog.py
+  - tests/unit/test_execution.py
+  - tests/unit/test_execution_list_tasks.py
+  - tests/unit/test_execution_status.py
+  - tests/unit/test_export_fixtures.py
+  - tests/unit/test_export_governor.py
+  - tests/unit/test_export_reference.py
+  - tests/unit/test_export_resume.py
+  - tests/unit/test_export_round2.py
+  - tests/unit/test_gate_records.py
+  - tests/unit/test_gitread.py
+  - tests/unit/test_governor.py
+  - tests/unit/test_handoff_file.py
+  - tests/unit/test_intent_map.py
+  - tests/unit/test_launcher.py
+  - tests/unit/test_launcher_end.py
+  - tests/unit/test_launcher_gone.py
+  - tests/unit/test_launcher_outside.py
+  - tests/unit/test_mcp_server.py
+  - tests/unit/test_mcp_server_work_order.py
+  - tests/unit/test_metrics_report.py
+  - tests/unit/test_native_isolation.py
+  - tests/unit/test_read_set_gone.py
+  - tests/unit/test_read_set_record.py
+  - tests/unit/test_reconcile.py
+  - tests/unit/test_records.py
+  - tests/unit/test_records_audit_copies.py
+  - tests/unit/test_records_execution.py
+  - tests/unit/test_records_read_set.py
+  - tests/unit/test_records_session_claims.py
+  - tests/unit/test_recovery.py
+  - tests/unit/test_replay.py
+  - tests/unit/test_resume_check.py
+  - tests/unit/test_resume_inputs.py
+  - tests/unit/test_resume_log_inputs.py
+  - tests/unit/test_runner.py
+  - tests/unit/test_runner_cb.py
+  - tests/unit/test_runner_rc.py
+  - tests/unit/test_runner_risk.py
+  - tests/unit/test_scope_drift.py
+  - tests/unit/test_scope_reconcile.py
+  - tests/unit/test_session_violation.py
+  - tests/unit/test_session_violation_hardening.py
+  - tests/unit/test_stale.py
+  - tests/unit/test_startup.py
+  - tests/unit/test_submit.py
+  - tests/unit/test_t0.py
+  - tests/unit/test_task_capture.py
+  - tests/unit/test_task_contract.py
+  - tests/unit/test_verification_records.py
+  - tests/unit/test_violation.py
+  - tests/unit/test_writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, GOV-001, GOV-002, GOV-003, GOV-004, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0160 (docs/Deferred/DEF-0160-the-listing-does-not-follow-an-attribute-store-on-a-test-class-from-outside-its-body.md :11), D-8010 C7, D-8036 F5. In src/aieos_bootstrap/ac_tests.py a top-level class's tests are
+      not counted when its name is used as an ast.Name anywhere in its module, its own body included, other than as a
+      whole base of a class statement (a base that is a bare name). A class nothing can reach still counts (a subclass
+      names it only as a base). Module-level test functions are not touched by AC1 to AC5. The module's functions stay
+      pure (TASK-022 AC6 test unchanged).
+  - AC2: >-
+      D-8032 C1 (a), D-8036 F8b. An assignment, augmented assignment, annotated assignment or del of an attribute named
+      __code__ or whose name starts with "test", anywhere in a module (through an object, type(...) or __class__
+      included), makes no class of that module count.
+  - AC3: >-
+      D-8010 C7, D-8032 C1 (b) and (e), D-8036 F2, F6, F8a and C3, D-8037, D-8046. No class of a module counts when
+      the module holds: as an ast.Name, an attribute or an imported name or module part, one of setattr, delattr,
+      globals, vars, locals, exec, eval, __dict__, __setattr__, __delattr__, __bases__, __mro__, __subclasses__,
+      __builtins__, builtins, __import__, import_module, __init_subclass__ (a def of that name included), _getframe,
+      currentframe, f_locals, f_globals or f_back; an attribute named modules, or modules or * imported from sys; a
+      getattr call (by name or attribute) whose first argument starts, through attributes, subscripts and calls, at an
+      imported name, or whose second argument is the string of a listed name or "modules"; a call of an attribute named
+      object or multiple (patch.object and patch.multiple under any name) any of whose arguments or keyword values
+      holds, anywhere inside it, a string starting "test", or that has a keyword name starting "test"; an import
+      anywhere in the module that binds the name unittest other than "import unittest", "import unittest.<sub>" with
+      no alias, or "import unittest as unittest" ("import unittest.<sub> as unittest" and a from-import of the name
+      count as other bindings); a top-level statement other than an import that binds the name unittest outside a
+      function, class or lambda body (an import of unittest inside a top-level try, if or with included); or an
+      assignment or del of an attribute of unittest.
+  - AC4: >-
+      D-8032 C1 (d) and (e), D-8036 F3, F4, C1 and C2, D-8037. A class statement with any keyword, anywhere in a module,
+      makes no class of that module count. A class is not counted when it has a decorator other than skip, skipIf,
+      skipUnless or expectedFailure written as unittest.<name>, or when a base of its statement is neither
+      unittest.<Name> nor the bare name of an earlier top-level class of the module that has such bases only, has no
+      decorator but those four skips and is bound once in the module's scope, with no star import between the two (a
+      class with no base passes). A function named test* directly in a class, with any other decorator, is not counted.
+  - AC5: >-
+      D-8010 C7 (R3), D-8032 C1 (c), D-8036 F1. No class of a module counts when any test file of the mapping, the module
+      itself included, imports it (the last part of a module name or an imported name equal to the module's file name
+      without its suffix), or holds a string with no "/", not ending ".py", one of whose dot-separated parts is that
+      name. R2's reach into imported test modules is held by this rule.
+  - AC6: >-
+      The module docstring states AC1 to AC5; that a skipped test still counts (the listing records a claim, not a run);
+      that module-level test functions are not touched; and the routes it does not follow: a global statement inside a
+      function, a code object changed other than by an attribute store, gc, importlib.reload, a decorator's returned
+      object on a module-level test function, a module name or an attribute name computed at run time (an attribute
+      name held in a variable included), ctypes, a star import that rebinds the name unittest. It no longer says that
+      an outside attribute store leaves the method counted (:23-:25). A test holds each of these phrases.
+  - AC7: >-
+      tests/integration/test_ac_tests_tree.py: EXPECTED_AMBIGUOUS is 1 instead of 2 (:21), because the module
+      test_runner_rc_run.py, which AC3 closes (it uses sys.modules), no longer counts its class; the class attribute
+      the test stores as "tests" (:73-:74, :122) is renamed "sources", because AC2 discards that module's classes
+      through it; the own-test check allows TASK-184 beside TASK-022 and TASK-178 (:116-:126) and asserts that each of
+      TASK-022's three test modules lists at least one test (D-8046). The untested counts of TASK-001 to TASK-021 stay
+      as pinned (total 180) and TASK-022 gets no finding.
+  - AC8: >-
+      tests/property/test_ac_tests_properties.py: the oracle of LastBindingProperties follows AC1 (a class whose name a
+      later binding or read uses as a name is not counted), and a property over generated modules (fixed seeds) holds
+      that each disturbance (a use of a class name, inside a base expression too, a class decorator, a method
+      decorator, a base of another module, an attribute store, a listed form, getattr, patch and the unittest binding
+      among them, a class keyword, an import by another file and a string naming the module) discards exactly what AC1
+      to AC5 name, and no disturbance discards nothing.
+  - AC9: >-
+      Records, in a records commit after the acceptance: not the task commit, without an AIEOS-Task trailer, outside this
+      task's write set, under its own decisions. The acceptance states DEF-0160's point with its form of D-7753 Q0 (done,
+      form 1) or carries what stays open; any accepted limit states 'Blocks v0.1: no', one line why, and why it is not
+      fixed in this task (revision 14): the unfollowed routes named in AC6, and no other. It states that a skipped test
+      still counts, and the effect of the change over the tree (the tests counted and the untested findings before and
+      after, as measured on the task tree, and the cost of each rule that discards a counted test) and that the listing
+      has no caller in the core.
+      Under master plan section 6 point (6) with revision 14: the touch list with why each other item is not done
+      (DEF-0115, Blocks v0.1: yes, read again); the counts at the contract commit (73 open, resumed or
+      waiting-owner, 14 'Blocks v0.1: yes') and after; the second batch's closures toward its 12 (5 with this
+      task) and the candidates left (DEF-0127, DEF-0155, DEF-0111, DEF-0112, DEF-0048, DEF-0093, DEF-0123, DEF-0138,
+      DEF-0091); the first batch's running total unchanged (24 of 36); the fourth batch's running counts. A history page
+      of the stretch goes into the records commit.
+  - AC10: >-
+      Checks and evidence, the worker's own runs outside the task's shell and filesystem capabilities, writing only in
+      scratch. Each new or changed test is shown to fail on a scratch copy without the thing it holds, the output
+      returned unedited: a copy that drops each rule of AC1 to AC5, the base module for AC6, the base tree test for AC7
+      and the base oracle for AC8. Each new or changed test names "TASK-184 ACn" in its docstring beside any earlier id
+      it already names, and adds no earlier task's id to a test function. The whole suite passes by the slice method
+      (each slice under timeout 110) on the task tree before the task commit. The base commit's tests run on the task
+      tree's src and their result is stated: under Python 3.12 or later four failures are expected (below it three,
+      the type-alias test being skipped), test_ac_tests_tree.py test_the_ambiguous_keys (AC7's pin) and
+      test_this_task_has_no_finding (the base test stores "tests"), and test_ac_tests_properties.py
+      test_the_listing_equals_an_oracle_over_the_data and test_the_listing_equals_the_oracle_with_type_aliases (the
+      base oracle lacks AC1); the CI's GOV-003 base tests step reports only and does not fail the run (aieos-checks.yml
+      :2283-:2286); any other failure is brought to the decision agent. Speed (D-8038): the listing walks each test tree
+      once per call; the acceptance states the time of test_ac_tests_tree.py run alone on the task tree (in the fourth
+      trial 29 s, against 94 s on the third; its integration slice 41 s against 106 s), and, from the task push, the
+      GOV-003 base tests step's time against its 4-minute limit (:2287) and the checks job's against its 15 minutes
+      (:203), which the worker's machine does not show. No added line is over 120 characters; the added lines are
+      scanned with the workflow's SEC-001, SEC-002 and OPS-003 patterns, each 0; the workflow's task-bound blocks run
+      locally on the candidate tree before the task commit, deterministic_rule among them. Profile of risk high:
+      unit_test, integration_test, property_test, deterministic_rule, static_security_analysis (CI), an
+      other_model_review (the task work by claude-sonnet-5-5, the review by a way-2 review of a claude-haiku-5-5
+      reviewer in its own session; another model of the same vendor, not an independent review) and a separate
+      decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of
+      main. The first run is on refs/heads/task/TASK-184. GOV-003 is a stated departure (src/aieos_bootstrap/** and
+      tests/** are on the evaluator list; DEF-0110); the acceptance gives the base-tests step's printed lines. The task
+      commit has exactly one AIEOS-Task trailer line. The pushes are the worker's route under their own decisions,
+      outside the task's capabilities. The task runs neither a hook, the runtime program nor a launch.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/ac_tests.py, tests/unit/test_ac_tests.py, tests/property/test_ac_tests_properties.py, tests/integration/test_ac_tests_tree.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+# Risk: src/** and tests/**: risk-rules-gov-aieos.md R3 (a component tag such as verification), unevaluable and therefore
+# matching; not critical (no docs/specs, no .github, no .claude and no tests/conformance path in the write set).
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 6h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8]}
+  - {gate: G3, check: constitution, args: [AC9, AC10, INV-001, INV-002, INV-003, INV-004, GOV-001, GOV-002, GOV-003, GOV-004, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the CI runs of the accepted commit succeed
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
