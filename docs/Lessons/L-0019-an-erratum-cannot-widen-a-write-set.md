@@ -21,6 +21,9 @@ Two in session 2026-11-29 (../History/2026-11/2026-11-29-0620-m8-stage-8-task-18
 - **2026-11-29 (D-7981, D-7982).** TASK-179 needed tests/unit/test_adapter.py in its write set; a contract revision was first ruled, which G0 cannot read; TASK-180 superseded TASK-179 before any task commit.
 - **2026-11-29 (D-7993).** TASK-180's AC6 put its test in a new module whose import of tempfile the CI's deterministic_rule step refuses, found only by its task CI; TASK-181 superseded it with the test in an allowed module.
 
+One more in session 2026-11-29 (../History/2026-11/2026-11-29-0940-m8-stage-8-task-183-b2-2-accepted-and-landed-def-0041-closed-228f426b.md):
+- **2026-11-29 (D-8015).** TASK-182's criterion changed a sentence of writer.py that a test outside its write set pins; found before any task work, after the contract was on main; TASK-183 superseded it with that test file in the write set. A run of the whole suite on a trial copy, before drafting, would have shown it.
+
 ## Why it happens
 An erratum is a recorded reading of a contract; the CI's G0 step reads the contract's bytes at the commit that added them, and no erratum reaches it.
 
