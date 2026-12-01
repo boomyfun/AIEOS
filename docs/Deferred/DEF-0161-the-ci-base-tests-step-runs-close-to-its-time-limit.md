@@ -1,0 +1,27 @@
+# DEF-0161: the CI base-tests step runs close to its time limit since the listing's wider rules
+
+- Status: open
+- Opened: 2026-12-01 (../History/2026-12/2026-12-01-1340-m8-stage-8-task-184-b2-2-accepted-and-landed-def-0160-closed-228f426b.md)
+- Deferred by: decision agent (A41, A51), D-8057
+- Decision group: A (tests, a checker and the CI within the self-build).
+- Blocks v0.1: no (the step only reports, and a lost summary line shows as a departure from the pre-registered CI shape)
+- Scheduled in: M8, the verification-path fix task (ac_coverage, ac_tests, stale, drift, reconcile, execution, evaluation, verification_records, scope_reconcile), before the M8 exit review
+
+## What
+On the CI run of TASK-184's task commit 444b24a4 (aieos-checks 46588819293) the step "GOV-003 base tests (report only)" ran 206 s against its limit of 4 minutes (timeout-minutes 4, continue-on-error; .github/workflows/aieos-checks.yml :2283-:2287); for TASK-183's task commit it ran 123 s. The checks job ran 7 min 35 s of 15 minutes (4 min 40 s before). tests/integration/test_ac_tests_tree.py calls the test-to-AC listing once per task contract over every test file, so the cost grows with contracts times test files; on the worker's machine the module run alone took 48 s on the task tree.
+
+Candidate remedies, none chosen: reuse the parsed trees across the listing's calls in the tree test; a narrower set of base tests; a change of the limit under DM A66, as its own decision.
+
+If this is not done: a later task's run can pass the limit, and the base tests' summary line, evidence of the GOV-003 departure, is then lost.
+
+## Why deferred
+The step only reports, the fix is outside TASK-184's write set, and its contract forbids .github (D-8057).
+
+## Resume when
+A CI run where this step takes over 220 s or ends at its time limit, which is brought to the decision agent before that task's acceptance (D-8057 C3); or the next change of src/aieos_bootstrap/ac_tests.py, tests/integration/test_ac_tests_tree.py or that CI step.
+
+## Depends on
+none.
+
+## Log
+- 2026-12-01: opened, in the records commit of TASK-184 (decision D-8057).
