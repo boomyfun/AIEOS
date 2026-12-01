@@ -123,7 +123,8 @@ class AC3FailClosed(unittest.TestCase):
         """TASK-187 AC3: with the engine already imported, the watched load refuses it and imports nothing."""
         with Fresh(), \
                 mock.patch.object(decision_replay, '_engine_module', side_effect=AssertionError('imported')) as load:
-            from aieos_bootstrap import resume_check  # noqa: F401
+            from aieos_bootstrap import resume_check
+            self.assertIs(sys.modules[NAME], resume_check)
             eng, why = decision_replay._load_watched(ENGINE, SHA)
         self.assertEqual((eng, why), (None, 'engine: the engine was imported before its bytes could be checked'))
         load.assert_not_called()
