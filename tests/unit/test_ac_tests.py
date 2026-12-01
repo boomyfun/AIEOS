@@ -251,6 +251,181 @@ class LastBinding(unittest.TestCase):
             self.assertIn(part, doc)
 
 
+# TASK-184: a class that counts, and texts after which it no longer does.
+CLEAN = 'class Case:\n    def test_m(self):\n        """AC1"""\n'
+FORMS = ('setattr', 'delattr', 'globals', 'vars', 'locals', 'exec', 'eval', '__dict__', '__setattr__', '__delattr__',
+         '__bases__', '__mro__', '__subclasses__', '__builtins__', 'builtins', '__import__', 'import_module',
+         '__init_subclass__', '_getframe', 'currentframe', 'f_locals', 'f_globals', 'f_back')
+
+
+class Unsettled(unittest.TestCase):
+
+    def test_a_class_nothing_can_reach_counts(self):
+        """TASK-184 AC1: a class counts with a subclass, other names, attribute stores not named test* or __code__,
+        getattr on a name not imported, a patch of no test name, imports of unittest and unittest's skip decorators."""
+        counted = [P + '::Case.test_m']
+        for text in ('', 'class Sub(Case):\n    pass\n', 'x = 1\nx.y = 1\no.code = 1\ngetattr(x, "test_a")\n',
+                     'import os\nx = os.sep\n', 'import sys\nx = sys.path\n', 'import unittest\nimport unittest.mock\n',
+                     'import unittest as unittest\n', 'import unittest.mock as m\n',
+                     'patch.object(t, "other")\n', 'x.object(t, "other")\n', 'mock.patch("a.b")\n'):
+            with self.subTest(after=text):
+                self.assertEqual(named(CLEAN + text), counted)
+        for text in ('@unittest.skip("r")\n', '@unittest.skipIf(x, "r")\n', '@unittest.skipUnless(x, "r")\n',
+                     '@unittest.expectedFailure\n'):
+            with self.subTest(decorator=text):
+                self.assertEqual(named('import unittest\n' + text + CLEAN), counted)
+
+    def test_a_use_of_the_class_name_discards_it(self):
+        """TASK-184 AC1: any use of the class's name other than as a base, in its module or its own body, discards its
+        tests."""
+        for text in ('Case.test_m = None\n', 'del Case.test_m\n', 'x = Case\n', 'def f():\n    Case.helper()\n',
+                     'type(Case)\n', 'x = [Case]\n', 'class Sub(helpers.strip(Case)):\n    pass\n',
+                     'class Sub(Case[int]):\n    pass\n'):
+            with self.subTest(after=text):
+                self.assertEqual(named(CLEAN + text), [])
+        self.assertEqual(named(CLEAN + '        Case.x\n'), [])
+
+    def test_a_store_of_a_test_attribute_discards_every_class(self):
+        """TASK-184 AC2: an assignment, augmented assignment or del of an attribute named __code__ or test* anywhere
+        discards the module's classes, through an object, a type or __class__ too."""
+        for text in ('obj.test_m = None\n', 'del obj.test_m\n', 'obj.test_m += 1\n', 'obj.tests: int = 1\n',
+                     'def f(o):\n    o.__code__ = x\n', 'del o.__code__\n',
+                     'def f(o):\n    type(o).test_m = None\n', 'def f(o):\n    o.__class__.test_n = 1\n',
+                     'obj.test_m: int\n'):
+            with self.subTest(after=text):
+                self.assertEqual(named(CLEAN + text), [])
+
+    def test_each_form_discards_every_class(self):
+        """TASK-184 AC3: each listed name, as a name, an attribute or an imported name, an attribute modules, modules
+        from sys, getattr on an imported module or with a listed string, a patch of a test name and another binding of
+        unittest discard the module's classes."""
+        texts = []
+        for form in FORMS:
+            texts += ['x = %s\n' % form, 'x.%s\n' % form, 'from m import %s as y\n' % form,
+                      'from m import y as %s\n' % form]
+        texts += ['def __init_subclass__(c):\n    pass\n', 'import builtins\n', 'from builtins import max\n',
+                  'import sys\nsys.modules\n', 'import sys as s\ns.modules\n', 'from sys import modules\n',
+                  'import os\ngetattr(os, "x")\n', 'import os\ngetattr(os.path, "x")\n',
+                  'from os import path\nx = path\ngetattr(path, "x")\n', 'x.modules = 1\n',
+                  'import sys\nm = sys\nm.modules\n', 'getattr(object, "__setattr__")(t, "a", 1)\n',
+                  'getattr(type, "__delattr__")\n', 'getattr(m, "modules")\n', 'patch.object(t, "test_b", None)\n',
+                  'mock.patch.multiple(t, test_b=None)\n', 'unittest.mock.patch.object(t, "test_b")\n',
+                  'from m import x as unittest\n', 'from m import unittest\n', 'import m as unittest\n',
+                  'import unittest.mock as unittest\n', 'import unittest.mock as x\nunittest = x\n',
+                  'unittest = x\n', 'if x:\n    unittest = x\n', 'def unittest():\n    pass\n',
+                  'unittest.TestCase = x\n', 'del unittest.mock.x\n',
+                  'try:\n    import unittest\nexcept Exception:\n    pass\n', 'import os\nhelper.getattr(os, "x")\n',
+                  'import os\ngetattr(os[0], "x")\n', 'import os\ngetattr(os(), "x")\n', 'if x:\n    import unittest\n',
+                  'with x:\n    import unittest\n']
+        for text in texts:
+            with self.subTest(after=text):
+                self.assertEqual(named(CLEAN + text), [])
+        self.assertEqual(named('from sys import *\n' + CLEAN), [])
+
+    def test_a_patch_under_any_name_discards_every_class(self):
+        """TASK-184 AC3: a call of an attribute object or multiple with a test name anywhere in its arguments discards
+        the module's classes, also where the class is reached without its name; without such a name it does not."""
+        for call in ('p.object(type(t), "test_m", None)', 'patch.object(*(type(t), "test_m"))',
+                     'patch.multiple(type(t), **{"test_m": None})', 'patch.object(type(t), ["test_m"][0], None)',
+                     'patch.object(type(t), attribute="test_m")', 'x.multiple(type(t), test_m=None)'):
+            with self.subTest(call=call):
+                self.assertEqual(named(CLEAN + 'def f(t):\n    %s\n' % call), [])
+        for call in ('patch.object(type(t), "other")', 'patch.object(type(t), "a_test")', 'patch.object(type(t), t)',
+                     'x.thing(type(t), "test_m")', 'object(type(t), "test_m")'):
+            with self.subTest(call=call):
+                self.assertEqual(named(CLEAN + 'def f(t):\n    %s\n' % call), [P + '::Case.test_m'])
+
+    def test_a_keyword_or_another_decorator_discards_the_class(self):
+        """TASK-184 AC4: a class statement with a keyword, or with a decorator other than unittest's skips, discards
+        the class."""
+        body = '\n    def test_m(self):\n        """AC1"""\n'
+        for text in ('class Case(metaclass=M):' + body, 'class Case(x=1):' + body, '@dec\nclass Case:' + body,
+                     '@unittest.mock.patch("x")\nclass Case:' + body, '@skip("r")\nclass Case:' + body,
+                     '@other.skip("r")\nclass Case:' + body):
+            with self.subTest(text=text):
+                self.assertEqual(named(text), [])
+
+    def test_only_settled_bases_count(self):
+        """TASK-184 AC4: a class counts when each base is unittest.<Name> or an earlier plain class of the module with
+        such bases, bound once; any other base discards it, and a keyword anywhere discards every class."""
+        body = '\n    def test_m(self):\n        """AC1"""\n'
+        base = 'class B(unittest.TestCase):\n    pass\n'
+        for text in ('class Case(unittest.TestCase):' + body, base + 'class Case(B):' + body,
+                     'class A:\n    pass\nclass B(A):\n    pass\nclass Case(B, unittest.TestCase):' + body,
+                     'from os import *\n' + base + 'class Case(B):' + body):
+            with self.subTest(counted=text):
+                self.assertEqual(named('import unittest\n' + text), [P + '::Case.test_m'])
+        for text in ('from h import Base\nclass Case(Base):' + body, 'class Case(object):' + body,
+                     'class Case(h.Base):' + body, 'class Case(unittest.case.TestCase):' + body,
+                     'class Case(f()):' + body, 'class Case(unittest.TestCase[int]):' + body,
+                     'class Case(Base):' + body, 'class Case(Case):' + body,
+                     'class Case(B):' + body + base, 'from h import X\nclass B(X):\n    pass\nclass Case(B):' + body,
+                     '@dec\n' + base + 'class Case(B):' + body, base + 'class Case(B):' + body + 'B = 1\n',
+                     base + 'from h import *\nclass Case(B):' + body,
+                     'class K(metaclass=M):\n    pass\nclass Case:' + body,
+                     'class Case:' + body + 'def f():\n    class K(x=1):\n        pass\n'):
+            with self.subTest(discarded=text):
+                self.assertEqual(named('import unittest\n' + text), [])
+
+    def test_a_decorated_test_method_is_not_counted(self):
+        """TASK-184 AC4: a test method with a decorator other than unittest's skips is not counted; a skipped one, one
+        beside a decorated helper and a decorated module-level test count."""
+        method = 'class Case:\n    %s\n    def test_m(self):\n        """AC1"""\n'
+        for decorator in ('@dec', '@staticmethod', '@mock.patch("x")', '@skip("r")', '@other.skip("r")'):
+            with self.subTest(decorator=decorator):
+                self.assertEqual(named(method % decorator), [])
+        for decorator in ('@unittest.skip("r")', '@unittest.skipIf(x, "r")', '@unittest.expectedFailure'):
+            with self.subTest(decorator=decorator):
+                self.assertEqual(named('import unittest\n' + method % decorator), [P + '::Case.test_m'])
+        self.assertEqual(named(CLEAN + '\n    @property\n    def x(self):\n        pass\n'), [P + '::Case.test_m'])
+        self.assertEqual(named('@dec\n' + TOP), [P + '::test_a'])
+        two = method % '@dec' + '\n    def test_n(self):\n        """AC1"""\n'
+        self.assertEqual(named(two), [P + '::Case.test_n'])
+
+    def test_a_string_naming_a_module_discards_its_classes(self):
+        """TASK-184 AC5: a string of a test file, with no "/" and not ending ".py", one of whose dot-separated parts is
+        a module's file name, counts none of that module's classes."""
+        for text in ('x = "test_x"\n', 'x = "tests.unit.test_x"\n', 'x = "test_x.Case.test_m"\n'):
+            with self.subTest(text=text):
+                out = run(c=contract(acs=('AC1',)), tests={P: CLEAN, 'tests/unit/test_y.py': text})
+                self.assertEqual(out['named']['AC1'], [])
+                self.assertEqual(named(CLEAN + text), [])
+        for text in ('x = "test_x.py"\n', 'x = "unit/test_x"\n', 'x = "test_xy"\n', 'x = "see test_x"\n',
+                     'x = b"test_x"\n'):
+            with self.subTest(text=text):
+                out = run(c=contract(acs=('AC1',)), tests={P: CLEAN, 'tests/unit/test_y.py': text})
+                self.assertEqual(out['named']['AC1'], [P + '::Case.test_m'])
+
+    def test_a_module_a_test_file_imports_counts_no_class(self):
+        """TASK-184 AC5: a module imported by a test file of the mapping, itself included, counts no class; its
+        module-level tests count still."""
+        for other in ('import test_x\n', 'from test_x import Case\n', 'from unit import test_x\n',
+                      'import unit.test_x\n'):
+            with self.subTest(other=other):
+                out = run(c=contract(acs=('AC1',)), tests={P: CLEAN, 'tests/unit/test_y.py': other})
+                self.assertEqual(out['named']['AC1'], [])
+        self.assertEqual(named(CLEAN + 'import test_x\n'), [])
+        self.assertEqual(named(TOP + 'x.test_b = 1\nimport test_x\n'), [P + '::test_a'])
+
+    def test_the_docstring_states_the_new_rule(self):
+        """TASK-184 AC6: the module docstring states the rule and no longer says an outside store still counts."""
+        doc = ' '.join(ac_tests.__doc__.split())
+        for part in ('A top-level class\'s tests count only when the text of its module', 'neither unittest.<Name> nor',
+                     'its name is used anywhere in its module', 'expectedFailure written as unittest.<name>',
+                     'A function named test* in a class with any other decorator', 'a class statement with a keyword',
+                     '__subclasses__', 'f_back', 'an attribute named modules', 'whose second argument is the string',
+                     'patch.object and patch.multiple under any name', 'any of whose arguments or keyword values',
+                     '__code__ or whose name starts with "test"', 'an import anywhere in the module that binds',
+                     'a top-level statement other than an import', 'imports it by its file name', 'dot-separated parts',
+                     'Module-level test functions are not touched', 'a decorator\'s returned object',
+                     'held in a variable', 'ctypes',
+                     'A skipped test still counts', 'a global statement inside a function', 'a code object changed',
+                     'gc, importlib.reload', 'on a module-level test function', 'computed at run time',
+                     'a star import that rebinds'):
+            self.assertIn(part, doc)
+        self.assertNotIn('after which the listing still counts the method', doc)
+
+
 class R3Untested(unittest.TestCase):
 
     def test_untested_in_plan_order_once_each(self):

@@ -127,13 +127,31 @@ def last_held(statements):
     return held
 
 
+# TASK-184: the later bindings that put no ast.Name of their target into the module.
+NAME_FREE = ('import {0}', 'from os import path as {0}', 'try:\n    pass\nexcept Exception as {0}:\n    pass',
+             'match x:\n    case {0}:\n        pass', 'if x:\n    def {0}():\n        pass',
+             'while x:\n    class {0}:\n        pass', 'class {0}:\n    pass')
+
+
+def used_names(statements):
+    """The names the data's bindings and reads use as names, in every scope."""
+    out = set()
+    for statement in statements:
+        if statement[0] == 'class':
+            out |= used_names(statement[2])
+        elif statement[0] in ('bind', 'read') and statement[2] not in {f.format(statement[1]) for f in NAME_FREE}:
+            out.add(statement[1])
+    return out
+
+
 def counted_tests(statements):
     """(key part, name, tokens) of the tests that count, read from the data."""
     out = []
+    used = used_names(statements)
     for name, statement in last_held(statements).items():
         if statement[0] == 'def' and name.startswith('test'):
             out.append((name, name, statement[2]))
-        elif statement[0] == 'class':
+        elif statement[0] == 'class' and name not in used:
             for inner, found in last_held(statement[2]).items():
                 if found[0] == 'def' and inner.startswith('test'):
                     out.append((name + '.' + inner, inner, found[2]))
@@ -168,13 +186,13 @@ def expected_result(task, contract, modules, write_sets):
 class LastBindingProperties(unittest.TestCase):
 
     def test_the_listing_equals_an_oracle_over_the_data(self):
-        """TASK-178 AC2: for random modules with repeated names, repeated classes and later bindings, the named,
-        ambiguous and untested results equal those computed from the data the source was rendered from."""
+        """TASK-178 AC2 and TASK-184 AC1: for random modules with repeated names, repeated classes and later bindings,
+        the named, ambiguous and untested results equal those computed from the data the source was rendered from."""
         self.compare_with_the_oracle(BINDINGS)
 
     @unittest.skipUnless(sys.version_info >= (3, 12), 'a type alias statement needs Python 3.12')
     def test_the_listing_equals_the_oracle_with_type_aliases(self):
-        """TASK-178 AC2: the same comparison with a type alias statement among the later bindings."""
+        """TASK-178 AC2 and TASK-184 AC1: the same comparison with a type alias statement among the later bindings."""
         self.compare_with_the_oracle(BINDINGS + ('type {0} = int',) * 6)
 
     def compare_with_the_oracle(self, bindings):
@@ -206,6 +224,58 @@ class LastBindingProperties(unittest.TestCase):
 
 
 class Properties(unittest.TestCase):
+
+    def test_a_disturbed_class_is_untested(self):
+        """TASK-184 AC8: over generated modules of classes, each disturbance of AC1 to AC5 discards exactly what the
+        rules name, and none discards nothing."""
+        path = 'tests/unit/test_m.py'
+        c = {'acceptance_criteria': [{'AC1': 'text'}],
+             'verification_plan': [{'gate': 'G2', 'check': 'tests', 'args': ['AC1']}], 'constitution': ['INV-001']}
+        one = {'use': ('x = %s\n', '%s.y = 1\n', 'def f():\n    return %s\n', 'class S(h.f(%s)):\n    pass\n'),
+               'class decorator': ('@dec\n',), 'method decorator': ('    @dec\n',), 'base': ('(object)', '(h.Base)')}
+        every = {'store': ('o.test_q = 1\n', 'del o.test_q\n', 'def f(o):\n    type(o).test_q = None\n',
+                           'o.__code__ = 1\n'),
+                 'form': ('x = setattr\n', 'x.__dict__\n', 'from m import vars\n', 'x.modules\n', 'x.f_locals\n',
+                          'import os\ngetattr(os, "a")\n', 'getattr(o, "__delattr__")\n',
+                          'patch.object(o, "test_q")\n', 'unittest = 1\n', 'p.object(o, *("test_q",))\n',
+                          'import unittest.mock as unittest\n'),
+                 'keyword': ('class K(metaclass=M):\n    pass\n',)}
+        other = {'imported': ('import test_m\n', 'from test_m import C0\n'),
+                 'string': ('x = "test_m"\n', 'x = "unit.test_m.C0"\n')}
+        kinds = ('none',) + tuple(one) + tuple(every) + tuple(other)
+        seen = set()
+        for seed in SEEDS:
+            rng = random.Random(seed)
+            for _ in range(ROUNDS * 3):
+                classes = ['C%d' % k for k in range(rng.randint(1, 3))]
+                methods = ('test_m', 'test_n')
+                kept = {(name, m) for name in classes for m in methods}
+                files, kind, tail = {}, rng.choice(kinds), ''
+                x = rng.choice(classes)
+                text = rng.choice((one.get(kind) or every.get(kind) or other.get(kind) or ('',)))
+                if kind == 'use':
+                    tail = text % x
+                if kind == 'method decorator':
+                    kept.discard((x, 'test_m'))
+                elif kind in one:
+                    kept -= {(x, m) for m in methods}
+                elif kind in every:
+                    tail, kept = text, set()
+                elif kind in other:
+                    files['tests/unit/test_other.py'], kept = text, set()
+                body = ''
+                for name in classes:
+                    mine = name == x
+                    body += text if mine and kind == 'class decorator' else ''
+                    body += 'class %s%s:\n' % (name, text if mine and kind == 'base' else '')
+                    for m in methods:
+                        body += text if mine and kind == 'method decorator' and m == 'test_m' else ''
+                        body += '    def %s(self):\n        """TASK-099 AC1"""\n' % m
+                files[path] = body + tail
+                out = ac_tests.listing('TASK-099', c, files, {})
+                self.assertEqual(out['named']['AC1'], sorted('%s::%s.%s' % ((path,) + k) for k in kept), files)
+                seen.add(kind)
+        self.assertEqual(seen, set(kinds))
 
     def test_named_or_untested_never_both(self):
         """TASK-022 AC3 and TASK-022 AC12: each G2 tests criterion is named by a counting test or reported untested, never

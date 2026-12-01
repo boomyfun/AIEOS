@@ -18,7 +18,7 @@ EXPECTED_UNTESTED = {
     'TASK-001': 8, 'TASK-002': 6, 'TASK-003': 11, 'TASK-004': 12, 'TASK-005': 7, 'TASK-006': 11, 'TASK-007': 10,
     'TASK-008': 12, 'TASK-009': 10, 'TASK-010': 5, 'TASK-011': 7, 'TASK-012': 4, 'TASK-013': 8, 'TASK-014': 6,
     'TASK-015': 7, 'TASK-016': 10, 'TASK-017': 14, 'TASK-018': 8, 'TASK-019': 8, 'TASK-020': 7, 'TASK-021': 9}
-EXPECTED_AMBIGUOUS = 2
+EXPECTED_AMBIGUOUS = 1  # TASK-184: a class of test_runner_rc_run.py, which uses a listed form, no longer counts
 _TOP = re.compile(r'^([a-z_]+):(.*)$')
 _AC = re.compile(r'^  - (AC[0-9]+[a-z]?): ')
 _GATE = re.compile(r'^  - \{gate: (G[0-9]+), check: ([a-z_]+)(?:, args: \[(.*)\])?\}$')
@@ -70,8 +70,8 @@ class TheTree(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.contracts, cls.tests, cls.write_sets = the_tree()
-        cls.out = {t: ac_tests.listing(t, c, cls.tests, cls.write_sets) for t, c in cls.contracts.items()}
+        cls.contracts, cls.sources, cls.write_sets = the_tree()
+        cls.out = {t: ac_tests.listing(t, c, cls.sources, cls.write_sets) for t, c in cls.contracts.items()}
 
     def test_reader(self):
         """TASK-022 AC10: the test's own reader takes the write set's paths with the other three fields."""
@@ -99,7 +99,8 @@ class TheTree(unittest.TestCase):
             self.assertEqual({f['kind'] for f in self.out[t]['findings']} - {'untested'}, set())
 
     def test_the_ambiguous_keys(self):
-        """TASK-022 AC10 and TASK-022 AC2: the distinct ambiguous test keys over all tasks (decision D-531 C2)."""
+        """TASK-022 AC10 and TASK-022 AC2: the distinct ambiguous test keys over all tasks (decision D-531 C2;
+        TASK-184 AC7: the listing's class rules take one key away)."""
         keys = set()
         for out in self.out.values():
             keys |= set(out['ambiguous'])
@@ -115,15 +116,18 @@ class TheTree(unittest.TestCase):
 
     def test_own_tests_name_their_criteria(self):
         """TASK-022 AC8: every test function of TASK-022's three test modules names TASK-022 criteria, or those of
-        TASK-178 (its AC7), in its own docstring and names no other task's criterion in qualified form there."""
+        TASK-178 (its AC7) or, since TASK-184 AC7, TASK-184, in its own docstring and names no other task's criterion in
+        qualified form there."""
         own = [p for p in self.write_sets['TASK-022'] if p.startswith('tests/')]
         self.assertEqual(len(own), 3)
         for path in own:
-            for part, name, doc in ac_tests._tests(ac_tests.ast.parse(self.tests[path])):
+            listed = ac_tests._tests(ac_tests.ast.parse(self.sources[path]))
+            self.assertTrue(listed, path)
+            for part, name, doc in listed:
                 with self.subTest(test=path + '::' + part):
                     qualified, bare, names_task = ac_tests._mentions(name, doc)
                     self.assertTrue(qualified)
-                    self.assertLessEqual({t for t, _ in qualified}, {'TASK-022', 'TASK-178'})
+                    self.assertLessEqual({t for t, _ in qualified}, {'TASK-022', 'TASK-178', 'TASK-184'})
 
 
 if __name__ == '__main__':

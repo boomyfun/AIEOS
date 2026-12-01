@@ -20,9 +20,34 @@ that "A test names the ACs it stands for in its name or docstring":
   of the same scope, whether or not it runs. Bindings inside the body of a function, a class or a lambda are another
   scope's, and so are a comprehension's own targets. A star import at module level discards everything bound before it.
   Where the text cannot tell whether a binding runs, the earlier content is discarded (the safe side: the criterion is
-  reported untested). Not followed: a binding made at run time (setattr, globals or vars, a decorator's returned
-  object, a global statement inside a function), and an attribute assignment, augmented assignment or del on a class
-  from outside its body (for example Case.test_m = None), after which the listing still counts the method.
+  reported untested). Not followed: a binding made at run time (a global statement inside a function, a code object
+  changed other than by an attribute store, gc, importlib.reload, a decorator's returned object on a module-level test
+  function, a module name or an attribute name computed at run time (an attribute name held in a variable included),
+  ctypes, a star import that rebinds the name unittest).
+- A top-level class's tests count only when the text of its module and of the test files shows none of what follows
+  (task TASK-184; decisions D-8010 C7, D-8032, D-8036 and D-8046). A class is not counted when a base of it is
+  neither unittest.<Name> nor the bare name of an earlier top-level class of the module that has such bases only, has
+  no decorator but a skip below, and is bound once in the module's scope, with no star import between the two (a class
+  with no base passes); when its name is used anywhere in its module (an ast.Name, its own body included) other than
+  as a whole base of a class statement; or when it has a decorator other than skip, skipIf, skipUnless and
+  expectedFailure written as unittest.<name>. A function named test* in a class with any other decorator is not
+  counted.
+  No class of a module counts when the module holds: a class statement with a keyword; a name, an attribute or an
+  imported name or module part setattr, delattr, globals, vars, locals, exec, eval, __dict__, __setattr__,
+  __delattr__, __bases__, __mro__, __subclasses__, __builtins__, builtins, __import__, import_module,
+  __init_subclass__ (a def of that name included), _getframe, currentframe, f_locals, f_globals or f_back; an
+  attribute named modules, or modules or * imported from sys; a getattr call whose first argument starts, through
+  attributes, subscripts and calls, at an imported name, or whose second argument is the string of a listed name or
+  "modules"; a call of an attribute named object or multiple (patch.object and patch.multiple under any name) any of
+  whose arguments or keyword values holds, anywhere inside it, a string starting "test", or that has a keyword name
+  starting "test"; an assignment, augmented assignment or del of an attribute named __code__ or whose name starts
+  with "test", or of an attribute of unittest; an import anywhere in the module that binds the name unittest other
+  than "import unittest", "import unittest.<sub>" with no alias, or "import unittest as unittest"; or a top-level
+  statement other than an import that binds the name unittest outside a function, class or lambda body.
+  No class of a module counts when a test file of the mapping, the module itself included, imports it by its file
+  name, or holds a string with no "/" and not ending ".py" one of whose dot-separated parts is that file name.
+  A skipped test still counts: the listing records a claim, not a run. Module-level test functions are not touched by
+  these rules.
 - A qualified mention, "TASK-" with three digits, one space and an AC id, in the docstring counts for that task, in
   any test file; a docstring may name several.
 - A bare mention, an AC id in the docstring outside a qualified mention or a name part "ac<digits>", counts only when
@@ -65,6 +90,12 @@ _NAME_PART = re.compile(r'ac([0-9]+[a-z]?)')
 _AC = re.compile(r'AC[0-9]+[a-z]?')
 _VERSION = re.compile(r'v[0-9]+')
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+# TASK-184: the names through which a module can reach a class or change one, and the decorators that leave a class.
+_FORMS = frozenset({'setattr', 'delattr', 'globals', 'vars', 'locals', 'exec', 'eval', '__dict__', '__setattr__',
+                    '__delattr__', '__bases__', '__mro__', '__subclasses__', '__builtins__', 'builtins', '__import__',
+                    'import_module', '__init_subclass__',
+                    '_getframe', 'currentframe', 'f_locals', 'f_globals', 'f_back'})
+_SKIPS = frozenset({'skip', 'skipIf', 'skipUnless', 'expectedFailure'})
 
 
 def _text(value):
@@ -138,17 +169,140 @@ def _last(body):
     return held
 
 
-def _tests(tree):
+def _root(node):
+    """The name an expression starts at, through attributes, subscripts and calls, or None."""
+    while isinstance(node, (ast.Attribute, ast.Subscript, ast.Call)):
+        node = node.func if isinstance(node, ast.Call) else node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def _reach(nodes):
+    """The file names a tree's nodes can reach (TASK-184): the last part of every module name, every imported name, and
+    the dot-separated parts of every string that holds no "/" and does not end ".py"."""
+    out = set()
+    for node in nodes:
+        if isinstance(node, ast.Constant):
+            if isinstance(node.value, str) and '/' not in node.value and not node.value.endswith('.py'):
+                out.update(node.value.split('.'))
+        elif isinstance(node, ast.Import):
+            out.update(a.name.split('.')[-1] for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            out.update(a.name for a in node.names)
+            if node.module:
+                out.add(node.module.split('.')[-1])
+    return out
+
+
+def _strings(nodes):
+    return [n.value for n in nodes if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+
+
+def _reaches(call, imported):
+    """True for a getattr call on an imported name or with the string of a listed name, and for a call of an attribute
+    object or multiple given a test name anywhere in its arguments (TASK-184; decision D-8046)."""
+    f = call.func
+    called = f.id if isinstance(f, ast.Name) else (f.attr if isinstance(f, ast.Attribute) else None)
+    if called == 'getattr' and call.args:
+        if _root(call.args[0]) in imported:
+            return True
+        return bool((_FORMS | {'modules'}).intersection(_strings(call.args[1:2])))
+    if isinstance(f, ast.Attribute) and called in ('object', 'multiple'):
+        words = [k.arg for k in call.keywords if k.arg]
+        for given in call.args + [k.value for k in call.keywords]:
+            words += _strings(ast.walk(given))
+        return any(w.startswith('test') for w in words)
+    return False
+
+
+def _unsettled(tree, nodes):
+    """True when the module holds a form that makes none of its classes count (TASK-184; the module docstring)."""
+    imported = set()
+    for node in nodes:
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            source = (node.module or '') if isinstance(node, ast.ImportFrom) else ''
+            for a in node.names:
+                imported.add(a.asname or a.name.split('.')[0])
+                if _FORMS.intersection(a.name.split('.') + source.split('.') + [a.asname]):
+                    return True
+                if source == 'sys' and a.name in ('modules', '*'):
+                    return True
+                if (a.asname or a.name.split('.')[0]) == 'unittest':
+                    package = isinstance(node, ast.Import) and a.name.split('.')[0] == 'unittest'
+                    if not (package and (a.asname is None or a.name == 'unittest')):
+                        return True
+    for node in tree.body:
+        if not isinstance(node, (ast.Import, ast.ImportFrom)) and 'unittest' in _bound(node):
+            return True
+    for node in nodes:
+        if isinstance(node, ast.Name) and node.id in _FORMS:
+            return True
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == '__init_subclass__':
+            return True
+        if isinstance(node, ast.ClassDef) and node.keywords:
+            return True
+        if isinstance(node, ast.Attribute):
+            if node.attr in _FORMS or node.attr == 'modules':
+                return True
+            if isinstance(node.ctx, (ast.Store, ast.Del)):
+                if node.attr.startswith('test') or node.attr == '__code__' or _root(node) == 'unittest':
+                    return True
+        if isinstance(node, ast.Call) and _reaches(node, imported):
+            return True
+    return False
+
+
+def _used(nodes):
+    """Every name a module uses as an ast.Name other than as a whole base of a class statement (TASK-184)."""
+    bases = {id(base) for node in nodes if isinstance(node, ast.ClassDef) for base in node.bases
+             if isinstance(base, ast.Name)}
+    return {node.id for node in nodes if isinstance(node, ast.Name) and id(node) not in bases}
+
+
+def _plain(node):
+    """True when a class or a function has no decorator but unittest's skips (TASK-184)."""
+    for decorator in node.decorator_list:
+        f = decorator.func if isinstance(decorator, ast.Call) else decorator
+        if not (isinstance(f, ast.Attribute) and f.attr in _SKIPS and isinstance(f.value, ast.Name)
+                and f.value.id == 'unittest'):
+            return False
+    return True
+
+
+def _based(tree):
+    """The top-level class statements whose bases the module's text settles (TASK-184): each base is unittest.<Name> or
+    the bare name of an earlier such class that is plain and bound once, with no star import after it."""
+    bound = [name for node in tree.body for name in _bound(node)]
+    out, settled = set(), set()
+    for node in tree.body:
+        if '*' in _bound(node):
+            settled.clear()
+        if not isinstance(node, ast.ClassDef):
+            continue
+        if all((isinstance(b, ast.Attribute) and isinstance(b.value, ast.Name) and b.value.id == 'unittest')
+               or (isinstance(b, ast.Name) and b.id in settled) for b in node.bases):
+            out.add(node)
+            if _plain(node) and bound.count(node.name) == 1:
+                settled.add(node.name)
+    return out
+
+
+def _tests(tree, imported=False, nodes=None):
     """The tests of one module as (key part, name, docstring): functions named test* at the top level or directly in a
-    top-level class (TASK-022 AC2), each the last binding of its name, as is the class (TASK-178 AC1)."""
+    top-level class (TASK-022 AC2), each the last binding of its name, as is the class (TASK-178 AC1). A class's tests
+    count only as the module docstring states (TASK-184); imported is True when a test file reaches this module, and
+    nodes, when given, are ast.walk's nodes of the tree."""
     out = []
     funcs = (ast.FunctionDef, ast.AsyncFunctionDef)
+    if not imported and nodes is None:
+        nodes = list(ast.walk(tree))
+    closed = imported or _unsettled(tree, nodes)
+    used, based = (set(), set()) if closed else (_used(nodes), _based(tree))
     for name, node in _last(tree.body).items():
         if isinstance(node, funcs) and name.startswith('test'):
             out.append((name, name, ast.get_docstring(node) or ''))
-        elif isinstance(node, ast.ClassDef):
+        elif isinstance(node, ast.ClassDef) and not closed and node in based and name not in used and _plain(node):
             for part, item in _last(node.body).items():
-                if isinstance(item, funcs) and part.startswith('test'):
+                if isinstance(item, funcs) and part.startswith('test') and _plain(item):
                     out.append((name + '.' + part, part, ast.get_docstring(item) or ''))
     return out
 
@@ -214,9 +368,14 @@ def listing(task_id, contract, tests, write_sets):
             owners.setdefault(p, set()).add(task)
     named = {ac: set() for ac in acs}
     ambiguous = set()
+    walked = {path: list(ast.walk(tree)) for path, tree in trees.items()}
+    reached = set()
+    for nodes in walked.values():
+        reached |= _reach(nodes)
     for path in sorted(trees):
         own = owners.get(path, set())
-        for part, name, doc in _tests(trees[path]):
+        imported = path.rsplit('/', 1)[-1].split('.')[0] in reached
+        for part, name, doc in _tests(trees[path], imported, walked[path]):
             key = path + '::' + part
             qualified, bare, names_task = _mentions(name, doc)
             counted = {ac for (task, ac) in qualified if task == task_id}
