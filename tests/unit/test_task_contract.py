@@ -305,14 +305,6 @@ class AC2NamesAndOrder(unittest.TestCase):
         self.assertEqual(read(b'\xff' * (MIB + 1))['findings'], ['bytes: over the cap'])
         self.assertEqual(read(b'\xff' + '\ufeff'.encode('utf-8') + VALID.encode())['findings'], ['bytes: not UTF-8'])
 
-    def test_more_parse_cases(self):
-        """TASK-071 AC3: a base_commit under another top-level key is missing; the first "  paths:" with a value is a
-        write_set line out of form."""
-        moved = VALID.replace('  base_commit: ' + BASE + '\n', '') + 'read_set:\n  base_commit: ' + BASE + '\n'
-        self.assertEqual(tc.parse_contract(moved, 'TASK-071')['findings'], ['parse: base_commit missing'])
-        first = VALID.replace('  paths:\n', '  paths: x\n')
-        self.assertEqual(tc.parse_contract(first, 'TASK-071')['findings'], ['parse: write_set line out of form'])
-
     def test_the_line_id_behaves_as_gitreads(self):
         """TASK-071 AC2: a tree line's id is accepted exactly when gitread.OBJECT_ID fullmatches it."""
         for oid in ('9' * 40, '9' * 64, '9' * 39, '9' * 41, '9' * 63, 'A' * 40, 'g' * 40):
@@ -330,6 +322,14 @@ class AC3Parse(unittest.TestCase):
         r = tc.parse_contract(text, 'TASK-071')
         self.assertEqual((r['result'], r['reason'], r['findings']), ('unreadable', reason, [finding]))
         self.assertEqual([r['task'], r['base_commit'], r['write_set'], r['forbidden']], [None] * 4)
+
+    def test_more_parse_cases(self):
+        """TASK-071 AC3: a base_commit under another top-level key is missing; the first "  paths:" with a value is a
+        write_set line out of form."""
+        moved = VALID.replace('  base_commit: ' + BASE + '\n', '') + 'read_set:\n  base_commit: ' + BASE + '\n'
+        self.assertEqual(tc.parse_contract(moved, 'TASK-071')['findings'], ['parse: base_commit missing'])
+        first = VALID.replace('  paths:\n', '  paths: x\n')
+        self.assertEqual(tc.parse_contract(first, 'TASK-071')['findings'], ['parse: write_set line out of form'])
 
     def test_top_level_and_repeated_keys(self):
         """TASK-071 AC3: a top-level line of another form and a repeated top-level key, each its exact finding."""

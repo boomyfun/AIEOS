@@ -36,7 +36,10 @@ finding of that shape too. The answer's and core's fields are checked by exact t
 the answer and of core of exact type str, the answer's result and core's result exactly "done" or "refused", the
 answer's decision None or exactly "STOP: violation", the reasons a str or None, core's appended and duplicate items of
 exact type str, and core, when given, a dict whose keys are exactly violation's result keys (a core with another key
-set is refused rather than cut down: a deliberate fail-closed departure from copying only those keys); anything else
+set is refused rather than cut down: a deliberate fail-closed departure from copying only those keys); each field of
+the answer and of core is read once, into a plain copy that the checks and the result use (task TASK-186); and so is a
+released, where a released that is not exactly a lease (the keys task_id, fencing_token and expires_at, a task id str
+and a UTC datetime in whole seconds; the token is dropped, not checked) is refused too; anything else
 gives "entry: adapter.violation gave no result mapping", an ending that can follow a record already written. A "done"
 may carry released None (a release refused for "token"). The result is a new mapping, the given one never mutated; a
 raise there gives "entry: after the record", although the violation, the decision and the release may already be in
@@ -106,6 +109,17 @@ def _filtered(found):
     return [_HIDDEN if _hides_token(f) else f for f in found]
 
 
+def _once(mapping):
+    """A plain dict of a mapping's items, each read once (TASK-186 AC4)."""
+    return {k: mapping[k] for k in mapping}
+
+
+def _released_ok(lease):
+    """Whether a plain released is None or exactly a lease, its token not checked (TASK-186 AC5)."""
+    return lease is None or (set(lease) == _LEASE_KEYS and type(lease['task_id']) is str
+                             and adapter._task(lease['task_id']) and adapter._utc_whole(lease['expires_at']))
+
+
 def _without_token(lease):
     return None if lease is None else {k: v for k, v in lease.items() if k != 'fencing_token'}
 
@@ -136,34 +150,42 @@ def _token_free(answer):
     """adapter.violation's answer checked and copied with no fencing token in it (TASK-070 AC1, AC3; TASK-071 (a),
     (b)): a new mapping, never the given one and never mutated; _NO_RESULT_MAPPING when the answer is not of the checked
     shape."""
-    if not isinstance(answer, dict) or set(answer) != set(adapter.RESULT_KEYS):
+    if not isinstance(answer, dict):
+        return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
+    answer = _once(answer)
+    if set(answer) != set(adapter.RESULT_KEYS):
         return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
     core = answer['core']
     if not (core is None or isinstance(core, dict)) or not isinstance(answer['findings'], list):
         return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
     if not (answer['released'] is None or isinstance(answer['released'], dict)):
         return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
-    if not (_all_str(answer['findings']) and _fixed(answer['result'], _RESULTS) and _str_or_none(answer['reason'])
-            and (answer['decision'] is None or _fixed(answer['decision'], (_DECISION,)))):
+    findings = list(answer['findings'])
+    released = None if answer['released'] is None else _once(answer['released'])
+    if not (_all_str(findings) and _fixed(answer['result'], _RESULTS) and _str_or_none(answer['reason'])
+            and (answer['decision'] is None or _fixed(answer['decision'], (_DECISION,))) and _released_ok(released)):
         return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
     copied = None
     if core is not None:
+        core = _once(core)
         if set(core) != _CORE_KEYS:
             return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
-        if not all(isinstance(core.get(k), list) for k in ('appended', 'duplicate', 'findings')):
+        if not all(isinstance(core[k], list) for k in ('appended', 'duplicate', 'findings')):
             return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
-        if not (core.get('released') is None or isinstance(core.get('released'), dict)):
-            return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
-        if not (_all_str(core['findings']) and _all_str(core['appended']) and _all_str(core['duplicate'])
-                and _fixed(core['result'], _RESULTS) and _str_or_none(core['reason'])):
+        if not (core['released'] is None or isinstance(core['released'], dict)):
             return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
         copied = dict(core)
-        copied['appended'] = list(core['appended'])
-        copied['duplicate'] = list(core['duplicate'])
-        copied['findings'] = _filtered(core['findings'])
-        copied['released'] = _without_token(core.get('released'))
-    return adapter._result(answer['result'], answer['reason'], _filtered(answer['findings']), copied,
-                           answer['decision'], released=_without_token(answer['released']))
+        for k in ('appended', 'duplicate', 'findings'):
+            copied[k] = list(core[k])
+        copied['released'] = None if core['released'] is None else _once(core['released'])
+        if not (_all_str(copied['findings']) and _all_str(copied['appended']) and _all_str(copied['duplicate'])
+                and _fixed(copied['result'], _RESULTS) and _str_or_none(copied['reason'])
+                and _released_ok(copied['released'])):
+            return adapter._result('refused', 'entry', [_NO_RESULT_MAPPING])
+        copied['findings'] = _filtered(copied['findings'])
+        copied['released'] = _without_token(copied['released'])
+    return adapter._result(answer['result'], answer['reason'], _filtered(findings), copied, answer['decision'],
+                           released=_without_token(released))
 
 
 def _session_violation(root, session_id, observation, event_id, recorder, now, lookup, append, release):

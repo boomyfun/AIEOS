@@ -1,7 +1,8 @@
 """Integration tests of aieos_bootstrap.task_contract over this repository's history (task TASK-071, AC3, AC4 and
-AC8): the real five-call walk through gitread.run at fixed and current commits, with G0's own layout rules as the
-oracle for the well-formed contracts. Read only; it needs the full history, as tests/integration/test_gitread_repo.py
-does, so a shallow clone fails it. Each test names its criteria in its own docstring."""
+AC8): the real five-call walk through gitread.run at fixed and current commits; G0's layout rules are compared with
+the readers in tests/integration/test_contract_readers.py (task TASK-186). Read only; it needs the full history, as
+tests/integration/test_gitread_repo.py does, so a shallow clone fails it. Each test names its criteria in its own
+docstring."""
 
 import ast
 import pathlib
@@ -45,27 +46,6 @@ def other_task_ids(text):
     return re.findall(r'TASK-(?!071 )[0-9]+ AC[0-9]+', ' '.join(text.split()))
 
 
-def g0_lists(text):
-    """The test's copy of G0's loop (the workflow's parse_contract), the oracle for the well-formed contracts only."""
-    out = {'write_set': [], 'forbidden': []}
-    section = sub = None
-    for raw in text.split('\n'):
-        if not raw.strip() or raw.lstrip().startswith('#'):
-            continue
-        indent = len(raw) - len(raw.lstrip(' '))
-        line = raw.strip()
-        if indent == 0:
-            section, sub = line.split(':', 1)[0], None
-            continue
-        if section == 'write_set' and indent == 2:
-            sub = line.split(':', 1)[0]
-        elif section == 'write_set' and sub == 'paths' and indent == 4 and line.startswith('- '):
-            out['write_set'].append(line[2:].strip())
-        elif section == 'forbidden' and indent == 2 and line.startswith('- '):
-            out['forbidden'].append(line[2:].strip())
-    return out
-
-
 def head():
     r = gitread.run(ROOT, ['rev-parse', '--verify', '--end-of-options', 'HEAD'], 10)
     return r['out'].decode('ascii').strip()
@@ -84,7 +64,7 @@ class AC3RealContracts(unittest.TestCase):
 
     def test_the_committed_contracts_read(self):
         """TASK-071 AC3: TASK-061 to TASK-070 as committed at HEAD give "read", by the real walk and by parse_contract
-        on the same bytes, with write_set and forbidden equal to G0's lists."""
+        on the same bytes; G0's lists are compared in test_contract_readers.py."""
         commit = head()
         for n in range(61, 71):
             tid = 'TASK-%03d' % n
@@ -93,8 +73,6 @@ class AC3RealContracts(unittest.TestCase):
                 self.assertEqual((r['result'], r['task']), ('read', tid))
                 text = blob_at(commit, tid).decode('utf-8')
                 self.assertEqual(tc.parse_contract(text, tid), r)
-                g0 = g0_lists(text)
-                self.assertEqual((r['write_set'], r['forbidden']), (g0['write_set'], g0['forbidden']))
 
     def test_the_workflow_copies_of_g0_hold_the_rules(self):
         """TASK-071 AC3: both copies of the workflow's parse_contract are equal, dedented, and hold the layout rule
