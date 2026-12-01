@@ -101,8 +101,9 @@ class AC5Released(unittest.TestCase):
         """TASK-186 AC5: a released, of the answer or of core, with another key, a missing key, a task_id that is not
         a task id str, or an expires_at that is not a UTC datetime in whole seconds gives "entry", NO_MAPPING, and
         the result holds nothing of it."""
-        bad = {'extra key': dict(LEASE, note=EPOCH), 'no expiry': {'task_id': TASK, 'fencing_token': None},
-               'no task': {'expires_at': NOW, 'fencing_token': None}, 'empty': {},
+        bad = {'extra key': dict(LEASE, note=EPOCH),
+               'no expiry': {k: v for k, v in LEASE.items() if k != 'expires_at'},
+               'no task': {k: v for k, v in LEASE.items() if k != 'task_id'}, 'empty': {},
                'task not a task': dict(LEASE, task_id=EPOCH),
                'task subclass': dict(LEASE, task_id=type('S', (str,), {})(TASK)),
                'expiry text': dict(LEASE, expires_at=EPOCH),
