@@ -1,0 +1,479 @@
+# Task contract TASK-185 (B2-3, the third part of the second batch's clean-up series: DEF-0127, DEF-0111, DEF-0112;
+# D-7967, D-8078, D-8079; session bd47a24b, 2026-12-01). Before this text the whole change was tried on a scratch clone,
+# never committed, and the whole suite ran on it. The CI's G0 refuses a contract commit whose one parent is not
+# base_commit, so this contract's commit must be the next commit on main. The workflow
+# .github/workflows/aieos-checks.yml is read and written but not pinned under intent_versions: the core's contract reader
+# refuses a key that starts "." (src/aieos_bootstrap/base_inputs.py :85); its sha256 at base_commit stands in the comment
+# under intent_versions and its cited lines are checked when this text is filled.
+# Made by fill_contract_185.py from the worker's text: base_commit, the hashes, forbidden and the touch list are
+# computed; the rest is the worker's text. Whether it is approved is recorded in the decision files, not here. Line
+# numbers below are those of base_commit. The touch list counts an item that names a file of the write set by its file
+# name, as earlier contracts did.
+# The touch list (master plan section 6 point (6) (b)), the open items that name a file of the write set by file name at
+# base_commit: DEF-0024 (aieos-checks.yml); DEF-0030 (aieos-checks.yml); DEF-0031 (aieos-checks.yml); DEF-0101 (aieos-checks.yml); DEF-0111 (aieos-checks.yml); DEF-0115 (aieos-checks.yml); DEF-0121 (aieos-checks.yml); DEF-0127 (aieos-checks.yml); DEF-0128 (aieos-checks.yml); DEF-0137 (aieos-checks.yml); DEF-0139 (aieos-checks.yml); DEF-0148 (aieos-checks.yml); DEF-0152 (aieos-checks.yml); DEF-0154 (aieos-checks.yml); DEF-0155 (aieos-checks.yml); DEF-0161 (aieos-checks.yml).
+task: TASK-185
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close DEF-0127, DEF-0111 and DEF-0112 as D-8078 rules them: both pip install lines of the CI disable pip's version
+  check; the step that compares the two evaluator lists runs before any step that runs code of the pushed commit and
+  refuses empty lists; a broken run of the base-tests step fails the job while failing tests stay reported only, with a
+  time limit of 8 minutes. DEF-0155 is not part of this task. No file of src, bench or native changes.
+traces_to:
+  - docs/Deferred/DEF-0127-pip-s-version-check-is-not-disabled-in-the-bandit-and-lint-steps.md
+  - docs/Deferred/DEF-0111-the-lists-equal-step-runs-inside-the-workflow-it-checks.md
+  - docs/Deferred/DEF-0112-whether-the-base-tests-step-should-fail.md
+  - docs/plan/master-plan.md
+input_state:
+  base_commit: eaa483cf8342c95587e986411287e039b9533eab
+  depends_on: [TASK-184]
+  intent_versions:
+    tests/integration/test_ci_lint_step.py: 36d3eb5be1868b33aa059edadbded168b444ef3c358b6f51f7ed2d17769767a9
+    tests/integration/test_ci_resume_pin_logic.py: 85970904e95383e92ed4c6b3eedb2648de04f6cf2180279745d565530c417f66
+    tests/integration/test_ci_governor_pin_logic.py: 9a76b1bd1cd374b2fc675edc9b2dbaba831ed96fb07944249970bb5f8423cc9e
+    tests/unit/test_eval_inputs.py: 92fbc5e1a19a82e7e5948ac9d5e5957d4b3360e4b27dc13d81aa57682d2b694f
+    tests/run_tests.py: 13e0b22b11cfb12dc9c5f536ea0b4d61bd57641ce51cc5702840f1cb1fbdccfe
+    docs/pre-genesis/constitution.md: 9b396c3c0f31d3a3fbccf9433cf81eb820b6e0f0a3a7d099e2899043abfe1f5a
+    docs/pre-genesis/decision-matrix.md: df383f60e70fc80f0c6d7dfdd031c3f9836345abafde3428bc35595d466d687b
+    docs/plan/master-plan.md: 92300ebd92ba4550892c62976b56a211f1856f618e1ca26eeddfffb32b575855
+    docs/specs/risk-rules-gov-aieos.md: 9a740f4d882f5519b9d5c28227c89a7a47eeb360416cff81904b37f2c71e205b
+    docs/runs/TASK-184-acceptance.md: 3834a7f43212239f3cf06c1eee98cd8661c1960804498c988337cf5c6585ae06
+    docs/runs/TASK-178-acceptance.md: 3db9dd9b20d08addf15596d15672cb8f1cdd26813a792924064d30af6ac4ef63
+    docs/tasks/TASK-184.yaml: f9d6fd07a15ab88ce9515b8c482ecbc29cb000a7aa1522a902733c7058f96510
+    docs/tasks/TASK-178.yaml: 2e31ac316078b191de7141b3f69c7095a597290aab88568c16ee5d56ab673d5d
+    docs/Deferred/DEF-0127-pip-s-version-check-is-not-disabled-in-the-bandit-and-lint-steps.md: 48bb3de6ecd2f0d62c4edf375496eec6ae6169cf7da429b70fb255e5a0ed2a54
+    docs/Deferred/DEF-0111-the-lists-equal-step-runs-inside-the-workflow-it-checks.md: 663b39ee365e5784092990dc2239e3eecd3d8356921b6aae123e7d1b259a27b7
+    docs/Deferred/DEF-0112-whether-the-base-tests-step-should-fail.md: 6cb29dd52a6a7b8364648b3edea0b1dfe4e5453fbb2783f073b2f1ef4a63ed8c
+    docs/Deferred/DEF-0155-the-inv-004-rule-of-the-ci-sees-single-string-constants-only-so-a-constructed-spelling-passes.md: 190e0c355e87f46ff09aa601b61d26fb2104fed1b2df16c38e9032444137b75f
+    docs/Deferred/DEF-0161-the-ci-base-tests-step-runs-close-to-its-time-limit.md: ab59a48f5ef1b5dbc7de9525f61997478facfaf4230e22d8f61c0ee91cebec0e
+    docs/Deferred/DEF-0107-gov-003-in-the-self-build-the-change-s-own-tests.md: 5a4f645bdaebe288f03a07c0fbd6bec03e2a12f3b7589b0a68378421a98a3254
+    docs/Deferred/DEF-0110-the-other-evaluator-paths-and-a-like-policy.md: b6cd10506ef58f024a26d1311a59763a787013a0a0d87f87d47b83a46ef158a7
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 533a2ea1564289eb5ded8a4d387126e764989e2d58eaae9b61a6622999c4c677
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_lint_step.py
+    - tests/integration/test_ci_step_forms.py
+read_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_lint_step.py
+    - tests/integration/test_ci_resume_pin_logic.py
+    - tests/integration/test_ci_governor_pin_logic.py
+    - tests/unit/test_eval_inputs.py
+    - tests/run_tests.py
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/plan/master-plan.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/runs/TASK-184-acceptance.md
+    - docs/runs/TASK-178-acceptance.md
+    - docs/tasks/TASK-184.yaml
+    - docs/tasks/TASK-178.yaml
+    - docs/Deferred/DEF-0127-pip-s-version-check-is-not-disabled-in-the-bandit-and-lint-steps.md
+    - docs/Deferred/DEF-0111-the-lists-equal-step-runs-inside-the-workflow-it-checks.md
+    - docs/Deferred/DEF-0112-whether-the-base-tests-step-should-fail.md
+    - docs/Deferred/DEF-0155-the-inv-004-rule-of-the-ci-sees-single-string-constants-only-so-a-constructed-spelling-passes.md
+    - docs/Deferred/DEF-0161-the-ci-base-tests-step-runs-close-to-its-time-limit.md
+    - docs/Deferred/DEF-0107-gov-003-in-the-self-build-the-change-s-own-tests.md
+    - docs/Deferred/DEF-0110-the-other-evaluator-paths-and-a-like-policy.md
+    - docs/Deferred/DEF-0024-ci-workflow-next-revision-and-task-001-follow-ups.md
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/Deferred/DEF-0031-texts-that-keep-github-changes-with-the-owner.md
+    - docs/Deferred/DEF-0101-the-launchers-open-requirements-before-a-runtime-is-launched.md
+    - docs/Deferred/DEF-0115-a-task-commit-pushed-straight-to-main-makes-the-task-gated-ci-steps-hollow.md
+    - docs/Deferred/DEF-0121-the-policy-file-must-join-the-gov-003-evaluator-list-before-any-measurement-resolves.md
+    - docs/Deferred/DEF-0128-stale-line-citations-and-comments-after-the-pin-upgrade-of-resume-check-py.md
+    - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+    - docs/Deferred/DEF-0139-the-known-findings-of-task-138-carried-at-its-acceptance-d-6378.md
+    - docs/Deferred/DEF-0148-the-g0-detect-step-of-the-ci-prints-the-contracts-hash-read-at-the-contract-commit.md
+    - docs/Deferred/DEF-0152-the-caller-of-the-gate-maker-must-bind-the-steps-to-the-task-and-the-commit-and-give-plain-data.md
+    - docs/Deferred/DEF-0154-the-evaluator-inputs-outside-the-pinned-lists-and-evidence-defining-paths.md
+  interfaces: []
+  schemas: []
+# forbidden governs writes; reading a forbidden path that the read_set lists is allowed.
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/__init__.py
+  - src/aieos_runtime/claude_starter.py
+  - src/aieos_runtime/task_capture.py
+  - tests/integration/test_ac_coverage_contracts.py
+  - tests/integration/test_ac_tests_tree.py
+  - tests/integration/test_base_files_repo.py
+  - tests/integration/test_base_inputs_repo.py
+  - tests/integration/test_ci_governor_pin_logic.py
+  - tests/integration/test_ci_resume_pin_logic.py
+  - tests/integration/test_claude_code_channel_flow.py
+  - tests/integration/test_claude_code_hook_inputs.py
+  - tests/integration/test_claude_code_inputs.py
+  - tests/integration/test_claude_code_reads_inputs.py
+  - tests/integration/test_conformance_cb_set.py
+  - tests/integration/test_conformance_rc_set.py
+  - tests/integration/test_conformance_risk_set.py
+  - tests/integration/test_conformance_set.py
+  - tests/integration/test_decision_replay_real_record.py
+  - tests/integration/test_drift_log.py
+  - tests/integration/test_evaluation_repo.py
+  - tests/integration/test_eventlog_log.py
+  - tests/integration/test_execution_store.py
+  - tests/integration/test_g0_detect_copies.py
+  - tests/integration/test_gitread_repo.py
+  - tests/integration/test_governor_conformance.py
+  - tests/integration/test_launcher_repo.py
+  - tests/integration/test_mcp_server_work_order_repo.py
+  - tests/integration/test_read_set_record_store.py
+  - tests/integration/test_reconcile_log.py
+  - tests/integration/test_records_log.py
+  - tests/integration/test_recovery_log.py
+  - tests/integration/test_resume_check_fixtures.py
+  - tests/integration/test_resume_inputs_repo.py
+  - tests/integration/test_resume_log_inputs_repo.py
+  - tests/integration/test_runner_cb_run.py
+  - tests/integration/test_runner_rc_run.py
+  - tests/integration/test_runner_risk_run.py
+  - tests/integration/test_runner_run.py
+  - tests/integration/test_scope_drift_log.py
+  - tests/integration/test_scope_reconcile_log.py
+  - tests/integration/test_stale_records.py
+  - tests/integration/test_startup_repo.py
+  - tests/integration/test_submit_repo.py
+  - tests/integration/test_t0_session.py
+  - tests/integration/test_task_contract_repo.py
+  - tests/integration/test_writer_files.py
+  - tests/property/test_ac_coverage_properties.py
+  - tests/property/test_ac_tests_properties.py
+  - tests/property/test_autonomy_properties.py
+  - tests/property/test_base_files_properties.py
+  - tests/property/test_base_inputs_properties.py
+  - tests/property/test_claude_code_channel_properties.py
+  - tests/property/test_claude_code_hook_properties.py
+  - tests/property/test_claude_code_pretool_hook_properties.py
+  - tests/property/test_claude_code_properties.py
+  - tests/property/test_claude_code_read_hook_properties.py
+  - tests/property/test_claude_code_reads_properties.py
+  - tests/property/test_claude_code_shell_allow_properties.py
+  - tests/property/test_claude_code_store_properties.py
+  - tests/property/test_claude_starter_properties.py
+  - tests/property/test_conformance_cb_properties.py
+  - tests/property/test_conformance_properties.py
+  - tests/property/test_conformance_rc_properties.py
+  - tests/property/test_conformance_risk_properties.py
+  - tests/property/test_context_compiler_properties.py
+  - tests/property/test_contract_path_properties.py
+  - tests/property/test_drift_properties.py
+  - tests/property/test_evaluation_properties.py
+  - tests/property/test_eventlog_properties.py
+  - tests/property/test_execution_properties.py
+  - tests/property/test_gitread_properties.py
+  - tests/property/test_governor_properties.py
+  - tests/property/test_mcp_server_properties.py
+  - tests/property/test_read_set_record_properties.py
+  - tests/property/test_reconcile_properties.py
+  - tests/property/test_records_execution_properties.py
+  - tests/property/test_records_properties.py
+  - tests/property/test_recovery_properties.py
+  - tests/property/test_resume_check_properties.py
+  - tests/property/test_runner_cb_properties.py
+  - tests/property/test_runner_properties.py
+  - tests/property/test_runner_rc_properties.py
+  - tests/property/test_runner_risk_properties.py
+  - tests/property/test_scope_drift_properties.py
+  - tests/property/test_scope_reconcile_properties.py
+  - tests/property/test_session_violation_properties.py
+  - tests/property/test_stale_properties.py
+  - tests/property/test_startup_properties.py
+  - tests/property/test_submit_properties.py
+  - tests/property/test_t0_properties.py
+  - tests/property/test_task_contract_properties.py
+  - tests/property/test_verification_records_properties.py
+  - tests/property/test_writer_properties.py
+  - tests/unit/test_ac_coverage.py
+  - tests/unit/test_ac_tests.py
+  - tests/unit/test_adapter.py
+  - tests/unit/test_adapter_declaration.py
+  - tests/unit/test_autonomy.py
+  - tests/unit/test_base_files.py
+  - tests/unit/test_base_inputs.py
+  - tests/unit/test_bench_isolation.py
+  - tests/unit/test_capture_submit.py
+  - tests/unit/test_ci_evidence.py
+  - tests/unit/test_claude_code.py
+  - tests/unit/test_claude_code_channel.py
+  - tests/unit/test_claude_code_hook.py
+  - tests/unit/test_claude_code_pretool_hook.py
+  - tests/unit/test_claude_code_read_hook.py
+  - tests/unit/test_claude_code_reads.py
+  - tests/unit/test_claude_code_shell_allow.py
+  - tests/unit/test_claude_code_store.py
+  - tests/unit/test_claude_starter.py
+  - tests/unit/test_cli.py
+  - tests/unit/test_cli_approve.py
+  - tests/unit/test_cli_evaluate.py
+  - tests/unit/test_cli_import.py
+  - tests/unit/test_cli_init.py
+  - tests/unit/test_cli_launch.py
+  - tests/unit/test_cli_run.py
+  - tests/unit/test_conformance_cb_files.py
+  - tests/unit/test_conformance_files.py
+  - tests/unit/test_conformance_rc_files.py
+  - tests/unit/test_conformance_risk_files.py
+  - tests/unit/test_context_compiler.py
+  - tests/unit/test_contract_path.py
+  - tests/unit/test_decision_replay.py
+  - tests/unit/test_decision_replay_acceptance.py
+  - tests/unit/test_done.py
+  - tests/unit/test_drift.py
+  - tests/unit/test_eval_inputs.py
+  - tests/unit/test_evaluate_command.py
+  - tests/unit/test_evaluation.py
+  - tests/unit/test_evaluation_derive.py
+  - tests/unit/test_evaluation_failed.py
+  - tests/unit/test_evaluation_intake.py
+  - tests/unit/test_evaluation_policy.py
+  - tests/unit/test_evaluation_policy_file.py
+  - tests/unit/test_evaluation_repeated.py
+  - tests/unit/test_evaluation_sources.py
+  - tests/unit/test_evaluation_violation.py
+  - tests/unit/test_evaluator_covers_evidence_paths.py
+  - tests/unit/test_eventlog.py
+  - tests/unit/test_execution.py
+  - tests/unit/test_execution_list_tasks.py
+  - tests/unit/test_execution_status.py
+  - tests/unit/test_export_fixtures.py
+  - tests/unit/test_export_governor.py
+  - tests/unit/test_export_reference.py
+  - tests/unit/test_export_resume.py
+  - tests/unit/test_export_round2.py
+  - tests/unit/test_gate_records.py
+  - tests/unit/test_gitread.py
+  - tests/unit/test_governor.py
+  - tests/unit/test_handoff_file.py
+  - tests/unit/test_intent_map.py
+  - tests/unit/test_launcher.py
+  - tests/unit/test_launcher_end.py
+  - tests/unit/test_launcher_gone.py
+  - tests/unit/test_launcher_outside.py
+  - tests/unit/test_mcp_server.py
+  - tests/unit/test_mcp_server_work_order.py
+  - tests/unit/test_metrics_report.py
+  - tests/unit/test_native_isolation.py
+  - tests/unit/test_read_set_gone.py
+  - tests/unit/test_read_set_record.py
+  - tests/unit/test_reconcile.py
+  - tests/unit/test_records.py
+  - tests/unit/test_records_audit_copies.py
+  - tests/unit/test_records_execution.py
+  - tests/unit/test_records_read_set.py
+  - tests/unit/test_records_session_claims.py
+  - tests/unit/test_recovery.py
+  - tests/unit/test_replay.py
+  - tests/unit/test_resume_check.py
+  - tests/unit/test_resume_inputs.py
+  - tests/unit/test_resume_log_inputs.py
+  - tests/unit/test_runner.py
+  - tests/unit/test_runner_cb.py
+  - tests/unit/test_runner_rc.py
+  - tests/unit/test_runner_risk.py
+  - tests/unit/test_scope_drift.py
+  - tests/unit/test_scope_reconcile.py
+  - tests/unit/test_session_violation.py
+  - tests/unit/test_session_violation_hardening.py
+  - tests/unit/test_stale.py
+  - tests/unit/test_startup.py
+  - tests/unit/test_submit.py
+  - tests/unit/test_t0.py
+  - tests/unit/test_task_capture.py
+  - tests/unit/test_task_contract.py
+  - tests/unit/test_verification_records.py
+  - tests/unit/test_violation.py
+  - tests/unit/test_writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, GOV-001, GOV-002, GOV-003, GOV-004, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0127 (docs/Deferred/DEF-0127-pip-s-version-check-is-not-disabled-in-the-bandit-and-lint-steps.md :11, :17). The two pip install lines of .github/workflows/aieos-checks.yml, those of the
+      static_security_analysis step (:2250) and of the lint step (:2279), each carry --disable-pip-version-check, so
+      the choice is made for both steps together. Outside comment lines the workflow holds no third line that installs
+      with pip, and no other part of either line changes. tests/integration/test_ci_lint_step.py pins the lint line with
+      the option (:18-:19).
+  - AC2: >-
+      DEF-0111 point 1 (docs/Deferred/DEF-0111-the-lists-equal-step-runs-inside-the-workflow-it-checks.md :11), D-8078. The step "GOV-003 evaluator lists equal" (:1626-:1642) stands once,
+      directly after the step "GOV-003 evaluator paths (reports an evaluator change)" (:524) and directly before
+      "OPS-002 owner-kept paths" (:596), so before the INV-010 replay step (:668) and the test steps. Its keys and its
+      script change only as AC3 says. It still reads the checkout's own copy of the workflow.
+  - AC3: >-
+      DEF-0111 point 2. The script of that step requires, in the one line that binds equal (:1640), two copies, equal,
+      with at least one entry; with empty lists, unequal lists, one copy or none it prints its line and ends with 1, and
+      with two equal lists that hold an entry it ends with 0, as before.
+  - AC4: >-
+      DEF-0112 (docs/Deferred/DEF-0112-whether-the-base-tests-step-should-fail.md :11), D-8078 option B. The base-tests step (:2283-:2317) no longer has continue-on-error. Its
+      lines for a missing base commit, each of the four setup failures and a run of zero tests exit with 1; the no-task
+      line and the last line still exit with 0, and no line exits on the count of failing tests, so failing tests are
+      reported only, as D-3755 ruled for a task that changes tests on purpose. Its script begins with set -eu instead of
+      set -u, so that an unguarded command that fails ends the step with an error whatever options the runner's shell
+      adds; every exit in it is written as exit 0 or exit 1. The step is named "GOV-003 base tests (failing tests are
+      reported only)" and its comment lines say what fails the job, its time limit included.
+  - AC5: >-
+      D-8078 C3 and C4. The step's limit is 8 minutes instead of 4, because it took 206 of 240 seconds on TASK-184
+      (DEF-0161 :11) and its limit now fails the job; the job's limit stays 15 minutes (:203). The step's keys are name,
+      if, working-directory, timeout-minutes and run. tests/integration/test_ci_lint_step.py pins the new name (:16) and
+      the new limit (:156).
+  - AC6: >-
+      DEF-0111 point 3, and the record in the workflow's header. The sentence of line 3 says that the workflow writes
+      nothing to the repository on GitHub and that the base-tests step adds a git worktree to the runner's own copy of
+      the checkout. One new paragraph, "# Revision 36 (TASK-185; ...", directly after the revision 35 paragraph and
+      before "name:", names the three changes, names the raised limit as a loosening, says that it grants no write
+      access, uses no secret or token, changes no setting and leaves the EVALUATOR lists unchanged, and states the two
+      limits: the lists step reads the checkout's own copy (DEF-0107 point 5), and a group of the base tests that ends
+      without its summary line is not noticed while another group runs. The paragraph holds none of the tokens that
+      tests/integration/test_ci_lint_step.py refuses (:35-:36).
+  - AC7: >-
+      Limits. No permissions change, no new action, no network address, no secret and no token. No pin, no EVALUATOR
+      entry, no other step's text, name or position and no file of src, bench, native or another workflow changes. The
+      three test files compare text only: they do not show that a step runs on GitHub or that a job fails there. The
+      task runs neither a hook, the runtime program nor a launch.
+  - AC8: >-
+      Checks and evidence, the worker's own runs outside the task's shell and filesystem capabilities, writing only in
+      scratch, their outputs returned unedited. Each new or changed test is shown to fail on a scratch copy without the
+      thing it holds (a copy without the option on one line; with a pip line otherwise changed; with the lists step at
+      its old place; without the non-empty condition; with continue-on-error; with set -u; with one broken-run line
+      exiting 0 or exiting with a variable; with a line that exits on failing tests; with the limit 4; with the old step
+      name).
+      The script of the lists step, taken from the task tree, runs on made workflow texts: empty, unequal, single and
+      missing lists end with 1 and two equal non-empty lists with 0. The run text of the base-tests step, taken from the
+      task tree, runs for the no-task line (exit 0), a missing base commit (exit 1) and a base commit that does not
+      exist (setup failed, exit 1). The whole suite passes by the slice method (each slice under timeout 110) on the
+      task tree before the task commit. The base commit's tests run on the task tree and four failures are expected, all
+      in test_ci_lint_step.py: test_the_step_stands_once_between_the_bandit_step_and_the_last_step,
+      test_the_step_has_the_condition_no_working_directory_and_the_fixed_lines,
+      test_the_run_text_equals_the_exact_expected_lines and test_the_job_timeout_is_unchanged; any other failure is
+      brought to the decision agent. No added line of a test is over 120 characters; the added lines are scanned with
+      the workflow's SEC-001, SEC-002 and OPS-003 patterns, each 0; the workflow's task-bound blocks run locally on the
+      candidate tree before the task commit, deterministic_rule among them. Profile of risk critical: unit_test,
+      integration_test, property_test, deterministic_rule, static_security_analysis (CI), an ai_review (cross-model:
+      the task work by claude-sonnet-5-5, the review by a way-2 review of a claude-haiku-5-5 reviewer in its own
+      session; another model of the same vendor, not an independent review), and a separate decision_agent review that
+      stands for human_review, both bound to the evaluated commit, the contract and the pins. The A66 decision, which
+      binds by SHA-256 the built workflow, the base blob, the diff and this contract, precedes the commit. The first run
+      is on refs/heads/task/TASK-185; the commit goes to main only after the acceptance. GOV-003 is a stated departure
+      (the workflow and tests/** are on the evaluator list; DEF-0110); the acceptance gives the base-tests step's
+      printed lines, that step's time against its 8-minute limit and the checks job's time against its 15 minutes
+      (before this task the job took 7 minutes 35 seconds with the step at 206 seconds, which leaves it at about 12
+      minutes 9 seconds if the step used its whole new limit). A step over 220 seconds is brought to the decision agent
+      before the acceptance (D-8057 C3). The task commit has exactly one AIEOS-Task trailer line. The pushes are the
+      worker's route under their own decisions, outside the task's capabilities.
+  - AC9: >-
+      Records, in a records commit after the acceptance: not the task commit, without an AIEOS-Task trailer, outside
+      this task's write set, under its own decisions. The acceptance states every point of DEF-0127, DEF-0111, DEF-0112
+      with its form of D-7753 Q0 and its cited line, and each item is marked done only if every open point is in one of
+      the forms: DEF-0127, what it states (:11, neither step disables the check) and its follow-up (:17, one choice for
+      both steps, recorded), both done (form 1); DEF-0111, points 1 to 3 (the place of the step, the empty lists, the
+      header sentence) done (form 1) and its fourth, that a change that wants to defeat the check can edit the step or
+      the file, a record note (form 2, as DEF-0107 point 5 and the stated policy of DEF-0110 point 6 state it);
+      DEF-0112, whether the step fails (:11), done (form 1) by option B of D-8078, a broken run fails and failing tests
+      are reported only; option C, failing tests fail the job, is not taken. Any
+      accepted limit states 'Blocks v0.1: no', one line why, and why it is not fixed in this task (revision 14).
+      DEF-0155 gets a Log line that it was left out of B2-3 under D-8078 and why, stays open with its schedule
+      unchanged and is not counted. DEF-0161 is read again: it is marked done only if every point of its What is met,
+      and otherwise gets a record note and a schedule. Under master plan section 6 point (6) with revision 14: the touch
+      list with why each other item is not done; the counts at the contract commit (73 open, resumed or
+      waiting-owner, 14
+      'Blocks v0.1: yes') and after; the second batch's closures toward its 12 (8 with this task if the three close) and
+      the candidates left (DEF-0048, DEF-0093, DEF-0123, DEF-0138, DEF-0091, and DEF-0155 outside this task); the first
+      batch's running total unchanged (24 of 36); the fourth batch's running counts. A history page of the stretch goes
+      into the records commit.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_lint_step.py, tests/integration/test_ci_step_forms.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+# Risk: .github/** is critical (risk-rules-gov-aieos.md R9).
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 6h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, GOV-001, GOV-002, GOV-003, GOV-004, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied before any fast-forward of main AND the task acceptance by the decision agent AND the CI runs of the accepted commit succeed
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+# owner_kept_act: false: a change of the CI channel under DM A66 on its exact diff; it grants no write access, adds no
+# secret or token and changes no setting; no pin value changes.
+owner_kept_act: false
