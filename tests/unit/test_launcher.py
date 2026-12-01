@@ -1201,7 +1201,9 @@ class TASK086AC1Declaration(Base):
                    {'result': 'none', 'max_risk': None, 'findings': []},
                    {'result': 'present', 'max_risk': 'low', 'findings': []},
                    {'result': 7, 'max_risk': None, 'findings': ['x']},
-                   {'max_risk': 'low', 'findings': []})
+                   {'max_risk': 'low', 'findings': []},
+                   {'result': 'refused', 'max_risk': None, 'findings': ['git: error']},
+                   {'result': 'error', 'max_risk': None, 'findings': []})
         for answer in answers:
             with self.subTest(answer=repr(answer)):
                 repo = world()
@@ -1210,17 +1212,23 @@ class TASK086AC1Declaration(Base):
                 self.closed(r)
                 self.assertEqual(r['reason'], 'declaration')
                 self.assertTrue(r['findings'] and all(f.startswith('declaration') for f in r['findings']), r['findings'])
+                if isinstance(answer, dict) and answer.get('result') != 'low':
+                    # TASK-188 AC4: the finding says what was answered and that nothing is granted
+                    given = answer.get('result')
+                    shown = repr(given) if isinstance(given, str) else type(given).__name__
+                    self.assertEqual(r['findings'][0], 'declaration: the read answered %s; only absent and low go on, '
+                                                       'so no lease is granted' % shown)
                 for name in ('read_log', 'held', 'start', 'start_session', 'append', 'grant', 'end', 'end_session'):
                     self.assertEqual(c.of(name), [], name)
 
     def test_the_real_read_inside_start(self):
-        """TASK-086 AC6, as TASK-117 AC3 changes it: with no read_declaration given, start runs the real
+        """TASK-086 AC6, as TASK-117 AC3 and TASK-188 AC3 change it: with no read_declaration given, start runs the real
         adapter_declaration.read_declaration (only the base read of the policy text, claude_code_shell_allow
         .read_policy_text, is a stand-in): a well-formed block with an item for the adapter gives the tier low (a task of
-        risk medium then fires check 7: "STOP: runtime insufficient", and its detail is not "the runtime has no
-        declaration"); a text with no adapters line gives the existing "no declaration" path (check 7 fires too, with
-        the detail "the runtime has no declaration"); a malformed block (a tab-led repeat of the adapter id) gives
-        "refused" with reason "declaration" and no lease."""
+        risk medium then fires check 7: "STOP: runtime insufficient", with the detail "max_risk low is below the task
+        risk medium", and a task of risk low is granted); a text with no adapters line gives the existing "no
+        declaration" path (check 7 fires too, with the detail "the runtime has no declaration"); a malformed block (a
+        tab-led repeat of the adapter id) gives "refused" with reason "declaration" and no lease."""
         item = ('  - adapter: unit\n    tier: T3\n    configuration: {runtime: unit, platform: windows-native, version: '
                 '1.0, settings: sha256:abc}\n    capabilities: {}\n    assurance: {preventive: none, runtime: none, '
                 'posthoc: none}\n    max_risk: low\n')
@@ -1250,7 +1258,7 @@ class TASK086AC1Declaration(Base):
                 if none:
                     self.assertEqual(seventh['detail'], 'the runtime has no declaration')
                 else:
-                    self.assertNotEqual(seventh['detail'], 'the runtime has no declaration')
+                    self.assertEqual(seventh['detail'], 'max_risk low is below the task risk medium')
         repo = world()
         c = calls_for(repo, approved_log(repo))
         fake, seen = served('adapters:\n' + item + '\t  - adapter: unit\n')
@@ -1261,6 +1269,22 @@ class TASK086AC1Declaration(Base):
         self.assertEqual(r['reason'], 'declaration')
         for name in ('read_log', 'start', 'start_session', 'append', 'grant'):
             self.assertEqual(c.of(name), [], name)
+        # TASK-188 AC3, the granted case: a task of risk low, with the policy's rule for src/** set to low, as
+        # test_a_low_declaration_and_the_task_risk builds it
+        repo = Repo()
+        base = repo.commit({'src/aieos_bootstrap/mod.py': 'X = 1\n'}, message='base')
+        tree = {'src/aieos_bootstrap/mod.py': 'X = 1\n', 'docs/specs/s.md': S_TEXT,
+                'docs/pre-genesis/constitution.md': CONSTITUTION,
+                'docs/specs/risk-rules-gov-aieos.md': POLICY.replace('risk: medium', 'risk: low'),
+                'src/aieos_bootstrap/resume_check.py': RC_TEXT, 'docs/tasks/%s.yaml' % TASK: contract(base, (), 'low')}
+        repo.head = repo.commit(tree, [base], 'head')
+        c = calls_for(repo, approved_log(repo))
+        fake, seen = served('adapters:\n' + item)
+        with mock.patch.object(shell_allow, 'read_policy_text', fake):
+            r = launch(c, stub=('end',), read_declaration=None)
+        self.assertEqual(seen, [(REPO, repo.head, None)])
+        self.assertEqual(r['result'], 'granted', r['findings'])
+        self.assertEqual(c.of('end'), [])
 
     def test_a_raising_read_gives_a_refusal(self):
         """TASK-086 AC7, as TASK-117 AC3 changes it: a read_declaration that raises gives "refused" with reason
@@ -1409,6 +1433,8 @@ class TASK086AC12Docstrings(Base):
             self.assertIn(words, text)
         for words in ('adapter_declaration', 'TASK-117', 'step "declaration"'):
             self.assertIn(words, text)
+        # TASK-188 AC4: step 3c states that step "base" has already checked the head
+        self.assertIn('Step "base" (3a) has already found that head equal to the base branch\'s tip', text)
         self.assertNotIn('max_risk None or one of', text)
         self.assertNotIn('both the caller\'s', text)
         self.assertNotIn('writes no observed read-set record', text)

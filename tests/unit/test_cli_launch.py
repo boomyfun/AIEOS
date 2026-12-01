@@ -564,13 +564,14 @@ def doc(file_name):
 
 class TASK094AC6Docs(unittest.TestCase):
     def test_the_launcher_docstring(self):
-        """TASK-094 AC6, as TASK-117 AC3 changes it: launcher.py's docstring holds the paragraph's phrases; the
+        """TASK-094 AC6, as TASK-117 AC3 and TASK-188 AC3 change it: launcher.py's docstring holds the paragraph's
+        phrases, the step "declaration" among them; the
         phrase "max_risk None" is re-pinned by name: it is replaced by "declaration" (the begin call no longer starts
         with a tier of None; the runtime's tier comes from the declaration at the base) and the docstring no longer
         says "max_risk None"."""
         text = doc('launcher.py')
-        for phrase in ('launch_outside', 'TASK-094', 'no starter', 'declaration', "reads the caller's clock",
-                       'end_outside'):
+        for phrase in ('launch_outside', 'TASK-094', 'no starter', 'the tier the one step "declaration" gave',
+                       "reads the caller's clock", 'end_outside'):
             self.assertIn(phrase, text)
         self.assertNotIn('max_risk None', text)
 

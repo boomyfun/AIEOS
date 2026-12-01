@@ -56,7 +56,8 @@ base, by the callee read_declaration (adapter_declaration.read_declaration), in 
    opened and read_log, held, start and end are not called.
 3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): right after the
    root check and before the log read, read_declaration(repo, head, adapter_name) is called once, with the repo
-   path and the head commit that step 3 gave and no run, never with the root argument. Its result "absent" (no
+   path and the head commit that step 3 gave and no run, never with the root argument. Step "base" (3a) has already
+   found that head equal to the base branch's tip, so the declaration is read at that head. Its result "absent" (no
    declaration for the adapter at the base) gives a runtime tier of null, so check 7 fires with "the runtime has no
    declaration"; "low" gives the tier "low" (every declaration is read at its weakest, since no measurement resolves
    through the core); "refused", "error" or an answer out of form gives "refused" with reason "declaration", its
@@ -547,7 +548,7 @@ def _declaration(read_declaration, repo, head, adapter_name):
         return None, ['declaration: the declaration read gave result low with a tier out of form']
     given = got.get('findings')
     more = ['declaration: %s' % f for f in given if isinstance(f, str)] if isinstance(given, (list, tuple)) else []
-    return None, ['declaration: the declaration read gave %s, not absent or low' % (
+    return None, ['declaration: the read answered %s; only absent and low go on, so no lease is granted' % (
         repr(result) if isinstance(result, str) else type(result).__name__)] + more
 
 

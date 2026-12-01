@@ -431,8 +431,8 @@ class TASK117AC2Grammar(unittest.TestCase):
         self.error(block(item(), ['\t  - adapter: claude-code', '    tier: T4']))
 
     def test_g2_an_nbsp_led_line_in_the_block_gives_error(self):
-        """TASK-117 AC2 g2/g10: a line led by U+00A0 is not a line that starts with a non-space: it belongs to the
-        block, and its character outside printable ASCII gives error."""
+        """TASK-117 AC2 g2/g10, as TASK-188 AC1 changes it: a line led by U+00A0 is not a top-level line: it belongs to
+        the block, and its character outside printable ASCII gives error."""
         self.error(block(item(), ['   - adapter: codex', '    tier: T3']))
 
     def test_g2_an_nbsp_led_repeated_id_after_a_valid_item_gives_error(self):
@@ -441,6 +441,30 @@ class TASK117AC2Grammar(unittest.TestCase):
         text = block(item(), ['   - adapter: claude-code', '    tier: T4'])
         self.error(text)
         self.error(text, adapter='codex')
+
+    def test_g2_a_line_led_outside_printable_ascii_stays_in_the_block(self):
+        """TASK-117 AC2 g2/g10, as TASK-188 AC1 changes it: a line led by U+200B, U+FEFF or a control character is not a
+        top-level line; it stays in the block, so a repeated id after it gives error and the first item does not read
+        low."""
+        for lead in ('\u200b', '\ufeff', '\x01', '\x7f'):
+            with self.subTest(lead=repr(lead)):
+                text = block(item(), [lead + 'x'], item(tier='T4'))
+                self.error(text)
+                self.error(text, adapter='codex')
+
+    def test_g2_a_non_ascii_led_key_after_the_block_gives_error(self):
+        """TASK-117 AC2 g2/g10, as TASK-188 AC1 changes it: a line of another key led by a character outside printable
+        ASCII, after the block, is not a top-level line and gives error (it fails closed)."""
+        self.error(block(item()) + '\u00e9: x\n')
+        self.low(block(item()) + 'other: x\n')
+
+    def test_g2_whitespace_lines_and_column_0_comments_stay_in_the_block(self):
+        """TASK-117 AC2 g1/g2/g10, as TASK-188 AC2 states them: a comment at column 0 inside the block does not end it;
+        a whitespace-only line led by a tab or U+00A0 after the last item is a line of the block and gives error."""
+        self.low(block(item(), ['# note'], item(adapter='codex')), adapter='codex')
+        for blank in ('\t', '\u00a0'):
+            with self.subTest(blank=repr(blank)):
+                self.error(block(item()) + blank + '\n')
 
     def test_a_well_formed_block_never_reads_above_low(self):
         """TASK-117 AC2: whatever tier and assurance the item states within the sets, and even when its max_risk is
@@ -615,6 +639,23 @@ class TASK117AC2TheModule(unittest.TestCase):
         """TASK-117 AC2: the module defines ADAPTERS_GRAMMAR, declared_max_risk and read_declaration."""
         for name in ('ADAPTERS_GRAMMAR', 'declared_max_risk', 'read_declaration'):
             self.assertTrue(hasattr(adapter_declaration, name), name)
+
+    def test_both_loops_of_the_block_use_the_one_top_level_test(self):
+        """TASK-117 AC2 g2, as TASK-188 AC1 changes it: both loops of _block call the one top-level test, and _block
+        reads no whitespace test of its own."""
+        fn = next(n for n in ast.walk(self.tree()) if isinstance(n, ast.FunctionDef) and n.name == '_block')
+        calls = [n.func.id for n in ast.walk(fn) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
+        self.assertEqual(calls.count('_top'), 2)
+        self.assertNotIn('isspace', [n.attr for n in ast.walk(fn) if isinstance(n, ast.Attribute)])
+
+    def test_the_grammar_states_the_top_level_line(self):
+        """TASK-117 AC2 g2, as TASK-188 AC1 and AC2 change it: the grammar states what a top-level line is and what
+        stays in the block."""
+        grammar = ' '.join(adapter_declaration.ADAPTERS_GRAMMAR.split())
+        for words in ('first character is printable ASCII other than a space', 'a comment at column 0 too',
+                      'g10 checks every line of the block'):
+            with self.subTest(words=words):
+                self.assertIn(words, grammar)
 
     def test_every_test_of_this_module_names_its_criteria(self):
         """TASK-117 AC2: every test of this module names "TASK-117 AC1" or "TASK-117 AC2" in its own docstring."""

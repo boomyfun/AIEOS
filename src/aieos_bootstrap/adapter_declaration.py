@@ -20,8 +20,11 @@ claude_code_shell_allow.read_policy_text (which runs git through gitread.run); d
 The grammar of the adapters block, quoted as ADAPTERS_GRAMMAR:
 GRAMMAR BEGIN
 (g1) the text is split on LF; a line is SKIPPED when it is blank (its strip is empty) or its lstrip starts with #;
-(g2) the block is the lines after the one top-level line whose whole text is exactly ``adapters:`` up to the next
-top-level line (a line that starts with a non-space); top-level lines of any other key are ignored; no ``adapters:``
+(g2) a top-level line is a line whose first character is printable ASCII other than a space (``!`` to ``~``); the
+block is the lines after the one top-level line whose whole text is exactly ``adapters:`` up to the next top-level line
+that is not skipped; the lines between belong to the block, among them a line led by a space, a tab, another whitespace
+character or a character outside printable ASCII, and a skipped line, a comment at column 0 too, which therefore does
+not end the block; g10 checks every line of the block; top-level lines of any other key are ignored; no ``adapters:``
 line gives none; a block with no item lines gives none; a second ``adapters:`` line, or a top-level line that begins
 with ``adapters:`` and is not exactly that, gives error;
 (g3) inside the block each non-skipped line is either an ITEM line, exactly two spaces, ``- ``, then ``adapter: <id>``,
@@ -54,8 +57,11 @@ from aieos_bootstrap import claude_code_shell_allow
 
 # A literal, not derived from __doc__ (python -OO drops docstrings); the tests compare it with the docstring's own text.
 ADAPTERS_GRAMMAR = """(g1) the text is split on LF; a line is SKIPPED when it is blank (its strip is empty) or its lstrip starts with #;
-(g2) the block is the lines after the one top-level line whose whole text is exactly ``adapters:`` up to the next
-top-level line (a line that starts with a non-space); top-level lines of any other key are ignored; no ``adapters:``
+(g2) a top-level line is a line whose first character is printable ASCII other than a space (``!`` to ``~``); the
+block is the lines after the one top-level line whose whole text is exactly ``adapters:`` up to the next top-level line
+that is not skipped; the lines between belong to the block, among them a line led by a space, a tab, another whitespace
+character or a character outside printable ASCII, and a skipped line, a comment at column 0 too, which therefore does
+not end the block; g10 checks every line of the block; top-level lines of any other key are ignored; no ``adapters:``
 line gives none; a block with no item lines gives none; a second ``adapters:`` line, or a top-level line that begins
 with ``adapters:`` and is not exactly that, gives error;
 (g3) inside the block each non-skipped line is either an ITEM line, exactly two spaces, ``- ``, then ``adapter: <id>``,
@@ -89,6 +95,7 @@ _ASSURANCE = re.compile('\\{preventive: (?:none|weak|strong), runtime: (?:none|w
                         'posthoc: (?:none|weak|strong)\\}')
 _CAPABILITY = re.compile('([a-z][a-z0-9_]*): (?:true|false)')
 _PRINTABLE = re.compile('[ -~]*')
+_TOP = re.compile('[!-~]')
 
 
 class _Bad(Exception):
@@ -139,16 +146,19 @@ def _value_ok(key, value):
     return value != ''
 
 
-# g2's "a line that starts with a non-space" is read as: a line whose first character is not whitespace (str.isspace()
-# is false for it); so a line led by a tab, U+00A0 or another whitespace character belongs to the block, where g10
-# checks its characters (D-4767 C2, D-4768).
+# g2: a top-level line is one led by printable ASCII other than a space. Both loops of _block use this one test, so a
+# line led by any other character belongs to the block, where g10 checks its characters (task TASK-188; DEF-0123 (a)).
+def _top(raw):
+    return _TOP.match(raw) is not None
+
+
 def _block(text):
     """The raw lines of the adapters block, or None when the text has no adapters line (g1, g2); _Bad for a repeated or
     inexact adapters line."""
     lines = text.split('\n')
     start = None
     for i, raw in enumerate(lines):
-        if _skipped(raw) or raw[:1].isspace():
+        if _skipped(raw) or not _top(raw):
             continue
         if raw.startswith('adapters:'):
             if raw != 'adapters:':
@@ -160,7 +170,7 @@ def _block(text):
         return None
     block = []
     for raw in lines[start + 1:]:
-        if not _skipped(raw) and not raw[:1].isspace():
+        if not _skipped(raw) and _top(raw):
             break
         block.append(raw)
     return block
