@@ -133,6 +133,7 @@ Occurrences in sessions ce14b08a (part 3) and d01f63a5 (2026-11-07; the worker's
 - 2026-11-26 (session 228f426b, D-7147; the worker's own claim until checked): after a status request of the app the worker wrote one Vietnamese sentence in a message that also held two Read calls; the owner's text-block guard refused the second call before it ran; it was sent once, alone, and no later message with a tool call held text.
 One, in session bd47a24b (2026-12-01; TASK-187, D-8138; the worker's own claim until checked):
 - After the app's notes asking for a status, three status sentences went out beside tool calls; two went through and the owner's guard refused the third, a Grep, which was not run again; disclosed to the decision agent, who made the lookup. Later such notes were answered only in a reply without a call.
+- In the TASK-189 stretch (session bd47a24b) a note asking for a status was again answered with a sentence beside a tool call; the text-block hook refused the call, which was sent again alone. It happened more than once; each time the call was repeated without the text and the next reply stated the status.
 
 ## Why it happens
 The app's request reads as asking for words now, and the worker adds them to the call it is about to send.

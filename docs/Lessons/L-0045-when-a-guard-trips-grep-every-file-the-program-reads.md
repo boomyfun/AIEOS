@@ -12,6 +12,7 @@ The records maker of TASK-115 refuses a record that holds the id of a run on mai
 ## Occurrences
 - 2026-11-02 (../History/2026-11/2026-11-02-1252-m8-stage-8-task-115-the-explicit-owner-kept-act-statement-for-aieos-run.md, D-4630, D-4631, D-4632, D-4633, D-4634): as in Pattern; the first stop (D-4630) came from the ZNOTE text, the second (dry2) from the acceptance draft.
 - 2026-12-01 (session bd47a24b; TASK-187, D-8139; mine): the broken-copy script copied the source and test folders only, while one of the three test modules it ran reads the event log at import; the run stopped at its first case. The files the test modules read were then searched for and the log was copied too.
+- 2026-12-02 (session bd47a24b; TASK-189, D-8179, D-8180; mine): the broken-copy script of TASK-189 copied src and tests only, while the integration test over the contracts reads docs/tasks; the run stopped at its first case and the folder was then copied too.
 
 ## Why it happens
 The grep covered the files I thought of as "the maker's"; the program opens more files than that (its inputs), and a guard on the output sees everything the program read.
