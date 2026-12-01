@@ -1,5 +1,5 @@
 # DEF-0123: residuals and notes of the reviews of TASK-117 (grammar edge cases that fail closed or are not covered, test limits, and text points)
-- Status: open
+- Status: done
 - Opened: 2026-11-05 (session a0a0bdef-5258-47a7-94c1-6ba559edca43; TASK-117)
 - Deferred by: decision agent (A41, A51), D-4776
 - Decision group: A (self-build)
@@ -19,3 +19,4 @@ TASK-117 (AC2, AC3); DEF-0122.
 ## Log
 - 2026-11-05: opened at the acceptance of TASK-117.
 - 2026-11-06 (session ce14b08a; triage decision D-5143 C3, pass E decision D-5258 and D-5259 M2): read in full; the Resume-when event (the launcher route is opened, DEF-0122) occurred: DEF-0122 is done, closed by TASK-118 on 2026-11-05 (decision D-4831); point (a) goes to a policy-file grammar task (g2, g10); point (b) is accepted as stricter than the text and fail closed, the g2 text to be aligned with the code in the same task; point (c) goes into the same task as its tests; points F3, F10 and F11 of (d) go to the launcher text-fix task. State: open; Blocks v0.1: no (the effects are capped at low and fail closed); Scheduled in: M8, a policy-file grammar task (g2, g10), before the M8 exit review.
+- 2026-12-02 (session bd47a24b; TASK-188, accepted at D-8170, commit b763c74746aa4117caf6ef8abe6f2eca6f26c805, docs/runs/TASK-188-acceptance.md; main CI runs 46718602804 and 46718602699 success; decided by: decision agent (A41, A51), D-8170): done: (a), (b), (c) note N1 and the granted case, (c)(ii), F10 and F11 by change (D-7753 Q0 form 1); (c)(i), (c)(iii), N2, F1, F2, F4, F6, F7 and F8 record notes (form 2); F3 by erratum E1 of TASK-117 (D-8157). The open limits are in the acceptance text.
