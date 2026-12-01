@@ -25,3 +25,4 @@ none.
 
 ## Log
 - 2026-12-01: opened, in the records commit of TASK-184 (decision D-8057).
+- 2026-12-01 (session bd47a24b; TASK-185, accepted at D-8099, commit b0f7dc422dde876f6ee260ff2021a2030c603241, docs/runs/TASK-185-acceptance.md; decided by: decision agent (A41, A51), D-8099): read again (TASK-185 changed the CI step, a Resume-when event). Record note: the step's limit is 8 minutes since revision 36 (the job limit 15 unchanged) and the step took 138 s on the task push; the listing's growing cost that What states is not fixed, so not every point is met; stays open, scheduled again in the verification-path fix task. Since this task a time limit of the step fails the job; Blocks v0.1 stays no, since the failure is visible.

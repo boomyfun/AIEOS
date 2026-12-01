@@ -1,0 +1,25 @@
+# DEF-0162: the CI base-tests step can end with 0 on a partly broken run
+
+- Status: open
+- Opened: 2026-12-01 (../History/2026-12/2026-12-01-1830-m8-stage-8-task-185-b2-3-accepted-and-landed-three-items-closed-bd47a24b.md)
+- Deferred by: decision agent (A41, A51), D-8092 (F4), D-8096 and D-8099 (C2)
+- Decision group: A (a change of the step under .github/ is its own decision under DM A66)
+- Blocks v0.1: no (the step's failing tests are reported only and its result is advisory; each acceptance reads its summary line against the expected counts)
+- Scheduled in: M8, the CI workflow revision task (each change its own A66 decision), before the M8 exit review
+
+## What
+The step "GOV-003 base tests (failing tests are reported only)" of .github/workflows/aieos-checks.yml (:2285-:2318 at b0f7dc422dde876f6ee260ff2021a2030c603241) fails the job on a broken run, but three kinds of partly broken run still end with 0: (a) a test group that ends without its "Ran N tests" line is not noticed while another group runs, because the loop ignores each group's exit (:2310-:2312) and only the summed count is checked (:2313, :2316); (b) a group that is present and runs "Ran 0 tests" is not noticed while another group runs, for the same reason; (c) the counts come from logs (../gov003_*.log) that the code under test can write, so a change could print a "Ran N tests" line of its own. The workflow's revision 36 paragraph (:193) names (a) only.
+
+If this is not done: a later task's base tests can partly fail to run while the step and the job succeed, and the count is noticed only by a reader who compares it with the expected one.
+
+## Why deferred
+TASK-185's AC4 and AC6 state the step's form and name limit (a); changing them would have needed a new contract decision inside a critical-risk task (D-8092, D-8096).
+
+## Resume when
+The CI workflow revision task, or the next change of the base-tests step.
+
+## Depends on
+none. Related: DEF-0161 (the same step's time), DEF-0107 point 5.
+
+## Log
+- 2026-12-01: opened, in the records commit of TASK-185 (decision D-8099 C2).

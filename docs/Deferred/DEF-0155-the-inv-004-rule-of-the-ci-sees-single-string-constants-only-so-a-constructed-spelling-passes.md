@@ -21,3 +21,4 @@ DEF-0154 (the evaluator inputs outside the lists); INV-004; the contract of TASK
 
 ## Log
 - 2026-11-21: opened (session 0be70981; D-7030 C4; D-7044 acceptance of TASK-157, Limits F3).
+- 2026-12-01 (session bd47a24b; decided by: decision agent (A41, A51), D-8078): left out of B2-3: a rule over string constants cannot see character codes or run-time constructions, and a point that bears on a check's result cannot be an accepted limit; the other reading (INV-004's review part covers them) was not taken, as the narrower reading. Status and schedule unchanged; not counted.
