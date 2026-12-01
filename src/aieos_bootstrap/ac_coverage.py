@@ -1,12 +1,17 @@
-"""The AC coverage check of gov-AIEOS (task TASK-021; specification 4 revision 3, section 6 item 1; concept line 730:
+"""The AC coverage check of gov-AIEOS (task TASK-021; specification 4 revision 4, section 6 item 1; concept line 730:
 every acceptance criterion maps to evidence).
 
 ``check`` takes one task contract as values (specification 2 section 5.1: its ``acceptance_criteria``,
-``verification_plan`` and ``constitution``) and returns the findings of section 6 item 1: each AC id that no gate's
-``args`` names ("uncovered"), an empty ``acceptance_criteria`` list ("no_acceptance_criteria"), and each ``args``
-entry that is neither an AC id of the contract nor an article id of its own ``constitution`` list ("stray_arg"; the
-article allowance is a reading of the specification's proposed text, AC4's reading, decision D-516 R1). A contract
-whose three fields are not in their forms gives one "malformed" finding and nothing else (fail closed).
+``verification_plan`` and ``constitution``) and an optional second argument, ``article_ids``, the article ids of the
+constitution at the base, and returns the findings of section 6 item 1: each AC id that no gate's ``args`` names
+("uncovered"), an empty ``acceptance_criteria`` list ("no_acceptance_criteria"), and each ``args`` entry that is neither
+an AC id of the contract nor an article id ("stray_arg"; the article allowance is AC4's reading, decision D-516 R1,
+stated in specification 4 revision 4, section 6 item 1). When ``article_ids`` is given, only an id in it excuses an
+entry and the contract's own ``constitution`` list excuses none (DEF-0048 F4, so that a contract cannot silence the
+finding by listing an id); when it is not given, the contract's own list excuses an entry as it did before. An
+article id never counts as naming an AC. A contract whose three fields are not in their forms, or an ``article_ids``
+that is not a list, tuple, set or frozenset of non-empty strings, gives one "malformed" finding and nothing else
+(fail closed).
 
 ``coverage_record`` returns, when there are findings, the one record of specification 2 section 6.2 that section 6
 item 1 names: an observation with outcome blocking and blocking_kind other, one per contract version (specification 4
@@ -17,7 +22,9 @@ Limits (TASK-021 AC7 and AC9):
   contract clears such a record nor whether the governor should name an uncovered AC as a missing gate result
   (DEF-0042 point 7; specification 4 section 12 item 7).
 - The mapping is by AC id at gate level only; test-to-AC (section 6 item 2) and a record key for the ACs a gate
-  covers (item 3; DEF-0042 point 8) are not here. There is no caller in the core and no reader of contract files.
+  covers (item 3; DEF-0042 point 8) are not here. The core's caller of the check is verification_records, which gives
+  the article ids its own caller gives, or an empty set; ac_tests also calls the check, without article_ids, and uses
+  only its malformed finding; there is no reader of contract files.
 - It reads no file, no clock and no environment, and makes no process, network or model call (INV-001 to INV-003).
 """
 
@@ -83,16 +90,23 @@ def _form(contract):
     return None
 
 
-def check(contract):
+def check(contract, article_ids=None):
     """The findings of specification 4 section 6 item 1 for one contract (TASK-021 AC1 to AC5), in a fixed order:
     no_acceptance_criteria, then uncovered in the order of acceptance_criteria, then stray_arg in plan and args order.
-    A malformed contract gives exactly one malformed finding. The input is not changed."""
+    A malformed contract, or an article_ids that is given and is not a list, tuple, set or frozenset of non-empty
+    strings, gives exactly one malformed finding. With article_ids (the article ids of the constitution at the base)
+    only an id in it excuses an args entry; without it the contract's own constitution list does (DEF-0048 F4). The
+    input is not changed."""
     bad = _form(contract)
     if bad is not None:
         return [bad]
+    if article_ids is not None and not (isinstance(article_ids, (list, tuple, set, frozenset))
+                                        and all(_text(a) for a in article_ids)):
+        return [_finding('malformed', 'article_ids', 'article_ids is not a collection of non-empty strings')]
     acs = [next(iter(item)) for item in contract['acceptance_criteria']]
     plan = contract['verification_plan']
-    const = set(contract['constitution'])
+    const = set(contract['constitution']) if article_ids is None else set(article_ids)
+    where = 'of its constitution list' if article_ids is None else 'of the constitution at the base'
     findings = []
     if not acs:
         findings.append(_finding('no_acceptance_criteria', 'acceptance_criteria', 'the contract has no acceptance criteria'))
@@ -107,7 +121,7 @@ def check(contract):
             if a not in known and a not in reported:
                 reported.add(a)
                 findings.append(_finding('stray_arg', a, '%s in the args of %s is neither an AC of the contract nor an '
-                                                           'article of its constitution list' % (a, gate['gate'])))
+                                                           'article %s' % (a, gate['gate'], where)))
     return findings
 
 

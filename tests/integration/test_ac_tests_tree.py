@@ -17,7 +17,9 @@ GROUPS = ('unit', 'integration', 'property')
 EXPECTED_UNTESTED = {
     'TASK-001': 8, 'TASK-002': 6, 'TASK-003': 11, 'TASK-004': 12, 'TASK-005': 7, 'TASK-006': 11, 'TASK-007': 10,
     'TASK-008': 12, 'TASK-009': 10, 'TASK-010': 5, 'TASK-011': 7, 'TASK-012': 4, 'TASK-013': 8, 'TASK-014': 6,
-    'TASK-015': 7, 'TASK-016': 10, 'TASK-017': 14, 'TASK-018': 8, 'TASK-019': 8, 'TASK-020': 7, 'TASK-021': 9}
+    'TASK-015': 7, 'TASK-016': 10, 'TASK-017': 14, 'TASK-018': 8, 'TASK-019': 8, 'TASK-020': 7, 'TASK-021': 4}
+# TASK-021 was 9: the tests that DEF-0048's task added to test_ac_coverage.py and one property test name five of its
+# criteria in the qualified form, so the listing counts those five as tested (the sum below fell from 180 to 175).
 EXPECTED_AMBIGUOUS = 1  # TASK-184: a class of test_runner_rc_run.py, which uses a listed form, no longer counts
 _TOP = re.compile(r'^([a-z_]+):(.*)$')
 _AC = re.compile(r'^  - (AC[0-9]+[a-z]?): ')
@@ -94,7 +96,7 @@ class TheTree(unittest.TestCase):
         """TASK-022 AC10: the untested counts per task for the tasks accepted before TASK-022, as data."""
         counts = {t: len(self.out[t]['findings']) for t in TASKS if t != 'TASK-022'}
         self.assertEqual(counts, EXPECTED_UNTESTED)
-        self.assertEqual(sum(counts.values()), 180)
+        self.assertEqual(sum(counts.values()), 175)
         for t in counts:
             self.assertEqual({f['kind'] for f in self.out[t]['findings']} - {'untested'}, set())
 

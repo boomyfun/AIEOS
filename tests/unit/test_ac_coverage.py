@@ -125,6 +125,59 @@ class R4Stray(unittest.TestCase):
                 self.assertEqual([f['detail'] for f in out], [want % gate])
 
 
+class R4StrayAtTheBase(unittest.TestCase):
+    """AC4, as TASK-189 AC2 changes it: with the article ids of the constitution at the base, only such an id excuses
+    an args entry; the contract's own constitution list excuses none."""
+
+    def plan(self, *entries):
+        return [{'gate': 'G2', 'check': 'tests', 'args': ['AC1', 'AC2']},
+                {'gate': 'G3', 'check': 'constitution', 'args': list(entries)}]
+
+    def test_an_id_at_the_base_is_not_stray(self):
+        """TASK-021 AC4, as TASK-189 AC2 changes it: an id of the base's constitution excuses an entry."""
+        out = ac_coverage.check(contract(plan=self.plan('INV-001', 'SEC-001'), const=('INV-001',)),
+                                ('INV-001', 'SEC-001'))
+        self.assertEqual(out, [])
+
+    def test_an_id_only_in_the_contracts_own_list_is_stray(self):
+        """TASK-021 AC4, as TASK-189 AC2 changes it: an id that only the contract's own list names is stray."""
+        c = contract(plan=self.plan('INV-001', 'SEC-009'), const=('INV-001', 'SEC-009'))
+        self.assertEqual(ac_coverage.check(c), [])
+        out = ac_coverage.check(c, ['INV-001'])
+        self.assertEqual(kinds(out), [('stray_arg', 'SEC-009')])
+        self.assertEqual(out[0]['detail'], 'SEC-009 in the args of G3 is neither an AC of the contract nor an article '
+                                           'of the constitution at the base')
+
+    def test_no_ids_at_the_base_make_every_non_ac_entry_stray(self):
+        """TASK-021 AC4, as TASK-189 AC2 changes it: an empty set of base ids excuses nothing; none given keeps the
+        contract's own list."""
+        c = contract(plan=self.plan('INV-001'))
+        self.assertEqual(kinds(ac_coverage.check(c, set())), [('stray_arg', 'INV-001')])
+        self.assertEqual(ac_coverage.check(c, None), [])
+        self.assertEqual(ac_coverage.check(c), [])
+
+    def test_an_article_never_names_an_ac(self):
+        """TASK-021 AC2, as TASK-189 AC2 changes it: an id at the base is no cover for an AC, even one that has the
+        form of an AC id."""
+        c = contract(acs=('AC1', 'AC2'), plan=[{'gate': 'G2', 'check': 'tests', 'args': ['AC1', 'INV-001']}])
+        self.assertEqual(kinds(ac_coverage.check(c, ['INV-001'])), [('uncovered', 'AC2')])
+        self.assertEqual(kinds(ac_coverage.check(c, ['INV-001', 'AC2'])), [('uncovered', 'AC2')])
+
+    def test_article_ids_out_of_form_give_one_malformed_finding(self):
+        """TASK-021 AC1, as TASK-189 AC2 changes it: article_ids that is not a collection of non-empty strings is
+        malformed (fail closed)."""
+        for bad in ('INV-001', {'INV-001': 1}, ['INV-001', ''], ['INV-001', 3], 7):
+            with self.subTest(bad=bad):
+                self.assertEqual(kinds(ac_coverage.check(contract(), bad)), [('malformed', 'article_ids')])
+
+    def test_the_arguments_are_not_changed(self):
+        """TASK-021 AC5, as TASK-189 AC2 changes it: neither the contract nor the ids change."""
+        c, ids = contract(plan=self.plan('X1')), ['INV-001']
+        before, ids0 = copy.deepcopy(c), list(ids)
+        ac_coverage.check(c, ids)
+        self.assertEqual((c, ids), (before, ids0))
+
+
 class R5Result(unittest.TestCase):
     """AC5: the order of kinds, the keys of a finding, purity."""
 
@@ -220,6 +273,9 @@ class R7Purity(unittest.TestCase):
         for s in ('DEF-0042 point 7', 'decides no acceptance', 'writes and appends nothing', 'at gate level only',
                   'no reader of contract files'):
             self.assertIn(s, doc)
+        # TASK-189 (DEF-0048 F11): the core has a caller of the check, verification_records.
+        self.assertNotIn('no caller in the core', ' '.join(doc.split()))
+        self.assertIn('verification_records', doc)
 
 
 if __name__ == '__main__':

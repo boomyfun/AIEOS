@@ -77,6 +77,23 @@ class Properties(unittest.TestCase):
                     self.assertEqual(records.check_record(r), [])
                     self.assertEqual((r['outcome'], r['blocking_kind']), ('blocking', 'other'))
 
+    def test_a_fully_covered_contract_with_no_stray_entry_gives_no_record(self):
+        """TASK-021 AC12 (DEF-0048 F8), as TASK-189 AC4 changes it: contracts built to be fully covered with only their
+        own ACs and base articles as args give no finding and coverage_record gives None, in every seed."""
+        for seed in SEEDS:
+            rng = random.Random(seed)
+            for _ in range(ROUNDS):
+                acs = ['AC%d' % n for n in rng.sample(range(1, 30), rng.randint(1, 8))]
+                base = rng.sample(ARTICLES, rng.randint(0, len(ARTICLES)))
+                plan = [{'gate': 'G0', 'check': 'scope'}, {'gate': 'G2', 'check': 'tests', 'args': list(acs)},
+                        {'gate': 'G3', 'check': 'constitution', 'args': list(base)}]
+                c = {'acceptance_criteria': [{a: 'text ' + a} for a in acs], 'verification_plan': plan,
+                     'constitution': []}
+                out = ac_coverage.check(c, base)
+                self.assertEqual(out, [], (seed, c))
+                self.assertIsNone(ac_coverage.coverage_record('TASK-%03d' % rng.randint(1, 99), 'v1', out, 'aieos-core',
+                                                              'deterministic_tool_local'))
+
     def test_the_findings_equal_a_literal_oracle(self):
         for seed in SEEDS:
             rng = random.Random(seed)

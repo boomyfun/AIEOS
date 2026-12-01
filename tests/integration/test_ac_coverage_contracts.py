@@ -36,6 +36,8 @@ def read_contract(text):
             m = _AC.match(line)
             if m:
                 out['acceptance_criteria'].append({m.group(1): line[m.end():] or '>-'})
+            elif line.startswith('  - AC'):
+                raise ValueError('an acceptance_criteria line is not an AC line: %r' % line)
         elif section == 'verification_plan' and line.strip():
             m = _GATE.match(line)
             if not m:
@@ -59,6 +61,8 @@ class ContractsOnMain(unittest.TestCase):
             'constitution': ['INV-001', 'SEC-001']})
         with self.assertRaises(ValueError):
             read_contract('verification_plan:\n  - gate G0\n')
+        with self.assertRaises(ValueError):  # TASK-189 AC4 (DEF-0048 F7): an "  - AC" line it cannot match raises
+            read_contract('acceptance_criteria:\n  - AC1 text without a colon\n')
 
     def test_the_contracts(self):
         found = {}

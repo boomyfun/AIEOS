@@ -55,6 +55,12 @@ def coverage(uncovered=False):
             'constitution': ['INV-001']}
 
 
+def contract_with(entry):
+    c = coverage()
+    c['verification_plan'].append({'gate': 'G3', 'check': 'constitution', 'args': [entry]})
+    return c
+
+
 def build(**changes):
     args = {'task_id': TASK, 'contract_version': 'v1', 'evaluated_commit': COMMIT, 'intent_versions': dict(IV),
             'values': values(), 'coverage_contract': coverage(), 'recorder': REC}
@@ -188,6 +194,63 @@ class Coverage(unittest.TestCase):
         self.assertEqual(len({r['record_id'] for r in out}), 3)
         for r in out:
             self.assertEqual(records.check_record(r), [])
+
+    def test_the_article_ids_given_decide_the_stray_finding(self):
+        """TASK-029 AC4, as TASK-189 AC3 changes it: build_records gives ac_coverage.check the article_ids its caller
+        gives, a constitution id that values["articles"] lacks included; an id only the contract's own constitution
+        list names gives the blocking coverage record."""
+        own_list_only = contract_with('INV-001')
+        self.assertEqual(ac_coverage.check(own_list_only), [])
+        for given in (['INV-002'], ('INV-002',), {'INV-002'}, frozenset({'INV-002'})):
+            out = build(coverage_contract=own_list_only, article_ids=given)
+            self.assertEqual(len(out), 3, given)
+            self.assertEqual(out[2], ac_coverage.coverage_record(
+                TASK, 'v1', ac_coverage.check(own_list_only, {'INV-002'}), REC, 'deterministic_tool_local'))
+            self.assertEqual((out[2]['outcome'], out[2]['blocking_kind']), ('blocking', 'other'))
+        base_only = contract_with('INV-009')  # an article of the constitution that values["articles"] lacks
+        self.assertEqual([r['evidence_type'] for r in build(coverage_contract=base_only, article_ids=['INV-009'])],
+                         ['risk_class', 'evidence_profile'])
+        self.assertEqual(len(build(coverage_contract=base_only, article_ids=['INV-002'])), 3)
+
+    def test_article_ids_not_given_excuse_nothing(self):
+        """TASK-029 AC4, as TASK-189 AC3 changes it: with article_ids not given the set is empty, so every args entry
+        that is not an AC is a finding; neither values["articles"] nor the contract's own list excuses one."""
+        c = contract_with('INV-002')  # in values["articles"] and, below, in the contract's own list
+        c['constitution'] = ['INV-001', 'INV-002']
+        for entry in ('INV-001', 'INV-002'):
+            c['verification_plan'][-1]['args'] = [entry]
+            out = build(coverage_contract=c)
+            self.assertEqual(len(out), 3, entry)
+            self.assertEqual((out[2]['evidence_type'], out[2]['outcome']), ('ac_coverage', 'blocking'), entry)
+            self.assertEqual(out[2], build(coverage_contract=c, article_ids=[])[2], entry)
+        self.assertEqual(len(build(values=values(articles='not a list'), coverage_contract=c)), 3)
+
+    def test_article_ids_out_of_form_are_refused(self):
+        """TASK-029 AC4, as TASK-189 AC3 changes it: article_ids that is not a list, tuple, set or
+        frozenset of non-empty strings raises ValueError; record_evaluation refuses it as an argument and appends
+        nothing."""
+        c = contract_with('INV-001')
+        for bad in ('INV-001', 5, {'INV-001': 1}, ['INV-001', ''], [None], [5], ('a', 7), {'a', ''}, iter(['a'])):
+            with self.assertRaisesRegex(ValueError, 'article_ids'):
+                build(coverage_contract=c, article_ids=bad)
+            log = Log()
+            out = run(log, coverage_contract=c, article_ids=bad)
+            self.assertEqual((out['result'], out['reason'], out['records']), ('refused', 'argument', []), bad)
+            self.assertEqual(log.appends, [])
+
+    def test_record_evaluation_passes_article_ids_to_build_records(self):
+        """TASK-029 AC6, as TASK-189 AC3 changes it: record_evaluation passes article_ids on; with the id given
+        the coverage record is not appended, without it it is."""
+        c = contract_with('INV-009')
+        with_ids = Log()
+        out = run(with_ids, coverage_contract=c, article_ids=['INV-009'])
+        self.assertEqual((out['result'], len(out['records'])), ('written', 2))
+        self.assertEqual(len(with_ids.appends), 2)
+        without = Log()
+        out = run(without, coverage_contract=c)
+        self.assertEqual((out['result'], len(out['records'])), ('written', 3))
+        self.assertEqual([a[1] for a in without.appends], ['record.added'] * 3)
+        self.assertEqual(without.appends[2][2], build(coverage_contract=c)[2])
 
     def test_a_malformed_coverage_contract_gives_its_malformed_record(self):
         """TASK-029 AC4: a malformed contract gives coverage_record's record for the malformed finding."""
