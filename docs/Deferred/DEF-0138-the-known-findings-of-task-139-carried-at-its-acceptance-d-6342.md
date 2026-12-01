@@ -1,6 +1,6 @@
 # DEF-0138: the known findings of TASK-139 carried at its acceptance (D-6342): the docstring of decision_replay.py (F1, N1, N4, N5), the brief's errata line (N3), the engine file that runs is not hashed again (B2), the replay of decision.acceptance records (task B)
 
-- Status: open
+- Status: done
 - Opened: 2026-11-15 (the History page of the session 26136a0a is written at its end; this line names the session)
 - Deferred by: decision agent (A41, A51), D-6342 C2 (the acceptance of TASK-139: the known findings carried to the next change of decision_replay.py)
 - Decision group: A (scheduling)
@@ -32,3 +32,4 @@ DEF-0137 (the INV-010 step; its status is its own decision).
 - 2026-11-15: opened (session 26136a0a; decisions D-6335, D-6336, D-6340, D-6342).
 - 2026-11-27 (session 228f426b; TASK-167, accepted at D-7586, commit 837f17bfdfb912553b2a0a1cada3f2bf90165666, docs/runs/TASK-167-acceptance.md; main CI runs 45970100776 and 45970100753 success): done by AC8 of TASK-167: items 1, 5 and 6, and item 2, which was already true at the base (D-7559 C4) and is listed in AC8; read by reviewer A of the second review round on lines the third commit did not change. Item 9: the replay of decision.acceptance records is done in code; the workflow passes no governor pin yet (DEF-0137). Items 3 and 8 were closed before. Open: item 4 (a brief naming the errata E1.1 to E1.7 of TASK-139) and item 7 (a stated limit). Status unchanged.
 - 2026-11-27 (session 228f426b; TASK-168, accepted at D-7616, commit 269d2d0acbdfaaaabaeb27ac466d482f4761bd1c, docs/runs/TASK-168-acceptance.md; main CI runs 45992897418 and 45992897460 success): not done: item 4 (a brief of a later review of this module naming the errata E1.1 to E1.7 of TASK-139; the briefs of this task named this task's own errata) and item 7 (a stated limit); what remains of item 9 is carried by DEF-0137. Status and schedule unchanged.
+- 2026-12-01 (session bd47a24b; TASK-187, accepted at D-8151, commit 6348caede6a5afb16a9b9b31e55aadce7f58ff25, docs/runs/TASK-187-acceptance.md; main CI runs 46694896134 and 46694896108 success; decided by: decision agent (A41, A51), D-8151): done: item 7 by change for the command-line entry only (D-7753 Q0 form 1): the engine is loaded only when the compiled bytes are the checked engine's; item 4 a record note naming the task's review briefs, which name the errata E1.1 to E1.7 (form 2); what remains of item 9 carried by DEF-0137 (form 4). What the watch does not cover is a record note of the acceptance text.
