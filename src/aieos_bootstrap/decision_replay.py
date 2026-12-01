@@ -23,6 +23,15 @@ What a replay does, in order (each step a failure with its finding when it does 
    is read through base_files.read_file and hashed as launcher.py hashes it (raw git bytes are not used: the hash is of the text
    as base_files.read_file returns it, encoded as UTF-8). With no accepted engine every
    record fails. A head_commit engine that differs from the checked tree's fails with "no historical-engine loader (erratum E1)".
+   From the command line (task TASK-187; DEF-0138 item 7) the engine is also hashed as the interpreter compiles it: an
+   audit hook sees the bytes of the "compile" event of the engine file, and unless their SHA-256 is the checked engine's
+   they do not run; cached bytecode is set aside (a bytecode prefix under the engine file itself, where nothing can
+   be), so the bytes that run are the bytes that were hashed. An engine imported before, or loaded without that
+   event, fails every decision record.
+   The watch covers only the command line and only the engine file: replay_execution, replay_detail and main
+   without watch, called in process, are not watched. Nor are the engine's imports, the entry's own modules, or a
+   module of another form (an extension module or a package) put in the engine's place after the status read: such
+   a module runs before the entry refuses it.
 4. The 22 inputs of the Resume Check are built as launcher._inputs builds them (resume_inputs.git_inputs, resume_log_inputs.log_inputs,
    execution.task_view over the cut log with no held lease, and the runtime taken from the record) and the engine's check is called
    with the record's code_sha256.
@@ -166,6 +175,8 @@ import aieos_bootstrap
 from aieos_bootstrap import base_files, eventlog, gitread, records, violation
 
 ENGINE_PATH = 'src/aieos_bootstrap/resume_check.py'
+ENGINE_MODULE = 'aieos_bootstrap.resume_check'
+NO_CACHE = '__no_cached_engine__'  # joined under the engine file: nothing can be there, so no cached bytecode is read
 GOVERNOR_PATH = 'src/aieos_bootstrap/governor.py'
 GOVERNOR_FLAG = '--governor-pin'
 RULESET_PREFIX = 'governor-sha256:'
@@ -231,6 +242,50 @@ def _engine_module():
     """The checked tree's Resume Check by a plain import statement; it runs the engine's top-level code, so it is called only after the gates."""
     from aieos_bootstrap import resume_check
     return resume_check
+
+
+def _watch_engine(engine_file, expected, state):
+    """Install an audit hook that, while state['armed'] holds, hashes the bytes of every "compile" event that names
+    engine_file and raises, so that the interpreter does not run them, unless their SHA-256 is expected; each match is
+    counted in state['seen']. An audit hook cannot be removed, so the load disarms it."""
+    want = os.path.normcase(os.path.abspath(engine_file))
+
+    def hook(event, args):
+        if not state['armed'] or event != 'compile' or len(args) != 2 or not isinstance(args[1], str):
+            return
+        if os.path.normcase(os.path.abspath(args[1])) != want:
+            return
+        if not (isinstance(args[0], bytes) and hashlib.sha256(args[0]).hexdigest() == expected):
+            raise RuntimeError('the compiled engine bytes are not the checked engine')
+        state['seen'] += 1
+    sys.addaudithook(hook)
+
+
+def _load_watched(engine_file, expected):
+    """(the engine module, None), or (None, a finding): the command line's load of the engine, made before anything else
+    can import it. Cached bytecode is set aside (the bytecode prefix is a path under the engine file, where nothing
+    can be, and no bytecode is written) and the compiled bytes must have the SHA-256 expected, so the bytes that run
+    are the bytes that were hashed. A module imported before, an engine path that is not a file, no compile of the
+    engine file or any exception gives a finding."""
+    if ENGINE_MODULE in sys.modules or hasattr(aieos_bootstrap, 'resume_check'):
+        return None, 'engine: the engine was imported before its bytes could be checked'
+    if not os.path.isfile(engine_file):
+        return None, 'engine: the engine path is not a file, so cached bytecode cannot be set aside'
+    cache = os.path.join(os.path.abspath(engine_file), NO_CACHE)
+    state = {'armed': True, 'seen': 0}
+    prefix, writing = sys.pycache_prefix, sys.dont_write_bytecode
+    try:
+        _watch_engine(engine_file, expected, state)
+        sys.pycache_prefix, sys.dont_write_bytecode = cache, True
+        eng = _engine_module()
+    except Exception as exc:  # a refused compile, or any failure of the load
+        return None, 'engine: the engine was not loaded: %s' % type(exc).__name__
+    finally:
+        state['armed'] = False
+        sys.pycache_prefix, sys.dont_write_bytecode = prefix, writing
+    if state['seen'] != 1:
+        return None, 'engine: the engine was loaded without its bytes being compiled and checked'
+    return eng, None
 
 
 def _default_build_inputs(repo, head, task_id, cut_log, runtime, read):
@@ -716,7 +771,7 @@ def _tree_findings(repo, read):
     return head, []
 
 
-def _main(argv, read, out, engine):
+def _main(argv, read, out, engine, watch=False):
     """The body of the command-line entry (see main)."""
     read = read if read is not None else gitread.run
     eng = engine
@@ -765,6 +820,10 @@ def _main(argv, read, out, engine):
         engine_gate = 'engine at the checked commit: %s' % _cut('; '.join(why))
     elif _sha(at_head) not in pins:
         engine_gate = 'engine: the engine at the checked commit is not an accepted engine (%d accepted); it is not imported' % len(pins)
+    elif watch and eng is None:  # the command line: the engine is loaded here, before any record, its bytes checked
+        eng, why = _load_watched(engine_file, _sha(at_head))
+        if why is not None:
+            engine_gate = why
     total = replayed = failed = skipped = 0
     for path in files:
         got, found = base_files.read_file(repo, head, path, read)
@@ -843,11 +902,11 @@ def _main(argv, read, out, engine):
     return 0 if failed == 0 else 1
 
 
-def main(argv, read=None, out=print, engine=None):
+def main(argv, read=None, out=print, engine=None, watch=False):
     """The command-line entry: 0 only when every decision record of the tree was replayed and passed, a recognised record of the violation path excepted (task TASK-141); any exception is a failure line
     and the exit code 1."""
     try:
-        return _main(argv, read, out, engine)
+        return _main(argv, read, out, engine, watch)
     except Exception as exc:  # the entry never raises: an exception is a failure
         try:
             out('FAIL: the entry stopped: %s' % type(exc).__name__)
@@ -857,4 +916,4 @@ def main(argv, read=None, out=print, engine=None):
 
 
 if __name__ == '__main__':
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main(sys.argv[1:], watch=True))
