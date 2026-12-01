@@ -1,6 +1,7 @@
 # AIEOS: the CI channel (Master Plan M0, docs/plan/master-plan.md), revision 13: the checks the first code task needs
 # (decision D-181, option K1), with the conformance runs of M2 (DM A62; decisions D-217 C5 and D-218). Runs on every push
-# to any branch and checks every pushed commit. It reads only: it writes nothing to the repository and uses no secret.
+# to any branch and checks every pushed commit. It reads only: it writes nothing to the repository on GitHub and uses no secret
+# (the base-tests step adds a git worktree to the runner's own copy of the checkout).
 # Records: this run's log, its step summary, its annotations and each step's conclusion. Its results are advisory (DM
 # A29; C7 is TBD): the job runs code that the pushed commits change, and that code can write to the log, the
 # annotations and the conclusions of the steps after it. A code task's commits carry the trailer "AIEOS-Task: <id>";
@@ -189,6 +190,7 @@
 # Revision 30 (TASK-156, E7; the decision agent's own decision under DM A66, its own decision on the exact diff; DM A66, D-6888 C4, D-6896 F5, D-6967) ADDS four entries at the end of both embedded EVALUATOR lists: docs/pre-genesis/assurance-model.md, docs/pre-genesis/decision-matrix.md, docs/pre-genesis/governor-spec.md and docs/specs/evaluation-policy-gov-aieos.md, the entries of EVIDENCE_DEFINING_PATHS of src/aieos_bootstrap/evaluation_policy.py that the lists did not match (the five other entries are matched by the names constitution.md and risk-rules-gov-aieos.md and by src/aieos_bootstrap/**), so that a change to any of them is read by GOV-003 as an evaluator change and is judged by the base version, never auto-accepted. It removes and loosens no check, grants no write access, uses no secret or token and changes no setting; no step, rule, pin or other line changes; the step "GOV-003 evaluator lists equal" still holds (two equal copies of 40 entries). Limits: the lists match by name, so a later change of the reader list EVIDENCE_DEFINING_PATHS is covered only if the unit test that every entry is matched by both lists is kept and passes; the counts of the CI line "GOV-003 evaluator lists" change from 36 to 40 entries.
 # Revision 31 (DEF-0137: the A66 step after TASK-167 and TASK-168; the decision agent's own decision under DM A66, its own decision on the exact diff; D-7593 C3) LOOSENS ONE CHECK, the step "INV-010 replay", and ADDS one fetch. LOOSENS: before it every decision.acceptance record in a tracked events.jsonl failed the step; from it on the step gives the entry --governor-pin with AIEOS_PINNED_GOVERNOR when that is not empty, and a decision.acceptance record that passes the entry's gates and recomputes equal now PASSES; one that does not, and every such record when the pin is empty, still FAILS; a pin that is not 64 lowercase hex digits fails the step. The step also prints whether a governor pin is given. ADDS: the checkout step also fetches refs/heads/task/* (anonymous, read only), so that a record whose evaluated commit is on a pushed task branch can be recomputed; a record that names a commit in no fetched history still fails. The pin's value does not change. It grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: open points of DEF-0137 stay: the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated, and the replay compares only the record.added payloads under the manifest's record_id, so a forged log that aieos evaluate would refuse to write can pass; older acceptance records fail closed after a change of governor.py or of the pin; a task branch that a record names must never be deleted, or every later run fails; GOV-003 does not hold for the entry and its reader modules (DEF-0110).
 # Revision 35 (TASK-178; the decision agent's own decision under DM A66, its own decision on the exact diff; DEF-0144 item 5 and DEF-0130) changes comment lines only: (1) the comment of the step "INV-010 replay" names the exception that TASK-141 added, the record of the violation path, which is reported and not recomputed and does not fail the step, and the limit of that exception; (2) in revisions 14 and 19 above the word "blocking" is now said as blocking for the job, advisory as to assurance. It adds no check, loosens none and removes none, grants no write access, uses no secret or token and changes no setting; no step, rule or pin and no other line changes.
+# Revision 36 (TASK-185; the decision agent's own decision under DM A66, its own decision on the exact diff; DEF-0127, DEF-0111, DEF-0112) TIGHTENS three points and LOOSENS one limit: (1) both pip install lines carry --disable-pip-version-check; (2) the step "GOV-003 evaluator lists equal" stands directly after the step "GOV-003 evaluator paths", before the first step that runs code of the pushed commit, and fails on empty lists; (3) in the step "GOV-003 base tests (report only)", now named "GOV-003 base tests (failing tests are reported only)", a missing base commit, a failed setup, a run of zero tests, an error of the step or its time limit fails the job; failing tests are still only reported (this replaces the name and the ignored-failure setting that point (3) of the revision 14 paragraph gives that step); (4) LOOSENS: the time limit of that step rises from 4 to 8 minutes, because it took 206 of 240 seconds in an earlier run and its limit now fails the job; the limit of the job stays 15 minutes. It grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: the step that compares the lists still reads the checkout's own copy of this file, so a change that wants to defeat it can edit it (DEF-0107 point 5); a group of the base tests that ends without its summary line is not noticed while another group runs.
 name: aieos-checks
 
 on:
@@ -592,6 +594,24 @@ jobs:
           if __name__ == '__main__':
               args = sys.argv[1:] or os.environ.get('AIEOS_ARGS', '').split()
               sys.exit(main(args[0]))
+
+      - name: GOV-003 evaluator lists equal
+        if: ${{ !cancelled() }}
+        working-directory: work
+        shell: python3 {0}
+        run: |
+          # AIEOS CI: GOV-003 / DEF-0109: the evaluator list is embedded twice in this file (the gov003 and ops002 steps). The
+          # governor reads it from the base's workflow (scope_reconcile.evaluator_from_workflow) and takes no list at all if the
+          # copies differ. This step reads the copies from this file's own text and fails if they are not exactly two equal lists.
+          import ast
+          import re
+
+          text = open('.github/workflows/aieos-checks.yml', encoding='utf-8').read()
+          found = re.findall(r"^ +EVALUATOR = (\[[^\]]*\])$", text, re.M)
+          values = [ast.literal_eval(x) for x in found]
+          equal = len(values) == 2 and values[0] == values[1] and len(values[0]) > 0
+          print('GOV-003 evaluator lists: %d found, %s, %d entries' % (len(values), 'equal' if equal else 'NOT EQUAL', len(values[0]) if values else 0))
+          raise SystemExit(0 if equal else 1)
 
       - name: OPS-002 owner-kept paths
         if: ${{ !cancelled() }}
@@ -1623,24 +1643,6 @@ jobs:
           if grep -q '"task": null' ../task.json; then echo "property_test: no task"; exit 0; fi
           PYTHONPATH=src python3 -m unittest discover -s tests/property -p 'test_*.py' -v
 
-      - name: GOV-003 evaluator lists equal
-        if: ${{ !cancelled() }}
-        working-directory: work
-        shell: python3 {0}
-        run: |
-          # AIEOS CI: GOV-003 / DEF-0109: the evaluator list is embedded twice in this file (the gov003 and ops002 steps). The
-          # governor reads it from the base's workflow (scope_reconcile.evaluator_from_workflow) and takes no list at all if the
-          # copies differ. This step reads the copies from this file's own text and fails if they are not exactly two equal lists.
-          import ast
-          import re
-
-          text = open('.github/workflows/aieos-checks.yml', encoding='utf-8').read()
-          found = re.findall(r"^ +EVALUATOR = (\[[^\]]*\])$", text, re.M)
-          values = [ast.literal_eval(x) for x in found]
-          equal = len(values) == 2 and values[0] == values[1]
-          print('GOV-003 evaluator lists: %d found, %s, %d entries' % (len(values), 'equal' if equal else 'NOT EQUAL', len(values[0]) if values else 0))
-          raise SystemExit(0 if equal else 1)
-
       - name: deterministic_rule (INV-001, INV-002, INV-004)
         if: ${{ !cancelled() }}
         working-directory: work
@@ -2247,7 +2249,7 @@ jobs:
           mdurl==0.1.2 --hash=sha256:84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8
           pygments==2.21.0 --hash=sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9
           PINS
-          "$A/venv/bin/pip" install --quiet --no-deps --require-hashes --only-binary :all: -r "$A/requirements.txt"
+          "$A/venv/bin/pip" install --quiet --disable-pip-version-check --no-deps --require-hashes --only-binary :all: -r "$A/requirements.txt"
           printf '[bandit]\n' > "$A/empty.bandit"
           cd "$A"
           "$A/venv/bin/bandit" --version
@@ -2276,42 +2278,41 @@ jobs:
           cat > "$A/requirements.txt" <<'PINS'
           pyflakes==4.0.3 --hash=sha256:330ba92b8c1db2eb0b8f4068f6c58674e2649a99e334769aa50e3e9c5b11c23a
           PINS
-          "$A/venv/bin/pip" install --quiet --no-deps --require-hashes --only-binary :all: -r "$A/requirements.txt"
+          "$A/venv/bin/pip" install --quiet --disable-pip-version-check --no-deps --require-hashes --only-binary :all: -r "$A/requirements.txt"
           cd "$A"
           "$A/venv/bin/pyflakes" "$GITHUB_WORKSPACE/work/src" "$GITHUB_WORKSPACE/work/tests"
 
-      - name: GOV-003 base tests (report only)
+      - name: GOV-003 base tests (failing tests are reported only)
         if: ${{ !cancelled() }}
         working-directory: work
-        continue-on-error: true
-        timeout-minutes: 4
+        timeout-minutes: 8
         run: |
-          # AIEOS CI: DEF-0107 point 7: the base's tests against the change. Report only: it prints one summary line and the
-          # names of the failing tests, and exits 0. A merged tree is made as a git worktree of the pushed commit whose tests/
+          # AIEOS CI: DEF-0107 point 7: the base's tests against the change. Failing tests are reported only: it prints one summary line and the
+          # names of the failing tests, and exits 0 when tests ran. A merged tree is made as a git worktree of the pushed commit whose tests/
           # are replaced by the tests/ of the task's base commit (task.json), so the base's tests run against the change's src,
           # docs and fixtures and have git access. Same-lineage evidence; it does not judge tests the change adds. A failed
-          # setup command prints "setup failed" and a run of zero tests prints "zero tests ran"; neither reads as a clean result.
+          # setup command prints "setup failed" and a run of zero tests prints "zero tests ran"; each fails the step and the job.
           # The counts come from logs that the code under test can write; tests the change adds and a group missing from the base are
-          # not counted; an unexpected error in the unguarded commands ends the step as failed without failing the job
-          # (continue-on-error), and the step has its own timeout.
-          set -u
+          # not counted; an unexpected error in the unguarded commands fails the step and the job, and so does the step's
+          # own time limit.
+          set -eu
           if grep -q '"task": null' ../task.json; then echo "GOV-003 base tests: no task"; exit 0; fi
           BASE=$(sed -n 's/.*"base_commit": "\([0-9a-f]\{40\}\)".*/\1/p' ../task.json)
-          if [ "${#BASE}" != 40 ]; then echo "GOV-003 base tests: no base commit in task.json"; exit 0; fi
+          if [ "${#BASE}" != 40 ]; then echo "GOV-003 base tests: no base commit in task.json"; exit 1; fi
           HEADSHA=$(git rev-parse HEAD)
-          if ! git worktree add -q --detach ../merged "$HEADSHA"; then echo "GOV-003 base tests: setup failed: worktree"; exit 0; fi
+          if ! git worktree add -q --detach ../merged "$HEADSHA"; then echo "GOV-003 base tests: setup failed: worktree"; exit 1; fi
           rm -rf ../merged/tests
-          if ! git archive "$BASE" tests > ../base-tests.tar; then echo "GOV-003 base tests: setup failed: archive"; exit 0; fi
-          if ! tar -x -f ../base-tests.tar -C ../merged; then echo "GOV-003 base tests: setup failed: extract"; exit 0; fi
+          if ! git archive "$BASE" tests > ../base-tests.tar; then echo "GOV-003 base tests: setup failed: archive"; exit 1; fi
+          if ! tar -x -f ../base-tests.tar -C ../merged; then echo "GOV-003 base tests: setup failed: extract"; exit 1; fi
           cd ../merged
           export PYTHONPATH=src
-          if ! python3 -c 'import os, aieos_bootstrap as a; print("aieos_bootstrap imported from", os.path.abspath(a.__file__))'; then echo "GOV-003 base tests: setup failed: import"; exit 0; fi
+          if ! python3 -c 'import os, aieos_bootstrap as a; print("aieos_bootstrap imported from", os.path.abspath(a.__file__))'; then echo "GOV-003 base tests: setup failed: import"; exit 1; fi
           for g in unit integration property; do
             python3 -m unittest discover -s tests/$g -p 'test_*.py' -v > ../gov003_$g.log 2>&1 || true
           done
           RUN=$(cat ../gov003_*.log | grep -E '^Ran [0-9]+ tests?' | awk '{s+=$2} END{print s+0}')
           FAILED=$(cat ../gov003_*.log | grep -cE '^(FAIL|ERROR): ' || true)
           echo "GOV-003 base tests: $RUN run, $FAILED failed, tests from $BASE, src from $HEADSHA"
-          if [ "$RUN" = 0 ]; then echo "GOV-003 base tests: zero tests ran"; fi
+          if [ "$RUN" = 0 ]; then echo "GOV-003 base tests: zero tests ran"; exit 1; fi
           cat ../gov003_*.log | grep -E '^(FAIL|ERROR): ' || true
           exit 0

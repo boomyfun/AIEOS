@@ -13,10 +13,10 @@ import unittest
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 STEP_NAME = 'lint (pyflakes 4.0.3, pinned by version and hash)'
 BANDIT_NAME = 'static_security_analysis (bandit, every package pinned by version and hash)'
-LAST_NAME = 'GOV-003 base tests (report only)'
+LAST_NAME = 'GOV-003 base tests (failing tests are reported only)'
 REQ_LINE = 'pyflakes==4.0.3 --hash=sha256:330ba92b8c1db2eb0b8f4068f6c58674e2649a99e334769aa50e3e9c5b11c23a'
-INSTALL_LINE = ('"$A/venv/bin/pip" install --quiet --no-deps --require-hashes --only-binary :all: '
-                '-r "$A/requirements.txt"')
+INSTALL_LINE = ('"$A/venv/bin/pip" install --quiet --disable-pip-version-check --no-deps --require-hashes '
+                '--only-binary :all: -r "$A/requirements.txt"')
 LAST_LINE = '"$A/venv/bin/pyflakes" "$GITHUB_WORKSPACE/work/src" "$GITHUB_WORKSPACE/work/tests"'
 NO_TASK_LINE = 'if grep -q \'"task": null\' task.json; then echo "lint: no task"; exit 0; fi'
 EXPECTED_RUN = [
@@ -150,10 +150,10 @@ class AC3Limits(unittest.TestCase):
                 self.assertNotIn(tok, para)
 
     def test_the_job_timeout_is_unchanged(self):
-        """TASK-124 AC2: the job's timeout stays 15 minutes and the base-tests step keeps its own timeout of 4."""
+        """TASK-124 AC2: the job's timeout stays 15 minutes; the base-tests step's limit is 8 since TASK-185."""
         wf = workflow()
         self.assertEqual(len(re.findall(r'(?m)^    timeout-minutes: 15$', wf)), 1)
-        self.assertEqual(len(re.findall(r'(?m)^        timeout-minutes: 4$', wf)), 1)
+        self.assertEqual(len(re.findall(r'(?m)^        timeout-minutes: 8$', wf)), 1)
 
 
 if __name__ == '__main__':
