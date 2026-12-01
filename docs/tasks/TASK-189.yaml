@@ -11,22 +11,29 @@
 # computed; the rest is the worker's text. Whether it is approved is recorded in the decision files, not here. Line
 # numbers below are those of base_commit. The touch list counts an item that names a file of the write set by its file
 # name, as earlier contracts did.
+# Version v2 (D-8191): the review of the first task commit found that values["articles"] holds 15 of the 23 articles
+# of the constitution at the base, so that a contract naming one of the other eight would be blocked wrongly; v2
+# takes the ids from the caller of build_records and record_evaluation (AC3). v1 is the commit d2b86a3a; the first task
+# commit was never pushed. The CI's G0 reads the commit that added this file (v1), so this modifying commit is not seen
+# by it; base_commit of v2 is the commit of v1 (D-8191). G0 scope judges the pushed commits that main does not
+# hold, so v2 reaches main by fast-forward before any task branch is pushed (D-8191), as v1 did.
 # The touch list (master plan section 6 point (6) (b)), the open items that name a file of the write set by file name at
 # base_commit: DEF-0030 (verification_records.py); DEF-0042 (spec-04-verification-and-evidence.md); DEF-0048 (ac_coverage.py, verification_records.py, test_ac_coverage.py, test_ac_coverage_properties.py); DEF-0051 (verification_records.py); DEF-0106 (spec-04-verification-and-evidence.md); DEF-0115 (ac_coverage.py, verification_records.py); DEF-0133 (verification_records.py); DEF-0161 (test_ac_tests_tree.py).
 task: TASK-189
-contract_version: v1
+contract_version: v2
 task_type: implementation
 objective: >-
   Close DEF-0048 as D-8175 and D-8182 rule it: the AC coverage check takes the article ids of the constitution at the base,
   so that only such an id excuses a gate args entry and a contract cannot silence the finding by listing an id of its own;
-  the core's caller gives them, with an empty set when it cannot read them; specification 4 section 6 item 1 states it as
+  verification_records takes them from its own caller, an empty set when none is given; specification 4 section 6 item 1
+  states it in
   revision 4; the owed tests and texts of the item are done. No file of .github, bench or native changes.
 traces_to:
   - docs/Deferred/DEF-0048-the-review-findings-carried-from-task-021.md
   - docs/specs/spec-04-verification-and-evidence.md#6
   - docs/plan/master-plan.md
 input_state:
-  base_commit: edd3372a74c4c1d0e76eec3bdbc572c66dacc9fa
+  base_commit: d2b86a3acbb010504dddbd447e04ba97b9bcf61e
   depends_on: [TASK-188]
   intent_versions:
     src/aieos_bootstrap/ac_coverage.py: e07ec321c3df072ac35428ab5a4a50401f32639bad8ce993e50f115b03153e88
@@ -422,14 +429,20 @@ acceptance_criteria:
       an
       AC id, covers no AC; article_ids out of its form is one malformed finding; neither argument is changed.
   - AC3: >-
-      D-8175 Q3. src/aieos_bootstrap/verification_records.py (:120): build_records gives ac_coverage.check the ids of
-      values["articles"] after derive_inputs has succeeded, as a set of the text ids of its mappings; when
-      values["articles"] is not a list it gives an empty set, never none and never the contract's own list.
-      coverage_record
-      is called as before. tests/unit/test_verification_records.py shows that an id only the contract's own list names
-      gives the blocking coverage record, that an id of values["articles"] gives none, and that a values["articles"]
-      that
-      is not a list excuses nothing, with an id that a fallback would let through.
+      D-8175 Q3 as D-8191 changes it. src/aieos_bootstrap/verification_records.py: build_records and
+      record_evaluation take a new last keyword article_ids=None, the article ids of the constitution at the base,
+      from their caller; record_evaluation passes it to build_records. None gives an empty set; a list, tuple, set or
+      frozenset of non-empty strings gives frozenset(article_ids); anything else raises ValueError (record_evaluation
+      refuses it as an argument). build_records gives ac_coverage.check that set after derive_inputs has succeeded,
+      never values["articles"] (15 of the 23 articles at the base) and never the contract's own list;
+      derive_inputs still checks values["articles"]. A call with the old arguments is still accepted but its result
+      changes: without article_ids every args entry that is not an AC is stray and gives the blocking coverage
+      record, an id of the contract's own constitution list included, which at base_commit that list excused.
+      coverage_record is called as before. tests/unit/test_verification_records.py shows that an id only the
+      contract's own list names gives the blocking coverage record; that an id given in article_ids, one of the
+      constitution that values["articles"] lacks included, gives none; that with article_ids not given an id that
+      both values["articles"] and the contract's own list carry is stray; that article_ids out of its form is
+      refused; and that record_evaluation passes it on.
   - AC4: >-
       DEF-0048 F7 and F8 (:18, :19), D-8175 Q4 and Q5. tests/integration/test_ac_coverage_contracts.py: the test's
       contract reader raises ValueError on an "  - AC" line it cannot match (:35), with a test of it.
@@ -443,7 +456,8 @@ acceptance_criteria:
       and the Drafted-under line names D-8175 and D-8182 as D-8182 (A) gives it. The file has sha256
       e6a01b3b1d3d463714593d6b03b0438b1bdabaad7927df6b6690423ff112a222 and nothing else in it changes.
       The text weakens no evidence requirement (CR-002 part 4 limit 8): an article id never covers an AC;
-      the rules for an uncovered AC and for an empty acceptance_criteria list stand word for word; no
+      the rule for an uncovered AC and the rule for an empty acceptance_criteria list stand, and the args clause
+      of the second adds only "and is not an article id", as D-8182 (A) approves; no
       profile entry, article or risk class changes. No concept text changes. The decision matrix row F96 is recorded
       in
       the records commit after the acceptance, as its own decision, in the form of F84 and F85 (D-8182 (C)); this task
@@ -452,7 +466,9 @@ acceptance_criteria:
       DEF-0048 F11 (docs/Deferred/DEF-0048-the-review-findings-carried-from-task-021.md :22 and the Log of 2026-11-27), D-8175. The limit that the module docstring of
       ac_coverage.py
       gives for a caller (:20, "There is no caller in the core") is corrected: the core's caller of the check is
-      verification_records, which gives the article ids at the base; the other phrases of the docstring's limits that
+      verification_records, which gives the article ids its own caller gives, or an empty
+      set; ac_tests also calls the check, without article_ids, and uses only its malformed finding;
+      the other phrases of the docstring's limits that
       tests/unit/test_ac_coverage.py pins stay, and a test asserts the old phrase is gone. The count of untested
       criteria of TASK-021 in tests/integration/test_ac_tests_tree.py (:20, :97) falls from 9 to 4 and the sum from
       180 to
@@ -481,11 +497,14 @@ acceptance_criteria:
       as TASK-189 ACm changes it" in tests/unit/test_ac_coverage.py, "TASK-029 AC4, as TASK-189 AC3 changes it" in
       tests/unit/test_verification_records.py). The tests are shown to fail on scratch copies without the thing they
       hold:
-      the ten broken copies of the fourth trial, with the unchanged copy run beside them (eleven cases). The count
+      the ten broken copies of the fourth trial, with the unchanged copy run beside them (eleven cases), and for v2
+      the fifteen cases of the fifth trial (D-8192), the unchanged copy among them, run again on the task tree before
+      the task commit. The count
       test of AC6 is held by the whole suite, not by a broken copy.
   - AC9: >-
       Nothing else changes: ac_coverage.check without article_ids gives the results it gave for every contract; the
-      callers' other behaviour, coverage_record, the record forms and the order of the records of build_records are
+      callers' other behaviour (AC3 states the one change),
+      coverage_record, the record forms and the order of the records of build_records are
       unchanged; the integration test over the contracts of the tree keeps its EXPECTED findings (TASK-004 AC12
       uncovered:
       docs/Deferred/DEF-0048-the-review-findings-carried-from-task-021.md :12, recorded as an erratum E1 of TASK-004's contract, D-8182 (B), the contract file unchanged); no
@@ -526,8 +545,15 @@ acceptance_criteria:
       limits and
       no test of tests/unit/test_governor.py checks them); DEF-0042 point 7 (:23) carried by DEF-0042 :12 (form 4);
       the parts settled
-      at TASK-102 (the Log of 2026-10-30: F1, F3, F5, F6, F9, F10 and F11 in part) and F2's key order as record notes
-      (form 2; none is an accepted limit). The erratum is recorded in the acceptance text of this task, which is in
+      at TASK-102 (the Log of 2026-10-30: F1, F3, F5, F6, F9, F10, F11 in part and F2 in part, the literal-oracle
+      property) and F2's key order as record notes
+      (form 2; none is an accepted limit). A record note (form 2): no core code reads the
+      constitution's article ids for the AC coverage check, and build_records and record_evaluation have no live
+      caller; "the core's caller" of specification 4 section 6 item 1 is the item carried in DEF-0030 (its section 7
+      item 4), which is to give the ids at the base as article_ids, and an empty set when it cannot read them, while
+      verification_records passes on what it is given; the first live caller must give article_ids, and the
+      acceptance names an open item that carries that wiring or proposes one.
+      The erratum is recorded in the acceptance text of this task, which is in
       the records commit and outside the write set. The records commit adds the
       decision
       matrix row F96, as its own decision after the acceptance, in the form of F84 and F85 with the changes D-8182 (C)
