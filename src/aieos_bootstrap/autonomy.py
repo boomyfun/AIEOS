@@ -11,8 +11,9 @@ What the result is not:
 - The caller supplies the levels and the allowance only from an approved, versioned policy, and the statuses only from
   pinned values (assurance-model.md section 6; INV-011). This module defines no level, allowance or status for any
   project, and it does not read gov-AIEOS's.
-- Connecting this function to the governor is a separate governor change, not made here; the governor's
-  LEVEL_AT_LEAST_L2 stays False and its row 4 stays unreachable.
+- Connecting this function to the governor was a separate governor change, not made here (TASK-190, DEF-0132
+  step 2): the governor calls it only through its own derivation, from the values levels and status that a
+  caller gives; gov-AIEOS gives neither, so its row 4 stays unreachable.
 
 The rule, fail closed (each reason is added when its condition holds, in this order; ``allowed`` is True only when
 no reason is added):
