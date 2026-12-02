@@ -72,7 +72,7 @@ _ENTRY_KEYS = {
     'commit_models': ('commit', 'model'),
 }
 _TEXT_LISTS = ('held_decisions', 'acceptances', 'change_requests', 'baselines', 'core_records', 'bound_exceptions')
-_OUTCOME_FOR = {'pass': 'success', 'fail': 'failure'}
+_OUTCOME_FOR = (('pass', 'success'), ('fail', 'failure'))
 _HASH = re.compile(r'[0-9a-f]{64}')
 
 
@@ -173,7 +173,7 @@ def _ci_reasons(record, facts):
     entry = same[0]
     if (entry['task'], entry['commit'], entry['gate']) != (record.get('subject'), record.get('commit'), record.get('gate')):
         return ['(E) the step is not bound to the record\'s task, commit and gate']
-    if entry['conclusion'] not in ('success', 'failure') or _OUTCOME_FOR.get(record.get('outcome')) != entry['conclusion']:
+    if entry['conclusion'] not in ('success', 'failure') or dict(_OUTCOME_FOR).get(record.get('outcome')) != entry['conclusion']:
         return ['(E) the step did not conclude with a result that agrees with the record\'s outcome']
     return []
 

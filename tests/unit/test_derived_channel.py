@@ -53,7 +53,7 @@ class Shape(unittest.TestCase):
 
     def test_malformed_facts_refused_whole(self):
         for bad in (None, [], {'unknown': []}, {'approvals': 1}, {'approvals': [{'task': 'T'}]}, {'held_decisions': [1]},
-                    {'acceptances': ['x']}, {'events': [{'record_id': 'R'}]}, {'leases': [{'task': 'T', 'fencing_token': 'x'}]}):
+                    {'acceptances': ['x']}, {'events': [{'record_id': 'R'}]}, {'leases': [{'task': 'T', 'fencing_token': []}]}):
             out = C.check_records([rec()], bad)
             self.assertEqual(out['results'], [])
             self.assertEqual([f['reason'] for f in out['findings']], ['facts'])
@@ -245,6 +245,18 @@ class RuleE(unittest.TestCase):
         self.assertTrue(any(x.startswith('(C)') for x in r['reasons']))
         fact['bound_exceptions'] = ['R1']
         self.assertEqual(one(self.record(), fact)['standing'], 'deterministic_tool_external_ci')
+
+    def test_the_outcome_lookup_maps_pass_and_fail_and_nothing_else(self):
+        for outcome, conclusion, kept in (('pass', 'success', True), ('fail', 'failure', True), ('pass', 'failure', False),
+                                          ('fail', 'success', False), ('blocking', 'success', False), ('', 'success', False),
+                                          (None, 'success', False), (5, 'success', False)):
+            r = one(self.record(outcome=outcome), self.fact(self.entry(conclusion=conclusion)))
+            self.assertEqual(r['standing'], 'deterministic_tool_external_ci' if kept else 'agent_declared', (outcome, conclusion))
+        record = self.record()
+        del record['outcome']
+        self.assertEqual(one(record, self.fact(self.entry()))['standing'], 'agent_declared')
+        out = C.check_records([self.record(outcome=['pass'])], self.fact(self.entry()))
+        self.assertEqual((out['results'], [f['reason'] for f in out['findings']]), ([], ['records']))
 
     def test_two_disagreeing_entries_lower_and_two_equal_ones_keep(self):
         self.assertEqual(one(self.record(), self.fact(self.entry(), self.entry(conclusion='failure')))['standing'], 'agent_declared')
