@@ -1,0 +1,463 @@
+# Task contract TASK-191 (DEF-0132 step 2, the follow-up texts: conformance-files.md revision 13 and the stale docstring of
+# autonomy.py; D-8218 C6, D-8219 C2, D-8248, D-8251, D-8256 C4; session bd47a24b, 2026-12-02). The number 191 is the next
+# one at base_commit (TASK-190 is the highest) and is allocated by this contract. TASK-190 left both texts out on purpose
+# (GOV-004: its commit held only the Genesis amendment). Before this text the two edits were made on scratch copies by
+# make_spec_191.py and make_autonomy_191.py (scratch files, not part of the repository) and the whole suite is run on them
+# before the task commit. The CI's G0 refuses a contract commit whose one parent is not base_commit, so this contract's
+# commit must be the next commit on main. The workflow .github/workflows/aieos-checks.yml is read, not written; it is not
+# pinned under intent_versions because the core's contract reader refuses a key that starts "."
+# (src/aieos_bootstrap/base_inputs.py :85); its sha256 at base_commit stands in the comment under intent_versions.
+# Made by fill_contract_191.py from the worker's text: base_commit, the hashes, forbidden and the touch list are computed;
+# the rest is the worker's text. Whether it is approved is recorded in the decision files, not here.
+# The touch list (master plan section 6 point (6) (b)), the open items that name a file of the write set by file name at
+# base_commit: DEF-0024 (conformance-files.md); DEF-0030 (autonomy.py); DEF-0031 (conformance-files.md); DEF-0035 (conformance-files.md); DEF-0042 (conformance-files.md); DEF-0100 (conformance-files.md); DEF-0128 (conformance-files.md); DEF-0132 (autonomy.py).
+task: TASK-191
+contract_version: v1
+task_type: implementation
+objective: >-
+  Bring two texts in line with the governor that TASK-190 put on main: docs/specs/conformance-files.md revision 13
+  (the key autonomy_allowed and the values keys levels and status, two notes and the revision lines) and the stale bullet
+  of the docstring of src/aieos_bootstrap/autonomy.py (the governor now calls the function through its own derivation).
+  No code, no test, no workflow and no other document changes; gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+  - docs/specs/conformance-files.md
+  - docs/plan/master-plan.md
+input_state:
+  base_commit: 99ae14722afec96d14ebebf500b49841f1b7c33c
+  depends_on: [TASK-190]
+  intent_versions:
+    src/aieos_bootstrap/autonomy.py: e1307d3c268bb4cdddfbed635ba5c3e2f3b2f82dc071d544787dec3cf09fd92c
+    docs/specs/conformance-files.md: 0b4c2d93b1517f05ff4e131e2a1c576fba5d8d4a103de97414e875197fe20a1c
+    src/aieos_bootstrap/governor.py: e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e
+    src/aieos_bootstrap/records.py: e28029dc2d8185cf2865a68c7611fea918b675411e7eb907faf6e11c2f3f27f3
+    tests/unit/test_autonomy.py: b33d87dfcf1ff36d1176337b3198ec0f007503d67228d1ebc68940c1f3affa1c
+    tests/unit/test_governor.py: 93e1e8a954b2d19687609c86d674dd3947dba1ea9e82fa9ce995c7df3f58b8f8
+    tests/integration/test_base_files_repo.py: 4eafe4b13a2e04190a9e0a2abe2f89b242fd4b0535ce51933fe6ca70a561dfbd
+    tests/unit/test_intent_map.py: 0233f3357e8423707c8d6df6b2ac28183f085277e6f6dfa380ebb9adf8e63db0
+    tests/run_tests.py: 13e0b22b11cfb12dc9c5f536ea0b4d61bd57641ce51cc5702840f1cb1fbdccfe
+    docs/pre-genesis/governor-spec.md: 9aacb30d5135bcdb456f7e57e77c714f16e0b206c1a17bcc2041d1c0b4c968be
+    docs/pre-genesis/constitution.md: 9b396c3c0f31d3a3fbccf9433cf81eb820b6e0f0a3a7d099e2899043abfe1f5a
+    docs/pre-genesis/decision-matrix.md: 33f37ef16d0052922b4cd071a9e7afb834f978dbebcae7da4253093e259a44b6
+    docs/plan/master-plan.md: 92300ebd92ba4550892c62976b56a211f1856f618e1ca26eeddfffb32b575855
+    docs/pre-genesis/assurance-model.md: 945615316968a5c064bf88be71add9271bbb9f95692eaa22582b6020fa69cb85
+    docs/pre-genesis/CR-002-concept-errata.md: 446c8523339a11c62ada936ba4b3001cde26dc5e3eac6ea234b78cec13b4a3e1
+    docs/runs/TASK-190-acceptance.md: 85bd9b07605636f6b63a68df442ab0dc9a186fad05ab780920dbf224327d200a
+    docs/tasks/TASK-190.yaml: 329a1621a9e52ef1015381584e02c88890bb55cd23578be2d3e488daaba826f7
+    docs/tasks/TASK-036.yaml: 2c912e23c1079679e49b4940ea702d03dc24a20751dfb3b80f7e13e10b9eaae8
+    docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md: fa98b7f8f625a2c00c0f67a8727c46a25aa6426bbd7e4ebc5984c510f29b64d4
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 e02be8b40e68cf48976ca81912575b1ee0d5d9e7d4e9db17c4dc91cdb5e07b1a
+write_set:
+  paths:
+    - src/aieos_bootstrap/autonomy.py
+    - docs/specs/conformance-files.md
+read_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/autonomy.py
+    - docs/specs/conformance-files.md
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/records.py
+    - tests/unit/test_autonomy.py
+    - tests/unit/test_governor.py
+    - tests/integration/test_base_files_repo.py
+    - tests/unit/test_intent_map.py
+    - tests/run_tests.py
+    - docs/pre-genesis/governor-spec.md
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/plan/master-plan.md
+    - docs/pre-genesis/assurance-model.md
+    - docs/pre-genesis/CR-002-concept-errata.md
+    - docs/runs/TASK-190-acceptance.md
+    - docs/tasks/TASK-190.yaml
+    - docs/tasks/TASK-036.yaml
+    - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+    - docs/Deferred/DEF-0024-ci-workflow-next-revision-and-task-001-follow-ups.md
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/Deferred/DEF-0031-texts-that-keep-github-changes-with-the-owner.md
+    - docs/Deferred/DEF-0035-the-resume-checks-carried-review-findings.md
+    - docs/Deferred/DEF-0042-specification-4-open-points-and-the-risk-01-route.md
+    - docs/Deferred/DEF-0100-the-resume-check-inputs-with-no-full-source.md
+    - docs/Deferred/DEF-0128-stale-line-citations-and-comments-after-the-pin-upgrade-of-resume-check-py.md
+  interfaces: []
+  schemas: []
+# forbidden governs writes; reading a forbidden path that the read_set lists is allowed.
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - .github/**
+  - bench/**
+  - native/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - docs/History/**
+  - docs/Deferred/**
+  - docs/Lessons/**
+  - docs/records/**
+  - docs/runs/**
+  - docs/tasks/**
+  - docs/plan/**
+  - docs/genesis/**
+  - docs/Progress/**
+  - docs/pre-genesis/**
+  - docs/WORKING-RECORDS.md
+  - docs/specs/evaluation-policy-gov-aieos.md
+  - docs/specs/risk-rules-gov-aieos.md
+  - docs/specs/spec-01-state-and-event-model.md
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/specs/spec-03-resume-check-and-decision-engine.md
+  - docs/specs/spec-04-verification-and-evidence.md
+  - docs/specs/spec-05-adapter-contract.md
+  - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/__init__.py
+  - src/aieos_runtime/claude_starter.py
+  - src/aieos_runtime/task_capture.py
+  - tests/integration/test_ac_coverage_contracts.py
+  - tests/integration/test_ac_tests_tree.py
+  - tests/integration/test_base_files_repo.py
+  - tests/integration/test_base_inputs_repo.py
+  - tests/integration/test_ci_governor_pin_logic.py
+  - tests/integration/test_ci_lint_step.py
+  - tests/integration/test_ci_resume_pin_logic.py
+  - tests/integration/test_ci_step_forms.py
+  - tests/integration/test_claude_code_channel_flow.py
+  - tests/integration/test_claude_code_hook_inputs.py
+  - tests/integration/test_claude_code_inputs.py
+  - tests/integration/test_claude_code_reads_inputs.py
+  - tests/integration/test_conformance_cb_set.py
+  - tests/integration/test_conformance_rc_set.py
+  - tests/integration/test_conformance_risk_set.py
+  - tests/integration/test_conformance_set.py
+  - tests/integration/test_contract_readers.py
+  - tests/integration/test_decision_replay_real_record.py
+  - tests/integration/test_drift_log.py
+  - tests/integration/test_evaluation_repo.py
+  - tests/integration/test_eventlog_log.py
+  - tests/integration/test_execution_store.py
+  - tests/integration/test_g0_detect_copies.py
+  - tests/integration/test_gitread_repo.py
+  - tests/integration/test_governor_conformance.py
+  - tests/integration/test_launcher_repo.py
+  - tests/integration/test_mcp_server_work_order_repo.py
+  - tests/integration/test_read_set_record_store.py
+  - tests/integration/test_reconcile_log.py
+  - tests/integration/test_records_log.py
+  - tests/integration/test_recovery_log.py
+  - tests/integration/test_resume_check_fixtures.py
+  - tests/integration/test_resume_inputs_repo.py
+  - tests/integration/test_resume_log_inputs_repo.py
+  - tests/integration/test_runner_cb_run.py
+  - tests/integration/test_runner_rc_run.py
+  - tests/integration/test_runner_risk_run.py
+  - tests/integration/test_runner_run.py
+  - tests/integration/test_scope_drift_log.py
+  - tests/integration/test_scope_reconcile_log.py
+  - tests/integration/test_stale_records.py
+  - tests/integration/test_startup_repo.py
+  - tests/integration/test_submit_repo.py
+  - tests/integration/test_t0_session.py
+  - tests/integration/test_task_contract_repo.py
+  - tests/integration/test_writer_files.py
+  - tests/property/test_ac_coverage_properties.py
+  - tests/property/test_ac_tests_properties.py
+  - tests/property/test_autonomy_properties.py
+  - tests/property/test_base_files_properties.py
+  - tests/property/test_base_inputs_properties.py
+  - tests/property/test_claude_code_channel_properties.py
+  - tests/property/test_claude_code_hook_properties.py
+  - tests/property/test_claude_code_pretool_hook_properties.py
+  - tests/property/test_claude_code_properties.py
+  - tests/property/test_claude_code_read_hook_properties.py
+  - tests/property/test_claude_code_reads_properties.py
+  - tests/property/test_claude_code_shell_allow_properties.py
+  - tests/property/test_claude_code_store_properties.py
+  - tests/property/test_claude_starter_properties.py
+  - tests/property/test_conformance_cb_properties.py
+  - tests/property/test_conformance_properties.py
+  - tests/property/test_conformance_rc_properties.py
+  - tests/property/test_conformance_risk_properties.py
+  - tests/property/test_context_compiler_properties.py
+  - tests/property/test_contract_path_properties.py
+  - tests/property/test_drift_properties.py
+  - tests/property/test_evaluation_properties.py
+  - tests/property/test_eventlog_properties.py
+  - tests/property/test_execution_properties.py
+  - tests/property/test_gitread_properties.py
+  - tests/property/test_governor_properties.py
+  - tests/property/test_mcp_server_properties.py
+  - tests/property/test_read_set_record_properties.py
+  - tests/property/test_reconcile_properties.py
+  - tests/property/test_records_execution_properties.py
+  - tests/property/test_records_properties.py
+  - tests/property/test_recovery_properties.py
+  - tests/property/test_resume_check_properties.py
+  - tests/property/test_runner_cb_properties.py
+  - tests/property/test_runner_properties.py
+  - tests/property/test_runner_rc_properties.py
+  - tests/property/test_runner_risk_properties.py
+  - tests/property/test_scope_drift_properties.py
+  - tests/property/test_scope_reconcile_properties.py
+  - tests/property/test_session_violation_properties.py
+  - tests/property/test_stale_properties.py
+  - tests/property/test_startup_properties.py
+  - tests/property/test_submit_properties.py
+  - tests/property/test_t0_properties.py
+  - tests/property/test_task_contract_properties.py
+  - tests/property/test_verification_records_properties.py
+  - tests/property/test_writer_properties.py
+  - tests/unit/test_ac_coverage.py
+  - tests/unit/test_ac_tests.py
+  - tests/unit/test_adapter.py
+  - tests/unit/test_adapter_declaration.py
+  - tests/unit/test_autonomy.py
+  - tests/unit/test_base_files.py
+  - tests/unit/test_base_inputs.py
+  - tests/unit/test_bench_isolation.py
+  - tests/unit/test_capture_submit.py
+  - tests/unit/test_ci_evidence.py
+  - tests/unit/test_claude_code.py
+  - tests/unit/test_claude_code_channel.py
+  - tests/unit/test_claude_code_hook.py
+  - tests/unit/test_claude_code_pretool_hook.py
+  - tests/unit/test_claude_code_read_hook.py
+  - tests/unit/test_claude_code_reads.py
+  - tests/unit/test_claude_code_shell_allow.py
+  - tests/unit/test_claude_code_store.py
+  - tests/unit/test_claude_starter.py
+  - tests/unit/test_cli.py
+  - tests/unit/test_cli_approve.py
+  - tests/unit/test_cli_evaluate.py
+  - tests/unit/test_cli_import.py
+  - tests/unit/test_cli_init.py
+  - tests/unit/test_cli_launch.py
+  - tests/unit/test_cli_run.py
+  - tests/unit/test_conformance_cb_files.py
+  - tests/unit/test_conformance_files.py
+  - tests/unit/test_conformance_rc_files.py
+  - tests/unit/test_conformance_risk_files.py
+  - tests/unit/test_context_compiler.py
+  - tests/unit/test_contract_path.py
+  - tests/unit/test_decision_replay.py
+  - tests/unit/test_decision_replay_acceptance.py
+  - tests/unit/test_decision_replay_watch.py
+  - tests/unit/test_done.py
+  - tests/unit/test_drift.py
+  - tests/unit/test_eval_inputs.py
+  - tests/unit/test_evaluate_command.py
+  - tests/unit/test_evaluation.py
+  - tests/unit/test_evaluation_derive.py
+  - tests/unit/test_evaluation_failed.py
+  - tests/unit/test_evaluation_intake.py
+  - tests/unit/test_evaluation_policy.py
+  - tests/unit/test_evaluation_policy_file.py
+  - tests/unit/test_evaluation_repeated.py
+  - tests/unit/test_evaluation_sources.py
+  - tests/unit/test_evaluation_violation.py
+  - tests/unit/test_evaluator_covers_evidence_paths.py
+  - tests/unit/test_eventlog.py
+  - tests/unit/test_execution.py
+  - tests/unit/test_execution_list_tasks.py
+  - tests/unit/test_execution_status.py
+  - tests/unit/test_export_fixtures.py
+  - tests/unit/test_export_governor.py
+  - tests/unit/test_export_reference.py
+  - tests/unit/test_export_resume.py
+  - tests/unit/test_export_round2.py
+  - tests/unit/test_gate_records.py
+  - tests/unit/test_gitread.py
+  - tests/unit/test_governor.py
+  - tests/unit/test_handoff_file.py
+  - tests/unit/test_intent_map.py
+  - tests/unit/test_launcher.py
+  - tests/unit/test_launcher_end.py
+  - tests/unit/test_launcher_gone.py
+  - tests/unit/test_launcher_outside.py
+  - tests/unit/test_mcp_server.py
+  - tests/unit/test_mcp_server_work_order.py
+  - tests/unit/test_metrics_report.py
+  - tests/unit/test_native_isolation.py
+  - tests/unit/test_read_set_gone.py
+  - tests/unit/test_read_set_record.py
+  - tests/unit/test_reconcile.py
+  - tests/unit/test_records.py
+  - tests/unit/test_records_audit_copies.py
+  - tests/unit/test_records_execution.py
+  - tests/unit/test_records_read_set.py
+  - tests/unit/test_records_session_claims.py
+  - tests/unit/test_recovery.py
+  - tests/unit/test_replay.py
+  - tests/unit/test_resume_check.py
+  - tests/unit/test_resume_inputs.py
+  - tests/unit/test_resume_log_inputs.py
+  - tests/unit/test_runner.py
+  - tests/unit/test_runner_cb.py
+  - tests/unit/test_runner_rc.py
+  - tests/unit/test_runner_risk.py
+  - tests/unit/test_scope_drift.py
+  - tests/unit/test_scope_reconcile.py
+  - tests/unit/test_session_violation.py
+  - tests/unit/test_session_violation_hardening.py
+  - tests/unit/test_session_violation_once.py
+  - tests/unit/test_stale.py
+  - tests/unit/test_startup.py
+  - tests/unit/test_submit.py
+  - tests/unit/test_t0.py
+  - tests/unit/test_task_capture.py
+  - tests/unit/test_task_contract.py
+  - tests/unit/test_verification_records.py
+  - tests/unit/test_violation.py
+  - tests/unit/test_writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, GOV-001, GOV-002, GOV-003, GOV-004, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      docs/specs/conformance-files.md revision 13 (D-8218 C6, D-8251). Exactly four changed or added lines and no other:
+      the status line 3 reads "revision 13." in place of "revision 12."; in line 4 the sentence "revision 12 under decision
+      D-7745 and the decision that approves it." becomes "revision 12 under decision D-7745; revision 13 under the
+      decision that approves it (the governor row 4 task, DEF-0132 step 2)."; one note after the blank line that
+      follows the inputs table of section 4 (before the bullet "- Every key", base line 51) saying that the inputs of a
+      fixture never carry the optional key autonomy_allowed, so that no frozen fixture reaches row 4; that the
+      governor's derivation computes it, a bool, only when its caller gives the optional values levels or status; and
+      that evaluate trusts the inputs it is given and would accept the key from a direct caller (governor-spec.md
+      section 3.2, row "autonomy (optional)", revision 6); one note after the blank line that follows the values table of
+      section 10 (before the bullet "- Faithfulness", base line 121) saying that the derivation also accepts two
+      optional keys that no fixture carries, levels and status, from an approved, versioned policy and pinned values only
+      (assurance-model.md section 6), never from the contract, the request or the content of the changed files; that for
+      this input it uses the changed paths only to decide whether the change touches a path outside the governor's four
+      fixed open folders (docs/Deferred, docs/History, docs/Lessons, docs/Progress); and that a touching change is never
+      allowed. Both notes are marked "added, proposed", in the form of the earlier revisions. The
+      file at the task commit is the draft of make_spec_191.py (sha256 9c6667c8fbf5aa550c72fc36e231f57ad62e82d82d16af169ffae6c045512285, the draft approved by D-8258) and
+      nothing else in it changes: no scenario, no expected result and no rule of CM changes.
+  - AC2: >-
+      src/aieos_bootstrap/autonomy.py (D-8219 C2). The last bullet of the module docstring (:14-:15, "Connecting this
+      function to the governor is a separate governor change, not made here; the governor's LEVEL_AT_LEAST_L2 stays False
+      and its row 4 stays unreachable.") is replaced by three lines saying that connecting the function to the governor was
+      a separate governor change (TASK-190, DEF-0132 step 2), that the governor calls it only through its own derivation
+      from the values levels and status that a caller gives, and that gov-AIEOS gives neither, so its row 4 stays
+      unreachable. The phrase "separate governor change" stays (tests/unit/test_autonomy.py :279 pins it). The change
+      is to the docstring only: the syntax tree without docstrings is the same as at the base, shown by the worker's check
+      in make_autonomy_191.py; the file at the task commit has sha256
+      be04344e4d9d250bba833a2c2aae52cf288610d9fd6df937898a7fdb3b0b72c3; no added line is over 120 characters. The file's tests (tests/unit/test_autonomy.py)
+      and every other test are not changed and pass.
+  - AC3: >-
+      The pins of the files stay met (L-0026): no test pins a byte of conformance-files.md; tests/integration/
+      test_base_files_repo.py :17 and tests/unit/test_intent_map.py hold fixtures and commit reads, not the working-tree
+      bytes; the docstring's pinned phrases of tests/unit/test_autonomy.py :274-:281 stay; no file under src, tests or
+      .github holds a hash of a file of the write set except as the scan at the contract commit shows (the scan is the
+      worker's output, returned unedited). The module's other pinned limits (imports, refused names) stay: the added text
+      names no refused word.
+  - AC4: >-
+      Nothing else changes: no code, no test, no workflow, no other document, and no record. The decision matrix row F for
+      conformance-files.md revision 13 (D-8251) is recorded in this task's own records commit, as its own decision; the
+      acceptance text, the History page and the lesson occurrences go there too. Nothing here sets a level, an allowance,
+      a bound or a status; the pin of the governor and the owner-kept items are untouched.
+  - AC5: >-
+      Checks and evidence, the worker's own runs outside the task's shell and filesystem capabilities, writing only in
+      scratch, their outputs returned unedited. The whole suite passes by the slice method (each slice under timeout 110)
+      on the task tree before the task commit; the base commit's tests run on the task tree and no failure is expected;
+      the added lines are scanned with the workflow's SEC-001, SEC-002 and OPS-003 patterns, each 0; the workflow's
+      task-bound blocks run locally on the candidate tree before the task commit. Profile of risk critical: unit_test,
+      integration_test, property_test, deterministic_rule, static_security_analysis (CI), an ai_review (cross-model: the
+      work by claude-sonnet-5-5, the review by a way-2 review of a claude-haiku-5-5 reviewer in its own session;
+      another model of the same vendor, not an independent review) and a
+      separate decision_agent review that stands for human_review, both bound to the evaluated commit, the contract and the
+      pins, before any fast-forward of main. The first run is on refs/heads/task/TASK-191. GOV-003 is a stated departure
+      (src/aieos_bootstrap/** is on the evaluator list; DEF-0110); the acceptance gives the base-tests step's printed lines
+      and its time; a step over 220 seconds is brought to the decision agent first (DEF-0161). The conformance base run
+      on the task branch is a plain pinned-rule run: the governor of the pin is the governor of the base, so its record
+      line reads "outcome pass" and not "pass with the previous pinned governor". The task commit has exactly one
+      AIEOS-Task trailer line. The pushes are the worker's route under their own decisions, outside the task's
+      capabilities. The task runs neither a hook, the runtime program nor a launch.
+  - AC6: >-
+      Records, in a records commit after the acceptance: not the task commit, without an AIEOS-Task trailer, outside this
+      task's write set, under its own decisions: the acceptance text, the decision matrix row for conformance-files.md
+      revision 13 in section F (D-8251), DEF-0132's Log (step 2 follow-up texts done; step 3, the policy, remains), the
+      touch-rule paragraph for the open items of the touch list with why each is not done, the counts under master plan
+      section 6 point (6) (c) and (d): 69 open and 15 'Blocks v0.1: yes' at the contract commit and after, and
+      a history page.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/autonomy.py, docs/specs/conformance-files.md]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+# Risk: docs/specs/** is critical (risk-rules-gov-aieos.md R6) and src/** carries the verification tag (R3); critical.
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 200k, wall_time: 4h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, INV-001, INV-002, INV-003, INV-004, GOV-001, GOV-002, GOV-003, GOV-004, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied (an ai_review and a separate decision_agent review that stands for human_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the CI runs of the accepted commit succeed
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
