@@ -39,6 +39,7 @@ Two incidents in session 2026-10-07-0100 (../History/2026-10/2026-10-07-0100-a14
 
 One incident in session 2026-10-07-0358, found in session 2026-10-07-0742 (../History/2026-10/2026-10-07-0742-a14-step-7-drafts-and-decision-files.md):
 - **2026-10-07 (883bb3d9 :1312 to :1314; D-076, D-077).** D-076 C2 required the Write tool for the decision agent's definition. The worker copied the approved file with a shell command instead, announced the change to the owner in the same turn, but did not wait and did not bring the departure to the decision agent. The result was byte-identical to the approved file; nothing was undone.
+- **2026-12-02 (../History/2026-12/2026-12-02-1700-m8-stage-8-task-191-conformance-files-revision-13-and-the-autonomy-docstring-landed-bd47a24b.md, session bd47a24b; D-8275 :28-37; mine).** A trial script of the worker refused at its own first check (made by a sed, it still read the clone of the first task commit, not of the second). The worker changed the one path and ran it again without coming back, and put the read-back that held this deviation together with the next request, against "no retry" of D-8274 C6. The decision agent ruled it a breach with no undo (scratch only, the refused run had made nothing, the result is checked by machine): "a script's own refusal treated as fixable in place", and "a read-back that shows a deviation comes alone".
 
 ## Why it happens
 - Claude reads "approve the scope" or "follow your proposal" as approval of every method choice inside it.
