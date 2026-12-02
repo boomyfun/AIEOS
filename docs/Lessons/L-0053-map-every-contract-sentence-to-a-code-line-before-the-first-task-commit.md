@@ -11,6 +11,7 @@ A module was built, reviewed as a draft and read twice by the decision agent, an
 
 ## Occurrences
 - 2026-11-25 (session 0be70981, TASK-158): the other_model_review of the commit 005e995a gave BLOCK on that sentence (D-7086); the fix needed a second commit, a second review pair and a new run of the whole route (D-7086 to D-7091).
+- 2026-12-02 (../History/2026-12/2026-12-02-1400-m8-stage-8-task-190-genesis-v5-and-the-governor-landed-def-0132-step-2-done-bd47a24b.md, session bd47a24b; TASK-190, D-8229 and D-8232; mine): the reading of the contract sentence by sentence against the code, which the seven reviews of the package were asked to do, found one blocking finding on the floor of the open list (the fourth review, D-8229) and three major findings in the text and at a boundary (the sixth review, D-8232); each was repaired before the first task commit, at the cost of one contract version and one question version each.
 
 ## Why it happens
 Two sentences of a contract can speak of the same check in different places; a reading by sections of the code follows the order section and skips a sentence that applies everywhere ("every call").
