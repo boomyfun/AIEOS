@@ -198,6 +198,14 @@
 # this pin change takes effect only after the owner's yes to Genesis version 5, because this governor version touches
 # what the owner keeps; other new governor versions are accepted under DM A66 and A84; emptying the pin stays the
 # owner's.
+# Revision 38 (commit_list step 5 after TASK-190, DEF-0132 step 2; the decision agent's own decision under DM A66, its
+# own decision on the exact diff) TIGHTENS one check: AIEOS_PINNED_GOVERNOR_PREVIOUS is emptied, so the conformance
+# base run no longer accepts the first governor version
+# (2f2dcd7525bcc39dcb3539ada93daff428a624cf2c47876c2d17599cf7ec022f). It changes one job value and no step's code;
+# AIEOS_PINNED_GOVERNOR is unchanged and emptying it stays the owner's. It supersedes the sentences of revision 37 and
+# of the pin comment that say the previous value is held until the next step empties it. It grants no write access,
+# uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limit: a run whose base still
+# holds the first governor version now fails its base run.
 name: aieos-checks
 
 on:
@@ -250,7 +258,7 @@ jobs:
       # the run's outcome is pass. Changing it is a change under .github/, its own decision (DM A66; decision D-317);
       # setting it does not accept a governor version; it is emptied by the next such step after the new version is
       # accepted.
-      AIEOS_PINNED_GOVERNOR_PREVIOUS: '2f2dcd7525bcc39dcb3539ada93daff428a624cf2c47876c2d17599cf7ec022f'
+      AIEOS_PINNED_GOVERNOR_PREVIOUS: ''
     steps:
       - name: Fetch the pushed commit, its history and main (no third-party action, no token)
         env:
