@@ -1,4 +1,4 @@
-"""The bootstrap governor of gov-AIEOS, its first version (task TASK-004; governor-spec.md revision 5).
+"""The bootstrap governor of gov-AIEOS, its second version (TASK-004; DEF-0132 step 2; governor-spec.md revision 6).
 
 ``evaluate(request, inputs, records)`` takes an evaluation request (specification 2 section 6.5), the inputs of
 governor-spec.md section 3.2 as values (conformance-files.md section 4) and the records it reads (specification 2
@@ -10,8 +10,10 @@ requirements' profiles and the pinned delegation value.
 Limits (TASK-004 AC12):
 - Its decisions are advisory (governor-spec.md section 10); A29 cannot hold, because the CI channel runs agent-written
   code. It emits no execution decision.
-- Row 4 of the table (ACCEPT) cannot apply to gov-AIEOS now: the self-build is at L1 (A35; A54 point 2), and no input
-  gives a risk class's level, so this module reads every class as L1.
+- Row 4 of the table (ACCEPT) cannot apply to gov-AIEOS now: the self-build is at L1 (A35; A54 point 2), and no caller
+  gives the optional values levels and status (DEF-0132 step 2), so the autonomy input is absent and row 5 applies
+  (rows 1 to 3 apply first when their conditions hold); row 4 also needs the policy's allowance, the owner-kept act
+  not set, evidence not weakened and the delegation in force, each exactly.
 - evaluate takes the section 3.2 inputs as values and derive_inputs takes values: reading the policy, the
   constitution, the requirements and the task contracts from the repository is not covered (conformance-files.md
   section 1; governor-spec.md section 6.2).
@@ -19,8 +21,8 @@ Limits (TASK-004 AC12):
   (deterministic_tool_local) and recorder (this module's path) are defaults, not the channel or the identity that
   specification 2 section 6.4 names: evaluate reads no file and knows neither where it runs nor its own content hash.
 - A candidate run of this module in the CI channel runs inside the runner's process, so it can be forged from inside
-  that process; no acceptance rests on it alone. The pin is a later workflow revision, the owner's, computed from the
-  accepted file's bytes.
+  that process; no acceptance rests on it alone. The pin is set by a later workflow revision from the accepted file's
+  bytes; a change of the pin is decided under DM A66, and emptying it stays the owner's.
 - The open points of governor-spec.md section 11 stay open; where the module needs one, it applies the proposed
   reading and marks it "(reading)".
 - It reads only its arguments: no file, environment variable, clock, random source, network or process. It does not
@@ -30,6 +32,7 @@ Limits (TASK-004 AC12):
 import hashlib
 import re
 
+from aieos_bootstrap import autonomy
 from aieos_bootstrap import records as record_forms
 
 MODULE_PATH = 'src/aieos_bootstrap/governor.py'
@@ -51,8 +54,20 @@ VALUE_KEYS = frozenset({'contract', 'changed_paths', 'risk_rules', 'owner_kept_r
                         'requirement_profiles', 'delegation', 'evidence_comparison', 'auto_accept', 'policy_version',
                         'level_version', 'ruleset_version'})
 CONTRACT_KEYS = frozenset({'traces_to', 'risk', 'owner_kept_act', 'verification_plan'})
-# The self-build runs at L1 (A35); row 4 needs L2 or above (governor-spec.md section 5), so it never applies (AC12).
-LEVEL_AT_LEAST_L2 = False
+# Row 4 needs L2 or above (governor-spec.md section 5): the optional input autonomy_allowed (section 3.2), derived from
+# the optional values levels and status that the caller gives. When it is absent row 4 is unreachable.
+INPUT_KEYS_OPTIONAL = frozenset({'autonomy_allowed'})
+VALUE_KEYS_OPTIONAL = frozenset({'levels', 'status'})
+# The only paths that may stay non-touching (DEF-0132 step 2; D-8227, D-8229): the narrative records, the four folders
+# of the non-task list. A change is "touching", and is never auto-accepted (governor-spec.md section 8 point 4 for the
+# governor; assurance-model.md section 6; A84 and A51 item (4) for what the owner keeps), unless EVERY changed path is
+# strictly formed and is a file below one of these folders, case sensitively. Everything else touches: the folders'
+# own names, docs/WORKING-RECORDS.md (rule R4, high), the bootstrap package and the runtime, the tests, the task
+# contracts and acceptance texts, the specifications and bound documents, the workflows, the settings, and any new file
+# or folder elsewhere. Fixed here and failing closed. A test checks that every path of
+# evaluation_policy.EVIDENCE_DEFINING_PATHS touches.
+AUTONOMY_OPEN = ('docs/Deferred/**', 'docs/History/**', 'docs/Lessons/**', 'docs/Progress/**')
+_OPEN_CHARS = re.compile(r'[A-Za-z0-9._/-]+')
 NOTES = (
     'advisory: decisions of this governor are advisory (governor-spec.md section 10)',
     'inputs: the inputs of governor-spec.md section 3.2 are values given to evaluate, not read from the repository',
@@ -169,9 +184,12 @@ def _articles_form(value):
 
 
 def _inputs_errors(inp):
-    if not isinstance(inp, dict) or set(inp) != INPUT_KEYS:
-        return ['the inputs are not exactly the keys of conformance-files.md section 4']
+    if not isinstance(inp, dict) or set(inp) not in (INPUT_KEYS, INPUT_KEYS | INPUT_KEYS_OPTIONAL):
+        return ['the inputs are not exactly the keys of conformance-files.md section 4, with at most the optional key '
+                'autonomy_allowed']
     errors = []
+    if 'autonomy_allowed' in inp and not isinstance(inp['autonomy_allowed'], bool):
+        errors.append('autonomy_allowed')
     if not _texts(inp['traces_to']):
         errors.append('traces_to')
     if inp['risk'] not in RISKS:
@@ -471,8 +489,9 @@ def evaluate(request, inputs, records):
         # (reading: governor-spec.md section 11 point 6, stale or missing evidence goes back to REWORK unless only
         # human types are missing)
         state = 'IN_REVIEW' if human_only else _next_after_rework(request)
-    elif inputs['auto_accept'] and LEVEL_AT_LEAST_L2 and not re_evaluating:
-        decision, state, row = 'ACCEPT', 'ACCEPTED', 4  # never reached now (AC12)
+    elif (inputs['auto_accept'] is True and inputs.get('autonomy_allowed') is True and inputs['owner_kept_act'] is False
+          and inputs['weakens_evidence'] is False and inputs['delegation_in_force'] is True and not re_evaluating):
+        decision, state, row = 'ACCEPT', 'ACCEPTED', 4  # only with the optional autonomy input (DEF-0132 step 2)
     else:
         decision, state, row = 'NEEDS_REVIEW', 'IN_REVIEW', 5
         if re_evaluating:
@@ -547,11 +566,12 @@ def _hits(patterns, paths):
 
 def derive_inputs(values):
     """The inputs object of conformance-files.md section 4, derived from values only (AC9). Raises ValueError when
-    ``values`` is not exactly its keys or the contract's fields or the changed paths are not in their forms. A value
-    that cannot be derived is None, so that evaluate gives no decision (rules 7 and 8): the risk when a changed path
-    matches no rule, the delegation when its pinned value is missing, and the profile when the risk has no default
-    or when the articles or the requirement profiles are not a list."""
-    if not isinstance(values, dict) or set(values) != VALUE_KEYS:
+    ``values`` is not its required keys (and at most the optional levels and status) or the contract's fields or the
+    changed paths are not in their forms. A value that cannot be derived is None, so that evaluate gives no decision
+    (rules 7 and 8): the risk when a changed path matches no rule, the delegation when its pinned value is missing, and
+    the profile when the risk has no default or when the articles or the requirement profiles are not a list. A value
+    of a subclass of str or list can raise an exception of its own, which is not caught here."""
+    if not isinstance(values, dict) or not (VALUE_KEYS <= set(values) <= VALUE_KEYS | VALUE_KEYS_OPTIONAL):
         raise ValueError('the values are not exactly the keys of derive_inputs')
     contract, paths = values['contract'], values['changed_paths']
     if not isinstance(contract, dict) or set(contract) != CONTRACT_KEYS:
@@ -620,7 +640,7 @@ def derive_inputs(values):
 
     plan = ['G0'] + [g for g in contract['verification_plan'] if g != 'G0']
     allow = values['auto_accept'] if isinstance(values['auto_accept'], dict) else {}
-    return {
+    out = {
         'traces_to': list(contract['traces_to']),
         'risk': risk,
         'owner_kept_act': kept,
@@ -634,3 +654,49 @@ def derive_inputs(values):
         'level_version': values['level_version'],
         'ruleset_version': values['ruleset_version'],
     }
+    if VALUE_KEYS_OPTIONAL & set(values):
+        # The optional autonomy input (governor-spec.md section 3.2): only when the caller gave levels or status.
+        out['autonomy_allowed'] = _autonomy_allowed(values.get('levels'), values['auto_accept'], risk,
+                                                    values.get('status'), _touches(paths))
+    return out
+
+
+def _canonical(path):
+    """True for a repository path in the one form the open list is matched in: not empty, no leading "/", no backslash
+    and no empty, "." or ".." segment."""
+    return (path != '' and not path.startswith('/') and '\\' not in path
+            and all(name not in ('', '.', '..') for name in path.split('/')))
+
+
+def _in_open_entry(pattern, path):
+    """A path against one AUTONOMY_OPEN entry. For an entry that ends in "/**" the path needs at least one non-empty
+    name below the folder: the folder's own name, and the name with a trailing slash, are not in the list. This is
+    decided here and not in matches(), which a trailing "**" lets match zero names, so the result does not depend on
+    the order of the checks in _open."""
+    if '' in path.split('/') or not matches(pattern, path):
+        return False
+    return not pattern.endswith('/**') or path.count('/') >= pattern.count('/')
+
+
+def _open(path):
+    """True only for a strictly formed path that matches AUTONOMY_OPEN case sensitively: exactly of type str, canonical,
+    only the characters A-Z a-z 0-9 . _ - and "/", no segment that begins or ends with a dot, and, for a folder entry,
+    at least one name below the folder."""
+    return (type(path) is str and _canonical(path) and _OPEN_CHARS.fullmatch(path) is not None
+            and all(not (name.startswith('.') or name.endswith('.')) for name in path.split('/'))
+            and any(_in_open_entry(pattern, path) for pattern in AUTONOMY_OPEN))
+
+
+def _touches(paths):
+    """False only when the paths are a non-empty list of exactly type list, of texts, and every one is open (see _open);
+    anything else touches: an empty list, a subclass of list, a list that is not of texts, a path that is not strictly
+    formed, the name of a folder itself, and every path outside AUTONOMY_OPEN (fail closed)."""
+    return not (type(paths) is list and paths and _texts(paths) and all(_open(path) for path in paths))
+
+
+def _autonomy_allowed(levels, allowance, risk, status, touches):
+    """The `allowed` result of the autonomy module's auto-accept function, and the status CI_CLASS_VERIFIED exactly
+    the text PASS (DEF-0152 F6; nothing in the self-build supplies it, so no real run reaches row 4)."""
+    verified = type(status) is dict and any(
+        type(k) is str and k == 'CI_CLASS_VERIFIED' and type(v) is str and v == 'PASS' for k, v in status.items())
+    return bool(autonomy.auto_accept_allowed(levels, allowance, risk, status, touches)['allowed'] and verified)

@@ -16,7 +16,8 @@ ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 HEXRE = r'[0-9a-f]{64}'
 PINNED_LINE = ' ' * 10 + "PINNED = os.environ.get('AIEOS_PINNED_GOVERNOR', '')"
 ENV_BEFORE = ' ' * 6 + "AIEOS_PINNED_RESUME_CHECK_PREVIOUS: ''"
-ENV_LINE = ' ' * 6 + "AIEOS_PINNED_GOVERNOR_PREVIOUS: ''"
+ENV_LINE = (' ' * 6 + "AIEOS_PINNED_GOVERNOR_PREVIOUS: "
+            "'2f2dcd7525bcc39dcb3539ada93daff428a624cf2c47876c2d17599cf7ec022f'")
 COMMENT_FIRST = (' ' * 6 + '# AIEOS_PINNED_GOVERNOR_PREVIOUS qualifies the "Pinned:" sentence of AIEOS_PINNED_GOVERNOR'
                  ' above. Empty means off.')
 REVISION = 'revision 34 (TASK-177)'
@@ -94,9 +95,10 @@ A, B, C, D = 'a' * 64, 'b' * 64, 'c' * 64, 'd' * 64
 
 class TheEnvValue(unittest.TestCase):
 
-    def test_the_value_line_is_empty_and_follows_the_resume_checks(self):
-        """TASK-177 AC1: the line of the governor's previous value appears once, is empty, and comes after the Resume
-        Check's previous value line with only comment lines between them."""
+    def test_the_value_line_holds_the_first_version_and_follows_the_resume_checks(self):
+        """TASK-177 AC1, as the pin move of the governor row 4 task (TASK-190) changes it: the line of
+        the governor's previous value appears once, holds the first governor version's SHA-256 (it was empty until that
+        move), and comes after the Resume Check's previous value line with only comment lines between them."""
         lines = workflow_lines()
         hits = [ln for ln in lines if ln.strip().startswith('AIEOS_PINNED_GOVERNOR_PREVIOUS:')]
         self.assertEqual(hits, [ENV_LINE])

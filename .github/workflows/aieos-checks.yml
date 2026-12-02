@@ -191,6 +191,13 @@
 # Revision 31 (DEF-0137: the A66 step after TASK-167 and TASK-168; the decision agent's own decision under DM A66, its own decision on the exact diff; D-7593 C3) LOOSENS ONE CHECK, the step "INV-010 replay", and ADDS one fetch. LOOSENS: before it every decision.acceptance record in a tracked events.jsonl failed the step; from it on the step gives the entry --governor-pin with AIEOS_PINNED_GOVERNOR when that is not empty, and a decision.acceptance record that passes the entry's gates and recomputes equal now PASSES; one that does not, and every such record when the pin is empty, still FAILS; a pin that is not 64 lowercase hex digits fails the step. The step also prints whether a governor pin is given. ADDS: the checkout step also fetches refs/heads/task/* (anonymous, read only), so that a record whose evaluated commit is on a pushed task branch can be recomputed; a record that names a commit in no fetched history still fails. The pin's value does not change. It grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: open points of DEF-0137 stay: the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated, and the replay compares only the record.added payloads under the manifest's record_id, so a forged log that aieos evaluate would refuse to write can pass; older acceptance records fail closed after a change of governor.py or of the pin; a task branch that a record names must never be deleted, or every later run fails; GOV-003 does not hold for the entry and its reader modules (DEF-0110).
 # Revision 35 (TASK-178; the decision agent's own decision under DM A66, its own decision on the exact diff; DEF-0144 item 5 and DEF-0130) changes comment lines only: (1) the comment of the step "INV-010 replay" names the exception that TASK-141 added, the record of the violation path, which is reported and not recomputed and does not fail the step, and the limit of that exception; (2) in revisions 14 and 19 above the word "blocking" is now said as blocking for the job, advisory as to assurance. It adds no check, loosens none and removes none, grants no write access, uses no secret or token and changes no setting; no step, rule or pin and no other line changes.
 # Revision 36 (TASK-185; the decision agent's own decision under DM A66, its own decision on the exact diff; DEF-0127, DEF-0111, DEF-0112) TIGHTENS three points and LOOSENS one limit: (1) both pip install lines carry --disable-pip-version-check; (2) the step "GOV-003 evaluator lists equal" stands directly after the step "GOV-003 evaluator paths", before the first step that runs code of the pushed commit, and fails on empty lists; (3) in the step "GOV-003 base tests (report only)", now named "GOV-003 base tests (failing tests are reported only)", a missing base commit, a failed setup, a run of zero tests, an error of the step or its time limit fails the job; failing tests are still only reported (this replaces the name and the ignored-failure setting that point (3) of the revision 14 paragraph gives that step); (4) LOOSENS: the time limit of that step rises from 4 to 8 minutes, because it took 206 of 240 seconds in an earlier run and its limit now fails the job; the limit of the job stays 15 minutes. It grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: the step that compares the lists still reads the checkout's own copy of this file, so a change that wants to defeat it can edit it (DEF-0107 point 5); a group of the base tests that ends without its summary line is not noticed while another group runs.
+# Revision 37 (the governor row 4 task, DEF-0132 step 2; the decision agent's own decision under DM A66, its own
+# decision on the exact diff) changes two job values and adds comment lines only: AIEOS_PINNED_GOVERNOR to the SHA-256
+# of the second governor version and AIEOS_PINNED_GOVERNOR_PREVIOUS to the first version's SHA-256
+# (2f2dcd7525bcc39dcb3539ada93daff428a624cf2c47876c2d17599cf7ec022f); no step's code changes. For this revision only:
+# this pin change takes effect only after the owner's yes to Genesis version 5, because this governor version touches
+# what the owner keeps; other new governor versions are accepted under DM A66 and A84; emptying the pin stays the
+# owner's.
 name: aieos-checks
 
 on:
@@ -212,7 +219,12 @@ jobs:
       # place; a change to it is a change under .github/, each its own decision of the decision agent (DM A66; decision
       # D-317), except that emptying it, which would undo the owner's decision DM A65, stays the owner's; accepting a new
       # governor version is not decided by that change (DM A64, A65).
-      AIEOS_PINNED_GOVERNOR: '2f2dcd7525bcc39dcb3539ada93daff428a624cf2c47876c2d17599cf7ec022f'
+      # Revision 37 supersedes the revision-4 sentence above (the value is no longer the first version): the second
+      # governor version (the file of the commit that adds Genesis version 5), set by the decision agent's own decision
+      # under DM A66 on this exact diff, after the owner's yes to Genesis version 5; the first version's SHA-256 is held
+      # in AIEOS_PINNED_GOVERNOR_PREVIOUS below until the next step
+      # empties it.
+      AIEOS_PINNED_GOVERNOR: 'e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e'
       # The pinned Resume Check version's content hash (SHA-256 of src/aieos_bootstrap/resume_check.py), revision 5.
       # Empty: no version is pinned; the conformance runs report the file's hash and compare it with the run record, and
       # do not fail on a version. Pinned: the conformance base run fails unless the base's Resume Check file and the run
@@ -238,7 +250,7 @@ jobs:
       # the run's outcome is pass. Changing it is a change under .github/, its own decision (DM A66; decision D-317);
       # setting it does not accept a governor version; it is emptied by the next such step after the new version is
       # accepted.
-      AIEOS_PINNED_GOVERNOR_PREVIOUS: ''
+      AIEOS_PINNED_GOVERNOR_PREVIOUS: '2f2dcd7525bcc39dcb3539ada93daff428a624cf2c47876c2d17599cf7ec022f'
     steps:
       - name: Fetch the pushed commit, its history and main (no third-party action, no token)
         env:

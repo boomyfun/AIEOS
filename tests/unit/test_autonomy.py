@@ -236,12 +236,18 @@ class SelfBuildFacts(unittest.TestCase):
 
 class Scans(unittest.TestCase):
     def test_no_caller_in_the_package(self):
-        """TASK-036 AC6: no module of src/aieos_bootstrap imports or calls autonomy (the package docstring may name it
-        in prose)."""
+        """TASK-036 AC6, narrowed by TASK-190 (DEF-0132 step 2, the governor's autonomy input): no
+        module of src/aieos_bootstrap imports or calls autonomy (the package docstring may name it in prose), except
+        that governor.py holds exactly one line `from aieos_bootstrap import autonomy` and exactly one call
+        `autonomy.auto_accept_allowed(`; with those two removed, governor.py is held to the same refusal."""
+        wired = {'governor.py': ('from aieos_bootstrap import autonomy\n', 'autonomy.auto_accept_allowed(')}
         for p in sorted(PKG.glob('*.py')):
             if p.name == 'autonomy.py':
                 continue
             text = p.read_text(encoding='utf-8')
+            for allowed in wired.get(p.name, ()):
+                self.assertEqual(text.count(allowed), 1, (p.name, allowed))
+                text = text.replace(allowed, '')
             self.assertIsNone(re.search(r'import\s+autonomy|from\s+\.?\s*autonomy|autonomy\.auto_accept|'
                                         r'aieos_bootstrap\.autonomy|from\s+\.\s+import[^\n]*autonomy', text), p.name)
 

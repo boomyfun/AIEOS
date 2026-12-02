@@ -7,8 +7,10 @@ import hashlib
 import pathlib
 import unittest
 
+from aieos_bootstrap import evaluation_policy
 from aieos_bootstrap import governor
 from aieos_bootstrap import records
+from aieos_bootstrap import scope_reconcile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TASK = 'TASK-500'
@@ -96,9 +98,11 @@ class R1PurityAndDeterminism(unittest.TestCase):
     def test_a_different_argument_gives_a_different_record_id(self):
         self.assertNotEqual(run()['record_id'], run(req=request(task_content_hash='d' * 64))['record_id'])
 
-    def test_imports_only_the_standard_library_and_records(self):
+    def test_imports_only_the_standard_library_records_and_autonomy(self):
+        """TASK-190, DEF-0132 step 2: the governor also imports autonomy, whose pure function it
+        calls for the optional autonomy input; the check of forbidden calls is unchanged."""
         names, calls = imports_and_calls((ROOT / 'src/aieos_bootstrap/governor.py').read_bytes().decode('utf-8'))
-        self.assertEqual(names, {'hashlib', 're', 'aieos_bootstrap.records'})
+        self.assertEqual(names, {'hashlib', 're', 'aieos_bootstrap.records', 'aieos_bootstrap.autonomy'})
         self.assertFalse(calls & FORBIDDEN_CALLS)
 
     def test_the_import_and_call_check_finds_a_breach(self):
@@ -561,6 +565,242 @@ class R9Derivation(unittest.TestCase):
         self.assertFalse(m('docs/*.md', 'docs/a/b.md'))
         self.assertFalse(m('src/**', 'srcx/a.py'))
         self.assertFalse(m('CLAUDE.md', 'docs/CLAUDE.mdx'))
+
+
+L2_MEDIUM = {'medium': {'level': 'L2', 'change_request': 'CR-1', 'metrics': 'the metrics'}}
+PASSED = {'C13': 'PASS', 'P-CRED': 'PASS', 'CI_CLASS_VERIFIED': 'PASS'}
+
+
+RISK_RULES_OPEN = [{'id': 'R1', 'match': ['docs/**', '*.md'], 'class': 'low'},
+                   {'id': 'R2', 'match': ['src/**', 'tests/**'], 'class': 'medium'},
+                   {'id': 'R3', 'match': ['docs/History/**', 'docs/Deferred/**', 'docs/Lessons/**', 'docs/Progress/**'],
+                    'class': 'medium'},
+                   {'id': 'R9', 'match': ['.github/**'], 'class': 'critical'}]
+OPEN_PATH = 'docs/History/x.md'
+OPEN_PATHS = ('docs/Deferred/DEF-0001-x.md', 'docs/History/2026-12/x.md', 'docs/Lessons/L-0001-x.md',
+              'docs/Progress/x.md')
+OPEN_FOLDERS = ('docs/Deferred', 'docs/History', 'docs/Lessons', 'docs/Progress')
+
+
+def product(**changes):
+    """derive_values of a product policy that allows auto-accept for medium risk at L2 with every status passed, for a
+    change to one narrative record (the only kind of path that the governor's open list lets stay non-touching). Its
+    risk rules class that record medium; the real rules class it low (see the real-rules test below)."""
+    v = derive_values(auto_accept={'medium': True}, levels=L2_MEDIUM, status=dict(PASSED), risk_rules=RISK_RULES_OPEN,
+                      changed_paths=[OPEN_PATH])
+    v.update(changes)
+    return v
+
+
+def complete(inp):
+    """The derived inputs with a profile and a plan that gates() satisfies, so that row 4's own conditions decide."""
+    return dict(inp, evidence_profile=[{'dimension': 'functional', 'evidence_types': ['build']}],
+                applicable_articles=[], verification_plan=['G0', 'G1'])
+
+
+class R10AutonomyRow4(unittest.TestCase):
+    def test_a_product_policy_reaches_row_4(self):
+        """TASK-190, DEF-0132 step 2: with the optional autonomy input and every condition of
+        row 4, the decision is ACCEPT at row 4; the derived object is a valid input."""
+        inp = governor.derive_inputs(product())
+        self.assertEqual(set(inp), governor.INPUT_KEYS | {'autonomy_allowed'})
+        self.assertIs(inp['autonomy_allowed'], True)
+        out = run(inp=complete(inp))
+        self.assertEqual((out['decision'], out['next_task_state'], out['table_row']), ('ACCEPT', 'ACCEPTED', 4))
+
+    def test_each_row_4_condition_alone_blocks_it(self):
+        """TASK-190, DEF-0132 step 2: the policy's allowance, the autonomy input, the owner-kept act,
+        weakened evidence and the delegation each alone give row 5; so does a re-evaluation."""
+        base = complete(governor.derive_inputs(product()))
+        for change in ({'auto_accept': False}, {'autonomy_allowed': False}, {'owner_kept_act': True},
+                       {'weakens_evidence': True}, {'delegation_in_force': False}):
+            out = run(inp=dict(base, **change))
+            self.assertEqual((out['decision'], out['table_row']), ('NEEDS_REVIEW', 5), change)
+        out = run(req=request(task_state='IN_REVIEW'), inp=base)
+        self.assertNotEqual(out['table_row'], 4)
+        without = dict(base)
+        del without['autonomy_allowed']
+        self.assertEqual(run(inp=without)['table_row'], 5)
+        self.assertEqual(run(inp=dict(without, auto_accept=True))['table_row'], 5)
+
+    def test_each_autonomy_reason_alone_blocks_the_derived_input(self):
+        """TASK-190, DEF-0132 step 2: each fail-closed reason of autonomy.py and the status
+        CI_CLASS_VERIFIED alone make the derived autonomy input False."""
+        cases = {
+            'no level': product(levels={}),
+            'level L1': product(levels={'medium': {'level': 'L1'}}),
+            'no allowance': product(auto_accept={'medium': False}),
+            'C13': product(status=dict(PASSED, C13='FAIL')),
+            'P-CRED': product(status=dict(PASSED, **{'P-CRED': 'pass'})),
+            'CI class not verified': product(status={'C13': 'PASS', 'P-CRED': 'PASS'}),
+            'CI class not PASS': product(status=dict(PASSED, CI_CLASS_VERIFIED='FAIL')),
+            'status not a dict': product(status=['C13']),
+            'risk above medium': product(contract=dict(derive_values()['contract'], risk='high'),
+                                         levels={'high': L2_MEDIUM['medium']}, auto_accept={'high': True}),
+            'a changed path that touches': product(changed_paths=['src/aieos_bootstrap/governor.py']),
+        }
+        for name, values in cases.items():
+            self.assertIs(governor.derive_inputs(values)['autonomy_allowed'], False, name)
+
+    def test_only_a_narrative_record_stays_non_touching(self):
+        """TASK-190, DEF-0132 step 2: a change touches unless every path is a strictly formed file below one of the four
+        open folders (the narrative records); one file of each folder alone does not touch, and the derived input is
+        then true for the product policy."""
+        for path in OPEN_PATHS:
+            self.assertIs(governor._touches([path]), False, path)
+            self.assertIs(governor.derive_inputs(product(changed_paths=[path]))['autonomy_allowed'], True, path)
+        self.assertIs(governor._touches(list(OPEN_PATHS)), False)
+        self.assertIs(governor._touches([OPEN_PATH, 'tests/unit/x.py']), True)
+        self.assertIs(governor._touches([OPEN_PATH, 7]), True)
+        self.assertIs(governor._touches((OPEN_PATH,)), True)
+        self.assertIs(governor._touches(OPEN_PATH), True)
+
+    def test_every_other_path_touches(self):
+        """TASK-190, DEF-0132 step 2: any path that is not under an open entry touches: a new file or folder, the tests,
+        the task contracts and acceptance texts, the source, the documents, the workflows, the state and settings."""
+        for path in ('pyproject.toml', 'scripts/x.py', 'tools/y.sh', 'Makefile', 'portsdir/go/x.go', 'tests/unit/x.py',
+                     'tests/run_tests.py', 'tests/property/x.py', 'docs/tasks/TASK-1.yaml', 'docs/runs/x.md',
+                     'src/aieos_bootstrap/governor.py', 'src/aieos_runtime/x.py', 'src/other/x.py',
+                     'docs/pre-genesis/constitution.md', 'docs/genesis/genesis-charter-v4.md', 'docs/specs/x.md',
+                     'docs/plan/master-plan.md', 'docs/records/TASK-144.jsonl', 'AIEOS-concept.md', 'CLAUDE.md',
+                     '.github/workflows/x.yml', '.aieos/events.jsonl', '.claude/settings.json', '.gitattributes',
+                     'docs/WORKING-RECORDS.md'):
+            self.assertIs(governor._touches([path]), True, path)
+            self.assertIs(governor.derive_inputs(product(changed_paths=[path]))['autonomy_allowed'], False, path)
+
+    def test_a_path_not_strictly_formed_touches_even_under_an_open_entry(self):
+        """TASK-190, DEF-0132 step 2: a path under an open entry still touches when it is not canonical (empty, a
+        leading slash, a backslash, an empty, dot or dot-dot segment), holds a character outside A-Z a-z 0-9 . _ - /,
+        a segment that begins or ends with a dot, or differs in case from the entry."""
+        for path in ('', '/docs/History/x.md', 'docs\\History\\x.md', 'docs/History//x.md', 'docs/History/./x.md',
+                     'docs/History/../History/x.md', './docs/History/x.md', 'docs/History/a b.md',
+                     'docs/History/a:b.md', 'docs/History/x~', 'docs/History/é.md', 'docs/History/x.',
+                     'docs/History/.x.md',
+                     'docs/History/x.md.', 'docs/History/a./x.md', 'docs/history/x.md', 'Docs/History/x.md',
+                     'docs/WORKING-RECORDS.md/x', 'docs/working-records.md', 'docs/WORKING-RECORDS.MD'):
+            self.assertIs(governor._touches([path]), True, path)
+
+    def test_the_name_of_an_open_folder_itself_touches(self):
+        """TASK-190, DEF-0132 step 2 (the fourth review, D-8229): the name of an open folder with no file below it, with
+        or without a trailing slash, touches, and so does a path that only begins with the folder's name."""
+        for folder in OPEN_FOLDERS:
+            for path in (folder, folder + '/', folder + 'x/y.md', folder + '.md'):
+                self.assertIs(governor._touches([path]), True, path)
+                self.assertIs(governor.derive_inputs(product(changed_paths=[path]))['autonomy_allowed'], False, path)
+            self.assertIs(governor._touches([folder + '/x.md']), False, folder)
+            self.assertIs(governor._touches([folder + '/x.md', folder]), True, folder)
+
+    def test_an_empty_list_and_a_subclass_of_str_touch(self):
+        """TASK-190, DEF-0132 step 2 (the fourth review, D-8229): no paths touches, and so does a path of a subclass of
+        str, whose methods a caller could override."""
+        class Path(str):
+            def startswith(self, *args):
+                return False
+
+        self.assertIs(governor._touches([]), True)
+        self.assertIs(governor._touches([Path(OPEN_PATH)]), True)
+        self.assertIs(governor._open(Path(OPEN_PATH)), False)
+        self.assertIs(governor._open(OPEN_PATH), True)
+
+    def test_a_list_subclass_and_an_empty_segment_touch(self):
+        """TASK-190, DEF-0132 step 2 (the fifth review, D-8230): a subclass of list holding open paths touches (it could
+        be iterated differently each time), and the open-entry check alone refuses a name with an empty segment."""
+        class Paths(list):
+            pass
+
+        self.assertIs(governor._touches(Paths([OPEN_PATH])), True)
+        self.assertIs(governor._touches([OPEN_PATH]), False)
+        self.assertIs(governor._in_open_entry('docs/History/**', 'docs/History/'), False)
+        self.assertIs(governor._in_open_entry('docs/History/**', 'docs/History'), False)
+        self.assertIs(governor._in_open_entry('docs/History/**', 'docs/History//x.md'), False)
+        self.assertIs(governor._in_open_entry('docs/History/**', OPEN_PATH), True)
+
+    def test_the_real_risk_rules_class_the_open_folders_low_and_two_other_paths_high(self):
+        """TASK-190, DEF-0132 step 2 (D-8229): with the rules of docs/specs/risk-rules-gov-aieos.md read as the
+        evaluation reader reads them, a file below each open folder is low, docs/WORKING-RECORDS.md (R4) and a source
+        file (R3) are high (only the risk class is asserted, not the touch), so the open list's reach rests on the
+        policy's rules and not on a fixture."""
+        text = (ROOT / 'docs' / 'specs' / 'risk-rules-gov-aieos.md').read_text(encoding='utf-8')
+        rules = scope_reconcile.rules_from_policy(text)
+        for path, risk in (('docs/Deferred/DEF-0001-x.md', 'low'), ('docs/History/2026-12/x.md', 'low'),
+                           ('docs/Lessons/L-0001-x.md', 'low'), ('docs/Progress/x.md', 'low'),
+                           ('docs/WORKING-RECORDS.md', 'high'), ('src/aieos_bootstrap/governor.py', 'high')):
+            values = derive_values(risk_rules=rules, changed_paths=[path])
+            self.assertEqual(governor.derive_inputs(values)['risk'], risk, path)
+
+    def test_the_floor_matches_every_evidence_defining_path(self):
+        """TASK-190, DEF-0132 step 2: each path that the evaluation policy reader names as one
+        that defines evidence touches, so adding such a path to the open list without a change here fails."""
+        for path in evaluation_policy.EVIDENCE_DEFINING_PATHS:
+            self.assertIs(governor._touches([path]), True, path)
+
+    def test_no_other_source_names_the_autonomy_input(self):
+        """TASK-190, DEF-0132 step 2: the literal autonomy_allowed is in no file of src but
+        governor.py, so a new caller that gives the input shows in review and touches (every path outside the open list)
+        (src/aieos_bootstrap)."""
+        for path in sorted((ROOT / 'src').rglob('*.py')):
+            if path.name != 'governor.py':
+                self.assertNotIn('autonomy_allowed', path.read_text(encoding='utf-8'), path.name)
+
+    def test_a_change_touching_the_governor_never_reaches_row_4(self):
+        """TASK-190, DEF-0132 step 2 (governor-spec.md section 8 point 4): a change that touches
+        governor.py gives row 5 even with every other condition."""
+        inp = complete(governor.derive_inputs(product(changed_paths=['src/aieos_bootstrap/governor.py'])))
+        self.assertEqual(run(inp=inp)['table_row'], 5)
+
+    def test_without_levels_and_status_the_input_is_absent_and_row_4_unreachable(self):
+        """TASK-190, DEF-0132 step 2: no caller of the self-build gives levels or status; the derived
+        object then has exactly the old keys, and every risk class gives row 5."""
+        for cls in governor.RISKS:
+            values = derive_values(auto_accept={c: True for c in governor.RISKS})
+            self.assertEqual(set(governor.derive_inputs(values)), governor.INPUT_KEYS)
+            self.assertEqual(run(inp=dict(inputs(risk=cls, auto_accept=True)))['table_row'], 5, cls)
+        for only in ('levels', 'status'):
+            values = derive_values(auto_accept={'medium': True})
+            values[only] = L2_MEDIUM if only == 'levels' else dict(PASSED)
+            self.assertIs(governor.derive_inputs(values)['autonomy_allowed'], False, only)
+
+    def test_the_optional_keys_only_from_values(self):
+        """TASK-190, DEF-0132 step 2: levels or status placed in the contract, or an autonomy key in
+        the request, are refused and can never reach ACCEPT."""
+        contract = dict(derive_values()['contract'], levels=L2_MEDIUM, status=dict(PASSED))
+        with self.assertRaises(ValueError):
+            governor.derive_inputs(product(contract=contract))
+        base = governor.derive_inputs(product())
+        for extra in ({'levels': L2_MEDIUM}, {'status': dict(PASSED)}, {'autonomy_allowed': True}):
+            out = run(req=dict(request(), **extra), inp=base)
+            self.assertTrue(out['error'], extra)
+            self.assertNotEqual(out['decision'], 'ACCEPT')
+            self.assertIsNone(out['decision'])
+
+    def test_the_input_forms(self):
+        """TASK-190, DEF-0132 step 2: the inputs are exactly the old keys or the old keys with
+        autonomy_allowed, a bool; any other key or form gives the error record."""
+        base = inputs()
+        for good in (base, dict(base, autonomy_allowed=False), dict(base, autonomy_allowed=True)):
+            self.assertNotIn('error', run(inp=good))
+        for bad in (dict(base, autonomy_allowed=1), dict(base, autonomy_allowed='True'),
+                    dict(base, autonomy_allowed=None)):
+            self.assertEqual(governor._inputs_errors(bad), ["the inputs' autonomy_allowed is malformed"], bad)
+            out = run(inp=bad)
+            self.assertEqual(out['error'], "the inputs' autonomy_allowed is malformed", bad)
+            self.assertIsNone(out['decision'])
+        for bad in (dict(base, other=True), dict(base, autonomy_allowed=True, other=True)):
+            errors = governor._inputs_errors(bad)
+            self.assertEqual(len(errors), 1, bad)
+            self.assertIn('exactly the keys of conformance-files.md section 4', errors[0])
+            out = run(inp=bad)
+            self.assertIn('exactly the keys of conformance-files.md section 4', out['error'], bad)
+            self.assertIsNone(out['decision'])
+
+    def test_the_derivation_values_forms(self):
+        """TASK-190, DEF-0132 step 2: derive_inputs accepts the old keys with any subset of levels
+        and status and no other key; levels and status of any form are never an error, only not allowed."""
+        for extra in ({'levels': 7}, {'status': 'PASS'}, {'levels': None, 'status': None}):
+            inp = governor.derive_inputs(derive_values(auto_accept={'medium': True}, **extra))
+            self.assertIs(inp['autonomy_allowed'], False, extra)
+        with self.assertRaises(ValueError):
+            governor.derive_inputs(dict(product(), other=1))
 
 
 if __name__ == '__main__':
