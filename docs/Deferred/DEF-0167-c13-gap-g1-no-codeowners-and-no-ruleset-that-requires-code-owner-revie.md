@@ -1,0 +1,25 @@
+# DEF-0167: C13 gap G1: no CODEOWNERS and no ruleset that requires code-owner review for the evaluator inputs
+
+- Status: open
+- Opened: 2026-12-03 (../History/2026-12/2026-12-03-0100-m8-stage-8-the-c13-control-design-draft-bd47a24b.md)
+- Deferred by: decision agent (A41, A51), D-8315, D-8316
+- Decision group: A for a CODEOWNERS file as a change under `.github/` (the decision agent's own decision on the exact diff, DM A66); B for any GitHub setting or token scope that makes it bind (the owner's: tokens stay the owner's under A51 and A73, and P-GH is not run under A46; DM A73 and measurement-protocol section 6 step 3 differ on who configures the rulesets, and the design file decides neither)
+- Blocks v0.1: no (B17 is "proposed only" and A31 keeps the effect of approvals advisory in this environment)
+- Scheduled in: none; with the owner's decision on P-GH (DEF-0004) or when a task adds a CODEOWNERS file
+
+## What
+Control (2) of DM B17 (CODEOWNERS and owner review for evaluator, fixture, scenario, dependency and CI-support files) has no carrier in the repository: there is no `.github/CODEOWNERS` file (`.github` holds only the three workflows), and whether and how GitHub would enforce a code-owner review on this repository is not sourced in the repository (DM A2 "TBD -> P-GH"; A46: P-GH not run now). See `docs/plan/c13-control-design.md` section 2 row 2 and section 4.
+
+If this is not done: C13 control (2) stays unmet by design; nothing changes in behaviour.
+
+## Why deferred
+The design file only records the gap. A CODEOWNERS file does not bind a push by itself; the binding part is a GitHub setting that is not measured (A46).
+
+## Resume when
+When the owner decides to run P-GH, or when the decision agent takes a CODEOWNERS file as its own decision under A66 together with a ruleset that someone with the right to configure it has set.
+
+## Depends on
+DM B17; DM A46, A66, A73; DEF-0004 (the trust-boundary measurements); measurement-protocol section 6.
+
+## Log
+- 2026-12-03: opened, in the records commit of the C13 design file.

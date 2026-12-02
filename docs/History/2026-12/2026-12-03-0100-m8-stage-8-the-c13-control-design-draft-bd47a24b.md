@@ -1,0 +1,25 @@
+# Session 2026-12-03, stretch D-8311 to D-8317 (UTC+7): M8, the P-CRED documents update closed; the C13 control design (B17 and the P-GH-7 test plan) drafted and recorded
+
+> - **Status:** working record, non-authoritative; written by Claude from the checkpoint file and the decision files, before the records commit that carries it; a claim, not evidence. Owner decisions are in `docs/pre-genesis/decision-matrix.md` (DM). Every D- decision below is decided by: decision agent (A41, A51), delegated, not an owner decision.
+> - **Session and transcript:** session `bd47a24b-7851-480c-b930-298c666391f9`; the worker's checkpoints are in `AIEOS-REG0-lite/checkpoints` (the file named by the session id), entries 676 to 684 for this stretch.
+> - **Models:** the main session `claude-sonnet-5-5`; the decision-agent instances `claude-opus-5-5` (definition revision 15, sha256 5b9735dde7a1065af17116c64eefa9caf77bca00d9a349224d8e557154ad305d); one review run `claude-haiku-5-5` in its own session with read-only tools (D-6206: never Fable).
+> - **Repository:** main 4e0f3a0974635674fa6c47cf937127a3a0145a11 (the closing records of the P-CRED documents update) at the start; this records commit follows.
+
+## Summary
+
+- **The P-CRED documents update closed** (D-8311 to D-8315): D-8311 approved the closing records content (a history page and one L-0004 line holding three slips of the worker, with one correction to who found each); D-8312 its local chain (the first dry run refused itself because two scans of mine matched a sentence of the page that negates the words; a copy of the script that removes that one sentence before counting was accepted); D-8313 the branch push of records/pcred-close and its branch CI read (aieos-checks 46930980725, as pre-registered); D-8314 the landing: the closing records commit 4e0f3a09 landed on main and its main CI (aieos-checks 46931369387, aieos-native 46931369418) matched the pre-registered Part B; D-8315 ruled the item closed (master plan revision 15, the DM markers and row A88, the history page and the L-0004 line); no bound document was edited and no status was set; the owner's question on the wording of the P-CRED check stays with the side session.
+- **The C13 design item** (D-8315, D-8316): the owner's "Có" in the side session (a7298fb9 :12392, answering :12387, "C13: có muốn mở việc thiết kế B17 và phép thử P-GH-7 như một mục kế hoạch riêng không") opened it as its own plan item; the design includes a plan for the P-GH-7 test, which stays a gated stage because its run needs the owner's acts (A46 "not run now", the rulesets, the token scopes). The read-only scope analysis was corrected by D-8315 (my first analysis had narrowed the owner's yes by dropping P-GH-7). The draft `docs/plan/c13-control-design.md` was reviewed once by a Haiku 5.5 run (15 findings, all answered) and then by the decision agent at D-8316, which required five more fixes (do not re-ask the owner whether his own measurement counts; the conformance step also returns early on a main push of a commit without exactly one trailer line; A73 against measurement-protocol section 6; quote the DM :205 marker as the cell's current reading; the place `docs/plan/`, not `docs/specs/`).
+- **What the design finds, by reading** (it measures nothing and sets no status): control (1) rules at base exists in part (policy files at `policy_ref`, the GOV-003 base tests, the evaluator-path report, which only reports); control (2) CODEOWNERS has no carrier (no file, no sourced ruleset); control (3) the frozen-set hash is compared in the conformance check and in three test modules but not on a no-task push or a main push without exactly one trailer line; six gaps G1 to G6, carried by DEF-0167 to DEF-0170 (G1, G2, G3, G5) and Log lines on DEF-0004 (G4), DEF-0111 (G6) and DEF-0005 (the text difference between measurement-protocol section 6 step 3 and A73).
+- **The order of the next work** (D-8316): the DEF-0051 specification 2 revision comes next, not DEF-0132 step 3, because step 3 needs a `levels` block in the owner's policy file under A81 (owner-kept, ruled fail-closed).
+
+## Counts (master plan section 6 point (6) (c) and (d)), computed by script from the deferred items
+
+Before this records commit: 166 deferred files, 70 open, 14 with "Blocks v0.1: yes". After it: 170 files, 74 open, 14 with "Blocks v0.1: yes" (DEF-0167 to DEF-0170 are open with "Blocks v0.1: no").
+
+## Lessons
+
+None new in this records commit.
+
+## What is next
+
+The DEF-0051 specification 2 revision (a draft in scratch, its own review and decision, then the check task); DEF-0132 step 3 waits on the owner question Q1, which stays drafted only; the recount of D-8242 C5 on or after 2026-12-20. Not changed by this stretch: the owner-kept items (L3/L4, levels above L1, the auto-accept rule, emptying AIEOS_PINNED_GOVERNOR, A81 point 3, hardening or waiving P-CRED/C13, any deletion, any bound-document edit, the measurement protocol, the advisory effect, any "PASS" status, a Genesis version, the P-GH-7 run and its owner acts).
