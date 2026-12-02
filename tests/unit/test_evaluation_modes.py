@@ -15,7 +15,7 @@ FAILED = {'exit': 128, 'out': b'', 'err': b'fatal', 'error': None}
 
 
 def oid(text):
-    return hashlib.sha1(text.encode('utf-8')).hexdigest()
+    return hashlib.sha1(text.encode('utf-8'), usedforsecurity=False).hexdigest()
 
 
 class World:

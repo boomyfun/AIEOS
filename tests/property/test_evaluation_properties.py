@@ -18,7 +18,7 @@ from aieos_bootstrap import eventlog
 # "cat-file -p" prints}): each commit's tree holds its own paths and its parent's, every path a regular file (mode 100644), each
 # folder a tree object with an id derived from its content; ``modes`` maps a path to another mode text ('120000', '160000').
 def _tree_oid(text):
-    return hashlib.sha1(text.encode('utf-8')).hexdigest()
+    return hashlib.sha1(text.encode('utf-8'), usedforsecurity=False).hexdigest()
 
 
 def _tree_build(paths, objects, modes=None):

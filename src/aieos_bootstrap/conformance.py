@@ -1384,7 +1384,7 @@ def _cb_tree_objects(commits):
     objects = {}
 
     def oid(text):
-        return hashlib.sha1(text.encode('utf-8')).hexdigest()
+        return hashlib.sha1(text.encode('utf-8'), usedforsecurity=False).hexdigest()
 
     def build(paths):
         files, folders = [], {}
