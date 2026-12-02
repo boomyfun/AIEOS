@@ -15,13 +15,23 @@ task in VERIFYING (after its task.submitted) or in IN_REVIEW (re-evaluation):
 3. The contract (AC3): the caller's bytes must hash to the approved contract_hash; task_content_hash is the SHA-256 of
    those bytes, one LF and the evaluated commit id (specification 2 section 2).
 4. The task's commits (AC4, decisions D-633 point 5 and D-634): walked back from the evaluated commit through
-   gitread.run, each read once with "cat-file -p" and parsed by gitread.parse_commit. A commit belongs to the task
+   gitread.run, each read once with "cat-file -p" and parsed by gitread.parse_commit (the walk keeps the bytes it
+   read, so step 5 does not read a commit again). A commit belongs to the task
    when its message has a body and recovery.trailers names the task with no finding (DEF-0052 F6). A trailer finding,
    or this task's AIEOS-Task line in a message with no body, refuses; a merge among the task's commits refuses; the
    walk ends at the first
    commit whose trailers give no finding and name no task or another task, or after a commit with no parent.
 5. The changed paths (AC5): the union of the paths each task commit changes against its first parent, read with the
-   pinned diff-tree form and parsed by gitread.parse_paths.
+   pinned diff-tree form and parsed by gitread.parse_paths. Since task TASK-192 (DEF-0164) each path is also checked
+   against the trees of the commit and of its first parent, read through the same ``read`` with the one form "cat-file
+   -p <id>" (no other form, no change to gitread.py, the workflow or the governor): the path must be found, by exact
+   name, on at least one side, and on each side where it is found be a regular file, mode 100644 or 100755. A symlink
+   (120000), a gitlink (160000), a folder (040000), a component that is not a folder, a path found on neither side, a
+   tree line that is out of form (including a quoted or repeated name) and a tree that cannot be read or is not UTF-8
+   refuse with reason "git" (the finding of a non-regular entry names the commit, the path, the side and the mode; the
+   others name the commit and the path, or the tree and the line); a commit with two parents refuses with "merge" as
+   before (checked per commit as the loop reaches it). Each object id is read once per call (the commits the walk of AC4 read are
+   passed on, not read again), and more than MAX_OBJECT_READS (512) objects refuse with reason "bound".
 6. The inputs (AC6): values["changed_paths"] must be a list equal to that union; governor.derive_inputs is given a copy
    of values holding the computed list, so no object of the caller's stands for the paths, and its contract
    mapping is a copy whose owner_kept_act is bound to the contract bytes (the Limits section, task TASK-128); the request
@@ -85,6 +95,15 @@ Limits (AC13):
   C1), and the second gap of DEF-0117, the acts that stay the owner's outside the path rules, stays with the
   approver. This repository's contracts write input_state.intent_versions as path
   to SHA-256, not specification 2's version form, so the caller maps them (decision D-634 E1).
+- The mode check (task TASK-192) is a full refusal: it does not decide which folders are open, so a symlink or a gitlink
+  anywhere in a task commit refuses the evaluation. Known limit: git prints a name with unusual bytes (a non-ASCII name
+  while core.quotePath is on, a tab, a quote, a backslash) in C quotes in a tree listing, so the name is not matched and
+  a tree that holds such a name is refused (reason "git") as a whole, because every line of every tree that the lookup
+  reads is parsed: so a task is refused when a tree on its path to a changed path (the root tree always) holds such a
+  name, even if the task does not change that name. The check reads trees, not blobs, so it does not look at a file's
+  content. The cap of 512 counts the commits that the walk read (they are handed on, not read again) and the trees read;
+  a task whose commits and trees together exceed it is refused with "bound". Only the modes 100644 and 100755 count
+  as regular (a legacy mode such as 100664 is refused).
 - One evaluation of a task runs at a time: the writer reads the log and appends with no check that it is unchanged
   since this module's read.
 - The walk has a bound and reads every task commit each time. It ends at the first commit without the task's trailer,
@@ -161,6 +180,9 @@ RECORD_EVENTS = ('record.added', 'violation.detected')  # task TASK-053 AC1
 RESULT_KEYS = frozenset({'result', 'reason', 'findings', 'event_id', 'changed_paths', 'decision', 'next_task_state'})
 DIFF_FORM = ['diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames', '--no-ext-diff', '--no-textconv', '-z',
              '--root']
+REGULAR_MODES = ('100644', '100755')  # TASK-192: the only modes a changed path may have, on each side where it is present
+MAX_OBJECT_READS = 512  # TASK-192: the most objects (commits and trees) one _changed_paths call reads, reason "bound"
+_TREE_LINE = re.compile(r'([0-7]{6}) (blob|tree|commit) ([0-9a-f]{40}|[0-9a-f]{64})\t(.+)')
 
 
 class _Stop(Exception):
@@ -278,15 +300,25 @@ def _belongs(message, task_id):
     return True
 
 
+class _Chain(list):
+    """TASK-192: the task's commits as _task_commits gives them; ``raw`` holds the bytes of each commit that the walk read
+    (the task's commits and the commit that ended the walk), so that _changed_paths does not read a commit a second time."""
+
+    def __init__(self):
+        list.__init__(self)
+        self.raw = {}
+
+
 def _task_commits(read, repo, task_id, commit, max_commits):
-    """AC4: the task's commits, newest first."""
-    out = []
+    """AC4: the task's commits, newest first (a _Chain: a list that also keeps the bytes of every commit the walk read)."""
+    out = _Chain()
     current = commit
     while current is not None:
         r = read(repo, ['cat-file', '-p', current])
         why = _read_failure('cat-file -p %s' % current, r)
         if why is not None:
             raise _Stop('git', [why])
+        out.raw[current] = r['out']
         parsed = gitread.parse_commit(r['out'])
         if parsed['error'] is not None:
             raise _Stop('git', ['git: commit %s is out of form: %s' % (current, parsed['error'])])
@@ -303,9 +335,92 @@ def _task_commits(read, repo, task_id, commit, max_commits):
     return out
 
 
+class _Objects:
+    """TASK-192 (DEF-0164): the object reads of one _changed_paths call, by the existing "cat-file -p" form only (through
+    the seam ``read``): each object id is read once, and no more than MAX_OBJECT_READS objects are read (reason "bound")."""
+
+    def __init__(self, read, repo, known=None):
+        self.read = read
+        self.repo = repo
+        self.cache = dict(known or {})
+
+    def get(self, oid, what):
+        if oid in self.cache:
+            return self.cache[oid]
+        if len(self.cache) >= MAX_OBJECT_READS:
+            raise _Stop('bound', ['bound: more than %d objects are read to check the file modes of the changed paths'
+                                  % MAX_OBJECT_READS])
+        r = self.read(self.repo, ['cat-file', '-p', oid])
+        why = _read_failure('cat-file -p %s (%s)' % (oid, what), r)
+        if why is not None:
+            raise _Stop('git', [why])
+        self.cache[oid] = r['out']
+        return r['out']
+
+    def commit(self, oid):
+        parsed = gitread.parse_commit(self.get(oid, 'commit'))
+        if parsed['error'] is not None:
+            raise _Stop('git', ['git: commit %s is out of form: %s' % (oid, parsed['error'])])
+        return parsed
+
+    def tree(self, oid):
+        """The entries of a tree object, {name: (mode, type, id)}, from the text form of "cat-file -p"."""
+        data = self.get(oid, 'tree')
+        try:
+            text = data.decode('utf-8')
+        except (UnicodeDecodeError, AttributeError):
+            raise _Stop('git', ['git: tree %s is not UTF-8' % oid])
+        lines = text.split('\n')
+        if lines[-1] == '':
+            lines.pop()
+        entries = {}
+        for line in lines:
+            m = _TREE_LINE.fullmatch(line)
+            if m is None or m.group(4).startswith('"') or m.group(4) in entries:
+                raise _Stop('git', ['git: a line of tree %s is out of form (a quoted or repeated name, or not "<mode> <type> '
+                                    '<id><TAB><name>"): %r' % (oid, line[:80])])
+            entries[m.group(4)] = (m.group(1), m.group(2), m.group(3))
+        return entries
+
+
+def _mode_at(objects, tree_id, path):
+    """The mode text of the entry that a path names in a tree; None when the path is absent (or there is no tree); a
+    component that is not a tree where the path goes deeper gives "not-a-tree:" and its mode."""
+    if tree_id is None:
+        return None
+    current = tree_id
+    parts = path.split('/')
+    for number, part in enumerate(parts):
+        entry = objects.tree(current).get(part)
+        if entry is None:
+            return None
+        mode, kind, oid = entry
+        if number == len(parts) - 1:
+            return mode
+        if kind != 'tree':
+            return 'not-a-tree:' + mode
+        current = oid
+    return None
+
+
+def _check_modes(objects, commit, path, new_tree, old_tree):
+    """TASK-192: every changed path must be a regular file (mode 100644 or 100755) on each side where it is present, and be
+    present on at least one side; anything else refuses (reason "git"), so no symlink, no gitlink and no folder is ever
+    listed as a changed path that the governor then trusts."""
+    sides = (('new', _mode_at(objects, new_tree, path)), ('old', _mode_at(objects, old_tree, path)))
+    present = [(side, mode) for side, mode in sides if mode is not None]
+    if not present:
+        raise _Stop('git', ['git: the path %r of commit %s is found on neither side of its change' % (path, commit)])
+    for side, mode in present:
+        if mode not in REGULAR_MODES:
+            raise _Stop('git', ['git: the path %r of commit %s is not a regular file on the %s side (mode %s)'
+                                % (path, commit, side, mode)])
+
+
 def _changed_paths(read, repo, commits):
-    """AC5: the union of the task's commits' paths, sorted."""
+    """AC5: the union of the task's commits' paths, sorted; and (TASK-192) each path's mode checked on both sides."""
     paths = set()
+    objects = _Objects(read, repo, getattr(commits, 'raw', None))
     for c in commits:
         r = read(repo, DIFF_FORM + [c])
         why = _read_failure('diff-tree %s' % c, r)
@@ -314,6 +429,12 @@ def _changed_paths(read, repo, commits):
         parsed = gitread.parse_paths(r['out'])
         if parsed['error'] is not None:
             raise _Stop('git', ['git: the paths of %s are out of form: %s' % (c, parsed['error'])])
+        commit = objects.commit(c)
+        if len(commit['parents']) > 1:
+            raise _Stop('merge', ['merge: commit %s has %d parents; a task has no merge' % (c, len(commit['parents']))])
+        old_tree = objects.commit(commit['parents'][0])['tree'] if commit['parents'] else None
+        for path in parsed['paths']:
+            _check_modes(objects, c, path, commit['tree'], old_tree)
         paths.update(parsed['paths'])
     if not paths:
         raise _Stop('git', ['git: the task\'s commits change no path'])

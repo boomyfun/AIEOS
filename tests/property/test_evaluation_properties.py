@@ -11,6 +11,56 @@ import unittest
 from aieos_bootstrap import evaluation
 from aieos_bootstrap import eventlog
 
+
+# TASK-192: trees for the read stand-in of this module (a test module may import only the standard library and the own
+# packages, so each module holds its own copy of this helper, as the stand-ins themselves are copied). snapshots(commits) takes
+# a list of (commit id, parent id or None, paths the commit changes) and gives ({commit id: tree id}, {tree id: the bytes
+# "cat-file -p" prints}): each commit's tree holds its own paths and its parent's, every path a regular file (mode 100644), each
+# folder a tree object with an id derived from its content; ``modes`` maps a path to another mode text ('120000', '160000').
+def _tree_oid(text):
+    return hashlib.sha1(text.encode('utf-8')).hexdigest()
+
+
+def _tree_build(paths, objects, modes=None):
+    modes = modes or {}
+    files = {}
+    folders = {}
+    for p in sorted(paths):
+        head, sep, rest = p.partition('/')
+        if sep:
+            folders.setdefault(head, set()).add(rest)
+        else:
+            files[head] = modes.get(p, '100644')
+    lines = []
+    for name, mode in files.items():
+        kind = 'commit' if mode == '160000' else 'blob'
+        lines.append((name, '%s %s %s\t%s' % (mode, kind, _tree_oid('blob ' + name + mode), name)))
+    for name, inner in folders.items():
+        sub = _tree_build(set(inner), objects, {q: modes[name + '/' + q] for q in inner if (name + '/' + q) in modes})
+        lines.append((name, '040000 tree %s\t%s' % (sub, name)))
+    text = ''.join(line + '\n' for _, line in sorted(lines))
+    tree = _tree_oid('tree ' + text)
+    objects[tree] = text.encode('utf-8')
+    return tree
+
+
+def snapshots(commits, modes=None):
+    trees = {}
+    objects = {}
+    own = {oid: (parent, paths) for oid, parent, paths in commits}
+    held = {}
+
+    def state_of(oid):
+        if oid not in own:
+            return set()
+        if oid not in held:
+            parent, paths = own[oid]
+            held[oid] = state_of(parent) | set(paths)
+        return held[oid]
+    for oid in own:
+        trees[oid] = _tree_build(state_of(oid), objects, modes)
+    return trees, objects
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REPO = str(ROOT)
 STATE_ROOT = str(ROOT / 'no-such-state-root')
@@ -40,13 +90,17 @@ def history(rng):
 
 
 def reader(table, fail=None):
+    trees, objects = snapshots([(c, (ps[0] if ps else None), paths) for c, (ps, m, paths) in table.items()])
+
     def read(repo, args, *rest):
         key = (args[0], args[-1])
         if fail is not None and key == fail:
             return {'exit': 1, 'out': b'', 'err': b'', 'error': None}
+        if args[0] == 'cat-file' and args[-1] in objects:
+            return {'exit': 0, 'out': objects[args[-1]], 'err': b'', 'error': None}
         parents, message, paths = table[args[-1]]
         if args[0] == 'cat-file':
-            head = 'tree %s\n' % TREE + ''.join('parent %s\n' % p for p in parents)
+            head = 'tree %s\n' % trees[args[-1]] + ''.join('parent %s\n' % p for p in parents)
             head += 'author T <t> 1700000000 +0000\ncommitter T <t> 1700000000 +0000\n\n'
             out = (head + message).encode('utf-8')
         else:

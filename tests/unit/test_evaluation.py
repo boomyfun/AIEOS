@@ -20,6 +20,57 @@ from aieos_bootstrap import gitread
 from aieos_bootstrap import governor
 from aieos_bootstrap import writer
 
+
+# TASK-192: trees for the read stand-in of this module (a test module may import only the standard library and the own
+# packages, so each module holds its own copy of this helper, as the stand-ins themselves are copied). snapshots(commits) takes
+# a list of (commit id, parent id or None, paths the commit changes) and gives ({commit id: tree id}, {tree id: the bytes
+# "cat-file -p" prints}): each commit's tree holds its own paths and its parent's, every path a regular file (mode 100644), each
+# folder a tree object with an id derived from its content; ``modes`` maps a path to another mode text ('120000', '160000').
+def _tree_oid(text):
+    return hashlib.sha1(text.encode('utf-8')).hexdigest()
+
+
+def _tree_build(paths, objects, modes=None):
+    modes = modes or {}
+    files = {}
+    folders = {}
+    for p in sorted(paths):
+        head, sep, rest = p.partition('/')
+        if sep:
+            folders.setdefault(head, set()).add(rest)
+        else:
+            files[head] = modes.get(p, '100644')
+    lines = []
+    for name, mode in files.items():
+        kind = 'commit' if mode == '160000' else 'blob'
+        lines.append((name, '%s %s %s\t%s' % (mode, kind, _tree_oid('blob ' + name + mode), name)))
+    for name, inner in folders.items():
+        sub = _tree_build(set(inner), objects, {q: modes[name + '/' + q] for q in inner if (name + '/' + q) in modes})
+        lines.append((name, '040000 tree %s\t%s' % (sub, name)))
+    text = ''.join(line + '\n' for _, line in sorted(lines))
+    tree = _tree_oid('tree ' + text)
+    objects[tree] = text.encode('utf-8')
+    return tree
+
+
+def snapshots(commits, modes=None):
+    trees = {}
+    objects = {}
+    own = {oid: (parent, paths) for oid, parent, paths in commits}
+    held = {}
+
+    def state_of(oid):
+        if oid not in own:
+            return set()
+        if oid not in held:
+            parent, paths = own[oid]
+            held[oid] = state_of(parent) | set(paths)
+        return held[oid]
+    for oid in own:
+        trees[oid] = _tree_build(state_of(oid), objects, modes)
+    return trees, objects
+
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 MODULE = ROOT / 'src' / 'aieos_bootstrap' / 'evaluation.py'
 FS_ROOT = str(ROOT / 'no-such-state-root')
@@ -46,20 +97,24 @@ def ok(out):
     return {'exit': 0, 'out': out, 'err': b'', 'error': None}
 
 
-def commit_bytes(parents, message):
-    head = 'tree %s\n' % TREE + ''.join('parent %s\n' % p for p in parents)
+def commit_bytes(parents, message, tree=TREE):
+    head = 'tree %s\n' % tree + ''.join('parent %s\n' % p for p in parents)
     head += 'author Tester <tester> 1700000000 +0000\ncommitter Tester <tester> 1700000000 +0000\n\n'
     return (head + message).encode('utf-8')
 
 
 class Repo:
     """A stand-in for gitread.run: commits from a table {id: (parents, message, paths)}; ``fail`` maps (form, id) to
-    the result (or exception) given instead, the form being "cat-file" or "diff-tree"."""
+    the result (or exception) given instead, the form being "cat-file" or "diff-tree". Since TASK-192 it also answers
+    "cat-file -p <tree id>" for the trees of the commits (each commit's tree holds its own paths and its first
+    parent's, every path a regular file; ``modes`` maps a path to another mode text, as '120000' or '160000')."""
 
-    def __init__(self, table, fail=None):
+    def __init__(self, table, fail=None, modes=None):
         self.table = table
         self.fail = fail or {}
         self.calls = []
+        self.trees, self.objects = snapshots(
+            [(oid, (parents[0] if parents else None), paths) for oid, (parents, _, paths) in table.items()], modes)
 
     def __call__(self, repo, args, *rest):
         self.calls.append(list(args))
@@ -69,9 +124,11 @@ class Repo:
             if isinstance(given, BaseException):
                 raise given
             return given
+        if args[0] == 'cat-file' and args[-1] in self.objects:
+            return ok(self.objects[args[-1]])
         parents, message, paths = self.table[args[-1]]
         if args[0] == 'cat-file':
-            return ok(commit_bytes(parents, message))
+            return ok(commit_bytes(parents, message, self.trees[args[-1]]))
         return ok(b''.join(p.encode('utf-8') + b'\0' for p in paths))
 
 
@@ -301,11 +358,22 @@ class R4Walk(unittest.TestCase):
         trailer, whose paths are not read; a commit of another task ends it too."""
         r, _, repo = run()
         self.assertEqual(r['result'], 'evaluated')
-        self.assertEqual([c[-1] for c in repo.calls if c[0] == 'cat-file'], [cid(3), cid(2), cid(1)])
+        # TASK-192: the commits are still read once by the walk; the trees read for the file modes are other ids
+        self.assertEqual([c[-1] for c in repo.calls if c[0] == 'cat-file' and c[-1] in repo.table],
+                         [cid(3), cid(2), cid(1)])
+        self.assertEqual([c[-1] for c in repo.calls[:3] if c[0] == 'cat-file'], [cid(3), cid(2), cid(1)])
         self.assertEqual([c[-1] for c in repo.calls if c[0] == 'diff-tree'], [cid(3), cid(2)])
         table = chain()
         table[cid(1)] = ([], OTHER, ['docs/a.md'])
         self.assertEqual(run(git=Repo(table))[0]['result'], 'evaluated')
+
+    def test_a_symlink_or_a_gitlink_in_a_task_commit_is_refused_and_nothing_is_appended(self):
+        """TASK-192 AC2 and AC7: a changed path that is a symlink (120000) or a gitlink (160000) gives "refused", reason
+        "git", a finding that names the path and the mode, and no append."""
+        for mode in ('120000', '160000'):
+            r, log, _ = run(git=Repo(chain(), modes={'src/x.py': mode}))
+            self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []), mode)
+            self.assertTrue(any('src/x.py' in f and mode in f for f in r['findings']), r['findings'])
 
     def test_a_root_task_commit_ends_the_walk(self):
         """TASK-027 AC4: a task commit with no parent ends the walk after it."""

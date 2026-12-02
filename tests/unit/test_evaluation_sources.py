@@ -46,6 +46,9 @@ def gid(kind, data):
     return hashlib.sha1(b'%s %d\x00' % (kind.encode('ascii'), len(data)) + data, usedforsecurity=False).hexdigest()
 
 
+PATHS3 = {'tests/b.py': 'b', 'src/a.py': 'a', 'tests/c.py': 'c'}
+
+
 def ok(out):
     return {'exit': 0, 'out': out, 'err': b'', 'error': None}
 
@@ -138,7 +141,7 @@ def scenario(files=None, changed=('src/x.py', 'tests/y.py'), parents=1, contract
     tip = p
     extra = {} if contract is None else {CONTRACT_PATH: contract}
     for n in range(parents):
-        c = g.commit(g.tree_of(dict(base, **dict(extra, **{'f%d.txt' % n: 'x'}))), parents=(tip,),
+        c = g.commit(g.tree_of(dict(dict.fromkeys(changed, 'x'), **dict(base, **dict(extra, **{'f%d.txt' % n: 'x'})))), parents=(tip,),
                      message=message_of(body='work %d' % n))
         g.diffs[c] = b''.join(name.encode('utf-8') + b'\x00' for name in changed)
         tip = c
@@ -453,9 +456,9 @@ class AC2TheTwelveSources(Base):
         g = Git()
         base = dict(REAL)
         p = g.commit(g.tree_of(base), message='policy\n')
-        c1 = g.commit(g.tree_of(dict(base, a='1')), (p,), message_of(body='one'))
-        c2 = g.commit(g.tree_of(dict(base, a='2')), (c1,), message_of(body='two'))
-        c3 = g.commit(g.tree_of(dict(base, a='3', **{CONTRACT_PATH: contract_text()})), (c2,), message_of(body='three'))
+        c1 = g.commit(g.tree_of(dict(base, a='1', **PATHS3)), (p,), message_of(body='one'))
+        c2 = g.commit(g.tree_of(dict(base, a='2', **PATHS3)), (c1,), message_of(body='two'))
+        c3 = g.commit(g.tree_of(dict(base, a='3', **dict(PATHS3, **{CONTRACT_PATH: contract_text()}))), (c2,), message_of(body='three'))
         g.diffs[c1] = b'tests/b.py\x00src/a.py\x00'
         g.diffs[c2] = b'src/a.py\x00tests/c.py\x00'
         g.diffs[c3] = b'tests/b.py\x00'
@@ -1198,7 +1201,7 @@ def intent_scenario(traced=None, dm=None, state=None, changed=('src/x.py',), eva
     base = dict(REAL, **traced)
     base[ES.DM_PATH] = dm
     p = g.commit(g.tree_of(base), message='policy\n')
-    files = dict(base, **{CONTRACT_PATH: contract_text(state)})
+    files = dict(dict.fromkeys(changed, 'x'), **dict(base, **{CONTRACT_PATH: contract_text(state)}))
     files.update(evaluated or {})
     e = g.commit(g.tree_of(files), parents=(p,), message=message_of())
     g.diffs[e] = b''.join(name.encode('utf-8') + b'\x00' for name in changed)
@@ -1270,7 +1273,7 @@ class AC3TheIntentStep(Base):
 
     def test_a_decision_matrix_that_is_not_read(self):
         g, p, e = intent_scenario()
-        files = dict(REAL, **{'docs/a.md': 'alpha\n'})
+        files = dict(REAL, **{'docs/a.md': 'alpha\n', 'src/x.py': 'x'})
         g2 = Git()
         p2 = g2.commit(g2.tree_of(files), message='policy\n')
         e2 = g2.commit(g2.tree_of(dict(files, **{CONTRACT_PATH: contract_text(entities_state({'docs/a.md': sha('alpha\n')}))})),

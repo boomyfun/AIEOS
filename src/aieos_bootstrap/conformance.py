@@ -1374,14 +1374,65 @@ class _CbLog:
                 'release_lease_token': s.release_lease_token, 'held_lease': s.held_lease}
 
 
-def cb_commit_read(commits, diff_form):
-    """The read stand-in (TASK-056 AC5): a function in gitread.run's form that answers only "cat-file -t" and
-    "cat-file -p" of a commit of the table (its text) and the pinned diff-tree form followed by such a commit (its
-    paths, NUL-separated), and gives an error result for every other read."""
+def _cb_tree_objects(commits):
+    """TASK-192: the tree objects that a read of ``cat-file -p <tree id>`` shows for the commit table: for each commit, the
+    tree named by the ``tree`` line of its text lists, as regular files (mode 100644), the union of its own changed paths and
+    those of the commits below it in the table (reached by the ``parent`` lines of the texts), each folder as its own tree
+    object with an id derived from its content. Built from the case's own data, so the case never exercises the mode
+    refusal (the unit tests do); returns {tree id: the text bytes}."""
     table = {c['id']: c for c in commits}
+    objects = {}
+
+    def oid(text):
+        return hashlib.sha1(text.encode('utf-8')).hexdigest()
+
+    def build(paths):
+        files, folders = [], {}
+        for p in sorted(paths):
+            head, sep, rest = p.partition('/')
+            if sep:
+                folders.setdefault(head, set()).add(rest)
+            else:
+                files.append(head)
+        lines = ['100644 blob %s\t%s' % (oid('blob ' + name), name) for name in files]
+        lines += ['040000 tree %s\t%s' % (build(rest), name) for name, rest in folders.items()]
+        text = ''.join(line + '\n' for line in sorted(lines, key=lambda line: line.split('\t', 1)[1]))
+        objects[oid('tree ' + text)] = text.encode('utf-8')
+        return oid('tree ' + text)
+
+    def held(cid, seen):
+        c = table.get(cid)
+        if c is None or cid in seen:
+            return set()
+        seen = seen | {cid}
+        own = set(c['paths'])
+        for line in c['text'].split('\n\n', 1)[0].split('\n'):
+            if line.startswith('parent '):
+                own |= held(line[7:].strip(), seen)
+        return own
+
+    named = {}
+    for cid, c in table.items():
+        for line in c['text'].split('\n\n', 1)[0].split('\n'):
+            if line.startswith('tree '):
+                named.setdefault(line[5:].strip(), set()).update(held(cid, frozenset()))
+    for tid, paths in named.items():  # commits that name one tree id share one listing: the union of their paths
+        objects[tid] = objects[build(paths)]
+    return objects
+
+
+def cb_commit_read(commits, diff_form):
+    """The read stand-in (TASK-056 AC5, TASK-192): a function in gitread.run's form that answers only "cat-file -t" and
+    "cat-file -p" of a commit of the table (its text), "cat-file -p" of a tree that the table's commits name (a listing of
+    regular files built from the table's paths, see _cb_tree_objects) and the pinned diff-tree form followed by such a commit
+    (its paths, NUL-separated), and gives an error result for every other read."""
+    table = {c['id']: c for c in commits}
+    trees = _cb_tree_objects(commits)
 
     def read(repo, args):
         args = list(args)
+        if len(args) == 3 and args[:2] == ['cat-file', '-p'] and args[2] in trees and args[2] not in table:
+            return {'exit': 0, 'out': trees[args[2]], 'err': b'', 'error': None}
         c = table.get(args[-1]) if args else None
         if c is not None and args == ['cat-file', '-t', c['id']]:
             return {'exit': 0, 'out': b'commit\n', 'err': b'', 'error': None}

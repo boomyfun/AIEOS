@@ -145,6 +145,7 @@ class Git:
     def __init__(self):
         self.objects = {}
         self.diffs = {}
+        self.view = {}  # TASK-192: a tree id -> the id of the tree that a read of it shows (the changed paths made present)
         self.calls = []
         self.override = {}
 
@@ -188,7 +189,7 @@ class Git:
         if args[:2] == ['cat-file', '-t'] and oid in self.objects:
             return ok((self.objects[oid][0] + '\n').encode('ascii'))
         if args[:2] == ['cat-file', '-p'] and oid in self.objects:
-            return ok(self.objects[oid][1])
+            return ok(self.objects[self.view.get(oid, oid)][1])
         if args[0] == 'diff-tree' and oid in self.diffs:
             return ok(self.diffs[oid])
         return failed()
@@ -210,7 +211,11 @@ class World:
                 RESUME_PATH: resume_text}
         self.policy = g.commit(g.tree_of(base), message='policy\n')
         self.contract = contract_form % (self.policy, A_SHA)
-        self.evaluated = g.commit(g.tree_of(dict(base, **{CONTRACT_PATH: self.contract})), parents=(self.policy,),
+        files = dict(base, **{CONTRACT_PATH: self.contract})
+        shown = g.tree_of(dict(dict.fromkeys(changed, 'x'), **files))
+        real = g.tree_of(files)
+        g.view[real] = shown
+        self.evaluated = g.commit(real, parents=(self.policy,),
                                   message='work\n\nAIEOS-Task: TASK-900\n')
         g.diffs[self.evaluated] = b''.join(name.encode('utf-8') + b'\x00' for name in changed)
         log = self.append(b'', 'task.approved', {

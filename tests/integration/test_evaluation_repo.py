@@ -80,7 +80,11 @@ class RepositoryHistory(unittest.TestCase):
         r = evaluation.evaluate_task(STATE_ROOT, REPO, 'TASK-026', data, declared, values(), [], 'aieos-core', NOW,
                                      read=read, read_log=lambda root: log_bytes(), append=append)
         self.assertEqual(r['result'], 'evaluated', r['findings'])
-        self.assertEqual([a[-1] for a in reads if a[0] == 'cat-file'], [HEAD, FIRST, BELOW])
+        # TASK-192: the cat-file reads of the three commits come first, in this order, each once; the later cat-file reads
+        # are the trees that the mode check reads (see the commit-ids filter below).
+        commit_reads = [a[-1] for a in reads if a[0] == 'cat-file' and a[-1] in (HEAD, FIRST, BELOW)]
+        self.assertEqual(commit_reads, [HEAD, FIRST, BELOW])
+        self.assertEqual([a[-1] for a in reads if a[0] == 'cat-file'][:3], [HEAD, FIRST, BELOW])
         self.assertEqual([a[-1] for a in reads if a[0] == 'diff-tree'], [HEAD, FIRST])
         self.assertEqual(r['changed_paths'], sorted(WRITE_SET))
         self.assertEqual(len(appends), 1)
