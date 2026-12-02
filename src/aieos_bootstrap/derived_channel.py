@@ -1,0 +1,265 @@
+"""The derived-channel check (task TASK-193; the FIRST of the two tasks of DEF-0051; specification 2 section 10 point 11, rules
+(A) to (F), settled as a design by revision 15; decisions D-8330, D-8341): a pure function that says, for each record, whether
+the record keeps the class it states or counts as ``agent_declared``. It starts no process, opens no file, reads no clock, no
+environment and no network; it imports the standard library only (re). It is NOT wired: no module calls it, no record counts
+differently because of it and no key, payload, event or decision value changes (specification 2 :285). The second task of DEF-0051
+wires it into the governor.
+
+``check_records(records, facts)`` returns a mapping with exactly the keys ``results`` and ``findings``. For a malformed argument
+``results`` is [] and ``findings`` holds exactly one mapping {reason, detail} (reason ``records`` or ``facts``; the answer is all or
+nothing); otherwise ``findings`` is [] and ``results`` holds one mapping per record, in the order of ``records``, with the keys
+record_id, stated_class, standing and reasons. ``standing`` is the stated class (the record keeps it) or ``agent_declared`` (the
+record is lowered); no other value exists, and a record is never given a class above the one it states. ``reasons`` lists, in the
+order of the rules, why a record was lowered (empty for a kept record). It never raises an Exception (an unexpected one is
+refused with the reason ``records`` and a detail naming its type); a BaseException that is not an Exception passes through; it
+changes no argument.
+
+Every rule only withholds standing, and a fact that is missing, unreadable or ambiguous lowers the record (specification 2 :285).
+A fact is one that the core recorded or that a pinned check re-derived; the module does not fetch or read anything: the CALLER
+supplies the facts as plain data, as loaded from JSON. The ``facts`` mapping may hold only these keys, each a list (a key that
+is absent is an empty list): approvals ({task, contract_hash}, in the order of the log), held_decisions (texts),
+acceptances, change_requests and baselines (a SHA-256 each), submitted_commits ({task, commit}), leases ({task,
+fencing_token}), events ({record_id, task_id, optional fencing_token}: the envelope of the event that added the record),
+ci_runs ({task, commit, gate, run_id, job_id, step, conclusion}), derivations ({record_id, commit_or_event}),
+commit_models ({commit, model}), core_records (record ids that the core itself wrote) and bound_exceptions (record ids).
+
+The rules, as this module reads them (a reading of the text of specification 2 :286-291, stated so that it can be checked):
+(A) an authority or review record is judged by its approval_binding {kind, hash} and its decision_ref: kind ``contract`` is
+resolved by the LAST approval of the record's subject task (the selection of base_inputs._approval_and_record) holding the same
+contract_hash; the kinds ``acceptance``, ``change_request`` and ``baseline`` by the hash among the matching facts; a
+decision_ref by the decision among held_decisions; ``recorder``, ``session``, ``models`` and any quoted text are never support.
+(B) a record that names a ``commit`` keeps its class only if that commit is among the submitted_commits of its subject task
+(the trailers are never read). (C) the attribution of origin: a record whose event envelope carries a fencing token that
+matches a lease of the event's task counts as ``agent_declared`` (the implementer's session submitted it through the core),
+unless its id is among bound_exceptions; a token that matches no lease lowers it; an event that carries no token is not
+attributed and the record is judged by the other rules; a record whose envelope is not among the events is lowered. (D) a
+``models.implementer`` is compared with the model that commit_models names for the record's commit, and only then; with no such
+fact the record is lowered; a different model lowers it; the trailer AIEOS-Implementer is never read. (E) a record of class
+``deterministic_tool_external_ci`` keeps its class only if it carries ``ci_run`` {run_id, job_id, step}, one entry of ci_runs
+has the same run_id, job_id and step, the entry's task, commit and gate equal the record's subject, commit and gate, and its
+conclusion is ``success`` (the record's outcome ``pass``) or ``failure`` (``fail``); any other case, also two entries for one
+run, job and step that disagree, lowers it. (F) a record that carries ``derived_from`` keeps its class only if derivations has
+its record_id with that commit or event. A record_id that occurs more than once in ``records`` lowers every record with that id.
+The classes: agent_declared stays as it is; deterministic_tool_external_ci follows its class rule (E); deterministic_tool_local
+keeps its class only if its id is among core_records or derivations; human_authority, decision_agent and same_lineage_review
+follow their class rule (A) (they need an approval_binding or a decision_ref); cross_vendor_review, delegate_ai and any other
+class are lowered. Besides its class rule, each of the classes that has a rule is also judged by (B), (D) and (F) where the
+record carries the key they read (commit, models, derived_from), and by (C) always (every such record needs its envelope).
+
+Limits (the caller's duties and the open points of the wiring task): the module never learns who held a lease: the local store
+drops leases and the log carries the token and not the session, so once wired a finished task's records lose standing when
+its lease is gone; the producer of the CI records writes no ``ci_run``, so once wired rule (E) lowers each of its records; the
+module is not on EVIDENCE_DEFINING_PATHS and the wiring change must add it; ``derived_from`` is this module's reading of
+rule (F), not a key of specification 2 section 6.2; a bound exception never keeps a class by itself. The arguments are plain
+data as loaded from JSON; a crafted subclass of dict, list or str whose methods answer differently on each call is outside
+the reading.
+"""
+import re
+
+AGENT_DECLARED = 'agent_declared'
+_CI = 'deterministic_tool_external_ci'
+_LOCAL = 'deterministic_tool_local'
+_AUTHORITY = frozenset({'human_authority', 'decision_agent', 'same_lineage_review'})
+_BINDINGS = frozenset({'contract', 'acceptance', 'change_request', 'baseline'})
+_FACT_KEYS = ('approvals', 'held_decisions', 'acceptances', 'change_requests', 'baselines', 'submitted_commits', 'leases',
+              'events', 'ci_runs', 'derivations', 'commit_models', 'core_records', 'bound_exceptions')
+_ENTRY_KEYS = {
+    'approvals': ('task', 'contract_hash'),
+    'submitted_commits': ('task', 'commit'),
+    'leases': ('task', 'fencing_token'),
+    'ci_runs': ('task', 'commit', 'gate', 'run_id', 'job_id', 'step', 'conclusion'),
+    'derivations': ('record_id', 'commit_or_event'),
+    'commit_models': ('commit', 'model'),
+}
+_TEXT_LISTS = ('held_decisions', 'acceptances', 'change_requests', 'baselines', 'core_records', 'bound_exceptions')
+_OUTCOME_FOR = {'pass': 'success', 'fail': 'failure'}
+_HASH = re.compile(r'[0-9a-f]{64}')
+
+
+def _answer(results, findings):
+    return {'results': results, 'findings': findings}
+
+
+def _refused(reason, detail):
+    return _answer([], [{'reason': reason, 'detail': detail}])
+
+
+def _text(value):
+    return isinstance(value, str) and value != ''
+
+
+def _facts_error(facts):
+    """The first malformed part of facts as a short text, or None."""
+    if not isinstance(facts, dict):
+        return 'facts is not a mapping'
+    for key in facts:
+        if key not in _FACT_KEYS:
+            return 'facts holds a key that is not one of the thirteen: ' + str(key)[:40]
+    for key in _FACT_KEYS:
+        value = facts.get(key, [])
+        if not isinstance(value, list):
+            return 'facts[%s] is not a list' % key
+        if key in _TEXT_LISTS:
+            if not all(_text(x) for x in value):
+                return 'facts[%s] holds an item that is not a non-empty text' % key
+            if key in ('acceptances', 'change_requests', 'baselines') and not all(_HASH.fullmatch(x) for x in value):
+                return 'facts[%s] holds an item that is not a SHA-256' % key
+        elif key == 'events':
+            for item in value:
+                if not isinstance(item, dict) or not set(item) <= {'record_id', 'task_id', 'fencing_token'}:
+                    return 'facts[events] holds an item that is not a mapping of record_id, task_id and fencing_token'
+                if not _text(item.get('record_id')) or not _text(item.get('task_id')):
+                    return 'facts[events] holds an item with no record_id or task_id'
+        else:
+            keys = _ENTRY_KEYS[key]
+            for item in value:
+                if not isinstance(item, dict) or set(item) != set(keys):
+                    return 'facts[%s] holds an item that is not a mapping with exactly %s' % (key, ', '.join(keys))
+                if not all(isinstance(item[k], dict) if k == 'fencing_token' else _text(item[k]) for k in keys):
+                    return 'facts[%s] holds an item with a value of the wrong form' % key
+    return None
+
+
+def _records_error(records):
+    if not isinstance(records, list):
+        return 'records is not a list'
+    for n, record in enumerate(records, 1):
+        if not isinstance(record, dict):
+            return 'record %d is not a mapping' % n
+        if not _text(record.get('record_id')):
+            return 'record %d has no record_id that is a non-empty text' % n
+    return None
+
+
+def _last_approval(approvals, task):
+    found = [a for a in approvals if a['task'] == task]
+    return found[-1] if found else None
+
+
+def _authority_reasons(record, facts):
+    """Rule (A): why the support of an authority or review record does not resolve (an empty list when it does)."""
+    reasons = []
+    binding = record.get('approval_binding')
+    ref = record.get('decision_ref')
+    if binding is None and ref is None:
+        return ['(A) no approval_binding and no decision_ref: nothing to resolve']
+    if binding is not None:
+        if not isinstance(binding, dict) or binding.get('kind') not in _BINDINGS or not _text(binding.get('hash')):
+            reasons.append('(A) the approval_binding is not {kind, hash} of a known kind')
+        else:
+            kind, digest = binding['kind'], binding['hash']
+            if kind == 'contract':
+                last = _last_approval(facts['approvals'], record.get('subject'))
+                if last is None or last['contract_hash'] != digest:
+                    reasons.append('(A) no last approval of the subject task holds this contract_hash')
+            elif digest not in facts[{'acceptance': 'acceptances', 'change_request': 'change_requests',
+                                      'baseline': 'baselines'}[kind]]:
+                reasons.append('(A) no recorded %s holds this hash' % kind)
+    if ref is not None and (not _text(ref) or ref not in facts['held_decisions']):
+        reasons.append('(A) the decision named by decision_ref is not among the decisions the core holds')
+    return reasons
+
+
+def _ci_reasons(record, facts):
+    """Rule (E) for a record of the external CI class."""
+    run = record.get('ci_run')
+    if not isinstance(run, dict) or set(run) != {'run_id', 'job_id', 'step'} or not all(_text(run[k]) for k in run):
+        return ['(E) the record carries no ci_run {run_id, job_id, step}']
+    same = [e for e in facts['ci_runs'] if (e['run_id'], e['job_id'], e['step']) == (run['run_id'], run['job_id'], run['step'])]
+    if not same:
+        return ['(E) no re-fetched step of that run, job and step is among the facts']
+    if any(e != same[0] for e in same):
+        return ['(E) two entries for the same run, job and step disagree']
+    entry = same[0]
+    if (entry['task'], entry['commit'], entry['gate']) != (record.get('subject'), record.get('commit'), record.get('gate')):
+        return ['(E) the step is not bound to the record\'s task, commit and gate']
+    if entry['conclusion'] not in ('success', 'failure') or _OUTCOME_FOR.get(record.get('outcome')) != entry['conclusion']:
+        return ['(E) the step did not conclude with a result that agrees with the record\'s outcome']
+    return []
+
+
+def _origin_reasons(record, facts):
+    """Rule (C): the attribution of origin through the event envelope and the leases."""
+    rid = record['record_id']
+    envelopes = [e for e in facts['events'] if e['record_id'] == rid]
+    if not envelopes:
+        return ['(C) the record is not among the events: its origin cannot be attributed']
+    if any(e != envelopes[0] for e in envelopes):
+        return ['(C) two envelopes for the record disagree']
+    envelope = envelopes[0]
+    token = envelope.get('fencing_token')
+    if token is None:
+        return []
+    matching = [lease for lease in facts['leases'] if lease['task'] == envelope['task_id'] and lease['fencing_token'] == token]
+    if not matching:
+        return ['(C) the fencing token of the event matches no lease of its task']
+    if rid in facts['bound_exceptions']:
+        return []
+    return ['(C) the event carries the fencing token of a lease of the task: submitted through the implementer\'s lease']
+
+
+def _record_reasons(record, facts, duplicate):
+    """The reasons why one record is lowered, in the order of the rules, or [] when it keeps its class."""
+    stated = record.get('source_class')
+    if not _text(stated):
+        return ['the record states no source_class']
+    if stated == AGENT_DECLARED:
+        return []
+    reasons = []
+    if duplicate:
+        reasons.append('the record_id occurs more than once')
+    if stated == _CI:
+        reasons += _ci_reasons(record, facts)
+    elif stated == _LOCAL:
+        if record['record_id'] not in facts['core_records'] and not any(
+                d['record_id'] == record['record_id'] for d in facts['derivations']):
+            reasons.append('the core did not write it and no pinned check derived it')
+    elif stated in _AUTHORITY:
+        reasons += _authority_reasons(record, facts)
+    else:
+        reasons.append('the class has no resolving rule in this check')
+        return reasons
+    if 'commit' in record:
+        commit = record['commit']
+        if not _text(commit) or not any(c['task'] == record.get('subject') and c['commit'] == commit
+                                        for c in facts['submitted_commits']):
+            reasons.append('(B) the commit is not among the submitted commits of the subject task')
+    models = record.get('models')
+    if models is not None:
+        named = [m['model'] for m in facts['commit_models'] if m['commit'] == record.get('commit')]
+        implementer = models.get('implementer') if isinstance(models, dict) else None
+        if not named or len(set(named)) != 1:
+            reasons.append('(D) no fact names the model that made the commit')
+        elif not _text(implementer) or implementer != named[0]:
+            reasons.append('(D) models.implementer differs from the model that made the commit')
+    if 'derived_from' in record:
+        source = record['derived_from']
+        if not _text(source) or not any(d['record_id'] == record['record_id'] and d['commit_or_event'] == source
+                                        for d in facts['derivations']):
+            reasons.append('(F) no pinned check derived the record from the commit or event it names')
+    reasons += _origin_reasons(record, facts)
+    return reasons
+
+
+def check_records(records, facts):
+    """For each record, its stated class and its standing: that class or ``agent_declared``."""
+    try:
+        error = _records_error(records)
+        if error is not None:
+            return _refused('records', error)
+        error = _facts_error(facts)
+        if error is not None:
+            return _refused('facts', error)
+        full = {key: facts.get(key, []) for key in _FACT_KEYS}
+        counts = {}
+        for record in records:
+            counts[record['record_id']] = counts.get(record['record_id'], 0) + 1
+        results = []
+        for record in records:
+            reasons = _record_reasons(record, full, counts[record['record_id']] > 1)
+            stated = record.get('source_class')
+            results.append({'record_id': record['record_id'], 'stated_class': stated if _text(stated) else None,
+                            'standing': AGENT_DECLARED if reasons or not _text(stated) else stated, 'reasons': reasons})
+        return _answer(results, [])
+    except Exception as exc:
+        return _refused('records', 'an argument could not be read: ' + type(exc).__name__)
