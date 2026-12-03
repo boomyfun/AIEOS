@@ -438,6 +438,26 @@ class R8RecordKeys(unittest.TestCase):
         self.assertIsNone(out['scenario_set_hash'])
         self.assertEqual((out['policy_version'], out['level_version'], out['ruleset_version']), ('v2', 'v1', 'v1'))
 
+    def test_a_ci_fetch_record_changes_only_the_uncovered_notes(self):
+        """TASK-200: a ci_fetch record of the log, of a refused or a read answer, changes no decision, state, class count
+        or gate; it is noted as not used, which changes the record_id."""
+        run_value = {'id': 1, 'head_sha': COMMIT[:40], 'head_branch': 'task/' + TASK, 'event': 'push',
+                     'path': '.github/workflows/aieos-checks.yml', 'run_attempt': 1, 'status': 'completed',
+                     'conclusion': 'success'}
+        jobs = [{'id': 2, 'name': 'checks', 'conclusion': 'success',
+                 'steps': [{'number': 3, 'name': 'a step', 'conclusion': 'success'}]}]
+        without = run()
+        for value in ({'run_id': '1', 'result': 'refused', 'reason': 'status', 'run': None, 'jobs': None},
+                      {'run_id': '1', 'result': 'read', 'reason': None, 'run': run_value, 'jobs': jobs}):
+            fetched = {'record_id': 'ci-fetch-1-' + '0' * 64, 'fact_kind': 'observation',
+                       'source_class': 'deterministic_tool_local', 'recorder': 'the core', 'subject': TASK,
+                       'evidence_type': 'ci_fetch', 'ci_fetch': value}
+            self.assertEqual(records.check_record(fetched), [], value['result'])
+            with_it = run(rs=gates() + [fetched])
+            self.assertEqual({k for k in self.KEYS if without[k] != with_it[k]}, {'uncovered', 'record_id'})
+            self.assertEqual(with_it['uncovered'], without['uncovered']
+                             + [fetched['record_id'] + ': not used: no commit binding'])
+
     def test_the_record_id_is_the_hash_of_the_canonical_form(self):
         out = run()
         text = governor.canon({k: v for k, v in out.items() if k != 'record_id'}) + '\n'

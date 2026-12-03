@@ -17,6 +17,7 @@ from unittest import mock
 
 from aieos_bootstrap import base_files
 from aieos_bootstrap import base_inputs
+from aieos_bootstrap import ci_read
 from aieos_bootstrap import eval_inputs
 from aieos_bootstrap import evaluate_command
 from aieos_bootstrap import evaluation
@@ -24,6 +25,7 @@ from aieos_bootstrap import evaluation_intake
 from aieos_bootstrap import evaluation_sources
 from aieos_bootstrap import eventlog
 from aieos_bootstrap import governor
+from aieos_bootstrap import records
 from aieos_bootstrap import writer
 
 HERE = pathlib.Path(__file__).resolve()
@@ -116,6 +118,7 @@ class World:
         self.raises = {}
         self.calls = {}
         self.order = []
+        self.answers_of = {}
         for key, value in changes.items():
             setattr(self, key, value)
 
@@ -152,7 +155,14 @@ class World:
         held = [p.get('record_id') for p in payloads]
         fresh = [r for r in self.ci_records if r['record_id'] not in held]
         return {'declared': {'d': 1}, 'values': {'v': 1}, 'ci_records': fresh,
-                'evidence': {'ci': {'head_sha': COMMIT}, 'uncovered': [{'gate': 'G3'}]}, 'refusal': None}
+                'evidence': {'ci': {'head_sha': COMMIT}, 'uncovered': [{'gate': 'G3'}],
+                             'already_in_log': [r['record_id'] for r in self.ci_records if r['record_id'] in held]},
+                'refusal': None}
+
+    def fetch(self, run_id):
+        """The stand-in of the reader of one CI run: the answers of self.answers_of, never the network."""
+        self.seen('fetch', (run_id,))
+        return copy.deepcopy(self.answers_of[run_id])
 
     def evaluate_task(self, *args, **kwargs):
         self.seen('evaluate_task', (args, kwargs))
@@ -182,7 +192,7 @@ class World:
                 mock.patch.object(evaluation_intake, 'manifest', manifest), \
                 mock.patch.object(evaluation, 'evaluate_task', self.evaluate_task):
             return evaluate_command.evaluate(root, repo, task, ci_text, recorder, now, read=read,
-                                             read_log=logged_read, append=logged_append)
+                                             read_log=logged_read, append=logged_append, fetch=self.fetch)
 
 
 REAL_MANIFEST = evaluation_intake.manifest
@@ -220,9 +230,9 @@ class TASK162AC1Module(unittest.TestCase):
             elif isinstance(n, ast.ImportFrom):
                 names.update('%s.%s' % (n.module, a.name) for a in n.names)
         self.assertEqual(names, {'datetime', 'hashlib', 'os', 're'} | {
-            'aieos_bootstrap.' + m for m in ('base_files', 'base_inputs', 'contract_path', 'eval_inputs', 'evaluation',
-                                             'evaluation_intake', 'evaluation_sources', 'eventlog', 'governor',
-                                             'writer')})
+            'aieos_bootstrap.' + m for m in ('base_files', 'base_inputs', 'ci_read', 'contract_path', 'eval_inputs',
+                                             'evaluation', 'evaluation_intake', 'evaluation_sources', 'eventlog',
+                                             'governor', 'records', 'writer')})
         uses = [ast.unparse(n) for n in ast.walk(self.tree()) if isinstance(n, ast.Attribute)
                 and ast.unparse(n).startswith('os.')]
         self.assertEqual(sorted(set(uses)), ['os.path', 'os.path.isabs'])
@@ -291,7 +301,7 @@ class TASK162AC2Function(unittest.TestCase):
                 mock.patch.object(evaluation_sources, 'load_sources', w.load_sources), \
                 mock.patch.object(eval_inputs, 'eval_inputs', w.eval_inputs), \
                 mock.patch.object(evaluation, 'evaluate_task', w.evaluate_task):
-            out = evaluate_command.evaluate(ROOT, REPO, TASK, CI_TEXT, REC, NOW)
+            out = evaluate_command.evaluate(ROOT, REPO, TASK, CI_TEXT, REC, NOW, fetch=w.fetch)
         self.assertEqual((out['result'], w.log.reads, len(w.log.calls)), ('evaluated', 1, 3), out['findings'])
 
     def test_argument_refusals_come_before_any_read(self):
@@ -685,7 +695,7 @@ class ReviewWorld(World):
                 mock.patch.object(evaluation_intake, 'manifest', manifest), \
                 mock.patch.object(evaluation, 'evaluate_task', self.evaluate_task):
             return evaluate_command.evaluate(ROOT, REPO, TASK, CI_TEXT, REC, NOW, read_log=self.log.read_log,
-                                             append=self.log.append, reviews_text=text)
+                                             append=self.log.append, reviews_text=text, fetch=self.fetch)
 
 
 class TASK166Command(unittest.TestCase):
@@ -770,6 +780,183 @@ class TASK166Command(unittest.TestCase):
             out = w.run_reviews(value)
             self.assertEqual((out['reason'], out['findings'], w.log.reads, w.calls),
                              ('argument', ['argument: reviews_text is not a str'], 0, {}), value)
+
+
+def ci_record(n, job='7', step='3', run='47'):
+    return dict(record(n), source_class='deterministic_tool_external_ci',
+                ci_run={'run_id': run, 'job_id': job, 'step': step})
+
+
+def read_answer(conclusion='success', name='checks'):
+    run = {'id': 47, 'head_sha': COMMIT, 'head_branch': 'task/' + TASK, 'event': 'push',
+           'path': '.github/workflows/aieos-checks.yml', 'run_attempt': 1, 'status': 'completed', 'conclusion': 'success'}
+    return {'result': 'read', 'reason': None, 'run': run, 'jobs': [
+        {'id': 7, 'name': name, 'conclusion': 'success',
+         'steps': [{'number': 3, 'name': 'step three', 'conclusion': conclusion},
+                   {'number': 4, 'name': 'step four', 'conclusion': 'success'}]}]}
+
+
+REFUSED_ANSWER = {'result': 'refused', 'reason': 'status', 'run': None, 'jobs': None}
+
+
+def fetch_record(answer, subject=TASK, recorder=REC):
+    value = ci_read.fetch_value(47, copy.deepcopy(answer))
+    return {'record_id': ci_read.fetch_record_id(value), 'fact_kind': 'observation',
+            'source_class': 'deterministic_tool_local', 'recorder': recorder, 'subject': subject,
+            'evidence_type': 'ci_fetch', 'ci_fetch': value}
+
+
+def two_ci_records():
+    return [ci_record(1), ci_record(2, step='4')]
+
+
+class TASK200Refetch(unittest.TestCase):
+    def test_each_run_is_read_once_after_the_manifest_and_its_record_appended_first(self):
+        """TASK-200: one fetch per run id, between the manifest and the appends; the ci_fetch record, in form, is the
+        first record appended."""
+        w = World(ci_records=two_ci_records(), answers_of={47: read_answer()})
+        out = w.run()
+        wanted = fetch_record(read_answer())
+        manifest_id = manifest_record_id(out['manifest_sha256'])
+        self.assertEqual((out['result'], out['findings']), ('evaluated', ['left out']))
+        self.assertEqual(w.calls['fetch'], [(47,)])
+        self.assertEqual(w.order[w.order.index('manifest') + 1:][:2], ['fetch', 'append'])
+        self.assertEqual(out['appended'], [wanted['record_id'], 'ci-1', 'ci-2', manifest_id])
+        self.assertEqual(w.log.calls[0][2], wanted)
+        self.assertEqual(records.check_record(w.log.calls[0][2]), [])
+
+    def test_a_run_the_log_covers_is_not_read_again(self):
+        """TASK-200: with every named job id and step number held with a conclusion by a logged read answer, no fetch,
+        also on a second run whose CI records are in the log already."""
+        w = World(ci_records=two_ci_records(), answers_of={47: read_answer()})
+        w.log.add('record.added', fetch_record(read_answer()), 'held-f')
+        out = w.run()
+        self.assertEqual((out['result'], 'fetch' in w.calls, out['appended'][:2]), ('evaluated', False, ['ci-1', 'ci-2']))
+        again = w.run()
+        self.assertEqual((again['result'], 'fetch' in w.calls, again['appended']), ('evaluated', False, []))
+
+    def test_a_run_not_covered_is_read_again(self):
+        """TASK-200: a step without a conclusion, a missing step, another run's answer, another task's answer or a
+        refused answer covers nothing."""
+        other_run = read_answer()
+        other_run['run']['id'] = 48
+        value = ci_read.fetch_value(48, other_run)
+        other = dict(fetch_record(read_answer()), record_id=ci_read.fetch_record_id(value), ci_fetch=value)
+        self.assertEqual(records.check_record(other), [])
+        self.assertEqual(evaluate_command._held_steps('47', TASK, [fetch_record(read_answer(), subject='TASK-999')]),
+                         set())
+        for held in (fetch_record(read_answer(conclusion=None)), fetch_record(REFUSED_ANSWER), other):
+            w = World(ci_records=two_ci_records(), answers_of={47: read_answer()})
+            w.log.add('record.added', held, 'held-f')
+            w.run()
+            self.assertEqual(w.calls['fetch'], [(47,)], held['ci_fetch']['result'])
+        w = World(ci_records=[ci_record(1, step='9')], answers_of={47: read_answer()})
+        w.log.add('record.added', fetch_record(read_answer()), 'held-f')
+        out = w.run()
+        self.assertEqual((w.calls['fetch'], len(out['appended'])), ([(47,)], 2))
+
+    def test_a_refused_answer_is_a_finding_and_is_appended_once(self):
+        """TASK-200: a refused answer refuses nothing; it is a finding, its record is appended and, equal on a second
+        run, not appended again."""
+        w = World(ci_records=two_ci_records(), answers_of={47: REFUSED_ANSWER})
+        first = w.run()
+        finding = 'ci_fetch: run 47 could not be read: status'
+        self.assertEqual((first['result'], first['findings']), ('evaluated', [finding, 'left out']))
+        self.assertEqual(first['appended'][0], fetch_record(REFUSED_ANSWER)['record_id'])
+        second = w.run()
+        self.assertEqual((second['result'], second['appended'], len(w.calls['fetch'])), ('evaluated', [], 2))
+
+    def test_the_findings_stay_when_the_evaluation_refuses(self):
+        """TASK-200: the finding is printed whatever the decision step answers."""
+        w = World(ci_records=two_ci_records(), answers_of={47: REFUSED_ANSWER},
+                  answer={'result': 'refused', 'reason': 'git', 'findings': ['git: x'], 'event_id': None,
+                          'changed_paths': None, 'decision': None, 'next_task_state': None})
+        out = w.run()
+        self.assertEqual(out['reason'], 'evaluate')
+        self.assertEqual(out['findings'][0], 'ci_fetch: run 47 could not be read: status')
+        self.assertGreater(len(out['findings']), 1)
+
+    def test_a_run_id_out_of_form_is_not_read(self):
+        """TASK-200: a run id that is not a canonical positive number below 2**63 is a finding and no fetch."""
+        for run in ('x', '047', str(2 ** 63)):
+            w = World(ci_records=[ci_record(1, run=run)])
+            out = w.run()
+            self.assertEqual((out['result'], 'fetch' in w.calls), ('evaluated', False), run)
+            self.assertEqual(out['findings'][0], 'ci_fetch: the run id %r is out of form; the run is not read' % run)
+
+    def test_an_answer_that_is_not_in_the_form_of_a_record_is_not_appended(self):
+        """TASK-200: such an answer is a finding; the command goes on without its record."""
+        w = World(ci_records=[ci_record(1)], answers_of={47: read_answer(name='')})
+        out = w.run()
+        self.assertEqual((out['result'], out['appended'][0]), ('evaluated', 'ci-1'))
+        self.assertEqual(out['findings'][0],
+                         'ci_fetch: the answer of run 47 is not in the form of a record; it is not appended')
+
+    def test_two_runs_are_read_once_each_in_the_order_of_their_numbers(self):
+        """TASK-200: run 9 before run 47, each once, whatever the order of the records."""
+        nine = read_answer()
+        nine['run']['id'] = 9
+        w = World(ci_records=[ci_record(1), ci_record(2, run='9'), ci_record(3, step='4')],
+                  answers_of={9: nine, 47: read_answer()})
+        out = w.run()
+        self.assertEqual((out['result'], w.calls['fetch']), ('evaluated', [(9,), (47,)]))
+        self.assertEqual([w.log.calls[n][2]['ci_fetch']['run_id'] for n in (0, 1)], ['9', '47'])
+
+    def test_a_manifest_conflict_refuses_before_any_request(self):
+        """TASK-200: the conflicting manifest record refuses with "append" and no run is read."""
+        held_id = manifest_record_id(World().run()['manifest_sha256'])
+        w = World(ci_records=two_ci_records(), answers_of={47: read_answer()})
+        w.log.add('record.added', dict(record(1), record_id=held_id, recorder='another'), 'held-1')
+        out = w.run()
+        self.assertEqual((out['reason'], 'fetch' in w.calls, out['appended']), ('append', False, []))
+
+    def test_a_reader_that_raises_is_a_finding(self):
+        """TASK-200: nothing of that run is appended and the command goes on."""
+        w = World(ci_records=[ci_record(1)], raises={'fetch': OSError('x')})
+        out = w.run()
+        self.assertEqual((out['result'], out['appended'][0]), ('evaluated', 'ci-1'))
+        self.assertEqual(out['findings'][0], 'ci_fetch: run 47 could not be read: the reader raised OSError')
+
+    def test_a_held_record_the_checker_rejects_covers_nothing(self):
+        """TASK-200: a held record out of form is not counted, though its record_id is the digest of its value."""
+        held = dict(fetch_record(read_answer()), fact_kind='claim')
+        self.assertNotEqual(records.check_record(held), [])
+        self.assertEqual(evaluate_command._held_steps('47', TASK, [held]), set())
+        self.assertEqual(evaluate_command._held_steps('47', TASK, [fetch_record(read_answer())]),
+                         {('7', '3'), ('7', '4')})
+
+    def test_a_held_record_under_an_id_that_is_not_the_digest_covers_nothing_and_can_stop_the_append(self):
+        """TASK-200: a well-formed record whose record_id is not the digest of its value is not counted; one placed
+        under a later answer's id with another content stops that answer from being appended."""
+        answer = fetch_record(read_answer())
+        wrong = dict(answer, record_id=fetch_record(REFUSED_ANSWER)['record_id'])
+        self.assertEqual(records.check_record(wrong), [])
+        self.assertEqual(evaluate_command._held_steps('47', TASK, [wrong]), set())
+        forged = dict(fetch_record(REFUSED_ANSWER), record_id=answer['record_id'])
+        w = World(ci_records=[ci_record(1)], answers_of={47: read_answer()})
+        w.log.add('record.added', forged, 'held-f')
+        out = w.run()
+        self.assertEqual((out['result'], w.calls['fetch'], out['appended'][0], out['findings']),
+                         ('evaluated', [(47,)], 'ci-1', ['left out']))
+
+    def test_records_without_a_run_are_not_read(self):
+        """TASK-200: no ci_run, no fetch."""
+        w = World()
+        w.run()
+        self.assertNotIn('fetch', w.calls)
+
+    def test_the_default_reader_is_ci_read_and_a_fetch_that_is_not_callable_refuses(self):
+        """TASK-200: with no fetch given, ci_read.read_run is looked up at the call; another value than a function
+        refuses before anything is read."""
+        w = World(ci_records=[ci_record(1)], answers_of={47: read_answer()})
+        w.fetch = None
+        with mock.patch.object(ci_read, 'read_run', lambda run_id: w.seen('default', (run_id,)) or read_answer()):
+            out = w.run()
+        self.assertEqual((out['result'], w.calls['default']), ('evaluated', [(47,)]))
+        w = World()
+        w.fetch = 5
+        out = w.run()
+        self.assertEqual((out['reason'], out['findings'], w.log.reads), ('argument', ['argument: fetch is not callable'], 0))
 
 
 if __name__ == '__main__':

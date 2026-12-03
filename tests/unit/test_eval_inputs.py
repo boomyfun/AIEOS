@@ -574,6 +574,21 @@ class AC6TheGuardAgainstTheLog(unittest.TestCase):
     def test_payloads_without_a_record_id_are_ignored(self):
         self.assertIsNone(call(log_payloads=[{'x': 1}])['refusal'])
 
+    def test_a_ci_fetch_record_in_the_log_changes_nothing(self):
+        """TASK-200: a ci_fetch record that aieos evaluate appended, of a refused or a read answer, changes no part of
+        the answer."""
+        run_value = {'id': 1, 'head_sha': COMMIT, 'head_branch': 'task/' + TASK, 'event': 'push',
+                     'path': '.github/workflows/aieos-checks.yml', 'run_attempt': 1, 'status': 'completed',
+                     'conclusion': 'success'}
+        jobs = [{'id': 2, 'name': 'checks', 'conclusion': 'success',
+                 'steps': [{'number': 3, 'name': 'a step', 'conclusion': 'success'}]}]
+        for value in ({'run_id': '1', 'result': 'refused', 'reason': 'status', 'run': None, 'jobs': None},
+                      {'run_id': '1', 'result': 'read', 'reason': None, 'run': run_value, 'jobs': jobs}):
+            fetched = {'record_id': 'ci-fetch-1-' + '0' * 64, 'fact_kind': 'observation',
+                       'source_class': 'deterministic_tool_local', 'recorder': 'external CI', 'subject': TASK,
+                       'evidence_type': 'ci_fetch', 'ci_fetch': value}
+            self.assertEqual(call(log_payloads=[fetched]), call(), value['result'])
+
 
 class AC7TheResultAndTheCompleteness(unittest.TestCase):
     def test_the_declared_and_the_values_have_the_forms_of_evaluate_task(self):

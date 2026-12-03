@@ -348,6 +348,50 @@ class TheReplay(unittest.TestCase):
         w = World(records=(OTHER_RECORD, OTHER_RECORD), **with_manifest(noted=True))
         self.assertEqual(w.replay(), [])
 
+    def test_a_ci_fetch_record_of_the_log_changes_only_its_note(self):
+        """TASK-200: with a ci_fetch record before the manifest, the recomputed record differs from the one without it
+        only in the note and the ids that follow it, and a log that holds that record replays; the manifest check does
+        not read the ci_fetch record; for a refused and for a read answer."""
+        run_value = {'id': 1, 'head_sha': 'a' * 40, 'head_branch': 'task/' + TASK, 'event': 'push',
+                     'path': '.github/workflows/aieos-checks.yml', 'run_attempt': 1, 'status': 'completed',
+                     'conclusion': 'success'}
+        jobs = [{'id': 2, 'name': 'checks', 'conclusion': 'success',
+                 'steps': [{'number': 3, 'name': 'a step', 'conclusion': 'success'}]}]
+        for value in ({'run_id': '1', 'result': 'refused', 'reason': 'status', 'run': None, 'jobs': None},
+                      {'run_id': '1', 'result': 'read', 'reason': None, 'run': run_value, 'jobs': jobs}):
+            with self.subTest(value['result']):
+                self.check_one_ci_fetch_record(value)
+
+    def check_one_ci_fetch_record(self, value):
+        from aieos_bootstrap import evaluation  # loaded here only, as the gate tests keep it unloaded before them
+        fetched = {'record_id': 'ci-fetch-1-' + '0' * 64, 'fact_kind': 'observation',
+                   'source_class': 'deterministic_tool_local', 'recorder': 'the core', 'subject': TASK,
+                   'evidence_type': 'ci_fetch', 'ci_fetch': value}
+        made, real = {}, evaluation.evaluate_task
+
+        def kept(*args, **keywords):
+            inner = keywords['append']
+
+            def append(root, event_type, record, event_id, *more, **named):
+                made.update(record=record, event_id=event_id)
+                return inner(root, event_type, record, event_id, *more, **named)
+
+            return real(*args, **dict(keywords, append=append))
+
+        first = World(records=(fetched,), **with_manifest())
+        with mock.patch.object(evaluation, 'evaluate_task', kept):
+            found = first.replay()
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith('record: the recomputed record differs'), found)
+        plain = with_manifest()['payload']
+        self.assertEqual({k for k in set(plain) | set(made['record']) if plain.get(k) != made['record'].get(k)},
+                         {'uncovered', 'record_id'})
+        self.assertEqual(sorted(made['record']['uncovered']),
+                         sorted(plain['uncovered'] + [fetched['record_id'] + ': not used: no commit binding']))
+        again = World(records=(fetched,), manifest=with_manifest()['manifest'], payload=made['record'],
+                      event_id=made['event_id'])
+        self.assertEqual(again.replay(), [])
+
     def test_a_nan_in_a_line_is_refused_by_the_log_check(self):
         w = World()
         log = w.log.replace(b'"table_row":3', b'"table_row":NaN')

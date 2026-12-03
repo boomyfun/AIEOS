@@ -4,7 +4,7 @@ contract at the evaluated commit, the saved CI data given as one JSON text and t
 base commit; and, when its text is given, a reviews file (task TASK-166; DEF-0159 part B).
 
 ``evaluate(root, repo, task_id, ci_text, recorder, now, read=None, read_log=None, append=None,
-reviews_text=None)`` returns a mapping with
+reviews_text=None, fetch=None)`` returns a mapping with
 exactly the keys result, reason, findings, event_id, decision, next_task_state, manifest_sha256, manifest, appended and
 uncovered. result is "evaluated", "duplicate" or "refused". reason is None unless refused, and then one of argument,
 log, state, contract, ci, policy_ref, sources, inputs, reviews, manifest, append and evaluate. findings is a list of str: a
@@ -34,7 +34,15 @@ the evidence profile from a copy of the inputs' values, and evaluation_intake.re
 from the text, bound to the evaluated commit, the inputs' declared intent versions and the recorder; a refusal of
 the maker, or a profile that cannot be derived, refuses with reason reviews and nothing is appended.
 (6) evaluation_intake.manifest makes the manifest from fresh copies of what it is given and, with a reviews_text,
-names the text's SHA-256. (7) The records to append are eval_inputs' CI records, then the review records and then
+names the text's SHA-256. Between steps 6 and 7 the CI runs that the CI records of the evaluation (eval_inputs'
+records and those it found in the log already) name in their ci_run are read again from the CI service (task TASK-200;
+DEF-0051; specification 7 section 3, revision 17), each run id once, through fetch (default ci_read.read_run, looked up
+at each call), unless the log's well-formed "read" ci_fetch answers of the task for that run already hold every job id
+and step number named, each with a non-null conclusion. The manifest and review conflicts refuse before any request. A run
+that cannot be read (a refused answer, a reader that raises) is a finding, never a refusal. Each
+answer, read or refused, becomes a ci_fetch record that is appended in step 7 first, unless the log holds its record_id.
+No standing is computed from these records here (a later task, TASK-201, applies the check). (7) The records to append
+are the ci_fetch records, then eval_inputs' CI records, then the review records and then
 the manifest record; a review record or the manifest record is left out when the log holds an equal payload under
 its record_id (a different one is a refusal with nothing written);
 the event id of a record is the SHA-256 of "evaluation-record", the task id and the record id joined by line feeds. Each
@@ -44,8 +52,10 @@ append refuses with a finding that names the record and says that whether it was
 raise after the line is on disk, and the log is read once. (8)
 evaluation.evaluate_task evaluates and appends the decision; it reads the log again and its append is not guarded.
 
-The module opens no file, starts no process, reads no clock, no environment and no network, and writes only through
-append and through evaluate_task's append.
+The module opens no file, starts no process and reads no clock and no environment; the only network read is the one
+that fetch makes (the default, ci_read.read_run, makes at most two anonymous requests per run to one fixed host; each
+real run of the command that can make a request is a use of an external service, its own decision, decision-matrix row
+A73). It writes only through append and through evaluate_task's append.
 
 Limits: nothing checks that the base commit is one that the owner or the decision agent trusts; the guard covers only the
 appends of step 7, so with no record left to append step 7 calls nothing and a root without a store is not refused
@@ -65,6 +75,7 @@ import re
 
 from aieos_bootstrap import base_files
 from aieos_bootstrap import base_inputs
+from aieos_bootstrap import ci_read
 from aieos_bootstrap import contract_path
 from aieos_bootstrap import eval_inputs
 from aieos_bootstrap import evaluation
@@ -72,6 +83,7 @@ from aieos_bootstrap import evaluation_intake
 from aieos_bootstrap import evaluation_sources
 from aieos_bootstrap import eventlog
 from aieos_bootstrap import governor
+from aieos_bootstrap import records
 from aieos_bootstrap import writer
 
 RESULT_KEYS = ('result', 'reason', 'findings', 'event_id', 'decision', 'next_task_state', 'manifest_sha256',
@@ -81,6 +93,7 @@ _RECORD_EVENT = 'record.added'
 _OTHER_CONTRACT = "sources: the loader's contract digest or commit differs from the command's"
 _TASK = re.compile(r'TASK-[0-9]+')
 _COMMIT = re.compile(r'[0-9a-f]{40}')
+_RUN_ID = re.compile(r'[1-9][0-9]{0,18}')
 _ZERO = datetime.timedelta(0)
 
 
@@ -220,6 +233,59 @@ def _event_id(task_id, record_id):
     return hashlib.sha256('\n'.join((EVENT_ID_PREFIX, task_id, record_id)).encode('utf-8')).hexdigest()
 
 
+def _named_steps(ci_records):
+    """{run_id: {(job_id, step)}} of the ci_run of each record that carries one."""
+    out = {}
+    for record in ci_records:
+        run = record.get('ci_run')
+        if isinstance(run, dict):
+            out.setdefault(str(run.get('run_id')), set()).add((run.get('job_id'), run.get('step')))
+    return out
+
+
+def _held_steps(run_id, task_id, payloads):
+    """{(job_id, step)} with a non-null conclusion in the log's well-formed read answers of the task for the run."""
+    held = set()
+    for record in payloads:
+        if 'ci_fetch' not in record or record.get('subject') != task_id or records.check_record(record):
+            continue
+        value = record['ci_fetch']
+        if (value['run_id'] != run_id or value['result'] != 'read'
+                or ci_read.fetch_record_id(value) != record['record_id']):
+            continue
+        for job in value['jobs']:
+            held.update((str(job['id']), str(step['number'])) for step in job['steps'] if step['conclusion'] is not None)
+    return held
+
+
+def _refetch(task_id, ci_records, payloads, recorder, fetch):
+    """The re-fetch between steps 6 and 7: (the ci_fetch records to append, the findings)."""
+    appending, notes = [], []
+    named = _named_steps(ci_records)
+    for run_id in sorted(named, key=lambda r: (len(r), r)):
+        if not _RUN_ID.fullmatch(run_id) or not int(run_id) < 2 ** 63:
+            notes.append('ci_fetch: the run id %r is out of form; the run is not read' % run_id)
+            continue
+        if named[run_id] <= _held_steps(run_id, task_id, payloads):
+            continue
+        try:
+            value = ci_read.fetch_value(int(run_id), fetch(int(run_id)))
+        except Exception as exc:
+            notes.append('ci_fetch: run %s could not be read: the reader raised %s' % (run_id, type(exc).__name__))
+            continue
+        record = {'record_id': ci_read.fetch_record_id(value), 'fact_kind': 'observation',
+                  'source_class': 'deterministic_tool_local', 'recorder': recorder, 'subject': task_id,
+                  'evidence_type': 'ci_fetch', 'ci_fetch': value}
+        if value['result'] != 'read':
+            notes.append('ci_fetch: run %s could not be read: %s' % (run_id, value['reason']))
+        if records.check_record(record):
+            notes.append('ci_fetch: the answer of run %s is not in the form of a record; it is not appended' % run_id)
+            continue
+        if not any(p.get('record_id') == record['record_id'] for p in payloads):
+            appending.append(record)
+    return appending, notes
+
+
 def _append_all(root, task_id, records, log, recorder, now, append, appended):
     """Step 7: check all, then append, each append guarded by the SHA-256 of the log as this call knows it."""
     events = [(record, _event_id(task_id, record['record_id'])) for record in records]
@@ -260,17 +326,22 @@ def _decide(root, repo, task_id, contract_bytes, made, recorder, now, read):
     return answer
 
 
-def evaluate(root, repo, task_id, ci_text, recorder, now, read=None, read_log=None, append=None, reviews_text=None):
+def evaluate(root, repo, task_id, ci_text, recorder, now, read=None, read_log=None, append=None, reviews_text=None,
+             fetch=None):
     """Evaluate one submitted task; returns a mapping with the keys RESULT_KEYS."""
     out = {'result': 'refused', 'reason': None, 'findings': [], 'event_id': None, 'decision': None,
            'next_task_state': None, 'manifest_sha256': None, 'manifest': None, 'appended': [], 'uncovered': None}
     step = 'argument'
+    notes = []
     try:
         read_log = writer.read_log if read_log is None else read_log
         append = writer.append_event if append is None else append
+        fetch = ci_read.read_run if fetch is None else fetch
         found = _argument_findings(root, repo, task_id, ci_text, recorder, now)
         if reviews_text is not None and not isinstance(reviews_text, str):
             found.append('argument: reviews_text is not a str')
+        if not callable(fetch):
+            found.append('argument: fetch is not callable')
         if found:
             raise _Refuse('argument', found)
         step = 'log'
@@ -313,8 +384,12 @@ def evaluate(root, repo, task_id, ci_text, recorder, now, read=None, read_log=No
         before = made['ci_records']
         if given is not None:
             before = list(before) + _fresh(given['records'], payloads)
-        records = _records_to_append(before, manifest['record'], payloads)
-        _append_all(root, task_id, records, log, recorder, now, append, out['appended'])
+        already = made['evidence'].get('already_in_log') or []
+        named = list(made['ci_records']) + [p for p in payloads if p.get('record_id') in already]
+        batch = _records_to_append(before, manifest['record'], payloads)  # a conflict refuses before any request
+        fetched, notes = _refetch(task_id, named, payloads, recorder, fetch)
+        batch = fetched + batch
+        _append_all(root, task_id, batch, log, recorder, now, append, out['appended'])
         step = 'evaluate'
         answer = _decide(root, repo, task_id, contract_bytes, made, recorder, now, read)
         out['result'], out['findings'] = answer['result'], list(answer['findings'])
@@ -325,4 +400,5 @@ def evaluate(root, repo, task_id, ci_text, recorder, now, read=None, read_log=No
     except Exception as exc:
         out['result'] = 'refused'
         out['reason'], out['findings'] = step, ['%s: a step raised %s' % (step, type(exc).__name__)]
+    out['findings'] = notes + list(out['findings'])
     return out
