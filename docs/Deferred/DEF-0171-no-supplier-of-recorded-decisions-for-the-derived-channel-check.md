@@ -23,3 +23,4 @@ Specification 2 section 10 point 11 (A); D-8379, D-8380, D-8560; DEF-0051.
 
 ## Log
 - 2026-12-04: opened, in the records commit of TASK-201.
+- 2026-12-04 (session 3f15befe; decided by: decision agent (A41, A51), D-8583 and the decision that approves the records commit): for v0.1 this item is met by an advisory recorder of held decisions (a core-recorded supplier that refuses a task lease token, restores only the decision agent's and same-lineage review classes, and states that a writer without a token is not caught); a design whose decisions are signed or kept outside the machine (a key, account or service) stays a later question for the owner, not asked now.
