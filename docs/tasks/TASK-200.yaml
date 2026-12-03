@@ -1,0 +1,322 @@
+# Task contract TASK-200 (DEF-0051: the re-fetch of the CI runs in aieos evaluate; no standing is applied; session 3f15befe, 2026-12-03; decisions D-8461, D-8501, D-8536, D-8537 and the decision that approves this text; the id TASK-200 is the next free id after docs/tasks/TASK-199.yaml).
+# Base commit and every sha256 below were computed from git and from the scratch draft by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 refuses a contract commit whose one parent is not base_commit, so this contract's commit must be the next commit on main.
+# Renumbering (D-8536): every committed mention of "TASK-200" as the wiring or the application (src/aieos_bootstrap/derived_facts.py:5, docs/tasks/TASK-199.yaml, docs/runs/TASK-198-acceptance.md and TASK-199-acceptance.md, the History pages of 2026-12-03 and DEF-0051) now means TASK-201, the application of the check; this TASK-200 is the re-fetch only.
+# The touch list (master plan section 6 point (6) (b)): the open items that name a file of the write set by file name at base_commit are listed in the request that brings this contract. DEF-0051, which this task serves, stays open.
+task: TASK-200
+contract_version: v1
+task_type: implementation
+objective: >-
+  Make aieos evaluate (src/aieos_bootstrap/evaluate_command.py) read again, between its manifest step and its append step, each
+  CI run that its CI records name, through the one reader of a CI run (ci_read.read_run), and append each answer as a ci_fetch
+  record of specification 2 section 6.2 before the CI records (specification 7 section 3, revision 17), with tests that make no
+  request. No standing is computed from the records: no record counts differently. The application of the derived-channel check is
+  TASK-201. DEF-0051 stays open and keeps "Blocks v0.1: yes". gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0051-the-derived-channel.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+  - docs/specs/spec-02-aieos-file-format.md
+input_state:
+  base_commit: e37fccad4373e110515939c5c80a72bbc97c8092
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-07-cli-and-zero-friction-path.md: c0c849b55430f5bdbfd5bd28e091eda5406672b7df776cb487f4205663d196da
+    docs/specs/spec-02-aieos-file-format.md: 28d3973dbb515c0357f89e2073c7f97e08553586ce06bc57e2d5520348e3546d
+    docs/pre-genesis/decision-matrix.md: 0d886d88b71734444bdcc449ec208a778567f5f2e1653df8f548d9b473dfed62
+    docs/Deferred/DEF-0051-the-derived-channel.md: 7be9cb93204099d1c302364bb2a77d74bcc222f31e397fdfebcf7bfcbfa8a4ed
+    src/aieos_bootstrap/ci_read.py: 4f638a69dccf9e05275bdde53a48abb51822443b151cad2c117c834c7a38f645
+    src/aieos_bootstrap/records.py: 0e6c36a6a94c869df790611c22986e1904e21c067cc328ff053df28e77b6f1bd
+    src/aieos_bootstrap/eval_inputs.py: 0ae58d28dd7c158311204c51927fc461a521fd57a6ade326b823d02e53249353
+    src/aieos_bootstrap/governor.py: e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e
+    src/aieos_bootstrap/decision_replay.py: ee1ec7f9970c5839e82218f8c9ff3d213f8ad3a5d2f3539aacdc2287bba8bd94
+    src/aieos_bootstrap/evaluate_command.py: 002bf00f894e9e28d9649b20935198700d352e7dea2a7311d1d95c3c2bbb5c09
+    tests/unit/test_evaluate_command.py: 899dc6acd82fbd88526cc1de4ddde8cc2a396c55148c1d9ecb17ab2d758e03ff
+    tests/unit/test_eval_inputs.py: 92fbc5e1a19a82e7e5948ac9d5e5957d4b3360e4b27dc13d81aa57682d2b694f
+    tests/unit/test_governor.py: 93e1e8a954b2d19687609c86d674dd3947dba1ea9e82fa9ce995c7df3f58b8f8
+    tests/unit/test_decision_replay_acceptance.py: 872604895d0ce7f2a2b7d0c483522fde2352e3c89306527056584efb1fca7996
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 8395d85b62ff2242a0efc9089896c9fd9805d7092a8a99608979db568ca4de51
+write_set:
+  paths:
+    - src/aieos_bootstrap/evaluate_command.py
+    - tests/unit/test_evaluate_command.py
+    - tests/unit/test_eval_inputs.py
+    - tests/unit/test_governor.py
+    - tests/unit/test_decision_replay_acceptance.py
+read_set:
+  paths:
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/Deferred/DEF-0051-the-derived-channel.md
+    - src/aieos_bootstrap/ci_read.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/evaluate_command.py
+    - tests/unit/test_evaluate_command.py
+    - tests/unit/test_eval_inputs.py
+    - tests/unit/test_governor.py
+    - tests/unit/test_decision_replay_acceptance.py
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/pre-genesis/constitution.md
+# RISK, computed from docs/specs/risk-rules-gov-aieos.md at base_commit (D-7163 C5): every path of the write set is src/** or tests/**: R2 (medium) raised by R3 (high, which cannot be evaluated and so matches these paths); no R1 or R4 to R13 raises it higher; all five paths are GOV-003 evaluator paths; GOV-003 and INV-011 bar auto-accept.
+forbidden:
+  - .github/**
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - tests/unit/test_ac_coverage.py
+  - tests/unit/test_ac_tests.py
+  - tests/unit/test_adapter.py
+  - tests/unit/test_adapter_declaration.py
+  - tests/unit/test_autonomy.py
+  - tests/unit/test_base_files.py
+  - tests/unit/test_base_inputs.py
+  - tests/unit/test_bench_isolation.py
+  - tests/unit/test_capture_submit.py
+  - tests/unit/test_ci_evidence.py
+  - tests/unit/test_ci_read.py
+  - tests/unit/test_claude_code.py
+  - tests/unit/test_claude_code_channel.py
+  - tests/unit/test_claude_code_hook.py
+  - tests/unit/test_claude_code_pretool_hook.py
+  - tests/unit/test_claude_code_read_hook.py
+  - tests/unit/test_claude_code_reads.py
+  - tests/unit/test_claude_code_shell_allow.py
+  - tests/unit/test_claude_code_store.py
+  - tests/unit/test_claude_starter.py
+  - tests/unit/test_cli.py
+  - tests/unit/test_cli_approve.py
+  - tests/unit/test_cli_evaluate.py
+  - tests/unit/test_cli_import.py
+  - tests/unit/test_cli_init.py
+  - tests/unit/test_cli_launch.py
+  - tests/unit/test_cli_run.py
+  - tests/unit/test_conformance_cb_files.py
+  - tests/unit/test_conformance_files.py
+  - tests/unit/test_conformance_rc_files.py
+  - tests/unit/test_conformance_risk_files.py
+  - tests/unit/test_context_compiler.py
+  - tests/unit/test_contract_path.py
+  - tests/unit/test_decision_replay.py
+  - tests/unit/test_decision_replay_watch.py
+  - tests/unit/test_derived_channel.py
+  - tests/unit/test_derived_facts.py
+  - tests/unit/test_done.py
+  - tests/unit/test_drift.py
+  - tests/unit/test_evaluation.py
+  - tests/unit/test_evaluation_derive.py
+  - tests/unit/test_evaluation_failed.py
+  - tests/unit/test_evaluation_intake.py
+  - tests/unit/test_evaluation_modes.py
+  - tests/unit/test_evaluation_policy.py
+  - tests/unit/test_evaluation_policy_file.py
+  - tests/unit/test_evaluation_repeated.py
+  - tests/unit/test_evaluation_sources.py
+  - tests/unit/test_evaluation_violation.py
+  - tests/unit/test_evaluator_covers_evidence_paths.py
+  - tests/unit/test_eventlog.py
+  - tests/unit/test_execution.py
+  - tests/unit/test_execution_list_tasks.py
+  - tests/unit/test_execution_status.py
+  - tests/unit/test_export_fixtures.py
+  - tests/unit/test_export_governor.py
+  - tests/unit/test_export_reference.py
+  - tests/unit/test_export_resume.py
+  - tests/unit/test_export_round2.py
+  - tests/unit/test_gate_records.py
+  - tests/unit/test_gitread.py
+  - tests/unit/test_handoff_file.py
+  - tests/unit/test_intent_map.py
+  - tests/unit/test_launcher.py
+  - tests/unit/test_launcher_end.py
+  - tests/unit/test_launcher_gone.py
+  - tests/unit/test_launcher_outside.py
+  - tests/unit/test_mcp_server.py
+  - tests/unit/test_mcp_server_work_order.py
+  - tests/unit/test_metrics_report.py
+  - tests/unit/test_native_isolation.py
+  - tests/unit/test_read_set_gone.py
+  - tests/unit/test_read_set_record.py
+  - tests/unit/test_reconcile.py
+  - tests/unit/test_records.py
+  - tests/unit/test_records_audit_copies.py
+  - tests/unit/test_records_ci_fetch.py
+  - tests/unit/test_records_execution.py
+  - tests/unit/test_records_read_set.py
+  - tests/unit/test_records_session_claims.py
+  - tests/unit/test_recovery.py
+  - tests/unit/test_replay.py
+  - tests/unit/test_resume_check.py
+  - tests/unit/test_resume_inputs.py
+  - tests/unit/test_resume_log_inputs.py
+  - tests/unit/test_runner.py
+  - tests/unit/test_runner_cb.py
+  - tests/unit/test_runner_rc.py
+  - tests/unit/test_runner_risk.py
+  - tests/unit/test_scope_drift.py
+  - tests/unit/test_scope_reconcile.py
+  - tests/unit/test_session_violation.py
+  - tests/unit/test_session_violation_hardening.py
+  - tests/unit/test_session_violation_once.py
+  - tests/unit/test_stale.py
+  - tests/unit/test_startup.py
+  - tests/unit/test_submit.py
+  - tests/unit/test_t0.py
+  - tests/unit/test_task_capture.py
+  - tests/unit/test_task_contract.py
+  - tests/unit/test_verification_records.py
+  - tests/unit/test_violation.py
+  - tests/unit/test_writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      Scope and bytes. The task commit changes only the five paths of the write set, as drafted and tried in a scratch clone at
+      base_commit: src/aieos_bootstrap/evaluate_command.py 2faa03907f2db4b0aad3344def40d41c58aa6033636c0d4fa05e8ca60ae74f3c, tests/unit/test_evaluate_command.py 7b4e4389d09c2f63c23ac31f9b51a61e4859101ec7dce84a3c543641eb400ba3,
+      tests/unit/test_eval_inputs.py e12685beadef38f0a8881336344782f0b6eeb527cf909baebf17afdb66175655, tests/unit/test_governor.py acf785d4f94c1f203150f38952711dc0913030a1304ca6cc58478decfb9ee33b,
+      tests/unit/test_decision_replay_acceptance.py 470aa22e21d2d33de70649762ecd73f2ce090b1df7a24583405d175fdbe9ac61. A different byte in a second commit is a fix under this
+      contract only when it is named at acceptance with its reason.
+  - AC2: >-
+      The runs. Between the manifest step and the append step, and nowhere else, the runs are the run ids of ci_run of the CI records
+      of the evaluation: eval_inputs' records and the records it found already in the log. Each run id is read at most once per call,
+      in the order of the numbers. A command refused before that point, a review or manifest conflict among the refusals, makes no
+      request.
+  - AC3: >-
+      A run is not read when the log's ci_fetch records of the task that records.check_record accepts, whose record_id equals
+      ci_read.fetch_record_id of their value and whose result is read, hold every job id and step number that the records name for it,
+      each with a non-null conclusion.
+  - AC4: >-
+      The records and findings. Each answer, read or refused, becomes the record of specification 2 section 6.2 (fact_kind
+      observation, source_class deterministic_tool_local, evidence_type ci_fetch, subject the task, recorder the command's recorder),
+      appended before the CI, review and manifest records under the same guarded appends, and not appended when the log holds its
+      record_id. A refused answer, a reader that raises, a run id out of form (not a canonical positive number below 2**63) and an
+      answer that the record checker refuses are each a finding that names the run, never a refusal of the command; the last three
+      append nothing. The findings are printed whatever the command then answers.
+  - AC5: >-
+      The reader and the tests. The reader is ci_read.read_run, looked up at each call, unless a function is passed as the keyword
+      fetch (None means the default); another value that is not callable refuses with the reason argument before anything is read. The
+      command line passes none.
+      Every test passes a stand-in or has no ci_run, and the unit, integration and property steps run with no connection attempt.
+  - AC6: >-
+      No standing. Tests show that ci_fetch records of the form the command writes (no outcome, commit or dimension key) change no
+      part of eval_inputs' answer, change in the governor's decision only the uncovered notes and the record_id, and in the replay of an acceptance record change only the note and the ids
+      that follow it, the recomputed record then replaying; the replay's manifest check does not read the ci_fetch records, which
+      settles the last sentence of specification 7 section 3's re-fetch.
+  - AC7: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the CI's pinned bandit and
+      pyflakes run locally before the shape is made; no line of src or tests holds MEASURED, ENFORCED or GUARANTEED without a
+      decision-matrix row; the unit, integration and property steps are OK. On the task branch and on main the lines of the
+      aieos-checks run are those of a shape file made before the push, which names the base-tests failure expected in the
+      report-only step GOV-003 base tests (the import pin of evaluate_command); a departure is brought to the decision agent.
+  - AC8: >-
+      Limits, stated at acceptance. (1) No standing is applied (TASK-201). (2) No real run of the command is made by this task; each
+      real run that can make a request is a use of an external service, its own decision (decision-matrix row A73). (3) The module
+      docstring of ci_read still says that it is not wired and that no module calls it; TASK-201 rewords it. (4) The sentences of
+      specification 7 section 3 that say the re-fetch is not built are revised with this task's records, saying that the fetch is built
+      and the standing is applied by TASK-201; that revision also says that the runs include those of the evaluation's CI records that
+      the log already holds, and that a conflict of the manifest or review records refuses before any request; the stale sentence of
+      specification 2 section 6.2 about the record checker is left to TASK-201's revision. (5) A refused answer is appended as a
+      record and covers nothing, and an answer that is not a record, a raising reader or a run id out of form appends nothing, so a
+      later evaluation reads the run again. (6) The ci_fetch records appear among the uncovered notes of later decision records. (7) The reads work only while
+      the repository is public, at most 60 requests an hour per address. (8) Whoever writes the log can write a ci_fetch record; a
+      record placed under the id of a later answer, with another content, stops that answer from being appended (the coverage rule of
+      AC3 recomputes the digest and does not count it), so the run is read at every evaluation and no logged answer comes to exist; this
+      can only lower records, never raise them. (9) Answers held under other recorders are counted for coverage; the recorder is not
+      checked. (10) The answer is the service's statement. (11) A ci_fetch record with other keys than the command writes (outcome
+      blocking among them) is accepted by the record checker and still blocks, as before this task (TASK-198 limit); a writer of
+      the log can only block with it. (12) A held record of another content under an answer's id is skipped without a finding.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/evaluate_command.py, tests/unit/test_evaluate_command.py, tests/unit/test_eval_inputs.py, tests/unit/test_governor.py, tests/unit/test_decision_replay_acceptance.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
