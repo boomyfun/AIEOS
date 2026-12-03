@@ -1,5 +1,7 @@
 """Unit tests of aieos_bootstrap.derived_channel (TASK-193; the first task of DEF-0051): the derived-channel check. No test runs
-Git, reads or writes a file other than the module's own source, or makes a temporary folder."""
+Git, reads or writes a file other than the module's own source, or makes a temporary folder. The one exception is the AC11 test
+Purity.test_no_module_calls_it: it reads, read-only, the .py sources of src/aieos_bootstrap, because AC11 asks for exactly that
+check (no other module names this one)."""
 import ast
 import copy
 import pathlib
@@ -71,9 +73,13 @@ class Shape(unittest.TestCase):
         self.assertEqual((records, fact), before)
 
     def test_no_state_is_kept_between_calls(self):
-        a = C.check_records([rec('A', 'agent_declared')], {})
-        b = C.check_records([rec('A', 'agent_declared')], {})
-        self.assertEqual(a, b)
+        records = [rec('A', 'human_authority', approval_binding={'kind': 'baseline', 'hash': H1})]
+        fact = {'baselines': [H1], 'events': [env('A')]}
+        first = C.check_records(records, fact)
+        C.check_records([rec('A', 'human_authority'), rec('A', 'human_authority')], {'baselines': [H2]})
+        C.check_records(None, None)
+        self.assertEqual(C.check_records(records, fact), first)
+        self.assertEqual(first['results'][0]['standing'], 'human_authority')
 
 
 class RuleA(unittest.TestCase):
@@ -125,6 +131,32 @@ class RuleA(unittest.TestCase):
             record = rec('R1', 'human_authority', approval_binding=bad)
             self.assertEqual(one(record, self.base())['standing'], 'agent_declared')
 
+    def test_a_binding_kind_that_is_not_a_text_lowers_that_record_only(self):
+        fact = {'approvals': [{'task': 'TASK-1', 'contract_hash': H1}], 'events': [env('R1'), env('R2')]}
+        for kind in (['contract'], {'contract': 1}, 5, None):
+            bad = rec('R1', 'human_authority', approval_binding={'kind': kind, 'hash': H1})
+            good = rec('R2', 'human_authority', approval_binding={'kind': 'contract', 'hash': H1})
+            out = C.check_records([bad, good], fact)
+            self.assertEqual(out['findings'], [])
+            self.assertEqual([r['standing'] for r in out['results']], ['agent_declared', 'human_authority'])
+            self.assertTrue(out['results'][0]['reasons'][0].startswith('(A)'))
+
+    def test_a_present_key_with_no_value_is_judged_not_ignored(self):
+        fact = {'baselines': [H1], 'held_decisions': ['D-1'], 'events': [env()]}
+        binding = {'kind': 'baseline', 'hash': H1}
+        both = rec('R1', 'decision_agent', approval_binding=binding, decision_ref='D-1')
+        self.assertEqual(one(both, fact)['standing'], 'decision_agent')
+        for key, value in (('approval_binding', None), ('decision_ref', None), ('decision_ref', ['D-1']), ('decision_ref', '')):
+            record = dict(both)
+            record[key] = value
+            r = one(record, fact)
+            self.assertEqual(r['standing'], 'agent_declared', (key, value))
+            self.assertTrue(r['reasons'][0].startswith('(A)'), (key, value))
+
+    def test_a_decision_ref_with_no_decisions_among_the_facts_lowers(self):
+        record = rec('R1', 'decision_agent', decision_ref='D-1')
+        self.assertEqual(one(record, {'events': [env()]})['standing'], 'agent_declared')
+
     def test_the_writers_strings_are_never_support(self):
         record = rec('R1', 'human_authority', recorder='the owner', session='s', text='the owner said yes', models={'reviewer': 'x'})
         self.assertEqual(one(record, {'events': [env()]})['standing'], 'agent_declared')
@@ -167,6 +199,13 @@ class RuleC(unittest.TestCase):
     def test_no_token_is_not_attributed_and_the_other_rules_judge(self):
         self.assertEqual(one(self.authority(), {'baselines': [H1], 'events': [env()]})['standing'], 'decision_agent')
 
+    def test_a_present_fencing_token_that_is_not_a_mapping_lowers(self):
+        for value in (None, [], 'x', 5, [1, 2]):
+            fact = {'baselines': [H1], 'events': [env(fencing_token=value)]}
+            r = one(self.authority(), fact)
+            self.assertEqual(r['standing'], 'agent_declared', value)
+            self.assertTrue(r['reasons'][0].startswith('(C)'), value)
+
     def test_an_envelope_that_is_absent_lowers(self):
         self.assertEqual(one(self.authority(), {'baselines': [H1]})['standing'], 'agent_declared')
 
@@ -190,6 +229,13 @@ class RuleD(unittest.TestCase):
     def test_equal_models_keep_and_different_models_lower(self):
         self.assertEqual(one(self.record(), self.fact([{'commit': 'c' * 40, 'model': 'm1'}]))['standing'], 'same_lineage_review')
         self.assertEqual(one(self.record(), self.fact([{'commit': 'c' * 40, 'model': 'm2'}]))['standing'], 'agent_declared')
+
+    def test_a_present_models_with_no_value_lowers(self):
+        for models in (None, 'm1', ['m1'], {'implementer': None}, {'implementer': ['m1']}, {}):
+            record = rec('R1', 'same_lineage_review', decision_ref='D-1', commit='c' * 40, models=models)
+            r = one(record, self.fact([{'commit': 'c' * 40, 'model': 'm1'}]))
+            self.assertEqual(r['standing'], 'agent_declared', models)
+            self.assertTrue(any(x.startswith('(D)') for x in r['reasons']), models)
 
     def test_two_models_for_one_commit_lower(self):
         facts_ = self.fact([{'commit': 'c' * 40, 'model': 'm1'}, {'commit': 'c' * 40, 'model': 'm2'}])
@@ -255,8 +301,11 @@ class RuleE(unittest.TestCase):
         record = self.record()
         del record['outcome']
         self.assertEqual(one(record, self.fact(self.entry()))['standing'], 'agent_declared')
-        out = C.check_records([self.record(outcome=['pass'])], self.fact(self.entry()))
-        self.assertEqual((out['results'], [f['reason'] for f in out['findings']]), ([], ['records']))
+        for outcome in (['pass'], {'a': 1}, [], {}):
+            out = C.check_records([self.record(outcome=outcome), rec('R2', 'agent_declared')], self.fact(self.entry()))
+            self.assertEqual(out['findings'], [], outcome)
+            self.assertEqual([r['standing'] for r in out['results']], ['agent_declared', 'agent_declared'], outcome)
+            self.assertTrue(out['results'][0]['reasons'][0].startswith('(E)'), outcome)
 
     def test_two_disagreeing_entries_lower_and_two_equal_ones_keep(self):
         self.assertEqual(one(self.record(), self.fact(self.entry(), self.entry(conclusion='failure')))['standing'], 'agent_declared')
@@ -310,40 +359,182 @@ class Classes(unittest.TestCase):
                          ['agent_declared', 'agent_declared', 'deterministic_tool_local'])
 
 
+KEEPING = ('human_authority', 'decision_agent', 'same_lineage_review', 'deterministic_tool_local', 'deterministic_tool_external_ci')
+
+
+def _case(rng):
+    """One seeded random input: records of every shape (also malformed values) and well-formed facts of every kind."""
+    classes = ['agent_declared', 'human_authority', 'decision_agent', 'same_lineage_review', 'deterministic_tool_local',
+               'deterministic_tool_external_ci', 'cross_vendor_review', 'delegate_ai', 'x', None, 5, '']
+    commits = ['c' * 40, 'd' * 40]
+    tasks = ['TASK-1', 'TASK-2']
+    records = []
+    for _ in range(rng.randint(0, 6)):
+        r = {'record_id': 'R%d' % rng.randint(0, 5), 'source_class': rng.choice(classes), 'subject': rng.choice(tasks)}
+        if rng.random() < .6:
+            kind = rng.choice(['contract', 'acceptance', 'change_request', 'baseline', 'x', ['contract'], {'a': 1}, None, 5])
+            r['approval_binding'] = rng.choice([{'kind': kind, 'hash': rng.choice([H1, H2, None, ''])}, {'kind': 'contract', 'hash': H1},
+                                                {'kind': 'baseline', 'hash': H1}, None, 'x', 5, []])
+        if rng.random() < .4:
+            r['decision_ref'] = rng.choice(['D-1', 'D-2', None, 5, ['D-1']])
+        if rng.random() < .4:
+            r['commit'] = rng.choice(commits + [None, 5, ['c']])
+        if rng.random() < .4:
+            r['models'] = rng.choice([{'implementer': 'm1', 'reviewer': 'r'}, {'implementer': 'm2'}, {'reviewer': 'r'}, None, 'm1',
+                                      ['m1'], {'implementer': ['m1']}])
+        if rng.random() < .3:
+            r['derived_from'] = rng.choice(commits + [None, 5, [1]])
+        if rng.random() < .5:
+            r['ci_run'] = rng.choice([{'run_id': '9', 'job_id': '8', 'step': '7'}, {'run_id': '9', 'job_id': '8', 'step': '6'},
+                                      {'run_id': '9'}, None, 'x', []])
+        if rng.random() < .5:
+            r['gate'] = rng.choice(['G1', 'G2', None, ['G1']])
+        if rng.random() < .5:
+            r['outcome'] = rng.choice(['pass', 'fail', 'blocking', None, 5, ['pass'], {'a': 1}])
+        records.append(r)
+    fact = {}
+    if rng.random() < .8:
+        fact['approvals'] = [{'task': rng.choice(tasks), 'contract_hash': rng.choice([H1, H2])} for _ in range(rng.randint(0, 2))]
+    if rng.random() < .8:
+        fact['held_decisions'] = ['D-1'] * rng.randint(0, 1)
+    for key in ('acceptances', 'change_requests', 'baselines'):
+        if rng.random() < .8:
+            fact[key] = [h for h in (H1, H2) if rng.random() < .5]
+    if rng.random() < .8:
+        fact['submitted_commits'] = [{'task': rng.choice(tasks), 'commit': rng.choice(commits)} for _ in range(rng.randint(0, 3))]
+    if rng.random() < .8:
+        fact['leases'] = [{'task': rng.choice(tasks), 'fencing_token': {'epoch': 'e1', 'counter': rng.randint(1, 3)}}
+                          for _ in range(rng.randint(0, 2))]
+    if rng.random() < .8:
+        events = []
+        for i in range(6):
+            if rng.random() < .8:
+                extra = {}
+                if rng.random() < .4:
+                    extra['fencing_token'] = rng.choice([{'epoch': 'e1', 'counter': 1}, {'epoch': 'e1', 'counter': 2}, None, [1], 'x'])
+                events.append(env('R%d' % i, rng.choice(tasks), **extra))
+        fact['events'] = events
+    if rng.random() < .8:
+        fact['ci_runs'] = [{'task': rng.choice(tasks), 'commit': rng.choice(commits), 'gate': rng.choice(['G1', 'G2']), 'run_id': '9',
+                            'job_id': '8', 'step': rng.choice(['7', '6']), 'conclusion': rng.choice(['success', 'failure', 'skipped'])}
+                           for _ in range(rng.randint(0, 3))]
+    if rng.random() < .8:
+        fact['derivations'] = [{'record_id': 'R%d' % rng.randint(0, 5), 'commit_or_event': rng.choice(commits)}
+                               for _ in range(rng.randint(0, 3))]
+    if rng.random() < .8:
+        fact['commit_models'] = [{'commit': rng.choice(commits), 'model': rng.choice(['m1', 'm2'])} for _ in range(rng.randint(0, 3))]
+    for key in ('core_records', 'bound_exceptions'):
+        if rng.random() < .8:
+            fact[key] = ['R%d' % i for i in range(6) if rng.random() < .4]
+    if rng.random() < .5:
+        cls = rng.choice(KEEPING)
+        record = {'record_id': 'A1', 'source_class': cls, 'subject': 'TASK-1'}
+        fact.setdefault('events', []).append(env('A1'))
+        if cls == 'deterministic_tool_external_ci':
+            record.update(ci_run={'run_id': '5', 'job_id': '4', 'step': '3'}, commit='c' * 40, gate='G1', outcome='pass')
+            fact.setdefault('ci_runs', []).append({'task': 'TASK-1', 'commit': 'c' * 40, 'gate': 'G1', 'run_id': '5', 'job_id': '4',
+                                                   'step': '3', 'conclusion': 'success'})
+            fact.setdefault('submitted_commits', []).append({'task': 'TASK-1', 'commit': 'c' * 40})
+        elif cls == 'deterministic_tool_local':
+            fact.setdefault('core_records', []).append('A1')
+        else:
+            record['approval_binding'] = {'kind': 'baseline', 'hash': H1}
+            fact.setdefault('baselines', []).append(H1)
+        records.insert(rng.randint(0, len(records)), record)
+    return records, fact
+
+
 class Properties(unittest.TestCase):
-    def test_standing_is_the_stated_class_or_agent_declared_and_order_does_not_matter(self):
+    def test_300_seeded_inputs_never_raise_only_lower_change_no_argument_and_ignore_order(self):
         rng = random.Random(7)
-        classes = ['agent_declared', 'human_authority', 'decision_agent', 'same_lineage_review', 'deterministic_tool_local',
-                   'deterministic_tool_external_ci', 'cross_vendor_review', 'delegate_ai', 'x']
+        kept = set()
+        reasons_seen = set()
         for _ in range(300):
-            records = []
-            for n in range(rng.randint(0, 6)):
-                r = {'record_id': 'R%d' % rng.randint(0, 5), 'source_class': rng.choice(classes), 'subject': 'TASK-1'}
-                if rng.random() < .5:
-                    r['approval_binding'] = {'kind': rng.choice(['contract', 'baseline', 'x']), 'hash': rng.choice([H1, H2])}
-                if rng.random() < .3:
-                    r['decision_ref'] = 'D-1'
-                if rng.random() < .3:
-                    r['commit'] = rng.choice(['c' * 40, 'd' * 40])
-                if rng.random() < .3:
-                    r['ci_run'] = {'run_id': '9', 'job_id': '8', 'step': rng.choice(['7', '6'])}
-                records.append(r)
-            fact = {'approvals': [{'task': 'TASK-1', 'contract_hash': H1}] * rng.randint(0, 2), 'baselines': [H1] * rng.randint(0, 1),
-                    'held_decisions': ['D-1'] * rng.randint(0, 1), 'core_records': ['R1'] * rng.randint(0, 1),
-                    'events': [env('R%d' % i) for i in range(6) if rng.random() < .7]}
+            records, fact = _case(rng)
+            before = copy.deepcopy((records, fact))
             out = C.check_records(records, fact)
+            self.assertEqual((records, fact), before)
+            self.assertEqual(out['findings'], [], (records, fact))
+            self.assertEqual([r['record_id'] for r in out['results']], [r['record_id'] for r in records])
             for record, result in zip(records, out['results']):
-                self.assertIn(result['standing'], (record['source_class'], 'agent_declared'))
-                self.assertEqual(result['standing'] == 'agent_declared' or result['standing'] == record['source_class'], True)
-            shuffled = list(zip(records, out['results']))
-            rng.shuffle(shuffled)
-            again = C.check_records([r for r, _ in shuffled], fact)
-            self.assertEqual(sorted(map(repr, again['results'])), sorted(repr(x) for _, x in shuffled))
+                stated = record['source_class']
+                if isinstance(stated, str) and stated not in ('', 'agent_declared'):
+                    self.assertIn(result['standing'], (stated, 'agent_declared'))
+                    self.assertEqual(result['standing'] == stated, result['reasons'] == [])
+                    if result['standing'] == stated:
+                        kept.add(stated)
+                else:
+                    self.assertEqual(result['standing'], 'agent_declared')
+                    self.assertEqual(result['reasons'], [] if stated == 'agent_declared' else result['reasons'])
+                reasons_seen.update(x[:3] for x in result['reasons'] if x.startswith('('))
+            order = list(range(len(records)))
+            rng.shuffle(order)
+            again = C.check_records([records[i] for i in order], fact)
+            self.assertEqual(again['results'], [out['results'][i] for i in order])
+        self.assertEqual(reasons_seen, {'(A)', '(B)', '(C)', '(D)', '(E)', '(F)'})
+        self.assertEqual(kept, set(KEEPING))
 
     def test_no_rule_gives_a_class_the_record_did_not_state(self):
         out = C.check_records([rec('R1', 'agent_declared', approval_binding={'kind': 'baseline', 'hash': H1})],
                               {'baselines': [H1], 'events': [env()]})
         self.assertEqual(out['results'][0]['standing'], 'agent_declared')
+
+
+class EveryClass(unittest.TestCase):
+    """AC9: each class that has a rule is also judged by (B), (D) and (F) where the record carries the key they read."""
+    CLASSES = ('human_authority', 'decision_agent', 'same_lineage_review', 'deterministic_tool_local',
+               'deterministic_tool_external_ci')
+
+    def case(self, cls):
+        fact = {'events': [env()], 'submitted_commits': [{'task': 'TASK-1', 'commit': 'c' * 40}]}
+        if cls == 'deterministic_tool_external_ci':
+            record = rec('R1', cls, ci_run={'run_id': '9', 'job_id': '8', 'step': '7'}, commit='c' * 40, gate='G1', outcome='pass')
+            fact['ci_runs'] = [{'task': 'TASK-1', 'commit': 'c' * 40, 'gate': 'G1', 'run_id': '9', 'job_id': '8', 'step': '7',
+                                'conclusion': 'success'}]
+        elif cls == 'deterministic_tool_local':
+            record = rec('R1', cls, commit='c' * 40)
+            fact['core_records'] = ['R1']
+        else:
+            record = rec('R1', cls, approval_binding={'kind': 'baseline', 'hash': H1}, commit='c' * 40)
+            fact['baselines'] = [H1]
+        return record, fact
+
+    def test_the_base_case_of_each_class_keeps_its_class(self):
+        for cls in self.CLASSES:
+            record, fact = self.case(cls)
+            r = one(record, fact)
+            self.assertEqual((r['standing'], r['reasons']), (cls, []), cls)
+
+    def test_rule_b_judges_each_class(self):
+        for cls in self.CLASSES:
+            record, fact = self.case(cls)
+            fact['submitted_commits'] = []
+            r = one(record, fact)
+            self.assertEqual(r['standing'], 'agent_declared', cls)
+            self.assertTrue(any(x.startswith('(B)') for x in r['reasons']), cls)
+
+    def test_rule_d_judges_each_class(self):
+        for cls in self.CLASSES:
+            record, fact = self.case(cls)
+            record['models'] = {'implementer': 'm1'}
+            fact['commit_models'] = [{'commit': 'c' * 40, 'model': 'm1'}]
+            self.assertEqual(one(record, fact)['standing'], cls, cls)
+            for models in ([], [{'commit': 'c' * 40, 'model': 'm2'}]):
+                fact['commit_models'] = models
+                r = one(record, fact)
+                self.assertEqual(r['standing'], 'agent_declared', cls)
+                self.assertTrue(any(x.startswith('(D)') for x in r['reasons']), cls)
+
+    def test_rule_f_judges_each_class(self):
+        for cls in self.CLASSES:
+            record, fact = self.case(cls)
+            record['derived_from'] = 'c' * 40
+            fact['derivations'] = [{'record_id': 'R1', 'commit_or_event': 'c' * 40}]
+            self.assertEqual(one(record, fact)['standing'], cls, cls)
+            fact['derivations'] = []
+            r = one(record, fact)
+            self.assertEqual(r['standing'], 'agent_declared', cls)
+            self.assertTrue(any(x.startswith('(F)') for x in r['reasons']), cls)
 
 
 class Purity(unittest.TestCase):
@@ -368,7 +559,8 @@ class Purity(unittest.TestCase):
             self.assertNotIn('derived_channel', path.read_text(encoding='utf-8'), path.name)
 
     def test_the_module_is_the_one_under_test(self):
-        self.assertIn('aieos_bootstrap.derived_channel', sys.modules)
+        self.assertEqual(pathlib.Path(derived_channel.__file__).resolve(), SRC)
+        self.assertIs(sys.modules['aieos_bootstrap.derived_channel'], derived_channel)
 
 
 if __name__ == '__main__':

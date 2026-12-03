@@ -14,7 +14,9 @@ order of the rules, why a record was lowered (empty for a kept record). It never
 refused with the reason ``records`` and a detail naming its type); a BaseException that is not an Exception passes through; it
 changes no argument.
 
-Every rule only withholds standing, and a fact that is missing, unreadable or ambiguous lowers the record (specification 2 :285).
+Every rule only withholds standing, and a fact that is missing, unreadable or ambiguous lowers the record (specification 2 :285). A key of a record that is present is judged whatever its value: a present null
+approval_binding, decision_ref or models, a kind or an outcome that is not a text, lowers the record and never refuses the
+call.
 A fact is one that the core recorded or that a pinned check re-derived; the module does not fetch or read anything: the CALLER
 supplies the facts as plain data, as loaded from JSON. The ``facts`` mapping may hold only these keys, each a list (a key that
 is absent is an empty list): approvals ({task, contract_hash}, in the order of the log), held_decisions (texts),
@@ -31,8 +33,9 @@ decision_ref by the decision among held_decisions; ``recorder``, ``session``, ``
 (B) a record that names a ``commit`` keeps its class only if that commit is among the submitted_commits of its subject task
 (the trailers are never read). (C) the attribution of origin: a record whose event envelope carries a fencing token that
 matches a lease of the event's task counts as ``agent_declared`` (the implementer's session submitted it through the core),
-unless its id is among bound_exceptions; a token that matches no lease lowers it; an event that carries no token is not
-attributed and the record is judged by the other rules; a record whose envelope is not among the events is lowered. (D) a
+unless its id is among bound_exceptions; a token that matches no lease lowers it; an envelope without the key fencing_token is not
+attributed and the record is judged by the other rules; an envelope whose fencing_token is not a mapping lowers it; a record
+whose envelope is not among the events is lowered. (D) a
 ``models.implementer`` is compared with the model that commit_models names for the record's commit, and only then; with no such
 fact the record is lowered; a different model lowers it; the trailer AIEOS-Implementer is never read. (E) a record of class
 ``deterministic_tool_external_ci`` keeps its class only if it carries ``ci_run`` {run_id, job_id, step}, one entry of ci_runs
@@ -139,12 +142,15 @@ def _last_approval(approvals, task):
 def _authority_reasons(record, facts):
     """Rule (A): why the support of an authority or review record does not resolve (an empty list when it does)."""
     reasons = []
+    has_binding = 'approval_binding' in record
+    has_ref = 'decision_ref' in record
+    if not has_binding and not has_ref:
+        return ['(A) no approval_binding and no decision_ref: nothing to resolve']
     binding = record.get('approval_binding')
     ref = record.get('decision_ref')
-    if binding is None and ref is None:
-        return ['(A) no approval_binding and no decision_ref: nothing to resolve']
-    if binding is not None:
-        if not isinstance(binding, dict) or binding.get('kind') not in _BINDINGS or not _text(binding.get('hash')):
+    if has_binding:
+        if (not isinstance(binding, dict) or not isinstance(binding.get('kind'), str) or binding['kind'] not in _BINDINGS
+                or not _text(binding.get('hash'))):
             reasons.append('(A) the approval_binding is not {kind, hash} of a known kind')
         else:
             kind, digest = binding['kind'], binding['hash']
@@ -155,7 +161,7 @@ def _authority_reasons(record, facts):
             elif digest not in facts[{'acceptance': 'acceptances', 'change_request': 'change_requests',
                                       'baseline': 'baselines'}[kind]]:
                 reasons.append('(A) no recorded %s holds this hash' % kind)
-    if ref is not None and (not _text(ref) or ref not in facts['held_decisions']):
+    if has_ref and (not _text(ref) or ref not in facts['held_decisions']):
         reasons.append('(A) the decision named by decision_ref is not among the decisions the core holds')
     return reasons
 
@@ -173,7 +179,9 @@ def _ci_reasons(record, facts):
     entry = same[0]
     if (entry['task'], entry['commit'], entry['gate']) != (record.get('subject'), record.get('commit'), record.get('gate')):
         return ['(E) the step is not bound to the record\'s task, commit and gate']
-    if entry['conclusion'] not in ('success', 'failure') or dict(_OUTCOME_FOR).get(record.get('outcome')) != entry['conclusion']:
+    outcome = record.get('outcome')
+    wanted = dict(_OUTCOME_FOR).get(outcome) if isinstance(outcome, str) else None
+    if entry['conclusion'] not in ('success', 'failure') or wanted != entry['conclusion']:
         return ['(E) the step did not conclude with a result that agrees with the record\'s outcome']
     return []
 
@@ -187,9 +195,11 @@ def _origin_reasons(record, facts):
     if any(e != envelopes[0] for e in envelopes):
         return ['(C) two envelopes for the record disagree']
     envelope = envelopes[0]
-    token = envelope.get('fencing_token')
-    if token is None:
+    if 'fencing_token' not in envelope:
         return []
+    token = envelope['fencing_token']
+    if not isinstance(token, dict):
+        return ['(C) the fencing token of the event is not a mapping']
     matching = [lease for lease in facts['leases'] if lease['task'] == envelope['task_id'] and lease['fencing_token'] == token]
     if not matching:
         return ['(C) the fencing token of the event matches no lease of its task']
@@ -224,8 +234,8 @@ def _record_reasons(record, facts, duplicate):
         if not _text(commit) or not any(c['task'] == record.get('subject') and c['commit'] == commit
                                         for c in facts['submitted_commits']):
             reasons.append('(B) the commit is not among the submitted commits of the subject task')
-    models = record.get('models')
-    if models is not None:
+    if 'models' in record:
+        models = record['models']
         named = [m['model'] for m in facts['commit_models'] if m['commit'] == record.get('commit')]
         implementer = models.get('implementer') if isinstance(models, dict) else None
         if not named or len(set(named)) != 1:
