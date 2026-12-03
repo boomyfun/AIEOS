@@ -206,6 +206,13 @@
 # of the pin comment that say the previous value is held until the next step empties it. It grants no write access,
 # uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limit: a run whose base still
 # holds the first governor version now fails its base run.
+# Revision 39 (TASK-197, DEF-0051; decisions D-8461 and D-8462; the decision agent's own decision under DM A66, its own decision on the exact diff)
+# LOOSENS, for exactly one path: in deterministic_rule the file src/aieos_bootstrap/ci_read.py may import the module http (the
+# anonymous reader of one CI run and its jobs, rule (E) of specification 2 section 10 point 11). Every other refusal of the rule
+# holds for that file, and no other path gains anything. It grants no write access, uses no secret or token and changes no
+# setting; the EVALUATOR lists are unchanged. Limits: the rule allows the whole http package for that file and does not hold it
+# to one host, two requests or GET (its unit tests and review do); the rule is inert while the file is absent; nothing in the
+# core calls the module until the wiring task lands.
 name: aieos-checks
 
 on:
@@ -1728,6 +1735,10 @@ jobs:
           SHELL_ALLOW = 'src/aieos_bootstrap/claude_code_shell_allow.py'
           ALLOW[SHELL_ALLOW] = {'modules': frozenset(), 'os': frozenset(), 'open_modes': frozenset(),
                                 'aieos_string': True}
+          # revision 39: the CI run reader (TASK-197, DEF-0051, rule (E) of specification 2 section 10 point 11) may import http
+          CI_READ = 'src/aieos_bootstrap/ci_read.py'
+          ALLOW[CI_READ] = {'modules': frozenset({'http'}), 'os': frozenset(), 'open_modes': frozenset(),
+                            'aieos_string': False}
           SUBCOMMANDS = ('cat-file', 'diff-tree', 'rev-list', 'rev-parse', 'status', 'config')  # revision 17: the six only
           RUN_KEYWORDS = {'shell', 'stdin', 'stdout', 'stderr', 'capture_output', 'cwd', 'timeout', 'check', 'env'}
           MANIFESTS = {'setup.py', 'setup.cfg', 'pyproject.toml', 'Pipfile', 'Pipfile.lock', 'poetry.lock', 'MANIFEST.in'}
