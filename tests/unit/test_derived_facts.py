@@ -160,13 +160,13 @@ class Facts(unittest.TestCase):
         """AC3: the record payload types give envelopes, the fencing token copied exactly when present; other types and an
         event with no record_id give none."""
         events = [added({'record_id': 'r1'}), added({'record_id': 'r2'}, fencing_token={'a': 1}),
-                  added({'record_id': 'r3'}, fencing_token=None), event('decision.acceptance', {'record_id': 'd1'}),
+                  added({'record_id': 'r3'}, fencing_token=[]), event('decision.acceptance', {'record_id': 'd1'}),
                   event('decision.execution', {'record_id': 'd2'}), event('violation.detected', {'record_id': 'v1'}),
                   event('task.done', {'record_id': 'x'}), added({})]
         facts, findings = build(events)
         self.assertEqual(facts['events'], [{'record_id': 'r1', 'task_id': TASK},
                                            {'record_id': 'r2', 'task_id': TASK, 'fencing_token': {'a': 1}},
-                                           {'record_id': 'r3', 'task_id': TASK, 'fencing_token': None},
+                                           {'record_id': 'r3', 'task_id': TASK, 'fencing_token': []},
                                            {'record_id': 'd1', 'task_id': TASK}, {'record_id': 'd2', 'task_id': TASK},
                                            {'record_id': 'v1', 'task_id': TASK}])
         self.assertEqual(len(findings), 1)
