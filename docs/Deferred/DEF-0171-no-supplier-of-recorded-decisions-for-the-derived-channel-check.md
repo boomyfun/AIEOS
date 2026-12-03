@@ -1,0 +1,25 @@
+# DEF-0171: no supplier of recorded decisions: the derived-channel check counts every decision-agent review and approval as agent_declared
+
+- Status: open
+- Opened: 2026-12-04 (../History/2026-12/2026-12-04-0900-m8-stage-8-task-201-the-derived-channel-check-applied-landed-3f15befe.md)
+- Deferred by: decision agent (A41, A51), D-8560 (the question to the owner), D-8569 C3; the owner's answer to that question, verbatim: "Có" (session 3f15befe transcript line 15983)
+- Decision group: A (a design and a task; a future writer of acceptance-kind approvals is also covered by the D-8380 owner trigger)
+- Blocks v0.1: yes (proposed by the decision that approves this item: aieos evaluate cannot satisfy an ai_review entry or a delegated human entry, so no task whose profile needs one can be accepted through the core)
+- Scheduled in: M8, before the exit review
+
+## What
+Since TASK-201 a record whose support is a decision_ref or an acceptance binding counts as agent_declared, because nothing the core records supplies held_decisions or acceptances (src/aieos_bootstrap/derived_facts.py). The owner was asked: "Câu hỏi: phần kiểm mới sẽ làm cho máy tạm thời không còn công nhận những lần agent quyết định duyệt hoặc xem xét thay bạn, cho tới khi có thêm một phần giúp máy tự ghi lại các quyết định đó; bạn có đồng ý để như vậy một thời gian không?" and answered "Có". This item is that part: a core-recorded fact of the decisions (and of acceptance-kind approvals) that the check can resolve, designed so that the implementer cannot give itself standing (DEF-0051: a record the implementer makes counts only as agent_declared).
+
+If this is not done: the machine never marks as met an entry that rests on the decision agent's review or approval; such tasks are accepted only outside the core, as today.
+
+## Why deferred
+TASK-201 applies the check first (fail closed, lowering only); the supplier needs its own design so that it cannot be used to grant standing.
+
+## Resume when
+After the specification revision that states the wiring.
+
+## Depends on
+Specification 2 section 10 point 11 (A); D-8379, D-8380, D-8560; DEF-0051.
+
+## Log
+- 2026-12-04: opened, in the records commit of TASK-201.
