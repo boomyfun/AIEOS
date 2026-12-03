@@ -619,11 +619,13 @@ class Purity(unittest.TestCase):
                      'eval(', 'exec(', '__import__'):
             self.assertNotIn(word, text)
 
-    def test_no_module_calls_it(self):
+    def test_only_the_evaluation_names_it(self):
+        """TASK-201: the evaluation applies the check and evaluation_policy names it in EVIDENCE_DEFINING_PATHS; no other
+        module names it."""
         others = [path for path in SRC.parent.glob('*.py') if path != SRC]
         self.assertGreater(len(others), 50)
-        for path in others:
-            self.assertNotIn('derived_channel', path.read_text(encoding='utf-8'), path.name)
+        naming = {path.name for path in others if 'derived_channel' in path.read_text(encoding='utf-8')}
+        self.assertEqual(naming, {'evaluation.py', 'evaluation_policy.py'})
 
     def test_the_module_is_the_one_under_test(self):
         self.assertEqual(pathlib.Path(derived_channel.__file__).resolve(), SRC)

@@ -1,9 +1,9 @@
 """The facts builder of the derived-channel check (task TASK-199; DEF-0051; specification 2 section 10 point 11, rules (A) to
 (F), as revision 18 states them; decisions D-8379, D-8461, D-8501, D-8521). A pure module: it opens no file, starts no process,
 reads no clock, no environment and no network; it imports ``re`` and this package's ci_read, gate_records and records only, and
-it never calls the reader of ci_read (only its record id function). It is NOT wired: no module calls it, no record counts
-differently because of it (TASK-200 wires it with the derived-channel check). Its name is not written in this module: a test of
-that check requires that no module names it before the wiring.
+it never calls the reader of ci_read (only its record id function). Since task TASK-201 the evaluation calls it, with the
+log's events and the contract's verification_plan, and gives its facts to the check that decides which records keep their
+class; the evaluation passes every record of the task.
 
 ``derived_facts(events, task_id, plan)`` returns a mapping with exactly the keys facts and findings. ``events`` is the log's event
 envelopes in order, the duplicate lines of records.check_log already left out (the whole log, or the log a replay cuts before the
@@ -35,7 +35,7 @@ What is taken, each only from envelopes whose task_id is the task:
   is given ONLY for each of its steps whose conclusion equals that result: {task, commit (the head commit), gate (the gate
   id, or build, or lint), run_id, job_id, step, conclusion}, the ids and the number as canonical decimal text. So a pass record
   that names a succeeded step of a failed gate finds no entry and is lowered. This is stricter than specification 2 section 10
-  point 11 (E), which speaks of the step (a sentence there goes with the wiring's specification revision).
+  point 11 (E), which speaks of the step.
 - leases, held_decisions, acceptances, change_requests, baselines, derivations, commit_models and bound_exceptions: always
   empty; no supplier exists.
 
@@ -45,8 +45,9 @@ records whose support is a decision_ref or an acceptance binding are lowered (he
 answer of the reader is the service's statement, and whoever writes the log can write a ci_fetch record (specification 2 section
 10 point 11, rule (E)); the record checker does not check the form of the head commit, and the run's status and attempt are not
 used (a run run again keeps its run id and gives new job ids, taken as given as specification 7 section 3 takes it). A binding
-with an incomplete step gives no entry even for a failed step, so a fail record of such a gate is lowered here; the wiring keeps
-the stated class of a fail record (specification 2 revision 18), and the builder does not. The check keeps a record of a core record id by id alone, so the caller must pass it every record of the task. A record
+with an incomplete step gives no entry even for a failed step, so a fail record of such a gate is lowered by the check; the
+evaluation keeps the stated class of a fail record (specification 2 revision 18), and the builder does not. The check keeps a
+record of a core record id by id alone, so the caller must pass it every record of the task. A record
 that makes the builder raise blanks every fact of the task (fail closed). The arguments are plain data as records.check_log
 gives them; a subclass whose methods answer differently on each call is outside the reading.
 """

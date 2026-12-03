@@ -1194,11 +1194,20 @@ class EvaluateCommandChainFiles(unittest.TestCase):
                 return {'blob': 'c' * 40, 'text': self.TEXT}, None
             return None, ['%s is missing' % path]
 
+        fetched = []
+
+        def stand_in(run_id):  # TASK-201: no test reads a run; the saved CI data names no job id or step number
+            fetched.append(run_id)
+            return {'result': 'refused', 'reason': 'connect', 'run': None, 'jobs': None}
+
         with mock.patch.object(base_inputs, 'contract_at', lambda *a: ((self.contract(), self.SHA), None)), \
                 mock.patch.object(base_files, 'read_file', read_file), \
                 mock.patch.object(evaluation_sources, 'load_sources', lambda *a: self.loaded()):
-            return evaluate_command.evaluate(root, root, self.TASK, self.ci_text(), REC,
-                                             T0 + datetime.timedelta(minutes=5), read=self.git(fail_diff))
+            answer = evaluate_command.evaluate(root, root, self.TASK, self.ci_text(), REC,
+                                               T0 + datetime.timedelta(minutes=5), read=self.git(fail_diff),
+                                               fetch=stand_in)
+        self.assertEqual(fetched, [])
+        return answer
 
     def test_a_refused_decision_leaves_the_records_and_a_rerun_adds_none_again(self):
         """TASK-162 AC14: a first run refused at step 8 by a failing Git read leaves the CI records and the manifest

@@ -171,6 +171,19 @@ class Facts(unittest.TestCase):
                                            {'record_id': 'v1', 'task_id': TASK}])
         self.assertEqual(len(findings), 1)
 
+    def test_a_null_fencing_token_is_copied_and_lowers_the_record(self):
+        """TASK-201 (D-8532 C3 (b)): an envelope with the key fencing_token set to None is copied as it is, and the check
+        lowers the record that it otherwise keeps (rule (C): not a mapping)."""
+        ci = {'record_id': 'g1', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_external_ci',
+              'recorder': 'made up', 'subject': TASK, 'gate': 'G1', 'outcome': 'pass', 'commit': COMMIT,
+              'intent_versions': {'x': 'v1'}, 'ci_run': {'run_id': '47', 'job_id': '91', 'step': '3'}}
+        facts, findings = build(base() + [added(ci, fencing_token=None), added(fetched(answer()))])
+        self.assertEqual(findings, [])
+        self.assertIn(dict({'record_id': 'g1', 'task_id': TASK}, **dict.fromkeys(['fencing_token'])), facts['events'])
+        got = derived_channel.check_records([ci], facts)['results'][0]
+        self.assertEqual(got['standing'], 'agent_declared', got['reasons'])
+        self.assertTrue(got['reasons'][0].startswith('(C)'), got['reasons'])
+
     def test_malformed_arguments_never_raise(self):
         """AC6: a malformed argument gives every list empty and one finding."""
         for args in (({}, TASK, PLAN), ([], 'task', PLAN), ([{'type': 1}], TASK, PLAN), ([], TASK, {}),

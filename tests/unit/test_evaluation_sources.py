@@ -320,14 +320,15 @@ class Base(unittest.TestCase):
 class AC1TheEntries(unittest.TestCase):
     def test_the_six_entries_follow_the_derive_entry_in_this_order(self):
         paths = evaluation_policy.EVIDENCE_DEFINING_PATHS
-        self.assertEqual(len(paths), 21)
-        self.assertEqual(len(set(paths)), 21)
+        self.assertEqual(len(paths), 22)
+        self.assertEqual(len(set(paths)), 22)
         self.assertEqual(paths[9], 'src/aieos_bootstrap/evaluation_derive.py')
         self.assertEqual(paths[10:], NEW6 + ('src/aieos_bootstrap/evaluation_intake.py',
                                              'src/aieos_bootstrap/intent_map.py',
                                              'src/aieos_bootstrap/evaluate_command.py',
                                              'src/aieos_bootstrap/ci_read.py',
-                                             'src/aieos_bootstrap/derived_facts.py'))
+                                             'src/aieos_bootstrap/derived_facts.py',
+                                             'src/aieos_bootstrap/derived_channel.py'))
 
     def test_each_entry_weakens_the_comparison_and_an_other_source_file_does_not(self):
         for path in NEW6:

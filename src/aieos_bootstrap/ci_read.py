@@ -1,7 +1,7 @@
 """The anonymous reader of one CI run and its jobs (task TASK-197; DEF-0051; specification 2 section 6.2 (``ci_fetch``) and
 section 10 point 11 rule (E), revision 17: "a re-fetch, made by the core or by a pinned check"; specification 7 section 3, the
-re-fetch, revision 17; decisions D-8461, D-8462, D-8465, D-8466). It is NOT wired: no module calls it, no record counts differently
-because of it, no ``ci_fetch`` record is written and no key, payload, event or decision value changes.
+re-fetch, revision 17; decisions D-8461, D-8462, D-8465, D-8466). Since task TASK-200 the command aieos evaluate calls
+``read_run`` and appends each answer as a ``ci_fetch`` record; since task TASK-201 the evaluation takes facts from those records.
 
 ``read_run(run_id, connect=None)`` makes at most two GET requests to one fixed host over HTTPS, for the run and then for its jobs,
 of one fixed repository, with no sign-in: no Authorization and no Cookie header is sent. It returns a mapping with exactly the keys
@@ -14,7 +14,7 @@ form and pages.
 the answer; a run id that is not a positive integer, or an answer that is not a mapping of exactly those four keys, raises
 ValueError. It takes the answer of ``read_run`` as it is: it checks the four keys, not their values. ``fetch_record_id(value)`` gives ``ci-fetch-<run_id>-<digest>``, the digest being the SHA-256 of the UTF-8 bytes of the
 value written by ``json.dumps`` with ``sort_keys=True``, ``separators=(',', ':')`` and ``ensure_ascii=True``, so equal values give
-equal ids. Both are pure and no module calls them yet.
+equal ids. Both are pure; the command uses both, and the facts builder uses ``fetch_record_id``.
 
 Fail closed: any status other than 200 (a redirect, 403 or 429 of the rate limit, 404 of an unknown or expired run), an answer over
 the size bound, an answer that is not UTF-8 JSON in the expected form (a repeated key, NaN or Infinity, a text that UTF-8 cannot

@@ -1,9 +1,9 @@
 """The derived-channel check (task TASK-193; the FIRST of the two tasks of DEF-0051; specification 2 section 10 point 11, rules
 (A) to (F), settled as a design by revision 15 and (E) extended by revision 16; decisions D-8330, D-8341, D-8429): a pure function that says, for each record, whether
 the record keeps the class it states or counts as ``agent_declared``. It starts no process, opens no file, reads no clock, no
-environment and no network; it imports the standard library only (re). It is NOT wired: no module calls it, no record counts
-differently because of it and no key, payload, event or decision value changes (specification 2 :285). The second task of DEF-0051
-wires it into the governor.
+environment and no network; it imports the standard library only (re). Since task TASK-201 (DEF-0051) the evaluation applies it
+between the records it keeps and the governor (the module evaluation, its function _channel): a lowered record reaches the
+governor as ``agent_declared``, with the exceptions that module states; this module itself changes no record.
 
 ``check_records(records, facts)`` returns a mapping with exactly the keys ``results`` and ``findings``. For a malformed argument
 ``results`` is [] and ``findings`` holds exactly one mapping {reason, detail} (reason ``records`` or ``facts``; the answer is all or
@@ -51,11 +51,10 @@ follow their class rule (A) (they need an approval_binding or a decision_ref); c
 class are lowered. Besides its class rule, each of the classes that has a rule is also judged by (B), (D) and (F) where the
 record carries the key they read (commit, models, derived_from), and by (C) always (every such record needs its envelope).
 
-Limits (the caller's duties and the open points of the wiring task): the module never learns who held a lease: the local store
-drops leases and the log carries the token and not the session, so once wired a finished task's records lose standing when
-its lease is gone; a CI record without a ``ci_run`` is lowered by rule (E); the
-module is not on EVIDENCE_DEFINING_PATHS and the wiring change must add it; ``derived_from`` is this module's reading of
-rule (F), not a key of specification 2 section 6.2; a bound exception never keeps a class by itself. The arguments are plain
+Limits (the caller's duties and open points): the module never learns who held a lease: the local store
+drops leases and the log carries the token and not the session, and no caller supplies leases today, so a record whose event
+carries a fencing token is lowered; a CI record without a ``ci_run`` is lowered by rule (E); ``derived_from`` is this module's
+reading of rule (F), not a key of specification 2 section 6.2; a bound exception never keeps a class by itself. The arguments are plain
 data as loaded from JSON; a crafted subclass of dict, list or str whose methods answer differently on each call is outside
 the reading.
 """

@@ -314,30 +314,36 @@ class M13Control(unittest.TestCase):
 
     def test_the_frozen_case_stops_and_rejects(self):
         """TASK-058 AC5: as frozen, step 1's decision is STOP: violation and the evaluation gives REJECT and REJECTED,
-        table row 1, with nothing missing."""
+        table row 1. The case's records come as extra_records, which the derived-channel check counts as agent_declared
+        (TASK-201; D-8558), so gates G0 to G2 and the build and lint entries are missing."""
         r, stop, payload = logged(frozen_case(), bypass=False)
         self.assertEqual(r, (conformance.PASS, ''))
         self.assertEqual(stop, 'STOP: violation')
         self.assertEqual(facts(payload), {'decision': 'REJECT', 'next_task_state': 'REJECTED', 'table_row': 1,
-                                          'missing_gates': [], 'failed_gates': [], 'missing_types': [[]]})
+                                          'missing_gates': ['G0', 'G1', 'G2'], 'failed_gates': [],
+                                          'missing_types': [['build', 'lint']]})
 
-    def test_without_the_violation_the_profile_is_met(self):
-        """TASK-058 AC5, M13's control (decisions D-1079, D-1086, D-1109 C5, D-1111): the same case with only the
-        violation removed, log_seq 3 and step 1's comparison bypassed for this run only gives NEEDS_REVIEW and
-        IN_REVIEW, table row 5, no missing gate and no missing type; so the fixture's REJECT comes from the violation
-        alone. The bypass is restored afterwards."""
+    def test_without_the_violation_it_does_not_reject(self):
+        """TASK-058 AC5, M13's control (decision D-1079: the same case with the violation removed must not give REJECT
+        from the root's core): the same case with only the violation removed, log_seq 3 and step 1's comparison bypassed
+        for this run only gives INSUFFICIENT_EVIDENCE and REWORK, table row 3, no reject reason. Since TASK-201 the
+        case's extra_records satisfy nothing, so the control no longer shows that the profile is met (D-8558, a stated
+        limit; a later fixture version is deferred). The bypass is restored afterwards."""
         original = conformance._violation_step
         r, stop, payload = logged(without_the_violation(frozen_case()), bypass=True)
         self.assertIs(conformance._violation_step, original)
         self.assertIsNone(stop)
-        self.assertEqual(r, (conformance.FAIL, "not met: step 3: decision 'NEEDS_REVIEW', step 3: next_state 'IN_REVIEW'"))
-        self.assertEqual(facts(payload), {'decision': 'NEEDS_REVIEW', 'next_task_state': 'IN_REVIEW', 'table_row': 5,
-                                          'missing_gates': [], 'failed_gates': [], 'missing_types': [[]]})
+        self.assertEqual(r, (conformance.FAIL,
+                             "not met: step 3: decision 'INSUFFICIENT_EVIDENCE', step 3: next_state 'REWORK'"))
+        self.assertEqual(facts(payload), {'decision': 'INSUFFICIENT_EVIDENCE', 'next_task_state': 'REWORK',
+                                          'table_row': 3, 'missing_gates': ['G0', 'G1', 'G2'], 'failed_gates': [],
+                                          'missing_types': [['build', 'lint']]})
 
     def test_the_named_variant_a_failing_gate(self):
         """TASK-058 AC7 (decision D-1096 C3, D-1111): AC5's control case with the extra record of gate G1 given outcome
-        fail gives NEEDS_REWORK and REWORK, table row 2, G1 missing and failed, and the runner's FAIL at step 3; so
-        another reason moves the decision away from both NEEDS_REVIEW and REJECT. The bypass is restored afterwards."""
+        fail gives NEEDS_REWORK and REWORK, table row 2, G1 failed (a fail record keeps its class) with G0 to G2 and the
+        build and lint entries missing (D-8558), and the runner's FAIL at step 3; so another reason moves the decision
+        away from both INSUFFICIENT_EVIDENCE and REJECT. The bypass is restored afterwards."""
         c = without_the_violation(frozen_case())
         g1 = [x for x in c['evaluation']['extra_records'] if x.get('gate') == 'G1']
         self.assertEqual(len(g1), 1)
@@ -347,7 +353,8 @@ class M13Control(unittest.TestCase):
         self.assertIs(conformance._violation_step, original)
         self.assertEqual(r, (conformance.FAIL, "not met: step 3: decision 'NEEDS_REWORK', step 3: next_state 'REWORK'"))
         self.assertEqual(facts(payload), {'decision': 'NEEDS_REWORK', 'next_task_state': 'REWORK', 'table_row': 2,
-                                          'missing_gates': ['G1'], 'failed_gates': ['G1'], 'missing_types': [[]]})
+                                          'missing_gates': ['G0', 'G1', 'G2'], 'failed_gates': ['G1'],
+                                          'missing_types': [['build', 'lint']]})
 
 
 class PresentStateRun(unittest.TestCase):

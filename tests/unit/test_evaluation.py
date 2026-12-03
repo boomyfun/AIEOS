@@ -664,7 +664,8 @@ class R11Result(unittest.TestCase):
 class R12Purity(unittest.TestCase):
     def test_imports_and_calls(self):
         """TASK-027 AC12: the module imports only the standard library and gitread, governor, records, recovery and
-        writer; it names no process, file, clock, environment or store-changing call."""
+        writer, and since TASK-201 derived_channel, derived_facts and, inside one function, base_inputs; it names no
+        process, file, clock, environment or store-changing call."""
         tree = ast.parse(MODULE.read_text(encoding='utf-8'))
         mods = set()
         for node in ast.walk(tree):
@@ -673,7 +674,11 @@ class R12Purity(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom):
                 mods.update('%s.%s' % (node.module, a.name) for a in node.names)
         self.assertEqual(mods, {'datetime', 'hashlib', 'os', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.governor',
-                                'aieos_bootstrap.records', 'aieos_bootstrap.recovery', 'aieos_bootstrap.writer'})
+                                'aieos_bootstrap.records', 'aieos_bootstrap.recovery', 'aieos_bootstrap.writer',
+                                'aieos_bootstrap.derived_channel', 'aieos_bootstrap.derived_facts',
+                                'aieos_bootstrap.base_inputs'})
+        lazy = {a.name for n in tree.body if isinstance(n, ast.ImportFrom) for a in n.names}
+        self.assertNotIn('base_inputs', lazy)  # TASK-201: it imports the Resume Check, so never at module load
         attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
         ids = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         for bad in ('open', 'system', 'popen', 'now', 'utcnow', 'today', 'time', 'environ', 'getenv', 'open_store',

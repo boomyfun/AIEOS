@@ -452,7 +452,7 @@ class R7Limits(unittest.TestCase):
         the span's limit, and evaluation.py's and violation.py's docstrings state the limits of AC7 and task TASK-054's
         rule for a blocking record left out (reason "records", the same blocking_kind, the cost of a task superseded),
         which adapter.py's and replay.py's docstrings also name, in place of the earlier limit (its words absent);
-        evaluation.py's imports are the base's."""
+        evaluation.py's imports are the base's and TASK-201's three."""
         tree = ast.parse((SRC / 'evaluation.py').read_bytes().decode('utf-8'))
         doc = ast.get_docstring(tree)
         for words in ('record.added and violation.detected payloads', 'over\n   the whole log',
@@ -484,7 +484,8 @@ class R7Limits(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom):
                 mods.update('%s.%s' % (node.module, a.name) for a in node.names)
         self.assertEqual(mods, {'datetime', 'hashlib', 'os', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.governor',
-                                'aieos_bootstrap.records', 'aieos_bootstrap.recovery', 'aieos_bootstrap.writer'})
+                                'aieos_bootstrap.records', 'aieos_bootstrap.recovery', 'aieos_bootstrap.writer',
+                                'aieos_bootstrap.derived_channel', 'aieos_bootstrap.derived_facts', 'aieos_bootstrap.base_inputs'})
         self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.Assert)])
 
 

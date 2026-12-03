@@ -54,6 +54,16 @@ task in VERIFYING (after its task.submitted) or in IN_REVIEW (re-evaluation):
    once as decision.acceptance through writer.append_event, with no fencing token, under an event id derived from the
    task, the state-setting event and the kept record ids, so a rerun while the task is still evaluable gives
    "duplicate" (AC9); after a REJECT the rerun is refused with reason "state" (task TASK-053, erratum E1 to its AC2).
+9. The derived-channel check (task TASK-201; specification 2 section 10 point 11; DEF-0051), between steps 7 and 8:
+   derived_facts builds the facts from the log's events and the contract's verification_plan, derived_channel judges the
+   kept records (those of the log with their event envelopes, those of extra_records with none), and the governor reads a
+   lowered record as agent_declared with no ci_run; a kept record with no result of the check is lowered too. A record
+   whose outcome is fail or blocking keeps its stated class, and
+   a ci_fetch record is not lowered (it is evidence of no requirement and would fail its own form). Each lowering, each
+   kept fail or blocking record the check would lower and each finding of the facts is a finding of the result. The check
+   changes no log line, no kept record id and so no event id. The contract reader is imported inside the step only,
+   because it imports the Resume Check; contract bytes it refuses give a finding and an empty plan, so no record bound by
+   a gate keeps its class.
 
 The result (AC11) is a mapping with exactly the keys result ("evaluated", "duplicate" or "refused"), reason, findings,
 event_id, changed_paths, decision and next_task_state. A refusal's reason is one of argument, log, state, contract,
@@ -163,6 +173,8 @@ import hashlib
 import os
 import re
 
+from aieos_bootstrap import derived_channel
+from aieos_bootstrap import derived_facts
 from aieos_bootstrap import gitread
 from aieos_bootstrap import governor
 from aieos_bootstrap import records
@@ -238,8 +250,69 @@ def _argument_findings(root, repo, task_id, contract_bytes, declared, values, ex
     return found
 
 
-def _task_events(read_log, root, task_id):
-    """AC2: (contract_hash, state, state-setting event_id, evaluated commit, retries used, the task's record payloads)."""
+def _plan(contract_bytes):
+    """(the verification plan of the contract's bytes, a finding or None). The reader of contracts is imported here only,
+    never at module load: it imports the Resume Check, whose bytes the decision replay checks before any import."""
+    try:
+        from aieos_bootstrap import base_inputs
+        contract = base_inputs._parse_contract_text(contract_bytes.decode('utf-8'))
+        plan = contract['verification_plan']
+        if not isinstance(plan, list):
+            raise ValueError('verification_plan is not a list')
+        return plan, None
+    except Exception as exc:
+        return [], ('channel: the verification plan cannot be read from the contract (%s); no record bound by a gate '
+                    'keeps its class' % type(exc).__name__)
+
+
+def _lowered(record):
+    """The record as the governor reads it when the check lowers it."""
+    return {k: v for k, v in dict(record, source_class='agent_declared').items() if k != 'ci_run'}
+
+
+def _channel(events, task_id, contract_bytes, payloads, kept):
+    """The derived-channel check between the kept records and the governor (specification 2 section 10 point 11; DEF-0051):
+    (the records the governor reads, the findings). Records of the log are judged with the log's facts; a record that came
+    from extra_records is judged with no event envelope, so it never takes one of the log. A lowered record counts as
+    agent_declared, except that a record whose outcome is fail or blocking keeps its stated class."""
+    plan, finding = _plan(contract_bytes)
+    notes = [finding] if finding else []
+    built = derived_facts.derived_facts(events, task_id, plan)
+    notes += ['channel: ' + f for f in built['findings']]
+    from_log = {id(p) for p in payloads}
+    groups = ([r for r in kept if id(r) in from_log], [r for r in kept if id(r) not in from_log])
+    standing = {}
+    for records_of, facts in zip(groups, (built['facts'], dict(built['facts'], events=[]))):
+        if not records_of:
+            continue
+        answer = derived_channel.check_records(records_of, facts)
+        notes += ['channel: %s: %s' % (f['reason'], f['detail']) for f in answer['findings']]
+        for result in answer['results']:
+            standing[result['record_id']] = result
+    judged = []
+    for record in kept:
+        # a record with no answer of the check is lowered (fail closed)
+        result = standing.get(record['record_id'], {'standing': 'agent_declared', 'reasons': ['the check gave no answer']})
+        stated = record.get('source_class')
+        if (result['standing'] != 'agent_declared' or stated in (None, 'agent_declared')
+                or (record.get('evidence_type') == records.CI_FETCH_TYPE and 'ci_fetch' in record)):
+            # a ci_fetch record is evidence of no requirement (no profile names it), so it has nothing to lose; lowering
+            # it would only make it fail its own form (D-8558)
+            judged.append(record)
+        elif record.get('outcome') in ('fail', 'blocking'):
+            judged.append(record)
+            notes.append('channel: record %r keeps its class (outcome %s) though the check finds: %s'
+                         % (record['record_id'], record.get('outcome'), '; '.join(result['reasons'])))
+        else:
+            judged.append(_lowered(record))
+            notes.append('channel: record %r counts as agent_declared: %s'
+                         % (record['record_id'], '; '.join(result['reasons'])))
+    return judged, notes
+
+
+def _task_events(read_log, root, task_id, seen=None):
+    """AC2: (contract_hash, state, state-setting event_id, evaluated commit, retries used, the task's record payloads).
+    A list given as seen receives the log's events, duplicate lines left out."""
     data = read_log(root)
     if not isinstance(data, bytes):
         raise _Stop('log', ['log: read_log gave %s, not bytes' % type(data).__name__])
@@ -248,6 +321,8 @@ def _task_events(read_log, root, task_id):
     if found:
         raise _Stop('log', found)
     events = [line.event for line in report.lines if line.duplicate_of is None]
+    if seen is not None:
+        seen.extend(events)
     mine = [e for e in events if e.get('task_id') == task_id]
     approved = [i for i, e in enumerate(mine) if e['type'] == 'task.approved']
     if not approved:
@@ -659,7 +734,8 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
     step = 'log'
     left_out = []
     try:
-        contract_hash, state, setter, commit, used, payloads = _task_events(read_log, root, task_id)
+        events = []
+        contract_hash, state, setter, commit, used, payloads = _task_events(read_log, root, task_id, events)
         step = 'contract'
         if hashlib.sha256(contract_bytes).hexdigest() != contract_hash:
             raise _Stop('contract', ['contract: the bytes given do not hash to the approved contract_hash'])
@@ -683,8 +759,10 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
         kept, left_out, hidden = _kept(payloads, extra_records)
         if hidden:  # task TASK-054 AC1: nothing is appended and the governor is not called
             raise _Stop('records', left_out + hidden)
+        judged, notes = _channel(events, task_id, contract_bytes, payloads, kept)
+        left_out = left_out + notes
         try:
-            record = governor.evaluate(request, inputs, kept)
+            record = governor.evaluate(request, inputs, judged)
         except Exception as exc:  # AC7
             raise _Stop('governor', left_out + ['governor: evaluate raised %s' % type(exc).__name__])
         event_id = event_id_of(task_id, setter, [r['record_id'] for r in kept])

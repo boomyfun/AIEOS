@@ -417,7 +417,7 @@ class R6Script(unittest.TestCase):
     def test_evaluation_docstring_and_imports(self):
         """TASK-055 AC4, TASK-055 AC5, TASK-055 AC7, TASK-055 AC8: evaluation.py's docstring and _kept's state the
         rule, the reused reason, the cost, the over-refusal and the limits, and the old limit's words are absent; its
-        imports are the base's and it holds no assert."""
+        imports are the base's and TASK-201's three, and it holds no assert."""
         tree = ast.parse((SRC / 'evaluation.py').read_bytes().decode('utf-8'))
         doc = ' '.join(ast.get_docstring(tree).split())
         for words in ('(task TASK-055 AC1; decision D-1040)', 'as a whole mapping',
@@ -437,7 +437,8 @@ class R6Script(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom):
                 mods.update('%s.%s' % (node.module, a.name) for a in node.names)
         self.assertEqual(mods, {'datetime', 'hashlib', 'os', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.governor',
-                                'aieos_bootstrap.records', 'aieos_bootstrap.recovery', 'aieos_bootstrap.writer'})
+                                'aieos_bootstrap.records', 'aieos_bootstrap.recovery', 'aieos_bootstrap.writer',
+                                'aieos_bootstrap.derived_channel', 'aieos_bootstrap.derived_facts', 'aieos_bootstrap.base_inputs'})
         self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.Assert)])
 
 

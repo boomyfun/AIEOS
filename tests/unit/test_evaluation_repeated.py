@@ -501,8 +501,8 @@ class R7Script(unittest.TestCase):
     def test_evaluation_docstring_and_imports(self):
         """TASK-054 AC5, TASK-054 AC7, TASK-054 AC8, TASK-055 AC4: evaluation.py's docstring states the rule (item 7),
         the new reason in its result section and AC3's cost with AC8's limits in place of the old limit; its imports
-        are the base's and it holds no assert. TASK-055 AC4 (erratum E1 of decision D-1047): the limit that a record
-        with outcome fail left out is not seen by the governor is replaced by task TASK-055's rule, and its old words
+        are the base's and TASK-201's three, and it holds no assert. TASK-055 AC4 (erratum E1 of decision D-1047): the
+        limit that a record with outcome fail left out is not seen by the governor is replaced by task TASK-055's rule, and its old words
         are absent."""
         tree = ast.parse((SRC / 'evaluation.py').read_bytes().decode('utf-8'))
         doc = ' '.join(ast.get_docstring(tree).split())
@@ -525,7 +525,8 @@ class R7Script(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom):
                 mods.update('%s.%s' % (node.module, a.name) for a in node.names)
         self.assertEqual(mods, {'datetime', 'hashlib', 'os', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.governor',
-                                'aieos_bootstrap.records', 'aieos_bootstrap.recovery', 'aieos_bootstrap.writer'})
+                                'aieos_bootstrap.records', 'aieos_bootstrap.recovery', 'aieos_bootstrap.writer',
+                                'aieos_bootstrap.derived_channel', 'aieos_bootstrap.derived_facts', 'aieos_bootstrap.base_inputs'})
         self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.Assert)])
         self.assertIn('records', [n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)])
 
