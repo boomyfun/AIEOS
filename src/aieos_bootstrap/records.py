@@ -63,9 +63,15 @@ Limits (TASK-001 AC7):
   when present, a non-empty list of distinct non-empty strings, allowed only on a record with gate set or on a claim
   whose session is set, where it holds exactly one id. These findings are "6.2:session", "6.2:text" and "6.2:acs".
   Each value is the writer's statement, recorded and not checked against anything else; no check derives standing
-  from these keys' values. ci_run is not a record key. The pinned identities of governor.py and resume_check.py do not
+  from these keys' values. The pinned identities of governor.py and resume_check.py do not
   see this module: a change here changes which records are well formed for the governor and the evaluator, and
   neither pin sees it (a limit).
+- The CI run key (task TASK-195; specification 2 section 6.2 :151; DEF-0051's first precondition): the record key ci_run
+  (so check_record no longer refuses it as an unknown key) and its form rule: when present, a mapping of exactly run_id,
+  job_id and step, each a non-empty string that UTF-8 can encode, allowed only on a record whose source_class is
+  deterministic_tool_external_ci. The finding is "6.2:ci_run" for any other form and for any other class. The value is the
+  writer's statement of the CI step that its record rests on, recorded and not checked here; no value of it gives or takes
+  a class or any standing (specification 2 :151, :283); a record without it is as well formed as before.
 - An Edit's claim (task TASK-096; specification 1 section 12, specification 2 revision 11): text is also allowed on a
   claim whose evidence_type is contract_edit, whose subject is "TASK-" followed by digits and which has no session key
   (_is_edit_claim); the session and acs rules above are unchanged for it, and every other record keeps the text rule
@@ -107,7 +113,9 @@ RECORD_REQUIRED = ('record_id', 'fact_kind', 'source_class', 'recorder', 'subjec
 RECORD_KEYS = frozenset(RECORD_REQUIRED + (
     'evidence_type', 'dimension', 'gate', 'outcome', 'blocking_kind', 'commit', 'intent_versions', 'approval_binding',
     'decision_ref', 'models', 'basis', 'stands_for', 'refers_to', 'risk_class', 'evidence_profile', 'read_paths',
-    'session', 'acs', 'text'))
+    'session', 'acs', 'text', 'ci_run'))
+CI_RUN_KEYS = frozenset({'run_id', 'job_id', 'step'})
+CI_RUN_SOURCE = 'deterministic_tool_external_ci'
 # The audit copies of specification 2 revision 4 (TASK-029 AC7).
 AUDIT_COPY_TYPES = ('risk_class', 'evidence_profile')
 AUDIT_COPY_SOURCES = frozenset({'deterministic_tool_local', 'deterministic_tool_external_ci'})
@@ -333,6 +341,33 @@ def check_record(record, extra_keys=frozenset(), where='record', section='6.2'):
     findings.extend(check_audit_copy(record, where))
     findings.extend(check_read_set(record, where))
     findings.extend(check_session_claim(record, where))
+    findings.extend(check_ci_run(record, where))
+    return findings
+
+
+def _is_ci_run_text(value):
+    if not _is_str(value):
+        return False
+    try:
+        value.encode('utf-8')
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def check_ci_run(record, where='record'):
+    """The ci_run rule of specification 2 section 6.2 (TASK-195), for one record (a dict): when the key is present its value
+    is a mapping of exactly run_id, job_id and step, each a non-empty text that UTF-8 can encode, and the record's
+    source_class is deterministic_tool_external_ci. Every finding is "6.2:ci_run"; a record without the key gets none."""
+    if 'ci_run' not in record:
+        return []
+    findings = []
+    value = record['ci_run']
+    if not isinstance(value, dict) or set(value) != CI_RUN_KEYS or not all(_is_ci_run_text(v) for v in value.values()):
+        findings.append(Finding('6.2:ci_run', '%s ci_run is not a mapping of exactly run_id, job_id and step, each a '
+                                'non-empty text' % where))
+    if record.get('source_class') != CI_RUN_SOURCE:
+        findings.append(Finding('6.2:ci_run', '%s carries ci_run, but its source_class is not %s' % (where, CI_RUN_SOURCE)))
     return findings
 
 

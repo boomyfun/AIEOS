@@ -58,7 +58,11 @@ The caller's duties: pass EVERY attempt of every run of the task branch (the mod
 are, so an omitted earlier attempt is invisible and the highest attempt given decides); pass EVERY path the commit changes,
 including the old side of a rename (a diff without rename detection), because the .github rule sees only the list given
 and tests the exact text '.github' or a text that starts with '.github/'. The CI class of the records is asserted, not
-verified: the records carry no run id or log hash (the evidence mapping does), and gate_records stays callable directly.
+verified: the records carry no log hash (the evidence mapping does), and gate_records stays callable directly. The ci_run key
+(task TASK-195): a step mapping of a run may carry the optional keys job_id and number (each an integer above zero; any
+other key is refused as before); the chosen run's run id and its steps with those keys go to the two makers, which put
+ci_run {run_id, job_id, step} on a record only when every step it rests on carries both (see gate_records); the evidence
+mapping and every refusal are unchanged, and the key is the writer's statement, recorded and not checked.
 The arguments are plain data as loaded from JSON; a crafted subclass of dict, list or str whose methods answer differently
 on each call is outside the guarantee (the same reading as gate_records).
 """
@@ -83,6 +87,7 @@ _ENDGROUP = '##[endgroup]'
 _RUN_KEYS = frozenset({'run_id', 'attempt', 'head_sha', 'event', 'head_branch', 'workflow_path', 'status', 'conclusion',
                        'steps', 'log'})
 _STEP_KEYS = frozenset({'name', 'conclusion'})
+_STEP_OPTIONAL = frozenset({'job_id', 'number'})
 
 
 def _answer(records, uncovered, evidence, refusal):
@@ -147,12 +152,15 @@ def _argument_error(task_id, commit, contract_sha256, intent_versions, plan, cha
         if not isinstance(run['steps'], list):
             return 'a run has steps that are not a list'
         for step in run['steps']:
-            if not isinstance(step, dict) or set(step) != _STEP_KEYS:
-                return 'a step is not a mapping with exactly the keys name and conclusion'
+            if not isinstance(step, dict) or not _STEP_KEYS <= set(step) or set(step) - _STEP_KEYS - _STEP_OPTIONAL:
+                return 'a step is not a mapping with the keys name and conclusion and at most job_id and number'
             if not _text(step['name']):
                 return 'a step has a name that is not a non-empty text'
             if step['conclusion'] is not None and not isinstance(step['conclusion'], str):
                 return 'a step has a conclusion that is neither a text nor None'
+            for key in _STEP_OPTIONAL:
+                if key in step and not _int(step[key]):
+                    return 'a step has a %s that is not an integer above zero' % key
     if not _text(recorder):
         return 'recorder is not a non-empty text'
     if typed is None:
@@ -266,11 +274,12 @@ def ci_evidence(task_id, commit, contract_sha256, intent_versions, plan, changed
             if any(item != seen_lists[0] for item in seen_lists):
                 return _refuse('rerun', 'the attempts disagree on the step ' + name)
         chosen = eligible[-1]
-        steps = [{'name': s['name'], 'conclusion': s['conclusion']} for s in chosen['steps']]
+        steps = [dict(s) for s in chosen['steps']]
         entries = [{'gate': e['gate'], 'check': e['check']} for e in plan]
         check_map = {k: list(v) for k, v in gate_records.DEFAULT_CHECK_MAP.items()}
         try:
-            made = gate_records.gate_records(task_id, commit, dict(intent_versions), entries, steps, check_map, recorder)
+            made = gate_records.gate_records(task_id, commit, dict(intent_versions), entries, steps, check_map, recorder,
+                                             chosen['run_id'])
         except Exception as exc:
             return _refuse('maker', 'the maker raised ' + type(exc).__name__)
         if made['error'] is not None:
@@ -280,7 +289,7 @@ def ci_evidence(task_id, commit, contract_sha256, intent_versions, plan, changed
             try:
                 extra = gate_records.type_records(
                     task_id, commit, dict(intent_versions), [dict(t) for t in typed],
-                    [dict(s) for s in steps], recorder)
+                    [dict(s) for s in steps], recorder, chosen['run_id'])
             except Exception as exc:
                 return _refuse('maker', 'the maker raised ' + type(exc).__name__)
             if extra['error'] is not None:

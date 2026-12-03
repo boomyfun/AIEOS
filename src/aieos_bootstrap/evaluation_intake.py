@@ -39,6 +39,11 @@ records and sha256 are None and findings holds exactly one {reason, detail}, the
 of form or an unexpected Exception), json (parse_json refuses the text) or entry (the list or an entry is out of
 form, or the profile asks for no such review under the entry's dimension).
 
+The step mappings of a run (task TASK-195): a step of the saved view gets the keys job_id (the databaseId of its job
+in the same view) and number (the step's own number), each a positive integer, when and only when both are present and
+positive integers; otherwise the step is the old mapping of name and conclusion, never a guess, and nothing is refused
+for the absence. Nothing else of the intake or of the manifest changes.
+
 Limits: a log cannot be shown to be that run's from its bytes (the saved log holds no run id), so the line of the commit
 and ci_evidence's detect line are content checks only; the highest attempt that exists is not knowable from the texts
 given, so an omitted later attempt is not seen; the texts are the caller's fetch, trusted unedited.
@@ -107,6 +112,10 @@ def _matches(pattern, value):
     return type(value) is str and pattern.fullmatch(value) is not None
 
 
+def _positive(value):
+    return type(value) is int and value > 0
+
+
 def _argument_error(files, task_id, evaluated_commit):
     if type(files) is not dict or any(type(k) is not str or type(v) is not str for k, v in files.items()):
         return 'files is not a dict from a text to a text'
@@ -157,6 +166,7 @@ def _steps(view, where):
         _need(job, ('steps',), where + ' a job')
         if type(job['steps']) is not list:
             raise _Refuse('binding', where + ' steps is not a list')
+        job_id = job.get('databaseId')
         for step in job['steps']:
             _need(step, ('name', 'conclusion'), where + ' a step')
             name, conclusion = step['name'], step['conclusion']
@@ -164,7 +174,12 @@ def _steps(view, where):
                 raise _Refuse('binding', where + ' a step has a name that is not a non-empty text')
             if conclusion is not None and type(conclusion) is not str:
                 raise _Refuse('binding', where + ' a step has a conclusion that is neither a text nor null')
-            steps.append({'name': name, 'conclusion': conclusion})
+            mapping = {'name': name, 'conclusion': conclusion}
+            number = step.get('number')
+            if _positive(job_id) and _positive(number):
+                mapping['job_id'] = job_id
+                mapping['number'] = number
+            steps.append(mapping)
     return steps
 
 

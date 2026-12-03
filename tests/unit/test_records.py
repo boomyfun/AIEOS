@@ -452,5 +452,80 @@ class FailingCasesPerRule(unittest.TestCase):
         self.assertIn('6.4:error', {f.rule for f in records.check_decision('decision.acceptance', d)})
 
 
+class CiRunKey(unittest.TestCase):
+    """TASK-195 AC2: the key ci_run of section 6.2 (specification 2 :151) and its form rule "6.2:ci_run"; every record here is
+    built in the test."""
+    GOOD = {'run_id': '9', 'job_id': '8', 'step': '7'}
+    CI = 'deterministic_tool_external_ci'
+
+    def found(self, record):
+        return [f.rule for f in records.check_record(record)]
+
+    def with_ci_run(self, value, **changes):
+        record = rec(**changes)
+        record['ci_run'] = value
+        return record
+
+    def test_record_keys_names_it(self):
+        self.assertIn('ci_run', records.RECORD_KEYS)
+        self.assertEqual(records.CI_RUN_KEYS, frozenset({'run_id', 'job_id', 'step'}))
+        self.assertNotIn('6.2:unknown_key', self.found(self.with_ci_run(dict(self.GOOD))))
+
+    def test_a_good_value_on_the_ci_class_has_no_finding(self):
+        record = self.with_ci_run(dict(self.GOOD))
+        self.assertEqual(records.check_record(record), [])
+        self.assertEqual(records.check_ci_run(record), [])
+
+    def test_the_key_is_refused_on_every_other_class(self):
+        others = sorted(records.SOURCE_CLASSES - {self.CI})
+        self.assertEqual(len(others), len(records.SOURCE_CLASSES) - 1)
+        for source in others:
+            with self.subTest(source=source):
+                record = self.with_ci_run(dict(self.GOOD), source_class=source)
+                self.assertIn('6.2:ci_run', self.found(record))
+                self.assertEqual([f.rule for f in records.check_ci_run(record)], ['6.2:ci_run'])
+
+    def test_a_record_with_no_class_or_a_class_that_is_not_a_text_is_refused(self):
+        for source in (None, 5, ['deterministic_tool_external_ci'], 'ci'):
+            with self.subTest(source=source):
+                record = self.with_ci_run(dict(self.GOOD))
+                if source is None:
+                    del record['source_class']
+                else:
+                    record['source_class'] = source
+                self.assertIn('6.2:ci_run', [f.rule for f in records.check_ci_run(record)])
+
+    def test_every_other_form_of_the_value_is_refused_with_one_finding(self):
+        bad = [None, '', 'x', 5, 1.5, True, [], ['9', '8', '7'], {}, {'run_id': '9', 'job_id': '8'},
+               dict(self.GOOD, extra='1'), {'run_id': '9', 'job_id': '8', 'steps': '7'}]
+        for key in self.GOOD:
+            for wrong in ('', 9, None, ['9'], {'a': '9'}, '\ud800'):
+                bad.append(dict(self.GOOD, **{key: wrong}))
+        for value in bad:
+            with self.subTest(value=repr(value)):
+                self.assertEqual(self.found(self.with_ci_run(value)), ['6.2:ci_run'])
+
+    def test_a_value_that_utf8_can_encode_is_accepted(self):
+        for text in ('0', '9' * 40, 'é', 'a b'):
+            with self.subTest(text=text):
+                self.assertEqual(self.found(self.with_ci_run({'run_id': text, 'job_id': '8', 'step': '7'})), [])
+
+    def test_a_record_without_it_is_as_well_formed_as_before(self):
+        self.assertEqual(records.check_record(rec()), [])
+        self.assertEqual(records.check_ci_run(rec()), [])
+        self.assertEqual(self.found(rec(source_class='agent_declared')), [])
+
+    def test_no_value_gives_or_takes_a_class(self):
+        """The key is the writer's statement (specification 2 :151, :283): no value changes the record or adds a class finding."""
+        for value in (dict(self.GOOD), 'x', {'run_id': '9'}):
+            record = self.with_ci_run(value)
+            before = dict(record)
+            self.assertNotIn('6.2:source_class', self.found(record))
+            self.assertEqual(record, before)
+        other = self.with_ci_run(dict(self.GOOD), source_class='agent_declared')
+        self.assertNotIn('6.2:source_class', self.found(other))
+        self.assertEqual(other['source_class'], 'agent_declared')
+
+
 if __name__ == '__main__':
     unittest.main()

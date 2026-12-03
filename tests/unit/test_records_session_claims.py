@@ -32,10 +32,9 @@ def names_its_criteria(doc, task='077'):
 
 class Keys(unittest.TestCase):
     def test_the_three_keys_are_record_keys(self):
-        """TASK-077 AC1: RECORD_KEYS holds session, acs and text, and not ci_run."""
-        for key in ('session', 'acs', 'text'):
+        """TASK-077 AC1, as task TASK-195 widens it: RECORD_KEYS holds session, acs and text, and ci_run."""
+        for key in ('session', 'acs', 'text', 'ci_run'):
             self.assertIn(key, records.RECORD_KEYS, key)
-        self.assertNotIn('ci_run', records.RECORD_KEYS)
 
     def test_a_session_claim_in_form_has_no_finding(self):
         """TASK-077 AC1: a claim with session, text and acs (one id), each in form, gives no finding at all."""
@@ -43,9 +42,16 @@ class Keys(unittest.TestCase):
         self.assertEqual(records.check_record(r), [])
         self.assertNotIn('6.2:unknown_key', rules(r))
 
-    def test_ci_run_is_still_unknown(self):
-        """TASK-077 AC1: a record with ci_run still gets "6.2:unknown_key"."""
-        self.assertIn('6.2:unknown_key', rules(rec(ci_run='123')))
+    def test_ci_run_is_a_known_key(self):
+        """TASK-077 AC1, as task TASK-195 widens it: a record with ci_run no longer gets "6.2:unknown_key", whatever its
+        value or class; its own form rule is "6.2:ci_run" (the tests of that rule are those of tests/unit/test_records.py)."""
+        good = {'run_id': '9', 'job_id': '8', 'step': '7'}
+        for value, source in ((good, 'deterministic_tool_external_ci'), ('123', 'deterministic_tool_external_ci'),
+                              (good, 'agent_declared')):
+            with self.subTest(value=value, source=source):
+                found = rules(rec(ci_run=value, source_class=source, fact_kind='observation'))
+                self.assertNotIn('6.2:unknown_key', found)
+                self.assertEqual('6.2:ci_run' in found, value != good or source != 'deterministic_tool_external_ci')
 
 
 class Session(unittest.TestCase):
@@ -135,15 +141,16 @@ class ReadSetKept(unittest.TestCase):
 
 class Docstring(unittest.TestCase):
     def test_docstring_states_the_rules_and_limits(self):
-        """TASK-077 AC7: the module's docstring states the three keys' rules and the limits (its line breaks and indents
-        read as single spaces)."""
+        """TASK-077 AC7, as task TASK-195 widens it: the module's docstring states the three keys' rules and the limits,
+        and that ci_run is a record key (its line breaks and indents read as single spaces)."""
         doc = ' '.join(ast.get_docstring(ast.parse(SRC.read_text(encoding='utf-8'))).split())
         for words in ('TASK-077 AC2 to AC4', 'the record keys session, acs and text',
                       'on a record of any fact_kind (a reading)',
                       'allowed only on a record whose fact_kind is claim and whose session is set',
                       'allowed only on a record with gate set or on a claim whose session is set, where it holds '
                       'exactly one id', '"6.2:session", "6.2:text" and "6.2:acs"', "the writer's statement",
-                      "no check derives standing from these keys' values", 'ci_run is not a record key',
+                      "no check derives standing from these keys' values",
+                      'the record key ci_run (so check_record no longer refuses it as an unknown key)',
                       'The pinned identities of governor.py and resume_check.py do not see this module'):
             self.assertIn(words, doc, words)
 

@@ -4,7 +4,7 @@ gets a "pass" record only when every check that the plan names for that gate is 
 and concluded and passed, and a "fail" record when a covered check failed (the rules below); an entry that is not
 covered is never turned into a record and is reported as uncovered.
 
-``gate_records(task_id, commit, intent_versions, plan, steps, check_map, recorder)`` returns a mapping with exactly the
+``gate_records(task_id, commit, intent_versions, plan, steps, check_map, recorder, run_id=None)`` returns a mapping with exactly the
 keys records (a list of mappings), uncovered (a list of mappings with the keys gate, check and detail) and error (None,
 or a short text for a malformed argument or for an internal fault, which this function reports with the same kind of
 text, in which case records and uncovered are both empty). It starts no process,
@@ -14,9 +14,10 @@ Exception; a BaseException that is not an Exception passes through.
 The arguments are checked first, each failure is an error and no record: task_id is TASK- and digits; commit is 40
 lowercase hexadecimal characters; intent_versions is a non-empty dict from a non-empty str to v and digits; plan is a
 non-empty list of dicts with exactly the keys gate (G and digits) and check (a non-empty str); steps is a list of dicts
-with exactly the keys name (a non-empty str) and conclusion (a str or None), the step conclusions of the CI run as
-data; check_map is a dict from a non-empty str to a non-empty list of non-empty str (the exact step names that are
-evidence of that check); recorder is a non-empty str.
+with the keys name (a non-empty str) and conclusion (a str or None) and at most job_id and number (each an int above
+zero), the step conclusions of the CI run as data; check_map is a dict from a non-empty str to a non-empty list of
+non-empty str (the exact step names that are evidence of that check); recorder is a non-empty str; run_id (the last,
+optional argument) is None or an int above zero.
 
 The matching is by CHECK, not only by gate. The plan's entries are grouped by gate in the order of the plan and every
 entry is evaluated. An entry whose check has no entry in check_map is uncovered ("no CI step is evidence of this
@@ -31,8 +32,19 @@ are all present exactly once and concluded, never from a missing, duplicated or 
 
 The record of a gate has exactly the keys record_id, fact_kind, source_class, recorder, subject, commit,
 intent_versions, gate and outcome. Its record_id is the SHA-256 of the four texts "ci-gate", the task, the commit and
-the gate joined by LF (a form different from reconcile's "ci-rule" id, so the two cannot collide); it has no ci_run key
-because the records module has none.
+the gate joined by LF (a form different from reconcile's "ci-rule" id, so the two cannot collide).
+
+The ci_run key (task TASK-195; specification 2 section 6.2 :151): ``gate_records`` and ``type_records`` take an optional
+last argument run_id (None or a positive integer), and each step may carry the optional keys job_id and number (each a
+positive integer: the job's databaseId and the step's number of the saved run view). A record gets the key ci_run
+{run_id, job_id, step} when and only when run_id is given and every step that the record rests on (every step that the
+check map names for the covered entries of the gate; for a build or lint record the one mapped step) carries a job id and
+a number. The step it names is the one with the LOWEST number, then the lowest job id, among those rested-on steps whose
+conclusion is the one the outcome names (success for pass, failure for fail); the three values are the decimal text of
+the positive integer. With no run_id, or with a step that lacks either key, the record is byte for byte the record
+of before; the record_id formulas do not change. The key is the writer's statement, recorded and not checked (spec-02
+:151, :283); no check is wired to it here, and a record made again for a commit whose records are already in a log differs
+from the logged one only by this key under the same record_id (the caller's conflict, as for any differing record).
 
 DEFAULT_CHECK_MAP names the CI steps of the workflow at the base for the checks scope, build, lint and constitution. The
 entry constitution holds seven steps of the constitution gate (spec-04 section 2), in the workflow's order (decision-matrix
@@ -110,6 +122,7 @@ _NOT_CONCLUDED = 'conclusion is neither success nor failure'
 
 _PLAN_KEYS = frozenset({'gate', 'check'})
 _STEP_KEYS = frozenset({'name', 'conclusion'})
+_STEP_OPTIONAL = frozenset({'job_id', 'number'})
 
 
 def _result(records, uncovered, error):
@@ -120,7 +133,40 @@ def _text(value):
     return isinstance(value, str) and value != ''
 
 
-def _argument_error(task_id, commit, intent_versions, plan, steps, check_map, recorder):
+def _positive(value):
+    return type(value) is int and value > 0
+
+
+def _located(steps):
+    """{name: [(job_id, number)]} for the steps given, a missing key as None, in the order of the steps."""
+    where = {}
+    for step in steps:
+        where.setdefault(step['name'], []).append((step.get('job_id'), step.get('number')))
+    return where
+
+
+def _ci_run(run_id, names, where, seen, wanted):
+    """The ci_run value for a record that rests on the steps named by ``names`` (each present once, concluded), or None.
+    It needs the run id and the job id and the step number of EVERY one of the steps; the step it names is the one with the
+    lowest number (then the lowest job id) among those whose conclusion is ``wanted``. Each value is the decimal text of
+    the positive integer."""
+    if run_id is None or not names:
+        return None
+    best = None
+    for name in names:
+        job_id, number = where[name][0]
+        if job_id is None or number is None:
+            return None
+        if seen[name][0] == wanted:
+            key = (number, job_id)
+            if best is None or key < best:
+                best = key
+    if best is None:
+        return None
+    return {'run_id': str(run_id), 'job_id': str(best[1]), 'step': str(best[0])}
+
+
+def _argument_error(task_id, commit, intent_versions, plan, steps, check_map, recorder, run_id=None):
     """The first malformed argument as a short text, or None."""
     if not isinstance(task_id, str) or _TASK.fullmatch(task_id) is None:
         return 'task_id is not TASK- and digits'
@@ -143,12 +189,15 @@ def _argument_error(task_id, commit, intent_versions, plan, steps, check_map, re
     if not isinstance(steps, list):
         return 'steps is not a list'
     for step in steps:
-        if not isinstance(step, dict) or set(step) != _STEP_KEYS:
-            return 'a step is not a mapping with exactly the keys name and conclusion'
+        if not isinstance(step, dict) or not _STEP_KEYS <= set(step) or set(step) - _STEP_KEYS - _STEP_OPTIONAL:
+            return 'a step is not a mapping with the keys name and conclusion and at most job_id and number'
         if not _text(step['name']):
             return 'a step has a name that is not a non-empty text'
         if step['conclusion'] is not None and not isinstance(step['conclusion'], str):
             return 'a step has a conclusion that is neither a text nor None'
+        for key in _STEP_OPTIONAL:
+            if key in step and not _positive(step[key]):
+                return 'a step has a %s that is not an integer above zero' % key
     if not isinstance(check_map, dict):
         return 'check_map is not a mapping'
     for check, names in check_map.items():
@@ -156,6 +205,8 @@ def _argument_error(task_id, commit, intent_versions, plan, steps, check_map, re
             return 'check_map holds an entry that is not a non-empty check and a non-empty list of step names'
     if not _text(recorder):
         return 'recorder is not a non-empty text'
+    if run_id is not None and not _positive(run_id):
+        return 'run_id is neither None nor an integer above zero'
     return None
 
 
@@ -199,11 +250,11 @@ def _wanted_error(wanted):
     return None
 
 
-def type_records(task_id, commit, intent_versions, wanted, steps, recorder):
+def type_records(task_id, commit, intent_versions, wanted, steps, recorder, run_id=None):
     """The build and lint evidence records of one CI run for the wanted (dimension, evidence type) pairs."""
     try:
         error = _argument_error(task_id, commit, intent_versions, [{'gate': 'G0', 'check': 'scope'}], steps,
-                                DEFAULT_CHECK_MAP, recorder)
+                                DEFAULT_CHECK_MAP, recorder, run_id)
         if error is None:
             error = _wanted_error(wanted)
         if error is not None:
@@ -211,6 +262,7 @@ def type_records(task_id, commit, intent_versions, wanted, steps, recorder):
         seen = {}
         for step in steps:
             seen.setdefault(step['name'], []).append(step['conclusion'])
+        where = _located(steps)
         records, done = [], set()
         for item in wanted:
             kind, dimension = item['evidence_type'], item['dimension']
@@ -226,20 +278,24 @@ def type_records(task_id, commit, intent_versions, wanted, steps, recorder):
                 'recorder': recorder, 'subject': task_id, 'commit': commit,
                 'intent_versions': dict(intent_versions), 'evidence_type': kind, 'dimension': dimension,
                 'outcome': outcome})
+            ci_run = _ci_run(run_id, DEFAULT_CHECK_MAP[kind], where, seen, 'success' if outcome == 'pass' else 'failure')
+            if ci_run is not None:
+                records[-1]['ci_run'] = ci_run
         return {'records': records, 'error': None}
     except Exception as exc:
         return {'records': [], 'error': 'an argument could not be read: ' + type(exc).__name__}
 
 
-def gate_records(task_id, commit, intent_versions, plan, steps, check_map, recorder):
+def gate_records(task_id, commit, intent_versions, plan, steps, check_map, recorder, run_id=None):
     """The gate-result records of one CI run for one task and commit, and the entries that stay uncovered."""
     try:
-        error = _argument_error(task_id, commit, intent_versions, plan, steps, check_map, recorder)
+        error = _argument_error(task_id, commit, intent_versions, plan, steps, check_map, recorder, run_id)
         if error is not None:
             return _result([], [], error)
         seen = {}
         for step in steps:
             seen.setdefault(step['name'], []).append(step['conclusion'])
+        where = _located(steps)
         order, by_gate = [], {}
         for item in plan:
             if item['gate'] not in by_gate:
@@ -248,7 +304,7 @@ def gate_records(task_id, commit, intent_versions, plan, steps, check_map, recor
             by_gate[item['gate']].append(item['check'])
         records, uncovered = [], []
         for gate in order:
-            outcomes, open_entries = [], 0
+            outcomes, open_entries, rests_on = [], 0, []
             for check in by_gate[gate]:
                 state, value = _entry(check, check_map, seen)
                 if state == 'uncovered':
@@ -256,6 +312,7 @@ def gate_records(task_id, commit, intent_versions, plan, steps, check_map, recor
                     uncovered.append({'gate': gate, 'check': check, 'detail': value})
                 else:
                     outcomes.append(value)
+                    rests_on.extend(check_map[check])
             if 'fail' in outcomes:
                 outcome = 'fail'
             elif open_entries == 0:
@@ -267,6 +324,9 @@ def gate_records(task_id, commit, intent_versions, plan, steps, check_map, recor
                 'record_id': ident, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_external_ci',
                 'recorder': recorder, 'subject': task_id, 'commit': commit,
                 'intent_versions': dict(intent_versions), 'gate': gate, 'outcome': outcome})
+            ci_run = _ci_run(run_id, rests_on, where, seen, 'success' if outcome == 'pass' else 'failure')
+            if ci_run is not None:
+                records[-1]['ci_run'] = ci_run
         return _result(records, uncovered, None)
     except Exception as exc:
         return _result([], [], 'an argument could not be read: ' + type(exc).__name__)

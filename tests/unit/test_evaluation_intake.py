@@ -725,5 +725,138 @@ class TASK166TheOutcome(unittest.TestCase):
         self.assertEqual(low_decision(None)[:2], ('INSUFFICIENT_EVIDENCE', 3))
 
 
+class TASK195IntakeKeys(Base):
+    """TASK-195 AC4: the step mappings of a run get job_id (the databaseId of the job in the saved view) and number (the step's own
+    number) when both are positive integers, else the old mapping, and nothing is refused for their absence. Every case is
+    built in memory."""
+
+    def steps_of(self, v):
+        answer = read(three(v=v))
+        self.assertEqual(answer['result'], 'present', answer['findings'])
+        self.assertEqual(set(answer['runs'][0]), RUN_KEYS)
+        return answer['runs'][0]['steps']
+
+    def with_job(self, **job):
+        v = view()
+        v['jobs'][0].update(job)
+        return v
+
+    def test_both_keys_are_taken_from_the_view_and_every_job_has_its_own_id(self):
+        v = self.with_job(databaseId=4321)
+        v['jobs'].append({'databaseId': 99, 'steps': [{'name': 'later', 'conclusion': 'failure', 'number': 1}]})
+        self.assertEqual(self.steps_of(v), [
+            {'name': 'Set up job', 'conclusion': 'success', 'job_id': 4321, 'number': 1},
+            {'name': STEP, 'conclusion': 'success', 'job_id': 4321, 'number': 2},
+            {'name': 'later', 'conclusion': 'failure', 'job_id': 99, 'number': 1}])
+
+    def test_a_job_without_a_usable_database_id_gives_the_old_mapping(self):
+        old = [{'name': 'Set up job', 'conclusion': 'success'}, {'name': STEP, 'conclusion': 'success'}]
+        self.assertEqual(self.steps_of(view()), old)
+        for wrong in (0, -5, True, '4321', None, 1.5, [], {}):
+            with self.subTest(databaseId=wrong):
+                self.assertEqual(self.steps_of(self.with_job(databaseId=wrong)), old)
+
+    def test_a_step_without_a_usable_number_gives_the_old_mapping_and_the_others_keep_theirs(self):
+        for wrong in (0, -1, False, '2', None, 2.0, []):
+            with self.subTest(number=wrong):
+                v = self.with_job(databaseId=4321)
+                v['jobs'][0]['steps'][1]['number'] = wrong
+                self.assertEqual(self.steps_of(v), [
+                    {'name': 'Set up job', 'conclusion': 'success', 'job_id': 4321, 'number': 1},
+                    {'name': STEP, 'conclusion': 'success'}])
+        v = self.with_job(databaseId=4321)
+        del v['jobs'][0]['steps'][1]['number']
+        self.assertEqual(self.steps_of(v)[1], {'name': STEP, 'conclusion': 'success'})
+
+    def test_the_keys_change_nothing_else_of_the_intake(self):
+        plain, keyed = read(three()), read(three(v=self.with_job(databaseId=4321)))
+        self.assertEqual(plain['files'][:1], keyed['files'][:1])
+        self.assertEqual([{k: v for k, v in r.items() if k != 'steps'} for r in plain['runs']],
+                         [{k: v for k, v in r.items() if k != 'steps'} for r in keyed['runs']])
+        self.assertEqual([[s['name'] for s in r['steps']] for r in plain['runs']],
+                         [[s['name'] for s in r['steps']] for r in keyed['runs']])
+
+    def test_the_other_refusals_are_as_before(self):
+        v = self.with_job(databaseId=4321)
+        v['jobs'][0]['steps'][0]['name'] = ''
+        self.refused(read(three(v=v)), 'binding')
+        v = self.with_job(databaseId=4321)
+        v['jobs'][0]['steps'][0].pop('conclusion')
+        self.refused(read(three(v=v)), 'binding')
+
+    def test_ci_evidence_takes_the_mappings(self):
+        v = self.with_job(databaseId=4321)
+        for s in v['jobs'][0]['steps']:
+            s['name'] = {'Set up job': 'G1 build', STEP: 'G0 scope (V0)'}[s['name']]
+        detect = 'checks\tG0 task detection (the contract commit on main)\t2026-11-20T17:12:03.0000000Z '
+        log = (detect + '##[endgroup]\n'
+               + detect + 'G0 detect: task ' + TASK + ' contract commit ' + OTHER + ' base ' + POLICY_REF + '\n'
+               + detect + 'G0 contract sha256 ' + SHA + '\n' + LOG)
+        runs = read(three(v=v, log=log))['runs']
+        self.assertEqual(runs[0]['steps'][0], {'name': 'G1 build', 'conclusion': 'success', 'job_id': 4321, 'number': 1})
+        out = ci_evidence.ci_evidence(TASK, COMMIT, SHA, {'SPEC-001': 'v2'}, [{'gate': 'G1', 'check': 'build'}], ['src/x.py'],
+                                      runs, 'external CI')
+        self.assertIsNone(out['refusal'])
+        self.assertEqual([r['ci_run'] for r in out['records']], [{'run_id': '100', 'job_id': '4321', 'step': '1'}])
+        self.assertEqual(records.check_record(out['records'][0]), [])
+
+
+# The expected values below are those of evaluation_intake.manifest at base_commit fe363609e806e440cd93134fc0af3188a4e874e8
+# (computed by a scratch script that imported the module of that commit and printed them; the blob of the module is the same at
+# the commit of the contract of TASK-195, 4b03d2c0), written here as literals: the replay of a decision.acceptance that was logged
+# before TASK-195 compares the manifest, so it must not change.
+C64 = 'c' * 64
+BASE_TEXT = ('{"ci":{"head_sha":"' + COMMIT + '","runs":[{"attempt":1,"log_sha256":"' + C64 + '","run_id":100}]},'
+             '"contract_sha256":"' + C64 + '","evaluated_commit":"' + COMMIT + '","files":[{"name":"run-100-1.log","sha256":"'
+             + C64 + '"}],"policy_ref":"' + 'a' * 40 + '","provenance":[{"blob":"' + 'b' * 40 + '","commit":"' + 'a' * 40
+             + '","path":"docs/specs/x.md","sha256":"' + C64 + '"}],"task_id":"TASK-159"}')
+BASE_SHA = '94601290cc96cab7aaccd76bc8c7806ecb88ca6c8ada55510fbed9d1b9cee4bf'
+BASE_RECORD_ID = 'efcfd2b716d718a8219fe1ae1733225822e5dce86c974a6b42507f0cc99d3d45'
+BASE_REVIEWS_SHA = '755a48100c9c87e76b42d3ec67ce5c3248083721672195dbbc528c6594378632'
+BASE_REVIEWS_RECORD_ID = 'e1e7b51121ed0bbe9c9de1e981ce9f8673df86eaca11d112e52c633f81a9074b'
+
+
+class TASK195ManifestAtBase(unittest.TestCase):
+    """TASK-195 AC5 (i): for a basis fixed in the test, manifest gives the text, the SHA-256 and the record that the code at
+    base_commit gives."""
+
+    def test_the_text_the_sha_and_the_record_are_those_of_base_commit(self):
+        answer = make()
+        self.assertEqual(answer['result'], 'present')
+        self.assertEqual(answer['text'], BASE_TEXT)
+        self.assertEqual(answer['sha256'], BASE_SHA)
+        self.assertEqual(hashlib.sha256(BASE_TEXT.encode('utf-8')).hexdigest(), BASE_SHA)
+        self.assertEqual(answer['record'], {
+            'record_id': BASE_RECORD_ID, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+            'recorder': 'external CI', 'subject': TASK, 'evidence_type': 'evaluation_manifest', 'commit': COMMIT,
+            'refers_to': BASE_SHA, 'basis': [BASE_TEXT]})
+        self.assertNotIn('ci_run', answer['record'])
+
+    def test_with_a_reviews_hash_it_is_also_that_of_base_commit(self):
+        answer = EI.manifest(TASK, COMMIT, POLICY_REF, SHA, copy.deepcopy(PROVENANCE), copy.deepcopy(CI), copy.deepcopy(FILES),
+                             'external CI', 'd' * 64)
+        self.assertEqual((answer['sha256'], answer['record']['record_id']), (BASE_REVIEWS_SHA, BASE_REVIEWS_RECORD_ID))
+        self.assertEqual(answer['text'], BASE_TEXT.replace('"task_id":"TASK-159"}', '"reviews_sha256":"' + 'd' * 64
+                                                           + '","task_id":"TASK-159"}'))
+
+    def test_the_evidence_mapping_that_the_manifest_binds_is_the_same_with_and_without_the_keys(self):
+        steps = [{'name': 'G1 build', 'conclusion': 'success'}]
+        keyed = [dict(steps[0], job_id=5, number=3)]
+        detect = 'checks\tG0 task detection (the contract commit on main)\t2026-11-20T17:12:03.0000000Z '
+        log = (detect + '##[endgroup]\n'
+               + detect + 'G0 detect: task ' + TASK + ' contract commit ' + OTHER + ' base ' + POLICY_REF + '\n'
+               + detect + 'G0 contract sha256 ' + SHA + '\n' + LOG)
+        outs = []
+        for given in (steps, keyed):
+            run = {'run_id': 100, 'attempt': 1, 'head_sha': COMMIT, 'event': 'push', 'head_branch': 'task/' + TASK,
+                   'workflow_path': CHECKS, 'status': 'completed', 'conclusion': 'success', 'steps': copy.deepcopy(given),
+                   'log': log}
+            outs.append(ci_evidence.ci_evidence(TASK, COMMIT, SHA, {'SPEC-001': 'v2'}, [{'gate': 'G1', 'check': 'build'}],
+                                                ['src/x.py'], [run], 'external CI'))
+        self.assertIsNone(outs[0]['refusal'])
+        self.assertEqual(outs[0]['evidence'], outs[1]['evidence'])
+        self.assertEqual(make(ci=outs[0]['evidence']), make(ci=outs[1]['evidence']))
+
+
 if __name__ == '__main__':
     unittest.main()

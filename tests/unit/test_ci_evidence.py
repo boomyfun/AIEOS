@@ -151,7 +151,7 @@ class AC1TheModule(unittest.TestCase):
         text_e = 'a run has a head_sha, event, head_branch, workflow_path, status or log that is not a text'
         concl_e = 'a run has a conclusion that is neither a text nor None'
         steps_e = 'a run has steps that are not a list'
-        step_keys_e = 'a step is not a mapping with exactly the keys name and conclusion'
+        step_keys_e = 'a step is not a mapping with the keys name and conclusion and at most job_id and number'
         step_name_e = 'a step has a name that is not a non-empty text'
         step_concl_e = 'a step has a conclusion that is neither a text nor None'
         bad = [
@@ -388,7 +388,7 @@ class AC4TheRerunRule(unittest.TestCase):
         second = all_steps() + [step('unit_test', 'failure')]
         seen = []
 
-        def capture(task_id, commit, intent_versions, plan, steps, check_map, recorder):
+        def capture(task_id, commit, intent_versions, plan, steps, check_map, recorder, run_id=None):
             seen.append(copy.deepcopy(steps))
             return {'records': [], 'uncovered': [], 'error': None}
 
@@ -399,7 +399,7 @@ class AC4TheRerunRule(unittest.TestCase):
     def _chosen_steps(self, runs):
         seen = []
 
-        def capture(task_id, commit, intent_versions, plan, steps, check_map, recorder):
+        def capture(task_id, commit, intent_versions, plan, steps, check_map, recorder, run_id=None):
             seen.append(copy.deepcopy(steps))
             return {'records': [], 'uncovered': [], 'error': None}
 
@@ -504,7 +504,7 @@ class AC5TheMakerAndTheDuties(unittest.TestCase):
         before = copy.deepcopy(MAP)
         seen = []
 
-        def capture(task_id, commit, intent_versions, plan, steps, check_map, recorder):
+        def capture(task_id, commit, intent_versions, plan, steps, check_map, recorder, run_id=None):
             seen.append(check_map)
             check_map['scope'].append('mutated by the stand-in')
             return {'records': [], 'uncovered': [], 'error': None}
@@ -663,7 +663,7 @@ class TASK165TheTypedPairs(unittest.TestCase):
         second = all_steps() + [step('unit_test', 'success')]
         seen = []
 
-        def capture(task_id, commit, intent_versions, wanted, steps, recorder):
+        def capture(task_id, commit, intent_versions, wanted, steps, recorder, run_id=None):
             seen.append(steps)
             return {'records': [], 'error': None}
 
@@ -689,6 +689,104 @@ class TASK165TheTypedPairs(unittest.TestCase):
             self.assertEqual(refusal(call_typed(copy.deepcopy(BOTH))), ('maker', 'an error text of the maker'))
         with mock.patch.object(ci_evidence.gate_records, 'type_records', mock.Mock(side_effect=RuntimeError('x'))):
             self.assertEqual(refusal(call_typed(copy.deepcopy(BOTH))), ('maker', 'the maker raised RuntimeError'))
+
+
+class TASK195CiRun(unittest.TestCase):
+    """TASK-195 AC4: a step mapping of a run accepts the optional keys job_id and number (positive integers), refuses any other
+    key as before, and the chosen run's id and its steps with those keys go to the makers; the evidence mapping, the
+    uncovered list and every other refusal do not change. Every run here is built in the test."""
+
+    def numbered(self, conclusion='success', job=5):
+        out = []
+        for i, name in enumerate(MAPPED):
+            s = step(name, conclusion)
+            s['job_id'] = job
+            s['number'] = i + 1
+            out.append(s)
+        return out
+
+    def test_the_records_carry_ci_run_with_the_chosen_runs_id(self):
+        out = call(runs=[run(steps=self.numbered())])
+        self.assertIsNone(out['refusal'])
+        by_gate = {r['gate']: r for r in out['records']}
+        self.assertEqual(by_gate['G0']['ci_run'], {'run_id': '100', 'job_id': '5', 'step': '1'})
+        self.assertEqual(by_gate['G1']['ci_run'], {'run_id': '100', 'job_id': '5', 'step': '3'})
+        self.assertEqual(by_gate['G2']['ci_run'], {'run_id': '100', 'job_id': '5', 'step': '4'})
+        for r in out['records']:
+            self.assertEqual(records.check_record(r), [])
+
+    def test_the_run_id_is_that_of_the_highest_run_and_attempt(self):
+        runs = [run(run_id=99, attempt=3, steps=self.numbered(job=4)), run(run_id=100, attempt=1, steps=self.numbered(job=6))]
+        for given in (runs, list(reversed(runs))):
+            out = call(runs=copy.deepcopy(given))
+            self.assertIsNone(out['refusal'])
+            self.assertEqual({r['ci_run']['run_id'] for r in out['records']}, {'100'})
+            self.assertEqual({r['ci_run']['job_id'] for r in out['records']}, {'6'})
+
+    def test_plain_steps_give_the_records_of_today_and_numbered_steps_the_same_plus_the_key(self):
+        plain, numbered = call(runs=[run()]), call(runs=[run(steps=self.numbered())])
+        self.assertIsNone(plain['refusal'])
+        for r in plain['records']:
+            self.assertNotIn('ci_run', r)
+        self.assertEqual([{k: v for k, v in r.items() if k != 'ci_run'} for r in numbered['records']], plain['records'])
+        self.assertEqual(numbered['uncovered'], plain['uncovered'])
+        self.assertEqual(numbered['evidence'], plain['evidence'])
+
+    def test_the_failed_steps_and_the_rerun_rule_are_as_before(self):
+        failed = call(runs=[run(conclusion='failure', steps=self.numbered('failure'))])
+        self.assertEqual(gates(failed), {'G0': 'fail', 'G1': 'fail', 'G2': 'fail'})
+        self.assertEqual(refusal(call(runs=[run(steps=self.numbered()), run(attempt=2, steps=self.numbered('failure'))])),
+                         ('rerun', 'the attempts disagree on the step ' + MAPPED[0]))
+
+    def test_a_step_with_another_key_is_refused_as_before(self):
+        steps = self.numbered()
+        steps[0]['extra'] = 1
+        self.assertEqual(refusal(call(runs=[run(steps=steps)])),
+                         ('argument', 'a step is not a mapping with the keys name and conclusion and at most job_id and number'))
+
+    def test_a_job_id_or_a_number_that_is_not_a_positive_integer_is_refused(self):
+        for key in ('job_id', 'number'):
+            for wrong in (0, -1, True, '3', None, 1.5):
+                steps = self.numbered()
+                steps[1][key] = wrong
+                self.assertEqual(refusal(call(runs=[run(steps=steps)])),
+                                 ('argument', 'a step has a %s that is not an integer above zero' % key), (key, wrong))
+
+    def test_the_run_mapping_keeps_its_exact_key_set(self):
+        for extra in ({'job_id': 5}, {'number': 1}, {'ci_run': {}}):
+            self.assertEqual(refusal(call(runs=[run(**extra)])), ('argument', 'a run is not a mapping with exactly the run keys'))
+
+    def test_the_makers_get_the_run_id_and_the_steps_with_their_keys(self):
+        seen = []
+
+        def capture(task_id, commit, intent_versions, plan, steps, check_map, recorder, run_id=None):
+            seen.append((copy.deepcopy(steps), run_id))
+            return {'records': [], 'uncovered': [], 'error': None}
+
+        steps = self.numbered()
+        with mock.patch.object(ci_evidence.gate_records, 'gate_records', capture):
+            self.assertIsNone(call(runs=[run(run_id=77, steps=copy.deepcopy(steps))])['refusal'])
+        self.assertEqual(seen, [(steps, 77)])
+        seen_typed = []
+
+        def capture_typed(task_id, commit, intent_versions, wanted, steps, recorder, run_id=None):
+            seen_typed.append((copy.deepcopy(steps), run_id))
+            return {'records': [], 'error': None}
+
+        with mock.patch.object(ci_evidence.gate_records, 'type_records', capture_typed):
+            call_typed(copy.deepcopy(BOTH), [run(run_id=77, steps=copy.deepcopy(steps))])
+        self.assertEqual(seen_typed, [(steps, 77)])
+
+    def test_the_type_records_carry_ci_run_too(self):
+        out = call_typed(copy.deepcopy(BOTH), [run(steps=self.numbered())])
+        self.assertIsNone(out['refusal'])
+        typed_records = [r for r in out['records'] if 'evidence_type' in r]
+        self.assertEqual([(r['evidence_type'], r['ci_run']) for r in typed_records],
+                         [('build', {'run_id': '100', 'job_id': '5', 'step': '3'}),
+                          ('lint', {'run_id': '100', 'job_id': '5', 'step': '4'})])
+        plain = call_typed(copy.deepcopy(BOTH))
+        self.assertEqual([r['record_id'] for r in out['records']], [r['record_id'] for r in plain['records']])
+        self.assertEqual(out['evidence'], plain['evidence'])
 
 
 if __name__ == '__main__':

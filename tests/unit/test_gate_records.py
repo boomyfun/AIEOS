@@ -118,7 +118,7 @@ class AC1TheModule(unittest.TestCase):
         plan_gate_e = 'a plan entry has a gate that is not G and digits'
         plan_check_e = 'a plan entry has a check that is not a non-empty text'
         steps_list_e = 'steps is not a list'
-        step_keys_e = 'a step is not a mapping with exactly the keys name and conclusion'
+        step_keys_e = 'a step is not a mapping with the keys name and conclusion and at most job_id and number'
         step_name_e = 'a step has a name that is not a non-empty text'
         step_concl_e = 'a step has a conclusion that is neither a text nor None'
         map_e = 'check_map is not a mapping'
@@ -538,6 +538,183 @@ class TASK165TheTypeMaker(unittest.TestCase):
         with mock.patch.object(gate_records.hashlib, 'sha256', mock.Mock(side_effect=Boom())):
             with self.assertRaises(Boom):
                 typed()
+
+
+class TASK195CiRun(unittest.TestCase):
+    """TASK-195 AC3 and AC5: the optional run id and the optional job id and step number of each step put the key ci_run on the
+    records of the two makers, and only then; the record_id formulas and the governor's decision do not change. Every record
+    here is built in the test."""
+    NAMES = SCOPE_STEPS + [BUILD_STEP, LINT_STEP]
+    DETECT, SCOPE = SCOPE_STEPS
+
+    def numbered(self, conclusions=None, jobs=None, numbers=None, drop=()):
+        out = []
+        for i, name in enumerate(self.NAMES):
+            s = step(name, (conclusions or {}).get(name, 'success'))
+            s['job_id'] = (jobs or {}).get(name, 77)
+            s['number'] = (numbers or {}).get(name, 10 + i)
+            for key in drop:
+                if drop[key] == name:
+                    del s[key]
+            out.append(s)
+        return out
+
+    def gates(self, steps, run_id=900, plan=None):
+        return gate_records.gate_records(TASK, COMMIT, dict(IV), copy.deepcopy(PLAN4 if plan is None else plan), steps,
+                                         copy.deepcopy(MAP), 'external CI', run_id)
+
+    def types(self, steps, run_id=900):
+        return gate_records.type_records(TASK, COMMIT, dict(IV), [{'dimension': 'functional', 'evidence_type': 'build'},
+                                                                   {'dimension': 'functional', 'evidence_type': 'lint'}],
+                                         steps, 'external CI', run_id)
+
+    def by(self, out):
+        return {r['gate']: r for r in out['records']}
+
+    def ci_run(self, step_number, job='77', run='900'):
+        return {'run_id': run, 'job_id': job, 'step': step_number}
+
+    def test_a_pass_record_names_the_step_with_the_lowest_number(self):
+        records_by = self.by(self.gates(self.numbered()))
+        self.assertEqual(set(records_by), {'G0', 'G1', 'G2'})
+        self.assertEqual(records_by['G0']['ci_run'], self.ci_run('10'))
+        self.assertEqual(records_by['G1']['ci_run'], self.ci_run('12'))
+        self.assertEqual(records_by['G2']['ci_run'], self.ci_run('13'))
+
+    def test_the_lowest_number_is_not_the_first_step_of_the_list(self):
+        steps = self.numbered(numbers={self.DETECT: 30, self.SCOPE: 20})
+        self.assertEqual(self.by(self.gates(steps))['G0']['ci_run'], self.ci_run('20'))
+        self.assertEqual(self.by(self.gates(list(reversed(steps))))['G0']['ci_run'], self.ci_run('20'))
+
+    def test_a_fail_record_names_the_lowest_numbered_step_that_failed(self):
+        both = self.by(self.gates(self.numbered({self.DETECT: 'failure', self.SCOPE: 'failure'})))['G0']
+        self.assertEqual((both['outcome'], both['ci_run']), ('fail', self.ci_run('10')))
+        one = self.by(self.gates(self.numbered({self.SCOPE: 'failure'})))['G0']
+        self.assertEqual((one['outcome'], one['ci_run']), ('fail', self.ci_run('11')))
+        build = self.by(self.gates(self.numbered({BUILD_STEP: 'failure'})))['G1']
+        self.assertEqual((build['outcome'], build['ci_run']), ('fail', self.ci_run('12')))
+
+    def test_a_fail_record_rests_on_the_steps_of_its_covered_entries_only(self):
+        plan = [{'gate': 'G0', 'check': 'scope'}, {'gate': 'G0', 'check': 'review'}]
+        out = self.gates(self.numbered({self.SCOPE: 'failure'}), plan=plan)
+        self.assertEqual(out['uncovered'], [{'gate': 'G0', 'check': 'review', 'detail': 'no CI step is evidence of this check'}])
+        self.assertEqual(self.by(out)['G0']['ci_run'], self.ci_run('11'))
+
+    def test_two_steps_with_one_number_in_two_jobs_give_the_lowest_job_id(self):
+        steps = self.numbered(jobs={self.DETECT: 80, self.SCOPE: 70}, numbers={self.DETECT: 5, self.SCOPE: 5})
+        self.assertEqual(self.by(self.gates(steps))['G0']['ci_run'], self.ci_run('5', job='70'))
+
+    def test_the_comparison_is_numeric_not_textual(self):
+        numbers = self.numbered(numbers={self.DETECT: 10, self.SCOPE: 9})
+        self.assertEqual(self.by(self.gates(numbers))['G0']['ci_run'], self.ci_run('9'))
+        jobs = self.numbered(jobs={self.DETECT: 10, self.SCOPE: 9}, numbers={self.DETECT: 5, self.SCOPE: 5})
+        self.assertEqual(self.by(self.gates(jobs))['G0']['ci_run'], self.ci_run('5', job='9'))
+
+    def test_the_values_are_the_decimal_text_of_the_positive_integer(self):
+        steps = self.numbered(jobs={name: 123456789012 for name in self.NAMES}, numbers={name: 2 ** 40 for name in self.NAMES})
+        for r in self.gates(steps, run_id=10 ** 15)['records']:
+            self.assertEqual(r['ci_run'], {'run_id': str(10 ** 15), 'job_id': '123456789012', 'step': str(2 ** 40)})
+            for value in r['ci_run'].values():
+                self.assertIsInstance(value, str)
+                self.assertRegex(value, r'[1-9][0-9]*')
+
+    def test_without_the_run_id_or_the_data_the_records_are_those_of_today(self):
+        today = make()
+        self.assertEqual(self.gates(self.numbered(), run_id=None), today)
+        self.assertEqual(self.gates(all_steps()), today)
+        for r in today['records']:
+            self.assertNotIn('ci_run', r)
+
+    def test_one_step_without_a_key_takes_the_key_from_its_gate_only(self):
+        steps = self.numbered(drop={'number': LINT_STEP})
+        records_by = self.by(self.gates(steps))
+        self.assertNotIn('ci_run', records_by['G2'])
+        self.assertIn('ci_run', records_by['G0'])
+        self.assertIn('ci_run', records_by['G1'])
+        records_by = self.by(self.gates(self.numbered(drop={'job_id': BUILD_STEP})))
+        self.assertNotIn('ci_run', records_by['G1'])
+        records_by = self.by(self.gates(self.numbered(drop={'job_id': self.SCOPE})))
+        self.assertNotIn('ci_run', records_by['G0'])
+
+    def test_the_key_set_and_the_record_id_and_every_other_value_are_unchanged(self):
+        today = self.by(make())
+        for gate, r in self.by(self.gates(self.numbered())).items():
+            self.assertEqual(set(r), AC4TheRecords.KEYS | {'ci_run'})
+            self.assertEqual(r['record_id'], today[gate]['record_id'])
+            self.assertEqual({k: v for k, v in r.items() if k != 'ci_run'}, today[gate])
+            self.assertEqual(records.check_record(r), [])
+        failed = self.gates(self.numbered({BUILD_STEP: 'failure'}))
+        for r in failed['records']:
+            self.assertEqual(records.check_record(r), [])
+
+    def test_the_same_maker_gives_a_record_without_the_key_and_a_record_with_it_under_one_id(self):
+        without, with_key = self.gates(all_steps()), self.gates(self.numbered())
+        self.assertEqual([r['record_id'] for r in without['records']], [r['record_id'] for r in with_key['records']])
+        for a, b in zip(without['records'], with_key['records']):
+            self.assertNotIn('ci_run', a)
+            self.assertEqual(set(b) - set(a), {'ci_run'})
+
+    def test_the_type_records_name_the_one_mapped_step(self):
+        out = self.types(self.numbered())
+        self.assertEqual([(r['evidence_type'], r['ci_run']) for r in out['records']],
+                         [('build', self.ci_run('12')), ('lint', self.ci_run('13'))])
+        failed = self.types(self.numbered({BUILD_STEP: 'failure'}))
+        self.assertEqual([(r['outcome'], r['ci_run']['step']) for r in failed['records']], [('fail', '12'), ('pass', '13')])
+        for r in out['records'] + failed['records']:
+            self.assertEqual(records.check_record(r), [])
+
+    def test_the_type_records_are_those_of_today_without_the_data(self):
+        today = typed()
+        self.assertEqual(self.types(all_steps()), today)
+        self.assertEqual(self.types(self.numbered(), run_id=None), today)
+        partial = self.types(self.numbered(drop={'number': LINT_STEP}))
+        self.assertIn('ci_run', partial['records'][0])
+        self.assertNotIn('ci_run', partial['records'][1])
+        for a, b in zip(today['records'], self.types(self.numbered())['records']):
+            self.assertEqual(a['record_id'], b['record_id'])
+            self.assertEqual({k: v for k, v in b.items() if k != 'ci_run'}, a)
+
+    def test_a_wrong_run_id_or_step_key_is_an_error_with_no_record(self):
+        for run_id in (0, -1, '5', True, 1.5, [], 2 ** 70 * 1.0):
+            with self.subTest(run_id=run_id):
+                for out in (self.gates(self.numbered(), run_id=run_id), self.types(self.numbered(), run_id=run_id)):
+                    self.assertEqual(out['records'], [])
+                    self.assertEqual(out['error'], 'run_id is neither None nor an integer above zero')
+        for key in ('job_id', 'number'):
+            for wrong in (0, -3, True, '3', None, 1.5):
+                steps = self.numbered()
+                steps[0][key] = wrong
+                for out in (self.gates(steps), self.types(steps)):
+                    self.assertEqual(out['records'], [], (key, wrong))
+                    self.assertEqual(out['error'], 'a step has a %s that is not an integer above zero' % key)
+        steps = self.numbered()
+        steps[0]['extra'] = 1
+        for out in (self.gates(steps), self.types(steps)):
+            self.assertEqual(out['records'], [])
+            self.assertEqual(out['error'], 'a step is not a mapping with the keys name and conclusion and at most job_id and number')
+
+    def _request(self):
+        return {'task_id': TASK, 'task_content_hash': 'c' * 64, 'evaluated_commit': COMMIT, 'intent_versions': dict(IV),
+                'task_state': 'VERIFYING', 'changed_paths': ['src/x.py'], 'retry_count': {'used': 0, 'limit': 2}}
+
+    def _inputs(self, plan):
+        return {'traces_to': ['SPEC-001'], 'risk': 'low', 'owner_kept_act': False, 'weakens_evidence': False,
+                'delegation_in_force': True, 'auto_accept': False, 'verification_plan': plan,
+                'evidence_profile': [{'dimension': 'functional', 'evidence_types': ['build']}],
+                'applicable_articles': [], 'policy_version': 'v2', 'level_version': 'v1', 'ruleset_version': 'v1'}
+
+    def test_the_governors_decision_is_the_same_with_and_without_the_key_key_by_key(self):
+        plan = [e['gate'] for e in PLAN4]
+        for conclusions in ({}, {BUILD_STEP: 'failure'}):
+            without = self.gates([step(n, conclusions.get(n, 'success')) for n in self.NAMES], run_id=None)['records']
+            with_key = self.gates(self.numbered(conclusions))['records']
+            self.assertTrue(all('ci_run' in r for r in with_key))
+            a = governor.evaluate(self._request(), self._inputs(plan), without)
+            b = governor.evaluate(self._request(), self._inputs(plan), with_key)
+            self.assertEqual(set(a), set(b))
+            for key in a:
+                self.assertEqual(a[key], b[key], key)
+            self.assertEqual(a, b)
 
 
 if __name__ == '__main__':
