@@ -23,6 +23,7 @@ Two in session 2026-11-29 (../History/2026-11/2026-11-29-0620-m8-stage-8-task-18
 
 One more in session 2026-11-29 (../History/2026-11/2026-11-29-0940-m8-stage-8-task-183-b2-2-accepted-and-landed-def-0041-closed-228f426b.md):
 - **2026-11-29 (D-8015).** TASK-182's criterion changed a sentence of writer.py that a test outside its write set pins; found before any task work, after the contract was on main; TASK-183 superseded it with that test file in the write set. A run of the whole suite on a trial copy, before drafting, would have shown it.
+- 2026-12-03 (session 3f15befe; TASK-198; D-8508; mine): my search of the tests before a change of records.py looked only for the record-key names; two tests pin the module's import list, and a new local import broke them in the trial. Search the tests also for the module's import and source pins, and run the whole suite on a copy before a contract names the change.
 
 ## Why it happens
 An erratum is a recorded reading of a contract; the CI's G0 step reads the contract's bytes at the commit that added them, and no erratum reaches it.
