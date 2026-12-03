@@ -113,7 +113,7 @@ RECORD_REQUIRED = ('record_id', 'fact_kind', 'source_class', 'recorder', 'subjec
 RECORD_KEYS = frozenset(RECORD_REQUIRED + (
     'evidence_type', 'dimension', 'gate', 'outcome', 'blocking_kind', 'commit', 'intent_versions', 'approval_binding',
     'decision_ref', 'models', 'basis', 'stands_for', 'refers_to', 'risk_class', 'evidence_profile', 'read_paths',
-    'session', 'acs', 'text', 'ci_run', 'ci_fetch'))
+    'session', 'acs', 'text', 'ci_run', 'ci_fetch', 'held_decision'))
 CI_RUN_KEYS = frozenset({'run_id', 'job_id', 'step'})
 CI_RUN_SOURCE = 'deterministic_tool_external_ci'
 # The audit copies of specification 2 revision 4 (TASK-029 AC7).
@@ -341,7 +341,7 @@ def check_record(record, extra_keys=frozenset(), where='record', section='6.2'):
     findings.extend(check_audit_copy(record, where))
     findings.extend(check_read_set(record, where))
     findings.extend(check_session_claim(record, where))
-    findings.extend(check_ci_run(record, where) + check_ci_fetch(record, where))
+    findings.extend(check_ci_run(record, where) + check_ci_fetch(record, where) + check_held_decision(record, where))
     return findings
 
 
@@ -943,4 +943,51 @@ def check_ci_fetch(record, where='record'):
         bad('ci_fetch is not an answer of the reader of one CI run')
     elif not _is_ci_fetch_id(record.get('record_id'), value['run_id']):
         bad('record_id is not "ci-fetch-<run_id>-" and 64 lowercase hex digits')
+    return findings
+
+
+# The held_decision record of specification 2 revision 20, section 6.2 (task TASK-202; DEF-0171).
+HELD_DECISION_TYPE = 'held_decision'
+HELD_DECISION_KEYS = frozenset({'decision_id', 'file_sha256', 'model', 'session', 'line'})
+HELD_DECISION_RECORD_KEYS = frozenset(RECORD_REQUIRED + ('evidence_type', 'held_decision'))
+_DECISION_ID = re.compile('[A-Za-z0-9-]+')
+
+
+def _is_held_decision_value(value):
+    if not isinstance(value, dict) or set(value) != HELD_DECISION_KEYS:
+        return False
+    return (_matches(_DECISION_ID, value['decision_id']) and _matches(_HASH, value['file_sha256'])
+            and _is_ci_run_text(value['model']) and _is_ci_run_text(value['session']) and _is_int(value['line'], 1))
+
+
+def check_held_decision(record, where='record'):
+    """The held_decision rule of specification 2 section 6.2 (revision 20; task TASK-202), for one record (a dict): a record
+    with the key is an observation of evidence_type held_decision and source_class deterministic_tool_local about a task;
+    its value is exactly decision_id (ASCII letters, digits and "-"), file_sha256 (64 lowercase hex digits), model and
+    session (non-empty texts) and line (a positive integer, not a boolean); its record_id is
+    held-decision-<decision_id>-<file_sha256>; and the record holds no other key than the seven the specification names.
+    Every finding is "6.2:held_decision"; a record without the key gets none (the name held_decision alone is not
+    reserved). The recorder is not checked to name the core; apart from its form the value is the writer's statement."""
+    if 'held_decision' not in record:
+        return []
+    findings = []
+
+    def bad(text):
+        findings.append(Finding('6.2:held_decision', '%s %s' % (where, text)))
+
+    for key in sorted((k for k in record if k not in HELD_DECISION_RECORD_KEYS), key=repr):
+        bad('carries held_decision and the key %r, which that record does not hold' % (key,))
+    if record.get('evidence_type') != HELD_DECISION_TYPE:
+        bad('carries held_decision, but its evidence_type is not %r' % HELD_DECISION_TYPE)
+    if record.get('fact_kind') != 'observation':
+        bad('carries held_decision, but its fact_kind is not observation')
+    if record.get('source_class') != 'deterministic_tool_local':
+        bad('carries held_decision, but its source_class is not deterministic_tool_local')
+    if not _matches(_TASK, record.get('subject')):
+        bad('carries held_decision, but its subject is not "TASK-" followed by digits')
+    value = record['held_decision']
+    if not _is_held_decision_value(value):
+        bad('held_decision is not exactly decision_id, file_sha256, model, session and line of their forms')
+    elif record.get('record_id') != 'held-decision-%s-%s' % (value['decision_id'], value['file_sha256']):
+        bad('record_id is not "held-decision-<decision_id>-<file_sha256>"')
     return findings
