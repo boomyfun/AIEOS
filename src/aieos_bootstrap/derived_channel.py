@@ -1,5 +1,5 @@
 """The derived-channel check (task TASK-193; the FIRST of the two tasks of DEF-0051; specification 2 section 10 point 11, rules
-(A) to (F), settled as a design by revision 15; decisions D-8330, D-8341): a pure function that says, for each record, whether
+(A) to (F), settled as a design by revision 15 and (E) extended by revision 16; decisions D-8330, D-8341, D-8429): a pure function that says, for each record, whether
 the record keeps the class it states or counts as ``agent_declared``. It starts no process, opens no file, reads no clock, no
 environment and no network; it imports the standard library only (re). It is NOT wired: no module calls it, no record counts
 differently because of it and no key, payload, event or decision value changes (specification 2 :285). The second task of DEF-0051
@@ -38,10 +38,12 @@ attributed and the record is judged by the other rules; an envelope whose fencin
 whose envelope is not among the events is lowered. (D) a
 ``models.implementer`` is compared with the model that commit_models names for the record's commit, and only then; with no such
 fact the record is lowered; a different model lowers it; the trailer AIEOS-Implementer is never read. (E) a record of class
-``deterministic_tool_external_ci`` keeps its class only if it carries ``ci_run`` {run_id, job_id, step}, one entry of ci_runs
-has the same run_id, job_id and step, the entry's task, commit and gate equal the record's subject, commit and gate, and its
-conclusion is ``success`` (the record's outcome ``pass``) or ``failure`` (``fail``); any other case, also two entries for one
-run, job and step that disagree, lowers it. (F) a record that carries ``derived_from`` keeps its class only if derivations has
+``deterministic_tool_external_ci`` keeps its class only if it carries ``ci_run`` {run_id, job_id, step} and is bound by its
+gate (a text G and digits) or, with no gate key, by the evidence_type ``build`` or ``lint``; an entry of ci_runs of the same
+run_id, job_id and step holds that binding in its ``gate`` and the record's subject and commit, and its conclusion is
+``success`` (the record's outcome ``pass``) or ``failure`` (``fail``); any other case lowers it, also entries of one run, job
+and step that differ in the task, the commit or the conclusion (only the ``gate`` value may differ). The record's
+dimension is not bound. (F) a record that carries ``derived_from`` keeps its class only if derivations has
 its record_id with that commit or event. A record_id that occurs more than once in ``records`` lowers every record with that id.
 The classes: agent_declared stays as it is; deterministic_tool_external_ci follows its class rule (E); deterministic_tool_local
 keeps its class only if its id is among core_records or derivations; human_authority, decision_agent and same_lineage_review
@@ -51,7 +53,7 @@ record carries the key they read (commit, models, derived_from), and by (C) alwa
 
 Limits (the caller's duties and the open points of the wiring task): the module never learns who held a lease: the local store
 drops leases and the log carries the token and not the session, so once wired a finished task's records lose standing when
-its lease is gone; the producer of the CI records writes no ``ci_run``, so once wired rule (E) lowers each of its records; the
+its lease is gone; a CI record without a ``ci_run`` is lowered by rule (E); the
 module is not on EVIDENCE_DEFINING_PATHS and the wiring change must add it; ``derived_from`` is this module's reading of
 rule (F), not a key of specification 2 section 6.2; a bound exception never keeps a class by itself. The arguments are plain
 data as loaded from JSON; a crafted subclass of dict, list or str whose methods answer differently on each call is outside
@@ -77,6 +79,8 @@ _ENTRY_KEYS = {
 _TEXT_LISTS = ('held_decisions', 'acceptances', 'change_requests', 'baselines', 'core_records', 'bound_exceptions')
 _OUTCOME_FOR = (('pass', 'success'), ('fail', 'failure'))
 _HASH = re.compile(r'[0-9a-f]{64}')
+_GATE = re.compile(r'G[0-9]+')
+_TYPES = ('build', 'lint')
 
 
 def _answer(results, findings):
@@ -166,19 +170,33 @@ def _authority_reasons(record, facts):
     return reasons
 
 
+def _ci_binding(record):
+    """What a record of the external CI class is bound by: its gate when it is a text G and digits; with no gate key,
+    its evidence_type when it is exactly build or lint; otherwise None (specification 2 section 10 point 11 (E))."""
+    if 'gate' in record:
+        gate = record['gate']
+        return gate if isinstance(gate, str) and _GATE.fullmatch(gate) else None
+    kind = record.get('evidence_type')
+    return kind if isinstance(kind, str) and kind in _TYPES else None
+
+
 def _ci_reasons(record, facts):
     """Rule (E) for a record of the external CI class."""
     run = record.get('ci_run')
     if not isinstance(run, dict) or set(run) != {'run_id', 'job_id', 'step'} or not all(_text(run[k]) for k in run):
         return ['(E) the record carries no ci_run {run_id, job_id, step}']
+    binding = _ci_binding(record)
+    if binding is None:
+        return ['(E) the record has neither a gate G and digits nor, without a gate key, the evidence_type build or lint']
     same = [e for e in facts['ci_runs'] if (e['run_id'], e['job_id'], e['step']) == (run['run_id'], run['job_id'], run['step'])]
     if not same:
         return ['(E) no re-fetched step of that run, job and step is among the facts']
-    if any(e != same[0] for e in same):
+    if any((e['task'], e['commit'], e['conclusion']) != (same[0]['task'], same[0]['commit'], same[0]['conclusion'])
+           for e in same):
         return ['(E) two entries for the same run, job and step disagree']
-    entry = same[0]
-    if (entry['task'], entry['commit'], entry['gate']) != (record.get('subject'), record.get('commit'), record.get('gate')):
-        return ['(E) the step is not bound to the record\'s task, commit and gate']
+    entry = next((e for e in same if e['gate'] == binding), None)
+    if entry is None or (entry['task'], entry['commit']) != (record.get('subject'), record.get('commit')):
+        return ['(E) the step is not bound to the record\'s task, commit and gate or type']
     outcome = record.get('outcome')
     wanted = dict(_OUTCOME_FOR).get(outcome) if isinstance(outcome, str) else None
     if entry['conclusion'] not in ('success', 'failure') or wanted != entry['conclusion']:

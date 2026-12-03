@@ -311,6 +311,71 @@ class RuleE(unittest.TestCase):
         self.assertEqual(one(self.record(), self.fact(self.entry(), self.entry(conclusion='failure')))['standing'], 'agent_declared')
         self.assertEqual(one(self.record(), self.fact(self.entry(), self.entry()))['standing'], 'deterministic_tool_external_ci')
 
+    def typed(self, kind, **kw):
+        record = self.record(evidence_type=kind, **kw)
+        del record['gate']
+        return record
+
+    def standing(self, record, *entries):
+        return one(record, self.fact(*entries))['standing']
+
+    def test_a_build_or_lint_record_without_a_gate_binds_to_the_entry_of_its_type(self):
+        for kind in ('build', 'lint'):
+            self.assertEqual(self.standing(self.typed(kind), self.entry(gate=kind)), 'deterministic_tool_external_ci', kind)
+        self.assertEqual(self.standing(self.typed('build'), self.entry(gate='G1')), 'agent_declared')
+        self.assertEqual(self.standing(self.typed('lint'), self.entry(gate='build')), 'agent_declared')
+        self.assertEqual(self.standing(self.record(), self.entry(gate='build')), 'agent_declared')
+
+    def test_only_a_gate_of_the_form_or_a_type_of_build_or_lint_binds(self):
+        for kind in ('unit_test', 'Build', ['build'], None, 5):
+            self.assertEqual(self.standing(self.typed(kind), self.entry(gate='build')), 'agent_declared', kind)
+        for gate in ('build', 'lint', 'g1', 'G', 'G1x', None, ['G1'], 5):
+            record = self.record(gate=gate, evidence_type='build')
+            self.assertEqual(self.standing(record, self.entry(gate='build')), 'agent_declared', gate)
+            if isinstance(gate, str):
+                self.assertEqual(self.standing(record, self.entry(gate=gate)), 'agent_declared', gate)
+
+    def test_a_typed_record_of_a_skipped_or_cancelled_step_is_lowered(self):
+        for conclusion in ('skipped', 'cancelled'):
+            entry = self.entry(gate='lint', conclusion=conclusion)
+            self.assertEqual(self.standing(self.typed('lint'), entry), 'agent_declared', conclusion)
+
+    def test_the_reasons_of_a_lowered_binding_are_rule_e_reasons(self):
+        r = one(self.typed('unit_test'), self.fact(self.entry(gate='build')))
+        self.assertEqual(r['reasons'], ['(E) the record has neither a gate G and digits nor, without a gate key, the '
+                                        'evidence_type build or lint'])
+        r = one(self.typed('build'), self.fact(self.entry(gate='G1')))
+        self.assertEqual(r['reasons'], ['(E) the step is not bound to the record\'s task, commit and gate or type'])
+
+    def test_a_typed_record_with_a_disagreeing_outcome_or_commit_is_lowered(self):
+        self.assertEqual(self.standing(self.typed('build'), self.entry(gate='build', conclusion='failure')), 'agent_declared')
+        self.assertEqual(self.standing(self.typed('build'), self.entry(gate='build', commit='d' * 40)), 'agent_declared')
+        self.assertEqual(self.standing(self.typed('build'), self.entry(gate='build', task='TASK-2')), 'agent_declared')
+
+    def test_one_step_serves_a_gate_and_a_type_when_the_conclusions_agree(self):
+        entries = (self.entry(), self.entry(gate='build'))
+        self.assertEqual(self.standing(self.record(), *entries), 'deterministic_tool_external_ci')
+        self.assertEqual(self.standing(self.typed('build'), *entries), 'deterministic_tool_external_ci')
+        differing = (self.entry(), self.entry(gate='build', conclusion='failure'))
+        self.assertEqual(self.standing(self.record(), *differing), 'agent_declared')
+        self.assertEqual(self.standing(self.typed('build'), *differing), 'agent_declared')
+
+    def test_another_binding_of_the_step_that_differs_in_task_or_commit_lowers(self):
+        for kw in ({'task': 'TASK-2'}, {'commit': 'd' * 40}):
+            entries = (self.entry(), self.entry(gate='build', **kw))
+            self.assertEqual(self.standing(self.record(), *entries), 'agent_declared', kw)
+            self.assertEqual(self.standing(self.typed('build'), *entries), 'agent_declared', kw)
+
+    def test_a_record_with_a_gate_and_a_type_binds_by_the_gate(self):
+        record = self.record(evidence_type='build')
+        self.assertEqual(self.standing(record, self.entry()), 'deterministic_tool_external_ci')
+        self.assertEqual(self.standing(record, self.entry(gate='build')), 'agent_declared')
+
+    def test_two_entries_of_one_binding_that_differ_in_task_or_commit_lower(self):
+        for kw in ({'task': 'TASK-2'}, {'commit': 'd' * 40}):
+            for entries in ((self.entry(), self.entry(**kw)), (self.entry(**kw), self.entry())):
+                self.assertEqual(self.standing(self.record(), *entries), 'agent_declared', kw)
+
 
 class RuleF(unittest.TestCase):
     def test_a_derivation_needs_a_pinned_check(self):
@@ -388,7 +453,9 @@ def _case(rng):
             r['ci_run'] = rng.choice([{'run_id': '9', 'job_id': '8', 'step': '7'}, {'run_id': '9', 'job_id': '8', 'step': '6'},
                                       {'run_id': '9'}, None, 'x', []])
         if rng.random() < .5:
-            r['gate'] = rng.choice(['G1', 'G2', None, ['G1']])
+            r['gate'] = rng.choice(['G1', 'G2', None, ['G1'], 'build', 'lint', 'G', 'g1', 'G1x', '', 5])
+        if rng.random() < .5:
+            r['evidence_type'] = rng.choice(['build', 'lint', 'unit_test', None, ['build'], 'Build', '', 5])
         if rng.random() < .5:
             r['outcome'] = rng.choice(['pass', 'fail', 'blocking', None, 5, ['pass'], {'a': 1}])
         records.append(r)
@@ -415,7 +482,7 @@ def _case(rng):
                 events.append(env('R%d' % i, rng.choice(tasks), **extra))
         fact['events'] = events
     if rng.random() < .8:
-        fact['ci_runs'] = [{'task': rng.choice(tasks), 'commit': rng.choice(commits), 'gate': rng.choice(['G1', 'G2']), 'run_id': '9',
+        fact['ci_runs'] = [{'task': rng.choice(tasks), 'commit': rng.choice(commits), 'gate': rng.choice(['G1', 'G2', 'build', 'lint']), 'run_id': '9',
                             'job_id': '8', 'step': rng.choice(['7', '6']), 'conclusion': rng.choice(['success', 'failure', 'skipped'])}
                            for _ in range(rng.randint(0, 3))]
     if rng.random() < .8:
