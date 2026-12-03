@@ -23,6 +23,7 @@ One occurrence in session ea6ea0a3 (the History of that session):
 - **2026-11-21 (session 0be70981, TASK-155, D-6942 C5).** The first test file of the policy data file (draft3) was sandboxed alone and named the native folder in six places; the repository-scanning test tests/unit/test_native_isolation.py (TASK-100 AC7) failed in slice u02 of the local run (3028 tests run, one failure) and the built commit 272c9c35 was replaced (a guarded move of the local branch ref, retry 1 of 3). Rule added: a sandbox for a new file under src/ or tests/ includes every repository-scanning test (the five tests that read the repository tree with rglob: test_native_isolation, test_bench_isolation, test_gitread, test_export_fixtures, integration/test_conformance_rc_set) (the worker's own claim until checked).
 - **2026-12-01 (session bd47a24b; TASK-186, D-8124, D-8125; mine).** The first task commit was pushed without the scan of its added lines for bandit's B105 form, and its branch run failed only the bandit step on two test entries that set a token key to None; a second commit fixed it. The local emulator of the CI's blocks also failed once with two commits, because it wrote range-base.txt with Windows line ends that its shell step read into a commit id (D-8125).
 - **2026-12-01 (session bd47a24b; TASK-187, D-8149; mine).** The pushed task commit failed the CI's lint step on an import the new test did not use (marked "# noqa", which that tool ignores). The local run of the workflow's blocks does not include that step and no stand-in was run. Before the second commit a short script listed the imported names the changed test did not use.
+- **2026-12-03 (session 3f15befe; TASK-199, D-8530; mine).** The pushed task commit failed the CI's bandit step on a B105 form that this lesson names; no scan and no bandit run was made before the push.
 
 ## Why it happens
 The local run was treated as a proxy for the CI's run without checking what the CI does before its test command.
@@ -31,3 +32,4 @@ The local run was treated as a proxy for the CI's run without checking what the 
 - Compile the clone (SP/t018/compile_tree.py, the G1 step's effect) before the suite whose result goes into a push request.
 - When a test lists a folder, expect build artefacts in it.
 - Before commit X, scan the added lines for bandit's B608 and B105 forms; a hit is fixed or named before the push.
+- Standing step (D-8530): every task's local chain runs the CI's pinned analysers over the job tree and expects "DONE analysers 0 0" before the CI shape is made.
