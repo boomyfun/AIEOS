@@ -517,13 +517,15 @@ class CiRunKey(unittest.TestCase):
 
     def test_no_value_gives_or_takes_a_class(self):
         """The key is the writer's statement (specification 2 :151, :283): no value changes the record or adds a class finding."""
-        for value in (dict(self.GOOD), 'x', {'run_id': '9'}):
-            record = self.with_ci_run(value)
-            before = dict(record)
-            self.assertNotIn('6.2:source_class', self.found(record))
-            self.assertEqual(record, before)
+        for value, want in ((dict(self.GOOD), []), ('x', ['6.2:ci_run']), ({'run_id': '9'}, ['6.2:ci_run'])):
+            with self.subTest(value=repr(value)):
+                record = self.with_ci_run(value)
+                before = dict(record)
+                self.assertEqual(self.found(record), want)
+                self.assertEqual(record, before)
+                self.assertEqual(record['source_class'], self.CI)
         other = self.with_ci_run(dict(self.GOOD), source_class='agent_declared')
-        self.assertNotIn('6.2:source_class', self.found(other))
+        self.assertEqual(self.found(other), ['6.2:ci_run'])
         self.assertEqual(other['source_class'], 'agent_declared')
 
 

@@ -63,10 +63,10 @@ the decision agent's review while the task is in review (decision-matrix row A82
 evidence profile of a run-made low task, so the governor still answers INSUFFICIENT_EVIDENCE for it (the contract of
 TASK-164, AC7).
 
-type_records(task_id, commit, intent_versions, wanted, steps, recorder) (task TASK-165; DEF-0159 part A) makes the
-evidence records of the types build and lint for the wanted (dimension, evidence type) pairs from the same step
+type_records(task_id, commit, intent_versions, wanted, steps, recorder, run_id=None) (task TASK-165; DEF-0159 part A) makes
+the evidence records of the types build and lint for the wanted (dimension, evidence type) pairs from the same step
 conclusions. wanted is a list of dicts with exactly the keys dimension (a non-empty text that UTF-8 can encode) and
-evidence_type (build or lint); the other arguments are checked as for gate_records. It returns a mapping with exactly the
+evidence_type (build or lint); the other arguments, the optional run_id included, are checked as for gate_records. It returns a mapping with exactly the
 keys records and error. For each pair, in order, a repeated pair once, one record is made when every step that
 DEFAULT_CHECK_MAP names for the check of the type's name occurs exactly once and concluded success or failure (outcome
 fail when one failed), and none otherwise. The record has no gate key; it has evidence_type and dimension, and its

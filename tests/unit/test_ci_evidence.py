@@ -732,6 +732,19 @@ class TASK195CiRun(unittest.TestCase):
         self.assertEqual(numbered['uncovered'], plain['uncovered'])
         self.assertEqual(numbered['evidence'], plain['evidence'])
 
+    def test_a_chosen_step_without_a_key_takes_the_key_from_its_gate_only(self):
+        plain = {r['gate']: r for r in call(runs=[run()])['records']}
+        for key in ('job_id', 'number'):
+            steps = self.numbered()
+            del steps[3][key]  # the lint step, which the gate G2 rests on
+            out = call(runs=[run(steps=steps)])
+            self.assertIsNone(out['refusal'])
+            by_gate = {r['gate']: r for r in out['records']}
+            self.assertNotIn('ci_run', by_gate['G2'])
+            self.assertEqual(by_gate['G2'], plain['G2'])
+            self.assertEqual(by_gate['G0']['ci_run'], {'run_id': '100', 'job_id': '5', 'step': '1'})
+            self.assertEqual(by_gate['G1']['ci_run'], {'run_id': '100', 'job_id': '5', 'step': '3'})
+
     def test_the_failed_steps_and_the_rerun_rule_are_as_before(self):
         failed = call(runs=[run(conclusion='failure', steps=self.numbered('failure'))])
         self.assertEqual(gates(failed), {'G0': 'fail', 'G1': 'fail', 'G2': 'fail'})

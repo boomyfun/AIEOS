@@ -616,7 +616,7 @@ class TASK195CiRun(unittest.TestCase):
             self.assertEqual(r['ci_run'], {'run_id': str(10 ** 15), 'job_id': '123456789012', 'step': str(2 ** 40)})
             for value in r['ci_run'].values():
                 self.assertIsInstance(value, str)
-                self.assertRegex(value, r'[1-9][0-9]*')
+                self.assertRegex(value, r'\A[1-9][0-9]*\Z')
 
     def test_without_the_run_id_or_the_data_the_records_are_those_of_today(self):
         today = make()
@@ -635,6 +635,48 @@ class TASK195CiRun(unittest.TestCase):
         self.assertNotIn('ci_run', records_by['G1'])
         records_by = self.by(self.gates(self.numbered(drop={'job_id': self.SCOPE})))
         self.assertNotIn('ci_run', records_by['G0'])
+
+    def test_a_fail_record_with_a_rested_on_success_step_without_a_key_has_no_key(self):
+        """The fail side of the absent data: the failing step carries both keys, a success step of the same gate does not."""
+        for dropped in ({'job_id': self.DETECT}, {'number': self.DETECT}):
+            with self.subTest(dropped=dropped):
+                record = self.by(self.gates(self.numbered({self.SCOPE: 'failure'}, drop=dropped)))['G0']
+                self.assertEqual(record['outcome'], 'fail')
+                self.assertNotIn('ci_run', record)
+        record = self.by(self.gates(self.numbered({self.SCOPE: 'failure'})))['G0']
+        self.assertEqual((record['outcome'], record['ci_run']), ('fail', self.ci_run('11')))
+
+    def test_two_failing_steps_with_one_number_in_two_jobs_give_the_lowest_job_id(self):
+        """The fail side of the tie-break, with job ids that differ as texts and as integers."""
+        for jobs, want in (({self.DETECT: 80, self.SCOPE: 70}, '70'), ({self.DETECT: 10, self.SCOPE: 9}, '9')):
+            with self.subTest(jobs=jobs):
+                steps = self.numbered({self.DETECT: 'failure', self.SCOPE: 'failure'}, jobs=jobs,
+                                      numbers={self.DETECT: 5, self.SCOPE: 5})
+                record = self.by(self.gates(steps))['G0']
+                self.assertEqual((record['outcome'], record['ci_run']), ('fail', self.ci_run('5', job=want)))
+
+    def test_a_lower_numbered_step_of_an_uncovered_entry_is_never_the_step_named(self):
+        """A mapped step that is not concluded, skipped, repeated or absent makes its entry uncovered: the fail record rests
+        on the covered entries only, and the step it names is the lowest failing step among them."""
+        plan = [{'gate': 'G0', 'check': 'scope'}, {'gate': 'G0', 'check': 'build'}]
+        base = self.numbered({self.SCOPE: 'failure'})
+        build = [s for s in base if s['name'] == BUILD_STEP][0]
+        cases = []
+        for label, conclusion in (('not concluded', None), ('skipped', 'skipped')):
+            steps = copy.deepcopy(base)
+            for s in steps:
+                if s['name'] == BUILD_STEP:
+                    s.update(conclusion=conclusion, number=1)
+            cases.append((label, steps, 'conclusion is neither success nor failure'))
+        repeated = copy.deepcopy(base) + [dict(build, number=1)]
+        cases.append(('repeated', repeated, 'step named more than once'))
+        cases.append(('absent', [s for s in copy.deepcopy(base) if s['name'] != BUILD_STEP], 'step not present'))
+        for label, steps, detail in cases:
+            with self.subTest(case=label):
+                out = self.gates(steps, plan=plan)
+                self.assertEqual(out['uncovered'], [{'gate': 'G0', 'check': 'build', 'detail': detail}])
+                record = self.by(out)['G0']
+                self.assertEqual((record['outcome'], record['ci_run']), ('fail', self.ci_run('11')))
 
     def test_the_key_set_and_the_record_id_and_every_other_value_are_unchanged(self):
         today = self.by(make())
@@ -661,6 +703,13 @@ class TASK195CiRun(unittest.TestCase):
         failed = self.types(self.numbered({BUILD_STEP: 'failure'}))
         self.assertEqual([(r['outcome'], r['ci_run']['step']) for r in failed['records']], [('fail', '12'), ('pass', '13')])
         for r in out['records'] + failed['records']:
+            self.assertEqual(records.check_record(r), [])
+
+    def test_a_failed_lint_step_gives_a_fail_type_record_with_its_step(self):
+        out = self.types(self.numbered({LINT_STEP: 'failure'}))
+        self.assertEqual([(r['evidence_type'], r['outcome'], r['ci_run']) for r in out['records']],
+                         [('build', 'pass', self.ci_run('12')), ('lint', 'fail', self.ci_run('13'))])
+        for r in out['records']:
             self.assertEqual(records.check_record(r), [])
 
     def test_the_type_records_are_those_of_today_without_the_data(self):
@@ -715,6 +764,11 @@ class TASK195CiRun(unittest.TestCase):
             for key in a:
                 self.assertEqual(a[key], b[key], key)
             self.assertEqual(a, b)
+            # the decisions are real ones (as in AC4TheRecords), so that two identical refusals cannot pass
+            if conclusions:
+                self.assertEqual((b['decision'], b['failed_gates']), ('NEEDS_REWORK', ['G1']))
+            else:
+                self.assertEqual((b['decision'], b['missing_gates'], b['failed_gates']), ('INSUFFICIENT_EVIDENCE', ['G3'], []))
 
 
 if __name__ == '__main__':

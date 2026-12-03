@@ -26,9 +26,10 @@ echo the script's source: every line of the log must still be in the pinned form
 never read. A log that is not UTF-8 text (a lone surrogate) is refused with log_format. (4) The rerun agreement: ALL eligible runs and attempts must agree on the
 detect line and, for every step name of DEFAULT_CHECK_MAP, on the list of the conclusions of the steps of that name; a
 flaky failure followed by a pass is therefore refused and the remedy is a new commit (the cost of this rule). (5) The
-maker: gate_records.gate_records is called once with the steps of the run with the highest (run_id, attempt), the plan
-entries rebuilt with exactly gate and check (the optional args key of a contract's entry is dropped), a fresh copy of
-the intent versions and a fresh copy of DEFAULT_CHECK_MAP (the constant is never passed and never changed).
+maker: gate_records.gate_records is called once with the steps of the run with the highest (run_id, attempt) and that
+run's id as its run_id argument, the plan entries rebuilt with exactly gate and check (the optional args key of a
+contract's entry is dropped), a fresh copy of the intent versions and a fresh copy of DEFAULT_CHECK_MAP (the constant is
+never passed and never changed).
 
 (6) The type records (task TASK-165; DEF-0159 part A): typed is None or a list of dicts with exactly the keys
 dimension and evidence_type (build or lint), checked with the other arguments (a wrong form is refusal argument). Only
