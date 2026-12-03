@@ -1,9 +1,10 @@
-# Task contract TASK-197 (DEF-0051: the anonymous reader of one CI run, not wired; session 3f15befe, 2026-12-03; decisions D-8461, D-8462, D-8465, D-8466, D-8475, D-8476 and the decision that approves this text; the id TASK-197 is the next free id after docs/tasks/TASK-196.yaml).
+# Task contract TASK-197 (DEF-0051: the anonymous reader of one CI run, not wired; session 3f15befe, 2026-12-03; decisions D-8461, D-8462, D-8465, D-8466, D-8475, D-8476, D-8477, D-8483, D-8484 and the decision that approves this text; the id TASK-197 is the next free id after docs/tasks/TASK-196.yaml).
+# VERSION 2: the other-model review of the first task commit (D-8483, D-8484) found that the reader accepted a job run id of another type, a text that UTF-8 cannot encode, NaN or Infinity and a repeated step number; version 2 re-pins AC1 to the fixed bytes and names the added refusals and tests in AC2 and AC8. The first task commit was never pushed and is not accepted. This contract commit's parent is the commit that landed version 1, and it reaches main by fast-forward before any task branch is pushed.
 # Base commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
 # The CI's G0 refuses a contract commit whose one parent is not base_commit, so this contract's commit must be the next commit on main.
 # The touch list (master plan section 6 point (6) (b)): the open items that name a file of the write set by file name at base_commit (a Grep of the Deferred folder): evaluation_policy.py is named by DEF-0152 (a Log line on the policy reader; open, blocks v0.1 through DEF-0136) and DEF-0154 (the evaluator inputs outside the pinned lists and EVIDENCE_DEFINING_PATHS; open, no block); this task closes no part of either. No item names another file of the write set. DEF-0051, which this task serves, stays open.
 task: TASK-197
-contract_version: v1
+contract_version: v2
 task_type: implementation
 objective: >-
   Add src/aieos_bootstrap/ci_read.py, the anonymous reader of one CI run and its jobs for the re-fetch of rule (E) of specification 2
@@ -16,7 +17,7 @@ traces_to:
   - docs/specs/spec-02-aieos-file-format.md
   - docs/specs/spec-07-cli-and-zero-friction-path.md
 input_state:
-  base_commit: 8f1f166c9d3a4e02c629e65b7116a8c2785c8cc4
+  base_commit: e396995bc92726216d322f7bd33dc0873525213c
   depends_on: []
   intent_versions:
     docs/specs/spec-02-aieos-file-format.md: f1f732ad53ba916b0773bb5937137aa962c8839b4ce4e63d90a8ceb03c03d88f
@@ -238,16 +239,18 @@ acceptance_criteria:
       Scope and bytes. The task commit changes only the six paths of the write set. No other file changes: no .github, docs, governor,
       records, evaluate, derived-channel, writer, event or workflow path. The six files are as drafted in a scratch clone of the
       repository at base_commit (a scratch folder, not part of the repository), their sha256 given with the request that brings this
-      contract; src/aieos_bootstrap/ci_read.py 238cfcf811c6cce66971197f4babfd57d2b26446844c7f34edad6ae0fe475951 (171 lines) and
-      tests/unit/test_ci_read.py 7dbdc8e9577a892775c79465f6b96d731f6a76e73d6bbd07855d1f268ccf9356 (193 lines). The whole suite ran on
+      contract; src/aieos_bootstrap/ci_read.py 4f638a69dccf9e05275bdde53a48abb51822443b151cad2c117c834c7a38f645 (185 lines) and
+      tests/unit/test_ci_read.py 676cb4b9f25a26180211019fb831ea0e6da95d1f64d82af2e7e60932dbec45e9 (231 lines). The whole suite ran on
       that clone (24 slices) and its output is given with the request.
   - AC2: >-
       The reader. read_run(run_id, connect=None) makes at most two GET requests, for the run and then its jobs, over HTTPS to the one
       host api.github.com, with no Authorization and no Cookie header and no context passed to the transport; it follows no redirect and
       retries nothing. Any status other than 200, an answer over the size bound, one that is not UTF-8 JSON in the expected form, a
-      repeated JSON key, a job of another run or head commit, a repeated job id, more jobs than one page or a count that does not match,
-      or any Exception of the connection gives result "refused" with one of the reasons argument, connect, status, size, json, form,
-      pages and with run and jobs null. It never raises an Exception.
+      repeated JSON key, NaN or Infinity (reason json), a job of another run or head commit, a job run id that is not an integer, a
+      repeated job id, a step number repeated within a job, a text of the run, a job or a step that UTF-8 cannot encode, a bool or a
+      float where an integer is expected, more jobs than one page or a count that does not match, or any Exception of the connection
+      gives result "refused" with one of the reasons argument, connect, status, size, json, form, pages and with run and jobs null. It
+      never raises an Exception.
   - AC3: >-
       The run's keys. On "read" the run holds exactly id, head_sha, head_branch, event, path, run_attempt, status and conclusion
       (specification 2 section 6.2, revision 17); a head_branch that is not a non-empty text is refused with "form"; a run of another
@@ -275,7 +278,8 @@ acceptance_criteria:
       test_ci_read.py's transport test only constructs the default connection (ci_read._connection()) and checks host, port, timeout and
       certificate checking, without connecting. The tests cover each refusal reason, the two request paths and headers, head_branch,
       the record value and id (one digest computed independently from a literal JSON text, one with a non-ASCII name) and the ValueError
-      cases.
+      cases; and also a factory that raises, the connection closed on every refusal path, a job run id and numbers of another type, a
+      text that UTF-8 cannot encode, NaN, Infinity, a very long integer, deep nesting and a repeated step number.
   - AC9: >-
       CI and whole-repo rules. The rules of the CI steps apply as they stand: deterministic_rule 0 findings (workflow revision 39 lets
       this one path import http); static_security_analysis and lint succeed; no line of src or tests holds MEASURED, ENFORCED or
