@@ -113,7 +113,7 @@ RECORD_REQUIRED = ('record_id', 'fact_kind', 'source_class', 'recorder', 'subjec
 RECORD_KEYS = frozenset(RECORD_REQUIRED + (
     'evidence_type', 'dimension', 'gate', 'outcome', 'blocking_kind', 'commit', 'intent_versions', 'approval_binding',
     'decision_ref', 'models', 'basis', 'stands_for', 'refers_to', 'risk_class', 'evidence_profile', 'read_paths',
-    'session', 'acs', 'text', 'ci_run'))
+    'session', 'acs', 'text', 'ci_run', 'ci_fetch'))
 CI_RUN_KEYS = frozenset({'run_id', 'job_id', 'step'})
 CI_RUN_SOURCE = 'deterministic_tool_external_ci'
 # The audit copies of specification 2 revision 4 (TASK-029 AC7).
@@ -341,7 +341,7 @@ def check_record(record, extra_keys=frozenset(), where='record', section='6.2'):
     findings.extend(check_audit_copy(record, where))
     findings.extend(check_read_set(record, where))
     findings.extend(check_session_claim(record, where))
-    findings.extend(check_ci_run(record, where))
+    findings.extend(check_ci_run(record, where) + check_ci_fetch(record, where))
     return findings
 
 
@@ -862,3 +862,85 @@ def check_log(data):
         parts.pop()
     state = _LogState()
     return LogReport(text_findings, [_check_line(n, part, state) for n, part in enumerate(parts, 1)])
+
+
+# The ci_fetch record of specification 2 revision 17, section 6.2 (task TASK-198; DEF-0051).
+CI_FETCH_TYPE = 'ci_fetch'
+CI_FETCH_KEYS = frozenset({'run_id', 'result', 'reason', 'run', 'jobs'})
+CI_FETCH_RUN_KEYS = frozenset({'id', 'head_sha', 'head_branch', 'event', 'path', 'run_attempt', 'status', 'conclusion'})
+CI_FETCH_JOB_KEYS = frozenset({'id', 'name', 'conclusion', 'steps'})
+CI_FETCH_STEP_KEYS = frozenset({'number', 'name', 'conclusion'})
+CI_FETCH_REASONS = frozenset({'argument', 'connect', 'status', 'size', 'json', 'form', 'pages'})
+_CI_RUN_ID = re.compile('[1-9][0-9]*')
+
+
+def _ci_positive(value):
+    return type(value) is int and 0 < value < 2 ** 63  # the reader's own bound (ci_read._positive)
+
+
+def _ci_text_or_none(value):
+    return value is None or _is_ci_run_text(value)
+
+
+def _is_ci_fetch_job(job):
+    if not isinstance(job, dict) or set(job) != CI_FETCH_JOB_KEYS:
+        return False
+    if not (_ci_positive(job['id']) and _is_ci_run_text(job['name']) and _ci_text_or_none(job['conclusion'])
+            and isinstance(job['steps'], list)):
+        return False
+    return all(isinstance(s, dict) and set(s) == CI_FETCH_STEP_KEYS and _ci_positive(s['number'])
+               and _is_ci_run_text(s['name']) and _ci_text_or_none(s['conclusion']) for s in job['steps'])
+
+
+def _is_ci_fetch_value(value):
+    if not isinstance(value, dict) or set(value) != CI_FETCH_KEYS:
+        return False
+    run_id = value['run_id']
+    if (not isinstance(run_id, str) or len(run_id) > 19 or not _CI_RUN_ID.fullmatch(run_id)
+            or not _ci_positive(int(run_id))):
+        return False
+    result, reason, run, jobs = value['result'], value['reason'], value['run'], value['jobs']
+    if result == 'refused':
+        return isinstance(reason, str) and reason in CI_FETCH_REASONS and run is None and jobs is None
+    if result != 'read' or reason is not None or not isinstance(run, dict) or set(run) != CI_FETCH_RUN_KEYS:
+        return False
+    if not (_ci_positive(run['id']) and str(run['id']) == run_id and _ci_positive(run['run_attempt'])
+            and all(_is_ci_run_text(run[k]) for k in ('head_sha', 'head_branch', 'event', 'path', 'status'))
+            and _ci_text_or_none(run['conclusion'])):
+        return False
+    return isinstance(jobs, list) and all(_is_ci_fetch_job(j) for j in jobs)
+
+
+def _is_ci_fetch_id(record_id, run_id):
+    return isinstance(record_id, str) and re.fullmatch('ci-fetch-' + run_id + '-[0-9a-f]{64}', record_id) is not None
+
+
+def check_ci_fetch(record, where='record'):
+    """The ci_fetch rule of specification 2 section 6.2 (revision 17; task TASK-198), for one record (a dict): a record with
+    the key is an observation of evidence_type ci_fetch and source_class deterministic_tool_local about a task, its value is
+    exactly the answer of the core's reader of one CI run (ci_read.fetch_value) and its record_id has the form
+    ci-fetch-<run_id>-<64 hex>. The digest itself is not recomputed here (this module imports nothing new); the reader of the
+    facts must recompute it with ci_read.fetch_record_id. Every finding is "6.2:ci_fetch"; a record without the key gets none
+    (the name ci_fetch alone is not reserved). The specification lists no forbidden key for this record, so none is refused
+    here; the recorder is not checked to name the core."""
+    if 'ci_fetch' not in record:
+        return []
+    findings = []
+
+    def bad(text):
+        findings.append(Finding('6.2:ci_fetch', '%s %s' % (where, text)))
+
+    if record.get('evidence_type') != CI_FETCH_TYPE:
+        bad('carries ci_fetch, but its evidence_type is not %r' % CI_FETCH_TYPE)
+    if record.get('fact_kind') != 'observation':
+        bad('carries ci_fetch, but its fact_kind is not observation')
+    if record.get('source_class') != 'deterministic_tool_local':
+        bad('carries ci_fetch, but its source_class is not deterministic_tool_local')
+    if not _matches(_TASK, record.get('subject')):
+        bad('carries ci_fetch, but its subject is not "TASK-" followed by digits')
+    value = record['ci_fetch']
+    if not _is_ci_fetch_value(value):
+        bad('ci_fetch is not an answer of the reader of one CI run')
+    elif not _is_ci_fetch_id(record.get('record_id'), value['run_id']):
+        bad('record_id is not "ci-fetch-<run_id>-" and 64 lowercase hex digits')
+    return findings
