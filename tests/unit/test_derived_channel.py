@@ -16,6 +16,7 @@ C = derived_channel
 H1 = 'a' * 64
 H2 = 'b' * 64
 TOKEN = {'epoch': 'e1', 'counter': 3}
+HELD = [{'task': 'TASK-1', 'decision_id': 'D-1'}]
 
 
 def rec(rid='R1', cls='human_authority', **kw):
@@ -113,12 +114,30 @@ class RuleA(unittest.TestCase):
 
     def test_decision_ref_resolves_by_the_decisions_held(self):
         record = rec('R1', 'same_lineage_review', decision_ref='D-1')
-        self.assertEqual(one(record, {'events': [env()], 'held_decisions': ['D-1']})['standing'], 'same_lineage_review')
-        self.assertEqual(one(record, {'events': [env()], 'held_decisions': ['D-2']})['standing'], 'agent_declared')
+        self.assertEqual(one(record, {'events': [env()], 'held_decisions': HELD})['standing'], 'same_lineage_review')
+        self.assertEqual(one(record, {'events': [env()], 'held_decisions': [{'task': 'TASK-1', 'decision_id': 'D-2'}]})
+                         ['standing'], 'agent_declared')
+
+    def test_a_held_decision_resolves_only_its_task_and_never_human_authority(self):
+        """TASK-203: a held decision of another task, and a record of class human_authority, do not resolve; the
+        facts refuse a held_decisions item that is a text."""
+        other = [{'task': 'TASK-2', 'decision_id': 'D-1'}]
+        for cls in ('decision_agent', 'same_lineage_review'):
+            record = rec('R1', cls, decision_ref='D-1')
+            self.assertEqual(one(record, {'events': [env()], 'held_decisions': HELD})['standing'], cls)
+            self.assertEqual(one(record, {'events': [env()], 'held_decisions': other})['standing'], 'agent_declared')
+        for record in (rec('R1', 'human_authority', decision_ref='D-1'),
+                       rec('R1', 'human_authority', approval_binding={'kind': 'baseline', 'hash': H1}, decision_ref='D-1')):
+            got = one(record, {'events': [env()], 'baselines': [H1], 'held_decisions': HELD})
+            self.assertEqual(got['standing'], 'agent_declared')
+            self.assertEqual(got['reasons'], ['(A) a held decision resolves only a decision_agent or same_lineage_review '
+                                              'record'])
+        out = C.check_records([rec('R1', 'decision_agent', decision_ref='D-1')], {'held_decisions': ['D-1']})
+        self.assertEqual([f['reason'] for f in out['findings']], ['facts'])
 
     def test_both_binding_and_ref_must_resolve(self):
         record = rec('R1', 'decision_agent', approval_binding={'kind': 'acceptance', 'hash': H1}, decision_ref='D-1')
-        fact = {'events': [env()], 'acceptances': [H1], 'held_decisions': ['D-1']}
+        fact = {'events': [env()], 'acceptances': [H1], 'held_decisions': HELD}
         self.assertEqual(one(record, fact)['standing'], 'decision_agent')
         fact['held_decisions'] = []
         self.assertEqual(one(record, fact)['standing'], 'agent_declared')
@@ -142,7 +161,7 @@ class RuleA(unittest.TestCase):
             self.assertTrue(out['results'][0]['reasons'][0].startswith('(A)'))
 
     def test_a_present_key_with_no_value_is_judged_not_ignored(self):
-        fact = {'baselines': [H1], 'held_decisions': ['D-1'], 'events': [env()]}
+        fact = {'baselines': [H1], 'held_decisions': HELD, 'events': [env()]}
         binding = {'kind': 'baseline', 'hash': H1}
         both = rec('R1', 'decision_agent', approval_binding=binding, decision_ref='D-1')
         self.assertEqual(one(both, fact)['standing'], 'decision_agent')
@@ -219,7 +238,7 @@ class RuleD(unittest.TestCase):
         return rec('R1', 'same_lineage_review', decision_ref='D-1', commit='c' * 40, models={'reviewer': 'r', 'implementer': 'm1'})
 
     def fact(self, models):
-        return {'held_decisions': ['D-1'], 'events': [env()], 'submitted_commits': [{'task': 'TASK-1', 'commit': 'c' * 40}],
+        return {'held_decisions': HELD, 'events': [env()], 'submitted_commits': [{'task': 'TASK-1', 'commit': 'c' * 40}],
                 'commit_models': models}
 
     def test_the_comparison_is_made_only_where_a_fact_names_the_model(self):
@@ -406,7 +425,7 @@ class Classes(unittest.TestCase):
     def test_classes_without_a_rule_are_lowered(self):
         for cls in ('cross_vendor_review', 'delegate_ai', 'something_else'):
             record = rec('R1', cls, approval_binding={'kind': 'baseline', 'hash': H1}, decision_ref='D-1')
-            fact = {'events': [env()], 'baselines': [H1], 'held_decisions': ['D-1']}
+            fact = {'events': [env()], 'baselines': [H1], 'held_decisions': HELD}
             self.assertEqual(one(record, fact)['standing'], 'agent_declared', cls)
 
     def test_a_missing_or_malformed_class_is_lowered_with_no_class(self):
@@ -463,7 +482,7 @@ def _case(rng):
     if rng.random() < .8:
         fact['approvals'] = [{'task': rng.choice(tasks), 'contract_hash': rng.choice([H1, H2])} for _ in range(rng.randint(0, 2))]
     if rng.random() < .8:
-        fact['held_decisions'] = ['D-1'] * rng.randint(0, 1)
+        fact['held_decisions'] = HELD * rng.randint(0, 1)
     for key in ('acceptances', 'change_requests', 'baselines'):
         if rng.random() < .8:
             fact[key] = [h for h in (H1, H2) if rng.random() < .5]

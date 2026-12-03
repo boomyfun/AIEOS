@@ -233,5 +233,52 @@ class Facts(unittest.TestCase):
         self.assertFalse(used & {'read_run', '_get', '_connection', 'http', 'client'})
 
 
+def held(rid='H1', did='D-1', subject=TASK):
+    sha = 'c' * 64
+    return {'record_id': 'held-decision-%s-%s' % (did, sha), 'fact_kind': 'observation',
+            'source_class': 'deterministic_tool_local', 'recorder': 'the core, made up', 'subject': subject,
+            'evidence_type': 'held_decision',
+            'held_decision': {'decision_id': did, 'file_sha256': sha, 'model': 'm', 'session': 's', 'line': 1}}
+
+
+class HeldDecisions(unittest.TestCase):
+    """TASK-203: the held_decisions of a task, from its record.added events without a token."""
+
+    def test_taken_for_the_task(self):
+        record = held()
+        self.assertEqual(records.check_record(record), [])
+        facts, findings = build(base() + [added(record), added(held(did='D-2'))])
+        self.assertEqual((facts['held_decisions'], findings),
+                         ([{'task': TASK, 'decision_id': 'D-1'}, {'task': TASK, 'decision_id': 'D-2'}], []))
+        self.assertEqual(facts['core_records'], [])
+        self.assertEqual(derived_channel.check_records([], facts), {'results': [], 'findings': []})
+
+    def test_a_token_ignores_the_record_and_still_counts_for_duplicates(self):
+        token = {'epoch': 'e1', 'counter': 1}
+        facts, findings = build(base() + [added(held(), fencing_token=token)])
+        self.assertEqual(facts['held_decisions'], [])
+        self.assertTrue(any('fencing token' in f for f in findings), findings)
+        facts, findings = build(base() + [added(held()), added(held(), fencing_token=token)])
+        self.assertEqual(facts['held_decisions'], [])
+        self.assertTrue(any('more than once' in f for f in findings), findings)
+
+    def test_a_repeat_anywhere_in_the_log_resolves_nothing(self):
+        other = added(held(subject='TASK-101'), task='TASK-101')
+        for events in ([added(held()), added(held())], [added(held()), other],
+                       [added(held()), added(dict(held(), record_id='x'))]):
+            facts, findings = build(base() + events)
+            self.assertEqual(facts['held_decisions'], [], events)
+            self.assertTrue(any('more than once' in f for f in findings), findings)
+
+    def test_not_well_formed_other_subject_other_task_or_other_type(self):
+        for event_ in (added(dict(held(), outcome='pass')), added(held(subject='TASK-101'))):
+            facts, findings = build(base() + [event_])
+            self.assertEqual(facts['held_decisions'], [], event_)
+            self.assertTrue(any('not a well formed record of the task' in f for f in findings), findings)
+        for event_ in (added(held(), task='TASK-101'), event('violation.detected', held())):
+            facts, findings = build(base() + [event_])
+            self.assertEqual(facts['held_decisions'], [], event_)
+
+
 if __name__ == '__main__':
     unittest.main()

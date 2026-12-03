@@ -36,12 +36,19 @@ What is taken, each only from envelopes whose task_id is the task:
   id, or build, or lint), run_id, job_id, step, conclusion}, the ids and the number as canonical decimal text. So a pass record
   that names a succeeded step of a failed gate finds no entry and is lowered. This is stricter than specification 2 section 10
   point 11 (E), which speaks of the step.
-- leases, held_decisions, acceptances, change_requests, baselines, derivations, commit_models and bound_exceptions: always
-  empty; no supplier exists.
+- held_decisions (task TASK-203; specification 2 revision 20, section 10 point 11): {task, decision_id} for every record.added
+  of the task whose payload carries held_decision, is accepted by records.check_record, names the task as its subject and whose
+  envelope has no key fencing_token; a record with that key in its envelope is ignored with a finding. A decision_id that more
+  than one record.added of the whole log holds in a held_decision value (any task, a tokened or a malformed one among them,
+  which is stricter than the specification) gives no entry, with a finding.
+- leases, acceptances, change_requests, baselines, derivations, commit_models and bound_exceptions: always empty; no supplier
+  exists.
 
 Limits: rule (C) lowers every record whose envelope carries a fencing token, whether or not a lease matches; empty leases lose
 only the bound-exception path, and bound_exceptions is empty; no lease supplier is needed for the wiring. Review and delegated
-records whose support is a decision_ref or an acceptance binding are lowered (held_decisions and acceptances are empty). The
+records whose support is an acceptance binding are lowered (acceptances is empty). A held decision is the statement of whoever
+wrote it: a writer that presents no lease token is not caught, so the supplier does not stop the implementer from recording a
+decision no decision agent made (specification 2 section 10 point 11). The
 answer of the reader is the service's statement, and whoever writes the log can write a ci_fetch record (specification 2 section
 10 point 11, rule (E)); the record checker does not check the form of the head commit, and the run's status and attempt are not
 used (a run run again keeps its run id and gives new job ids, taken as given as specification 7 section 3 takes it). A binding
@@ -179,6 +186,43 @@ def _job_entries(key, seen, task_id, bindings):
     return out
 
 
+def _held_value_id(event):
+    """The decision_id of a record.added whose payload carries a held_decision value with a text id, or None."""
+    if event['type'] != 'record.added':
+        return None
+    value = event['payload'].get('held_decision')
+    if isinstance(value, dict) and _text(value.get('decision_id')):
+        return value['decision_id']
+    return None
+
+
+def _held(events, task_id, findings):
+    """The held_decisions of the task: see the module docstring."""
+    counts = {}
+    for event in events:
+        did = _held_value_id(event)
+        if did is not None:
+            counts[did] = counts.get(did, 0) + 1
+    out = []
+    for event in events:
+        record = event['payload']
+        if event.get('task_id') != task_id or event['type'] != 'record.added' or 'held_decision' not in record:
+            continue
+        rid = record.get('record_id')
+        if records.check_record(record) or record.get('subject') != task_id:
+            findings.append('held_decision: record %r is not a well formed record of the task; it is ignored' % rid)
+            continue
+        if 'fencing_token' in event:
+            findings.append('held_decision: record %r carries a fencing token; it is ignored' % rid)
+            continue
+        did = record['held_decision']['decision_id']
+        if counts[did] > 1:
+            findings.append('held_decision: the decision_id %r is held more than once in the log; it resolves nothing' % did)
+            continue
+        out.append({'task': task_id, 'decision_id': did})
+    return out
+
+
 def _build(events, task_id, plan):
     facts, findings = _empty(), []
     mine = [e for e in events if e.get('task_id') == task_id]
@@ -186,6 +230,7 @@ def _build(events, task_id, plan):
                           for v in _all_or_none(mine, 'task.approved', 'contract_hash', _HASH, findings)]
     facts['submitted_commits'] = [{'task': task_id, 'commit': v}
                                   for v in _all_or_none(mine, 'task.submitted', 'commit', _COMMIT, findings)]
+    facts['held_decisions'] = _held(events, task_id, findings)
     jobs = {}
     for event in mine:
         if event['type'] not in records.RECORD_PAYLOAD_TYPES:

@@ -19,7 +19,8 @@ approval_binding, decision_ref or models, a kind or an outcome that is not a tex
 call.
 A fact is one that the core recorded or that a pinned check re-derived; the module does not fetch or read anything: the CALLER
 supplies the facts as plain data, as loaded from JSON. The ``facts`` mapping may hold only these keys, each a list (a key that
-is absent is an empty list): approvals ({task, contract_hash}, in the order of the log), held_decisions (texts),
+is absent is an empty list): approvals ({task, contract_hash}, in the order of the log), held_decisions ({task,
+decision_id}; task TASK-203),
 acceptances, change_requests and baselines (a SHA-256 each), submitted_commits ({task, commit}), leases ({task,
 fencing_token}), events ({record_id, task_id, optional fencing_token}: the envelope of the event that added the record),
 ci_runs ({task, commit, gate, run_id, job_id, step, conclusion}), derivations ({record_id, commit_or_event}),
@@ -29,7 +30,9 @@ The rules, as this module reads them (a reading of the text of specification 2 :
 (A) an authority or review record is judged by its approval_binding {kind, hash} and its decision_ref: kind ``contract`` is
 resolved by the LAST approval of the record's subject task (the selection of base_inputs._approval_and_record) holding the same
 contract_hash; the kinds ``acceptance``, ``change_request`` and ``baseline`` by the hash among the matching facts; a
-decision_ref by the decision among held_decisions; ``recorder``, ``session``, ``models`` and any quoted text are never support.
+decision_ref by an entry of held_decisions of the record's subject task with that decision_id, only for a record of class
+decision_agent or same_lineage_review, never human_authority (specification 2 revision 20, point 11; task TASK-203);
+``recorder``, ``session``, ``models`` and any quoted text are never support.
 (B) a record that names a ``commit`` keeps its class only if that commit is among the submitted_commits of its subject task
 (the trailers are never read). (C) the attribution of origin: a record whose event envelope carries a fencing token that
 matches a lease of the event's task counts as ``agent_declared`` (the implementer's session submitted it through the core),
@@ -69,13 +72,15 @@ _FACT_KEYS = ('approvals', 'held_decisions', 'acceptances', 'change_requests', '
               'events', 'ci_runs', 'derivations', 'commit_models', 'core_records', 'bound_exceptions')
 _ENTRY_KEYS = {
     'approvals': ('task', 'contract_hash'),
+    'held_decisions': ('task', 'decision_id'),
     'submitted_commits': ('task', 'commit'),
     'leases': ('task', 'fencing_token'),
     'ci_runs': ('task', 'commit', 'gate', 'run_id', 'job_id', 'step', 'conclusion'),
     'derivations': ('record_id', 'commit_or_event'),
     'commit_models': ('commit', 'model'),
 }
-_TEXT_LISTS = ('held_decisions', 'acceptances', 'change_requests', 'baselines', 'core_records', 'bound_exceptions')
+_TEXT_LISTS = ('acceptances', 'change_requests', 'baselines', 'core_records', 'bound_exceptions')
+_HELD_CLASSES = frozenset({'decision_agent', 'same_lineage_review'})
 _OUTCOME_FOR = (('pass', 'success'), ('fail', 'failure'))
 _HASH = re.compile(r'[0-9a-f]{64}')
 _GATE = re.compile(r'G[0-9]+')
@@ -164,7 +169,10 @@ def _authority_reasons(record, facts):
             elif digest not in facts[{'acceptance': 'acceptances', 'change_request': 'change_requests',
                                       'baseline': 'baselines'}[kind]]:
                 reasons.append('(A) no recorded %s holds this hash' % kind)
-    if has_ref and (not _text(ref) or ref not in facts['held_decisions']):
+    if has_ref and record.get('source_class') not in _HELD_CLASSES:
+        reasons.append('(A) a held decision resolves only a decision_agent or same_lineage_review record')
+    elif has_ref and (not _text(ref) or not any(
+            d['task'] == record.get('subject') and d['decision_id'] == ref for d in facts['held_decisions'])):
         reasons.append('(A) the decision named by decision_ref is not among the decisions the core holds')
     return reasons
 

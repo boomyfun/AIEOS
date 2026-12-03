@@ -97,8 +97,8 @@ class TheExtraRecords(unittest.TestCase):
             self.assertEqual([r['source_class'] for r in judged], [standing, 'deterministic_tool_local'], notes)
 
     def test_a_review_record_is_lowered_for_want_of_a_held_decision(self):
-        """A review record whose support is a decision_ref counts as agent_declared: nothing supplies held_decisions
-        (D-8380; a stated limit of TASK-201)."""
+        """A review record whose support is a decision_ref counts as agent_declared when the log holds no held_decision
+        record of the task (D-8380)."""
         review = {'record_id': 'r-da', 'fact_kind': 'observation', 'source_class': 'decision_agent', 'recorder': 'made up',
                   'subject': TASK, 'commit': COMMIT, 'intent_versions': {'SPEC-001': 'v1'},
                   'evidence_type': 'decision_agent_review', 'dimension': 'GOV-004', 'outcome': 'pass',
@@ -108,6 +108,39 @@ class TheExtraRecords(unittest.TestCase):
         judged, notes = evaluation._channel(events, TASK, CONTRACT, [review], [review])
         self.assertEqual([r['source_class'] for r in judged], ['agent_declared'])
         self.assertTrue(any('(A)' in n for n in notes), notes)
+
+    def test_a_held_decision_keeps_a_review_record_and_is_not_lowered(self):
+        """TASK-203: with a held_decision record of the task (no token), the decision_agent review keeps its class,
+        the held_decision record is not lowered and a finding says the standing is advisory; a human_authority record
+        with the same decision_ref is lowered, and so is the review when the held record carries a token."""
+        sha = 'c' * 64
+        held = {'record_id': 'held-decision-D-2-' + sha, 'fact_kind': 'observation',
+                'source_class': 'deterministic_tool_local', 'recorder': 'made up', 'subject': TASK,
+                'evidence_type': 'held_decision',
+                'held_decision': {'decision_id': 'D-2', 'file_sha256': sha, 'model': 'm', 'session': 's', 'line': 1}}
+        review = {'record_id': 'r-da', 'fact_kind': 'observation', 'source_class': 'decision_agent',
+                  'recorder': 'made up', 'subject': TASK, 'commit': COMMIT, 'intent_versions': {'SPEC-001': 'v1'},
+                  'evidence_type': 'decision_agent_review', 'dimension': 'GOV-004', 'outcome': 'pass',
+                  'decision_ref': 'D-2', 'basis': 'b-1', 'stands_for': 'human_review'}
+        owner = dict(review, record_id='r-owner', source_class='human_authority')
+        for token, standing in ((None, 'decision_agent'), ({'epoch': 'e1', 'counter': 1}, 'agent_declared')):
+            more = {} if token is None else {'fencing_token': token}
+            events = [event('task.submitted', {'commit': COMMIT}), event('record.added', held, **more),
+                      event('record.added', review), event('record.added', owner)]
+            payloads = [held, review, owner]
+            judged, notes = evaluation._channel(events, TASK, CONTRACT, payloads, list(payloads))
+            self.assertEqual([r['source_class'] for r in judged],
+                             ['deterministic_tool_local', standing, 'agent_declared'], notes)
+            advisory = [n for n in notes if 'advisory' in n]
+            self.assertEqual(len(advisory), 1 if token is None else 0, notes)
+        contract_hash = 'd' * 64
+        both = dict(review, approval_binding={'kind': 'contract', 'hash': contract_hash})
+        self.assertEqual(records.check_record(both), [])
+        events = [event('task.approved', {'contract_hash': contract_hash}), event('task.submitted', {'commit': COMMIT}),
+                  event('record.added', held), event('record.added', both)]
+        judged, notes = evaluation._channel(events, TASK, CONTRACT, [held, both], [held, both])
+        self.assertEqual([r['source_class'] for r in judged], ['deterministic_tool_local', 'decision_agent'], notes)
+        self.assertEqual(len([n for n in notes if 'advisory' in n]), 1, notes)
 
     def test_a_ci_fetch_key_on_a_record_of_the_ci_class_leaves_it_out(self):
         """The ci_fetch exemption of _channel grants nothing: a record that carries ci_fetch but states the external CI

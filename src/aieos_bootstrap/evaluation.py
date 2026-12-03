@@ -59,7 +59,9 @@ task in VERIFYING (after its task.submitted) or in IN_REVIEW (re-evaluation):
    kept records (those of the log with their event envelopes, those of extra_records with none), and the governor reads a
    lowered record as agent_declared with no ci_run; a kept record with no result of the check is lowered too. A record
    whose outcome is fail or blocking keeps its stated class, and
-   a ci_fetch record is not lowered (it is evidence of no requirement and would fail its own form). Each lowering, each
+   a ci_fetch or held_decision record is not lowered (it is evidence of no requirement and would fail its own form). A record of
+   class decision_agent or same_lineage_review that keeps its class with a decision_ref gives a finding that its standing
+   is advisory (task TASK-203; specification 2 section 10 point 11). Each lowering, each
    kept fail or blocking record the check would lower and each finding of the facts is a finding of the result. The check
    changes no log line, no kept record id and so no event id. The contract reader is imported inside the step only,
    because it imports the Resume Check; contract bytes it refuses give a finding and an empty plan, so no record bound by
@@ -274,7 +276,8 @@ def _channel(events, task_id, contract_bytes, payloads, kept):
     """The derived-channel check between the kept records and the governor (specification 2 section 10 point 11; DEF-0051):
     (the records the governor reads, the findings). Records of the log are judged with the log's facts; a record that came
     from extra_records is judged with no event envelope, so it never takes one of the log. A lowered record counts as
-    agent_declared, except that a record whose outcome is fail or blocking keeps its stated class."""
+    agent_declared, except that a record whose outcome is fail or blocking keeps its stated class and that a ci_fetch or
+    held_decision record is not lowered; a record that keeps its class by a held decision gives an advisory finding."""
     plan, finding = _plan(contract_bytes)
     notes = [finding] if finding else []
     built = derived_facts.derived_facts(events, task_id, plan)
@@ -295,10 +298,14 @@ def _channel(events, task_id, contract_bytes, payloads, kept):
         result = standing.get(record['record_id'], {'standing': 'agent_declared', 'reasons': ['the check gave no answer']})
         stated = record.get('source_class')
         if (result['standing'] != 'agent_declared' or stated in (None, 'agent_declared')
-                or (record.get('evidence_type') == records.CI_FETCH_TYPE and 'ci_fetch' in record)):
-            # a ci_fetch record is evidence of no requirement (no profile names it), so it has nothing to lose; lowering
-            # it would only make it fail its own form (D-8558)
+                or (record.get('evidence_type') == records.CI_FETCH_TYPE and 'ci_fetch' in record)
+                or (record.get('evidence_type') == records.HELD_DECISION_TYPE and 'held_decision' in record)):
+            # a ci_fetch or held_decision record is evidence of no requirement (no profile names it), so it has nothing
+            # to lose; lowering it would only make it fail its own form (D-8558; task TASK-203)
             judged.append(record)
+            if (result['standing'] in ('decision_agent', 'same_lineage_review') and 'decision_ref' in record):
+                notes.append('channel: record %r keeps its class by a held decision; its standing is advisory'
+                             % record['record_id'])
         elif record.get('outcome') in ('fail', 'blocking'):
             judged.append(record)
             notes.append('channel: record %r keeps its class (outcome %s) though the check finds: %s'
