@@ -23,3 +23,4 @@ DEF-0175; specification 7 section 3 (`aieos launch`).
 
 ## Log
 - 2026-12-04: opened, in the records commit of specification revision 21.
+- 2026-12-04 (session 3f15befe; decided by: decision agent (A41, A51), D-8716, D-8718 and the decision that approves the records commit): TASK-206 (main b06e89a1) pins build 2.1.334. The CI does not pin EXE_SHA256 (its EXE_RE accepts any version folder), so only the unit test and the run-time hash check guard the hash; a new app version removes the build again. The item stays open.

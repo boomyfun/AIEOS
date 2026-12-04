@@ -21,3 +21,4 @@ Two sentences of a contract can speak of the same check in different places; a r
 - Write the sentence-to-line table before the first commit and bring it with the build request.
 - Treat the words "every", "each", "never", "any" and "exactly" as separate checks of their own.
 - A review prompt asks for a literal reading of every sentence of the acceptance criteria that speaks of the module (D-7090).
+- 2026-12-04 (session 3f15befe, D-8709): TASK-206 version 2 named a property (the recorded value equals the value given) that no property test covered; the critical profile needs a property test for every invariant the contract names, so list them and map each to a test before the first task commit.

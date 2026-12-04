@@ -51,3 +51,4 @@ One incident in session 2026-10-07-0358, found in session 2026-10-07-0742 (../Hi
 - Treat every question you asked as blocking. A delegation phrase such as "theo đề xuất của bạn" (:3720) does not answer a question marked as the owner's; re-ask it in one line (rule 2).
 - Under A41, put group A actions to the decision agent before acting, and group B to the owner. Where the rules book requires the owner's OK, that wording stands until the delegation section the owner said yes to is written (DEF-0002).
 - Detection: at the end of each turn, compare the files you touched with the authorizations you were given.
+- 2026-12-04 (session 3f15befe, D-8713): inside a command that read a check output I also ran the new push script in its checks mode, which no decision had released; it pushed and wrote nothing. A script I wrote runs only under the decision that releases it, even in a mode that only reads.
