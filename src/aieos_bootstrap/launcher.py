@@ -1899,8 +1899,7 @@ input_state:
 write_set:
   paths:
 %(paths)sread_set:
-  paths:
-    - "**"
+  paths:%(reads)s
   interfaces: []
   schemas: []
 forbidden:
@@ -2138,15 +2137,19 @@ def _run_conflict(report, log, record, claim_event, moment):
 def _run_contract(kind, task_id, head, intent_id, write, owner_kept_act=None, versions=()):
     """Step 8: the template of the kind, filled with the task id, the head, the intent id, the write set and the
     traced files with their versions (traces_to [] and intent_versions {} when there are none, task TASK-163); the
-    contract ends owner_kept_act: true unless the statement is the text false."""
+    read set's paths are the traced files, in the order given ([] when there are none), for both kinds: the Work
+    Order's compiler adds the write set's files itself, and a read set of every file of a large repository is past
+    its bound (DEF-0142). The contract ends owner_kept_act: true unless the statement is the text false."""
     form = _RUN_SINGLE if kind == 'single' else _RUN_DRAFTING
     paths = list(write) if kind == 'single' else ['docs/proposals/%s-%s.md' % (intent_id, p) for p in _RUN_PROPOSALS]
     values = {'task': task_id, 'head': head, 'intent': intent_id, 'state': writer.STATE_DIR}
     filled = dict((k, v % values) if k in ('objective', 'criteria') else (k, v) for k, v in form.items())
     traces = ''.join('\n  - %s' % p for p, _ in versions) or ' []'
     entries = ''.join('\n    %s: %s' % pair for pair in versions) or ' {}'
+    reads = ''.join('\n    - %s' % p for p, _ in versions) or ' []'
     text = _RUN_HEAD % dict(values, kind=filled['kind'], objective=filled['objective'], criteria=filled['criteria'],
-                            paths=''.join('    - %s\n' % p for p in paths), traces=traces, versions=entries)
+                            paths=''.join('    - %s\n' % p for p in paths), traces=traces, versions=entries,
+                            reads=reads)
     return text + _RUN_TAIL % {'risk': filled['risk'], 'gates': filled['gates'], 'success': filled['success'],
                                'kept': 'false' if owner_kept_act == 'false' else 'true'}
 

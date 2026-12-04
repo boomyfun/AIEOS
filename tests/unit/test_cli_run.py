@@ -20,7 +20,7 @@ from collections import OrderedDict
 from unittest import mock
 
 from aieos_bootstrap import (ac_coverage, base_files, base_inputs, cli, eventlog, gitread, launcher, records,
-                             scope_drift, scope_reconcile, task_contract, writer)
+                             resume_check, scope_drift, scope_reconcile, task_contract, writer)
 
 REAL_APPEND_EVENT = writer.append_event
 APPEND_SIGNATURE = inspect.signature(REAL_APPEND_EVENT)
@@ -62,7 +62,7 @@ def head_lines(task, kind, objective, head, paths):
     return ['task: ' + task, 'contract_version: v1', 'task_type: ' + kind, 'objective: >-'] + objective + [
         'traces_to: []', 'input_state:', '  base_commit: ' + head, '  depends_on: []', '  intent_versions: {}',
         'write_set:', '  paths:'] + ['    - ' + p for p in paths] + [
-        'read_set:', '  paths:', '    - "**"', '  interfaces: []', '  schemas: []', 'forbidden:', '  - .aieos/**',
+        'read_set:', '  paths: []', '  interfaces: []', '  schemas: []', 'forbidden:', '  - .aieos/**',
         'constitution: []', 'acceptance_criteria:']
 
 
@@ -171,7 +171,7 @@ GOLDEN_RUN_CONTRACT = '\n'.join((
     'task: TASK-7', 'contract_version: v1', 'task_type: implementation', 'objective: >-',
     '  Make the change that intent INT-001 states, within the write set.', 'traces_to: []', 'input_state:',
     '  base_commit: cccccccccccccccccccccccccccccccccccccccc', '  depends_on: []', '  intent_versions: {}',
-    'write_set:', '  paths:', '    - docs/a.md', 'read_set:', '  paths:', '    - "**"', '  interfaces: []',
+    'write_set:', '  paths:', '    - docs/a.md', 'read_set:', '  paths: []', '  interfaces: []',
     '  schemas: []', 'forbidden:', '  - .aieos/**', 'constitution: []', 'acceptance_criteria:', '  - AC1: >-',
     '      The change does what intent INT-001 states, within the write set.', '  - AC2: >-',
     '      No other path is changed.', 'capabilities:',
@@ -1354,6 +1354,7 @@ def traced_run(world, store, trace=TRACED, write=('docs/a.md',), clock=None):
 def with_trace(text):
     """The expected text of a template with the two traced files, written out."""
     text = text.replace('traces_to: []\n', 'traces_to:\n  - docs/t.md\n  - src/u.py\n')
+    text = text.replace('read_set:\n  paths: []\n', 'read_set:\n  paths:\n    - docs/t.md\n    - src/u.py\n')
     return text.replace('  intent_versions: {}\n', '  intent_versions:\n    docs/t.md: ' + SHA_ONE
                         + '\n    src/u.py: ' + SHA_TWO + '\n')
 
@@ -1399,6 +1400,36 @@ class TASK163Trace(unittest.TestCase):
         self.assertEqual(answer[1], digest(text))
         read = task_contract.read_contract(REPO_DIR, HEAD, TASK, run=store.read)
         self.assertEqual((read['result'], read['write_set']), ('read', ['docs/a.md']), read['findings'])
+
+    def test_the_read_set_is_the_traced_files_in_order_for_both_kinds(self):
+        """TASK-098 AC1 as TASK-208 AC2 and AC3 add to it: the read set's paths are the traced files in the order given,
+        and [] without a trace, for the single and the drafting kind; the interfaces and schemas stay [];
+        base_inputs.contract_at and task_contract.read_contract take both forms."""
+        for write in (('docs/a.md',), ()):
+            for trace, expected in ((('src/u.py', 'docs/t.md'), ['src/u.py', 'docs/t.md']), ((), [])):
+                w = World()
+                out = traced_run(w, GitStore(FILES), trace=trace, write=write)
+                self.assertEqual(out['result'], 'done', (write, trace, out['findings']))
+                text = written(w)[0][3]
+                self.assertNotIn('**"', text, (write, trace))
+                store = GitStore({'docs/tasks/%s.yaml' % TASK: text.encode('utf-8')})
+                answer, found = base_inputs.contract_at(REPO_DIR, HEAD, TASK, read=store.read)
+                self.assertIsNone(found, (write, trace))
+                self.assertEqual(answer[0]['read_set'], {'paths': expected, 'interfaces': [], 'schemas': []},
+                                 (write, trace))
+                read = task_contract.read_contract(REPO_DIR, HEAD, TASK, run=store.read)
+                self.assertEqual(read['result'], 'read', (write, trace, read['findings']))
+
+    def test_a_traced_file_at_the_root_is_read_at_any_depth(self):
+        """TASK-098 AC1 as TASK-208 AC7 adds to it: a traced file without "/" enters the read set as written, and the
+        pattern rule reads it as a file of that name at any depth (specification 3 section 3)."""
+        w = World()
+        out = traced_run(w, GitStore({'t.md': b'one\n'}), trace=['t.md'])
+        self.assertEqual(out['result'], 'done', out['findings'])
+        self.assertIn('read_set:\n  paths:\n    - t.md\n', written(w)[0][3])
+        self.assertTrue(resume_check.matches('t.md', 't.md'))
+        self.assertTrue(resume_check.matches('t.md', 'docs/x/t.md'))
+        self.assertFalse(resume_check.matches('docs/t.md', 'docs/x/t.md'))
 
     def test_the_trace_argument_refusals(self):
         """TASK-098 AC2 as TASK-163 AC3 adds to it: a trace out of form is refused at "argument" with nothing read,
