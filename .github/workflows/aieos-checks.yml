@@ -213,6 +213,13 @@
 # setting; the EVALUATOR lists are unchanged. Limits: the rule allows the whole http package for that file and does not hold it
 # to one host, two requests or GET (its unit tests and review do); the rule is inert while the file is absent; nothing in the
 # core calls the module until the wiring task lands.
+# Revision 40 (DEF-0175 task 2; decisions D-8681 and the one that approves this exact diff; the decision agent's own decision
+# under DM A66) changes the starter rule of revision 20: the one call of src/aieos_runtime/claude_starter.py takes two more
+# elements, the constant '--model' and the name MODEL, directly after PROMPT, and MODEL must be bound once to the constant
+# 'claude-sonnet-5-5' (specification 7 section 3: the pinned full model id). Every other element and refusal of the rule holds.
+# It grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: until the
+# task that changes the starter lands, the starter on main does not satisfy the rule; only the task-bound step deterministic_rule applies it. The rule
+# pins the id the starter asks for, not the model the runtime uses.
 name: aieos-checks
 
 on:
@@ -1757,6 +1764,7 @@ jobs:
           EXE_RE = re.compile(r'C:\\Users\\Admin\\AppData\\Roaming\\Claude\\claude-code\\[0-9]+\.[0-9]+\.[0-9]+\\[0-9a-f]{12}\\claude\.exe')
           HEX64 = re.compile(r'[0-9a-f]{64}')
           PINNED = {
+              'MODEL': 'claude-sonnet-5-5',
               'PROMPT': 'Call the AIEOS tool get_work_order of the connected aieos MCP server, do the work its Work Order describes within its limits, and stop when it is done.',
               'MCP_FILE': 'C:\\Users\\Admin\\AIEOS-runtime\\claude-mcp.json',
               'MCP_SHA256': 'cbfc039cd668ca362c5713ad5498a3c18eeca7a59505363756e303c81035f882',
@@ -1764,10 +1772,10 @@ jobs:
               'SETTINGS_SHA256': 'c0f2e19246889ac12dcc08e64c0c3edf281ffcdbc318ee2ba05e5be60c0094e1',
           }
           FORMS = {'EXE_SHA256': HEX64}
-          STARTER_NAMES = ('EXE_PATH', 'EXE_SHA256', 'PROMPT', 'MCP_FILE', 'MCP_SHA256', 'SETTINGS_FILE', 'SETTINGS_SHA256')
+          STARTER_NAMES = ('EXE_PATH', 'EXE_SHA256', 'PROMPT', 'MODEL', 'MCP_FILE', 'MCP_SHA256', 'SETTINGS_FILE', 'SETTINGS_SHA256')
           # the argument list of the one call (contract AC3): a name is written NAME, a constant is written as its text
-          STARTER_ARGS = (('N', 'EXE_PATH'), ('C', '-p'), ('N', 'PROMPT'), ('C', '--permission-prompts'), ('C', 'none'),
-                          ('C', '--strict-mcp-config'), ('C', '--mcp-config'), ('N', 'MCP_FILE'), ('C', '--settings'), ('N', 'SETTINGS_FILE'))
+          STARTER_ARGS = (('N', 'EXE_PATH'), ('C', '-p'), ('N', 'PROMPT'), ('C', '--model'), ('N', 'MODEL'),
+                          ('C', '--permission-prompts'), ('C', 'none'), ('C', '--strict-mcp-config'), ('C', '--mcp-config'), ('N', 'MCP_FILE'), ('C', '--settings'), ('N', 'SETTINGS_FILE'))
           STARTER_KEYWORDS = {'shell', 'stdin', 'cwd', 'timeout', 'env', 'check'}
           STARTER_REQUIRED = {'shell', 'stdin', 'timeout'}
 
