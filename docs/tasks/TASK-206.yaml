@@ -1,10 +1,11 @@
-# Task contract TASK-206 (DEF-0175 task 2 and DEF-0177: the starter asks the pinned model and the launcher records it; session 3f15befe, 2026-12-04; decisions D-8681 to D-8687 and the decision that approves this text; the id TASK-206 is the next free id after docs/tasks/TASK-205.yaml).
+# Task contract TASK-206 (DEF-0175 task 2 and DEF-0177: the starter asks the pinned model and the launcher records it; session 3f15befe, 2026-12-04; decisions D-8681 to D-8693, D-8696 to D-8698 and the decision that approves this text; the id TASK-206 is the next free id after docs/tasks/TASK-205.yaml).
+# VERSION 2: a Haiku review of the first local task commit (never pushed, not accepted) found two stated invariants without a property test and two false docstring sentences, and the owner answered the question of D-8687 (decision-matrix rows A91 to A93). Changes from version 1: this line and the decision list of line 1; the WHO ACCEPTS lines; contract_version; base_commit f53644e8 (the commit that adds rows A91 to A93, whose parent is the commit that landed version 1); the intent version of the decision matrix; AC1 (the corrected pins of launcher.py and claude_starter.py, whose docstrings changed, and of the property test, which gained one assertion and one test; and the run); AC2, AC3, AC8, AC9; the RISK comment (its clause on GOV-003 paths was false); the exit condition, the closing comment and owner_kept_act false. The CI's G0 reads version 1 (its base_commit bdc4d152).
 # Base commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
 # The CI's G0 reads this contract at the commit that adds this file, whose one parent must be base_commit; a later version of this file is not read by G0. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
 # The touch list (master plan section 6 point (6) (b)): the open items that name a file of the write set by file name at base_commit are listed by a Grep of the Deferred folder in the request that brings this contract. DEF-0175 and DEF-0177, which this task serves, stay open.
-# WHO ACCEPTS: the review step and the acceptance of this task are the owner's (CR-002 part 4 limit 5, docs/pre-genesis/CR-002-concept-errata.md:61; whether that limit covers launching after DM A73 is a concept-erratum reading kept with the owner, specification 7 :98). DM rows A75 and A78 give the decision agent the acceptance and review of the first starter software only. The owner has been asked (D-8687) whether to give these two to the decision agent for this change; until an answer, the task is built and not accepted and no launch uses it.
+# WHO ACCEPTS: the decision agent, labelled "decided by: decision agent (A41, A51, A91)", the owner told after (owner decision, DM row A91, answer to the question of D-8687 about CR-002 part 4 limit 5, docs/pre-genesis/CR-002-concept-errata.md:61). Its review together with a review by another Claude model stands in for the owner's own review step. No acceptance before row A91 is on main and the CI of that push succeeded (D-8693 C5). Later changes of the starter software: row A92. DM rows A75 and A78 covered the first starter software only.
 task: TASK-206
-contract_version: v1
+contract_version: v2
 task_type: implementation
 objective: >-
   The second part of the supplier of specification 2 revision 21 section 10 point 11 (D), and the new runtime pin of DEF-0177:
@@ -18,12 +19,12 @@ traces_to:
   - docs/specs/spec-07-cli-and-zero-friction-path.md
   - docs/specs/spec-02-aieos-file-format.md
 input_state:
-  base_commit: bdc4d152319f8280025ebead70324ae0bb6bd3e3
+  base_commit: f53644e8ae9682a257258e8112b6d789fdf00c17
   depends_on: []
   intent_versions:
     docs/specs/spec-07-cli-and-zero-friction-path.md: 619bf1fa81126d81e561ecf430b6cca36dec8b177c8899525e693a3ab8f932d3
     docs/specs/spec-02-aieos-file-format.md: 686c163fd1f3fab17313b13064f703607523252d76135f05f534d7977b100524
-    docs/pre-genesis/decision-matrix.md: 2236636f83d75b9bb70ee1ea44d601d97f68fd0e38dce665d31de6652f1ed443
+    docs/pre-genesis/decision-matrix.md: 964792ef0f2075e8480cbe5eb129db52fbfb3e55867fe9b6643af81add1fb0de
     docs/pre-genesis/CR-002-concept-errata.md: 446c8523339a11c62ada936ba4b3001cde26dc5e3eac6ea234b78cec13b4a3e1
     docs/pre-genesis/assurance-model.md: 945615316968a5c064bf88be71add9271bbb9f95692eaa22582b6020fa69cb85
     docs/Deferred/DEF-0175-no-supplier-of-commit-models-every-other-model-review-counts-as-agent-declared.md: cb528bae1b9a68c100cb67d09e21e58dac0ca6bbaaa8938a29292740f77d82b9
@@ -70,7 +71,7 @@ read_set:
     - tests/unit/test_commit_models.py
     - docs/specs/risk-rules-gov-aieos.md
     - docs/pre-genesis/constitution.md
-# RISK: critical, set by D-8687, not by a rule output (R2 gives medium; R3, which risk-rules-gov-aieos.md point 3 applies fail closed to every path under src and tests until an architecture entity exists, gives high; the decision agent's floor when unsure is critical, and CR-002 limit 8 bars lowering it on its own judgment); all eight paths are GOV-003 evaluator paths or tests; GOV-003 and INV-011 bar auto-accept.
+# RISK: critical, set by D-8687, not by a rule output (R2 gives medium; R3, which risk-rules-gov-aieos.md point 3 applies fail closed to every path under src and tests until an architecture entity exists, gives high; the decision agent's floor when unsure is critical, and CR-002 limit 8 bars lowering it on its own judgment); seven of the eight paths are GOV-003 evaluator paths or tests (the EVALUATOR list of .github/workflows/aieos-checks.yml, lines 577 to 589, holds src/aieos_bootstrap/** and the test folders; it has no src/aieos_runtime pattern, so src/aieos_runtime/claude_starter.py is not on it); GOV-003 and INV-011 bar auto-accept.
 forbidden:
   - .github/**
   - .aieos/**
@@ -355,26 +356,27 @@ acceptance_criteria:
   - AC1: >-
       Scope and bytes. The task commit changes only the eight paths of the write set. They are as drafted in a scratch clone:
       src/aieos_bootstrap/cli.py cbba74f3849a506651cc46267bd49a18b8a28ca7b8d7865686cca1f5d8fa8d6f (972 lines);
-      src/aieos_bootstrap/launcher.py a5d8d8ca9c2ad5fbf32ebc39ff30b057e1bf18fe83a58cbc460f5c706a9036ca (2251 lines);
-      src/aieos_runtime/claude_starter.py 54bb8806dadd99120ae0cbbce9e2562efc6cdc077b04d6a60d858f0346fd1fcc (109 lines);
-      tests/property/test_claude_starter_properties.py 05dc3a4f71d5041a2cb7252c8f8c7161e118ab52a43088af9cd3662ed885d348 (263 lines);
+      src/aieos_bootstrap/launcher.py 23969174b383a86bf470881db0a4491946b568a93894ca13fcc5bfb220611b61 (2252 lines);
+      src/aieos_runtime/claude_starter.py 3072238815537e2cf40fbda0ead85e5fa23897ca123bcd02ad9aaecaee1f989d (109 lines);
+      tests/property/test_claude_starter_properties.py dcc46ed5cb226c1d6fb5f794911082af27a9bfb593b429952b33320003786295 (287 lines);
       tests/unit/test_claude_starter.py 4b5a8dff2ff44264bdba09fbc6b2bec680fb0b861711f06e8e59bf5f53e673b0 (412 lines);
       tests/unit/test_cli.py 29c0f8444d0eca7bc31f34b67c7a8c18ae19f8cf5571c6bd92ca04e0859870cf (493 lines);
       tests/unit/test_cli_launch.py e9e286dcec5b2e4012fb1536986313ad2059ed5468c90402259d05426f8ddaad (1318 lines);
       tests/unit/test_commit_models.py 7e031cea4eafc654167075d6fe8a06f6e2feb6a850181f238140c1b2a2731bf0 (148 lines).
-      The whole suite ran on that draft (72 slices: 48 unit, 12 integration and 12 property, trial_t206b.sh) and its output is
-      given with the request: 4332 run on the draft, four more than the base tests (the new tests).
+      The whole suite ran on that draft (72 slices: 48 unit, 12 integration and 12 property, trial_t206c.sh) and its output is
+      given with the request: 4333 run on the draft, five more than the base tests (the new tests).
   - AC2: >-
       The starter. MODEL is bound once to 'claude-sonnet-5-5'; the one call's argument list is the twelve elements the starter
       rule of revision 40 fixes, in its order ('--model', MODEL directly after the prompt); EXE_PATH and EXE_SHA256 are the
       build 2.1.334 pin (2d475c75332dfeb351a5b3596afdef2d9c9a221364b8c975c52bf350a3f62886), whose help lists --model (the help
-      read of D-8645); every other refusal and constant is
+      read of D-8645, its result in D-8646; the choice of the build in D-8681; these decision files are in the owner's record
+      folder, not in this repository); every other refusal and constant is
       unchanged.
   - AC3: >-
       The launcher. launch_outside takes requested_model, default None; a value that is not None and not a non-empty str (a
       subclass included) gives "refused" with reason "argument" before the clock and begin are called; the capture step passes it
       to capture_and_submit as a keyword only when it is given; a value in form without capture and restore changes nothing, and
-      a value out of form refuses either way (tested with capture).
+      a value out of form refuses either way (tested with capture, and by a property test without capture).
   - AC4: >-
       The command. main and _run pass requested_model to _launch, which passes it to launch_outside only with capture and
       restore; the entry line passes
@@ -400,19 +402,26 @@ acceptance_criteria:
       static_security_analysis, and the ai_review (cross-model) entry by the pair of section 3 (A59): an other_model_review of
       way 2 by claude-haiku-5-5, naming its model and the implementer's, claude-sonnet-5-5, and a separate decision_agent_review
       standing for this entry (both same vendor); a review of each applicable article, as TASK-134 AC11. The human_review
-      entries (the architecture entry; INV-003's) are the owner's own review, or, only after a "có" of the owner to the question
-      of D-8687 recorded in the decision matrix with the owner's words, a second, separate decision_agent_review standing for
-      them. The review that satisfies the human_review entry checks whether the property tests cover the related invariants
-      (section 5). The GOV-003 shadow result is a stated departure as in TASK-134.
+      entries (the architecture entry; INV-003's) get no human review: by DM row A91 the decision agent's review together with a
+      review by another Claude model stands in for the owner's own review step, and by assurance-model.md section 5 (CR-002
+      part 4 limit 4; one review stands for one entry) a second, separate decision_agent_review stands for these entries. This
+      contract also requires for them a second, separate other_model_review of way 2, so no review is counted twice. These two
+      are bound to the evaluated commit and the intent versions and are records separate from the approval (CR-002 part 4
+      limits 1 and 2). The review that satisfies the human_review entry checks whether the property tests cover the related
+      invariants (section 5). The GOV-003 shadow result is a stated departure as in
+      TASK-134.
   - AC9: >-
-      Limits, stated at acceptance. (1) The acceptance is the owner's, as the header says; no launch uses this change before it.
+      Limits, stated at acceptance. (1) The reviews (the decision agent's together with another Claude model's, in the form of
+      AC8) and the acceptance (the decision agent's) are as DM row A91 says: no human reviews this change, and no review is
+      independent (all Claude, the same vendor); no launch uses this change before the acceptance.
       (2) Whether the runtime accepts claude-sonnet-5-5, or the flag at run time beyond the help listing, is not checked; the
       paid trial is the first check. (3) requested_model is
       the id asked, not proof of the model the runtime uses; the launcher accepts any non-empty str, an alias too. (4) With no
       capture step the runtime still gets --model and nothing is recorded. (5) The launcher's check (type is str) is stricter than
       capture_and_submit's and submit's. (6) A new version of the desktop app removes the pinned build again; DEF-0177 and
-      DEF-0175 stay open. (7) The "not built" words of specification 7 :36 and :125 and of specification 2 :201 are stale and are
-      carried to their next revision.
+      DEF-0175 stay open. (7) The "not built" words of specification 7 :36 and :125, of specification 2 :201 and of specification 1 :137 are stale and are
+      carried to their next revision. (8) launch_outside called from Python may be given another non-empty str than the id the
+      runtime is asked for; only the command's entry line ties the two to one constant.
 capabilities:
   filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/cli.py, src/aieos_bootstrap/launcher.py, src/aieos_runtime/claude_starter.py, tests/property/test_claude_starter_properties.py, tests/unit/test_claude_starter.py, tests/unit/test_cli.py, tests/unit/test_cli_launch.py, tests/unit/test_commit_models.py]}
   shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
@@ -430,7 +439,7 @@ verification_plan:
   - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
   - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
 exit_conditions:
-  success: all gates pass AND the evidence profile of risk critical is satisfied (human_review entries only as AC8 states) AND the aieos-checks and aieos-native runs of the accepted commit succeed AND the acceptance is the owner's, or the decision agent's only after the owner's "có" to the question of D-8687
+  success: all gates pass AND the evidence profile of risk critical is satisfied (human_review entries only as AC8 states) AND the aieos-checks and aieos-native runs of the accepted commit succeed AND the acceptance is the decision agent's under DM row A91, after that row is on main and the CI of that push succeeded
   escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
-# owner_kept_act: true. The acceptance and the human_review entries are the owner's until the owner answers the question of D-8687 (CR-002:61, specification 7 :98); with true the governor counts no decision-agent approval or review for them (as TASK-190.yaml). If the owner answers "có", a later contract version under a decision of the decision agent sets it to false.
-owner_kept_act: true
+# owner_kept_act: false. The owner answered the question of D-8687 with "có" for this task (DM row A91; CR-002 part 4 limit 5, CR-002:61; later changes of the starter software: row A92). With true the governor would count no decision-agent approval or review for the acceptance and the human_review entries (as TASK-190.yaml).
+owner_kept_act: false
