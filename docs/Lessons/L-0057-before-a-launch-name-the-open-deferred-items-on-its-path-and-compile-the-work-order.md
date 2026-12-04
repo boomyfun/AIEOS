@@ -11,6 +11,7 @@ A launch was planned and approved through several requests whose gate checked th
 
 ## Occurrences
 - 2026-12-04 (../History/2026-12/2026-12-04-2040-m8-stage-8-the-def-0175-trial-launch-did-no-work-def-0178-opened-3f15befe.md, session 3f15befe; D-8735, D-8736; mine, and the decision agent's by its own statement): the one launch of TASK-207 spent a paid session that did no work, with the error of DEF-0142. Neither the worker's requests nor the decisions named DEF-0142 or compiled the Work Order.
+- 2026-12-05 (../History/2026-12/2026-12-05-0531-m8-stage-8-the-switches-trial-ran-def-0179-closed-3f15befe.md, session 3f15befe; D-8831; mine): the compile gate of the switches trial was adapted from the first form of the TASK-209 compile gate, which does not copy the git-ignored local store into the clone; it refused with no_store and nothing was launched. The second form passed. Copy the newest form of a script that ran, not the first.
 
 ## Why it happens
 A gate is built from the failures already in mind (pins, dirty tree, wrong commit). The deferred records are many, and nothing made the launch request search them. Copying the shape of earlier launch scripts copied their blind spot.

@@ -1,6 +1,6 @@
 # DEF-0179: a launched session is offered an "advisor" server tool with another model, which the recorded model cannot show
 
-- Status: open
+- Status: done
 - Opened: 2026-12-05 (../History/2026-12/2026-12-05-0030-m8-stage-8-the-def-0175-trial-observed-task-209-landed-3f15befe.md)
 - Deferred by: decision agent (A41, A51), D-8775 and the decision that approves the records commit
 - Decision group: unknown (the starter's arguments and the runtime settings; a change of the settings file may meet a permission prompt, which is the owner's)
@@ -26,3 +26,4 @@ DEF-0175; DEF-0178; DEF-0177 (the pinned build).
 ## Log
 - 2026-12-05: opened, in the records commit of the TASK-209 trial.
 - 2026-12-05 (session 3f15befe; decided by: decision agent (A41, A51, A92), D-8805, D-8813 and the decision that approves the records commit): TASK-211 (a72ed103 on main) passes CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1 to the runtime; the documentation read says it disables the advisor tool; whether build 2.1.334 honours it is not shown. Closing needs a later launched trial's transcript. Still open and blocking.
+- 2026-12-05 (session 3f15befe; TASK-211 on main at a72ed103 and the switches trial TASK-212, accepted at D-8833, landed at d92065f5, docs/runs/TASK-212-acceptance.md; decided by: decision agent (A41, A51), D-8832, D-8833 and the decision that approves the records commit): done. The starter passes CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1, and in the one launched session of TASK-212 on build 2.1.334 no request shape offered an advisor type (the TASK-209 session was offered advisor_20260301); the counting script was checked positive on the two earlier transcripts. Limit: one run, no second arm. Reopen if a later launched transcript offers an advisor tool.
