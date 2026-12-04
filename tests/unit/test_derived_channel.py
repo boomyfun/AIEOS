@@ -118,6 +118,20 @@ class RuleA(unittest.TestCase):
         self.assertEqual(one(record, {'events': [env()], 'held_decisions': [{'task': 'TASK-1', 'decision_id': 'D-2'}]})
                          ['standing'], 'agent_declared')
 
+    def test_a_review_without_a_decision_ref_is_lowered_whatever_its_binding(self):
+        """TASK-210 (DEF-0174): a same_lineage_review record rests on the decision it names; a resolving binding alone
+        does not keep it, and a held decision does not excuse a binding that does not resolve."""
+        binding = {'kind': 'contract', 'hash': H1}
+        fact = {'approvals': [{'task': 'TASK-1', 'contract_hash': H1}], 'events': [env()], 'held_decisions': HELD}
+        got = one(rec('R1', 'same_lineage_review', approval_binding=binding), fact)
+        self.assertEqual(got['standing'], 'agent_declared')
+        self.assertEqual(got['reasons'], ['(A) a review rests on the decision it names: it has no decision_ref'])
+        got = one(rec('R1', 'same_lineage_review', approval_binding=binding, decision_ref='D-1'), fact)
+        self.assertEqual((got['standing'], got['reasons']), ('same_lineage_review', []))
+        got = one(rec('R1', 'same_lineage_review', approval_binding={'kind': 'contract', 'hash': H2}, decision_ref='D-1'), fact)
+        self.assertEqual(got['standing'], 'agent_declared')
+        self.assertEqual(got['reasons'], ['(A) no last approval of the subject task holds this contract_hash'])
+
     def test_a_held_decision_resolves_only_its_task_and_never_human_authority(self):
         """TASK-203: a held decision of another task, and a record of class human_authority, do not resolve; the
         facts refuse a held_decisions item that is a text."""
@@ -523,6 +537,9 @@ def _case(rng):
             fact.setdefault('submitted_commits', []).append({'task': 'TASK-1', 'commit': 'c' * 40})
         elif cls == 'deterministic_tool_local':
             fact.setdefault('core_records', []).append('A1')
+        elif cls == 'same_lineage_review':
+            record['decision_ref'] = 'D-1'
+            fact['held_decisions'] = HELD
         else:
             record['approval_binding'] = {'kind': 'baseline', 'hash': H1}
             fact.setdefault('baselines', []).append(H1)
@@ -580,6 +597,9 @@ class EveryClass(unittest.TestCase):
         elif cls == 'deterministic_tool_local':
             record = rec('R1', cls, commit='c' * 40)
             fact['core_records'] = ['R1']
+        elif cls == 'same_lineage_review':
+            record = rec('R1', cls, decision_ref='D-1', commit='c' * 40)
+            fact['held_decisions'] = HELD
         else:
             record = rec('R1', cls, approval_binding={'kind': 'baseline', 'hash': H1}, commit='c' * 40)
             fact['baselines'] = [H1]

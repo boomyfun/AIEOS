@@ -32,7 +32,8 @@ resolved by the LAST approval of the record's subject task (the selection of bas
 contract_hash; the kinds ``acceptance``, ``change_request`` and ``baseline`` by the hash among the matching facts; a
 decision_ref by an entry of held_decisions of the record's subject task with that decision_id, only for a record of class
 decision_agent or same_lineage_review, never human_authority (specification 2 revision 20, point 11; task TASK-203);
-``recorder``, ``session``, ``models`` and any quoted text are never support.
+a same_lineage_review record rests on the decision it names, so one with no decision_ref is lowered whatever its
+approval_binding (task TASK-210; DEF-0174); ``recorder``, ``session``, ``models`` and any quoted text are never support.
 (B) a record that names a ``commit`` keeps its class only if that commit is among the submitted_commits of its subject task
 (the trailers are never read). (C) the attribution of origin: a record whose event envelope carries a fencing token that
 matches a lease of the event's task counts as ``agent_declared`` (the implementer's session submitted it through the core),
@@ -50,7 +51,8 @@ dimension is not bound. (F) a record that carries ``derived_from`` keeps its cla
 its record_id with that commit or event. A record_id that occurs more than once in ``records`` lowers every record with that id.
 The classes: agent_declared stays as it is; deterministic_tool_external_ci follows its class rule (E); deterministic_tool_local
 keeps its class only if its id is among core_records or derivations; human_authority, decision_agent and same_lineage_review
-follow their class rule (A) (they need an approval_binding or a decision_ref); cross_vendor_review, delegate_ai and any other
+follow their class rule (A) (they need an approval_binding or a decision_ref, and same_lineage_review needs a decision_ref);
+cross_vendor_review, delegate_ai and any other
 class are lowered. Besides its class rule, each of the classes that has a rule is also judged by (B), (D) and (F) where the
 record carries the key they read (commit, models, derived_from), and by (C) always (every such record needs its envelope).
 
@@ -169,6 +171,8 @@ def _authority_reasons(record, facts):
             elif digest not in facts[{'acceptance': 'acceptances', 'change_request': 'change_requests',
                                       'baseline': 'baselines'}[kind]]:
                 reasons.append('(A) no recorded %s holds this hash' % kind)
+    if record.get('source_class') == 'same_lineage_review' and not has_ref:
+        reasons.append('(A) a review rests on the decision it names: it has no decision_ref')
     if has_ref and record.get('source_class') not in _HELD_CLASSES:
         reasons.append('(A) a held decision resolves only a decision_agent or same_lineage_review record')
     elif has_ref and (not _text(ref) or not any(
