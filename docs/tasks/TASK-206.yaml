@@ -1,0 +1,436 @@
+# Task contract TASK-206 (DEF-0175 task 2 and DEF-0177: the starter asks the pinned model and the launcher records it; session 3f15befe, 2026-12-04; decisions D-8681 to D-8687 and the decision that approves this text; the id TASK-206 is the next free id after docs/tasks/TASK-205.yaml).
+# Base commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be base_commit; a later version of this file is not read by G0. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): the open items that name a file of the write set by file name at base_commit are listed by a Grep of the Deferred folder in the request that brings this contract. DEF-0175 and DEF-0177, which this task serves, stay open.
+# WHO ACCEPTS: the review step and the acceptance of this task are the owner's (CR-002 part 4 limit 5, docs/pre-genesis/CR-002-concept-errata.md:61; whether that limit covers launching after DM A73 is a concept-erratum reading kept with the owner, specification 7 :98). DM rows A75 and A78 give the decision agent the acceptance and review of the first starter software only. The owner has been asked (D-8687) whether to give these two to the decision agent for this change; until an answer, the task is built and not accepted and no launch uses it.
+task: TASK-206
+contract_version: v1
+task_type: implementation
+objective: >-
+  The second part of the supplier of specification 2 revision 21 section 10 point 11 (D), and the new runtime pin of DEF-0177:
+  the starter asks the runtime for the pinned full model id claude-sonnet-5-5 with --model and runs the pinned build 2.1.334;
+  launch_outside takes the keyword requested_model and its capture step passes it to capture_and_submit; the command's entry
+  line gives it the starter's MODEL, so the submission of a launched session records the model asked for. No real launch is
+  made by this task. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0175-no-supplier-of-commit-models-every-other-model-review-counts-as-agent-declared.md
+  - docs/Deferred/DEF-0177-the-starter-pins-one-runtime-build-and-refuses-after-every-app-update.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+  - docs/specs/spec-02-aieos-file-format.md
+input_state:
+  base_commit: bdc4d152319f8280025ebead70324ae0bb6bd3e3
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 619bf1fa81126d81e561ecf430b6cca36dec8b177c8899525e693a3ab8f932d3
+    docs/specs/spec-02-aieos-file-format.md: 686c163fd1f3fab17313b13064f703607523252d76135f05f534d7977b100524
+    docs/pre-genesis/decision-matrix.md: 2236636f83d75b9bb70ee1ea44d601d97f68fd0e38dce665d31de6652f1ed443
+    docs/pre-genesis/CR-002-concept-errata.md: 446c8523339a11c62ada936ba4b3001cde26dc5e3eac6ea234b78cec13b4a3e1
+    docs/pre-genesis/assurance-model.md: 945615316968a5c064bf88be71add9271bbb9f95692eaa22582b6020fa69cb85
+    docs/Deferred/DEF-0175-no-supplier-of-commit-models-every-other-model-review-counts-as-agent-declared.md: cb528bae1b9a68c100cb67d09e21e58dac0ca6bbaaa8938a29292740f77d82b9
+    docs/Deferred/DEF-0177-the-starter-pins-one-runtime-build-and-refuses-after-every-app-update.md: 8c235ab5040110e5cb2af906d8d5405b383bc77f4d0456696c6ca5c1ea950a76
+    src/aieos_bootstrap/capture_submit.py: d53c6b9b751cea767ff830e20607f95b2c0e89bc4f361fd5401e4c391eda66a6
+    src/aieos_bootstrap/derived_facts.py: ad587542133af6fc9e5d95f5984f79d31c319efdb6b7a103bc5663df21398079
+    src/aieos_bootstrap/cli.py: 93078375f44b49e150c60c64ca8e36a3186c82e4993d649eef59aa38274b0940
+    src/aieos_bootstrap/launcher.py: f1c256de54278deab32af30004a6ea5a2438912116978e3c0863e75ee873655a
+    src/aieos_runtime/claude_starter.py: 87f8337cd640715789d1f2471a12fea2946beaf47eb9449400337d875ab355f1
+    tests/property/test_claude_starter_properties.py: 6ecb867e4ad8dd53cacd84404e45a165ca6b3130f9b8c07fe0a5115e6ebfe3ce
+    tests/unit/test_claude_starter.py: ebe3ee5336dc4f07208da9cdca23b35cd82001deca4aa24cd81c3d1a2726d1ad
+    tests/unit/test_cli.py: a3b8c19b64c62aa65287a8dd4d670eb5b30e8a5d4f93e02fe7f8f85539e453bd
+    tests/unit/test_cli_launch.py: cf9aad7de4f303c9319c894a2c1459394c5f491f5cc1d9f085c82f25b3636e56
+    tests/unit/test_commit_models.py: 8493230c96f1baae7773f5867b1f4f4356d2236630b91fb32d16d6b9b2a1a90f
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 7102d3601ef70e23011c72d0bd514fd5e908f0d93776a47e0e0fe0edebb971f0
+write_set:
+  paths:
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_runtime/claude_starter.py
+    - tests/property/test_claude_starter_properties.py
+    - tests/unit/test_claude_starter.py
+    - tests/unit/test_cli.py
+    - tests/unit/test_cli_launch.py
+    - tests/unit/test_commit_models.py
+read_set:
+  paths:
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/pre-genesis/CR-002-concept-errata.md
+    - docs/pre-genesis/assurance-model.md
+    - docs/Deferred/DEF-0175-no-supplier-of-commit-models-every-other-model-review-counts-as-agent-declared.md
+    - docs/Deferred/DEF-0177-the-starter-pins-one-runtime-build-and-refuses-after-every-app-update.md
+    - src/aieos_bootstrap/capture_submit.py
+    - src/aieos_bootstrap/derived_facts.py
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_runtime/claude_starter.py
+    - tests/property/test_claude_starter_properties.py
+    - tests/unit/test_claude_starter.py
+    - tests/unit/test_cli.py
+    - tests/unit/test_cli_launch.py
+    - tests/unit/test_commit_models.py
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/pre-genesis/constitution.md
+# RISK: critical, set by D-8687, not by a rule output (R2 gives medium; R3, which risk-rules-gov-aieos.md point 3 applies fail closed to every path under src and tests until an architecture entity exists, gives high; the decision agent's floor when unsure is critical, and CR-002 limit 8 bars lowering it on its own judgment); all eight paths are GOV-003 evaluator paths or tests; GOV-003 and INV-011 bar auto-accept.
+forbidden:
+  - .github/**
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/__init__.py
+  - src/aieos_runtime/task_capture.py
+  - tests/integration/test_ac_coverage_contracts.py
+  - tests/integration/test_ac_tests_tree.py
+  - tests/integration/test_base_files_repo.py
+  - tests/integration/test_base_inputs_repo.py
+  - tests/integration/test_ci_governor_pin_logic.py
+  - tests/integration/test_ci_lint_step.py
+  - tests/integration/test_ci_resume_pin_logic.py
+  - tests/integration/test_ci_step_forms.py
+  - tests/integration/test_claude_code_channel_flow.py
+  - tests/integration/test_claude_code_hook_inputs.py
+  - tests/integration/test_claude_code_inputs.py
+  - tests/integration/test_claude_code_reads_inputs.py
+  - tests/integration/test_conformance_cb_set.py
+  - tests/integration/test_conformance_rc_set.py
+  - tests/integration/test_conformance_risk_set.py
+  - tests/integration/test_conformance_set.py
+  - tests/integration/test_contract_readers.py
+  - tests/integration/test_decision_replay_real_record.py
+  - tests/integration/test_drift_log.py
+  - tests/integration/test_evaluation_repo.py
+  - tests/integration/test_eventlog_log.py
+  - tests/integration/test_execution_store.py
+  - tests/integration/test_g0_detect_copies.py
+  - tests/integration/test_gitread_repo.py
+  - tests/integration/test_governor_conformance.py
+  - tests/integration/test_held_decision_flow.py
+  - tests/integration/test_launcher_repo.py
+  - tests/integration/test_mcp_server_work_order_repo.py
+  - tests/integration/test_read_set_record_store.py
+  - tests/integration/test_reconcile_log.py
+  - tests/integration/test_records_log.py
+  - tests/integration/test_recovery_log.py
+  - tests/integration/test_resume_check_fixtures.py
+  - tests/integration/test_resume_inputs_repo.py
+  - tests/integration/test_resume_log_inputs_repo.py
+  - tests/integration/test_runner_cb_run.py
+  - tests/integration/test_runner_rc_run.py
+  - tests/integration/test_runner_risk_run.py
+  - tests/integration/test_runner_run.py
+  - tests/integration/test_scope_drift_log.py
+  - tests/integration/test_scope_reconcile_log.py
+  - tests/integration/test_stale_records.py
+  - tests/integration/test_startup_repo.py
+  - tests/integration/test_submit_repo.py
+  - tests/integration/test_t0_session.py
+  - tests/integration/test_task_contract_repo.py
+  - tests/integration/test_writer_files.py
+  - tests/property/test_ac_coverage_properties.py
+  - tests/property/test_ac_tests_properties.py
+  - tests/property/test_autonomy_properties.py
+  - tests/property/test_base_files_properties.py
+  - tests/property/test_base_inputs_properties.py
+  - tests/property/test_claude_code_channel_properties.py
+  - tests/property/test_claude_code_hook_properties.py
+  - tests/property/test_claude_code_pretool_hook_properties.py
+  - tests/property/test_claude_code_properties.py
+  - tests/property/test_claude_code_read_hook_properties.py
+  - tests/property/test_claude_code_reads_properties.py
+  - tests/property/test_claude_code_shell_allow_properties.py
+  - tests/property/test_claude_code_store_properties.py
+  - tests/property/test_conformance_cb_properties.py
+  - tests/property/test_conformance_properties.py
+  - tests/property/test_conformance_rc_properties.py
+  - tests/property/test_conformance_risk_properties.py
+  - tests/property/test_context_compiler_properties.py
+  - tests/property/test_contract_path_properties.py
+  - tests/property/test_drift_properties.py
+  - tests/property/test_evaluation_properties.py
+  - tests/property/test_eventlog_properties.py
+  - tests/property/test_execution_properties.py
+  - tests/property/test_gitread_properties.py
+  - tests/property/test_governor_properties.py
+  - tests/property/test_mcp_server_properties.py
+  - tests/property/test_read_set_record_properties.py
+  - tests/property/test_reconcile_properties.py
+  - tests/property/test_records_execution_properties.py
+  - tests/property/test_records_properties.py
+  - tests/property/test_recovery_properties.py
+  - tests/property/test_resume_check_properties.py
+  - tests/property/test_runner_cb_properties.py
+  - tests/property/test_runner_properties.py
+  - tests/property/test_runner_rc_properties.py
+  - tests/property/test_runner_risk_properties.py
+  - tests/property/test_scope_drift_properties.py
+  - tests/property/test_scope_reconcile_properties.py
+  - tests/property/test_session_violation_properties.py
+  - tests/property/test_stale_properties.py
+  - tests/property/test_startup_properties.py
+  - tests/property/test_submit_properties.py
+  - tests/property/test_t0_properties.py
+  - tests/property/test_task_contract_properties.py
+  - tests/property/test_verification_records_properties.py
+  - tests/property/test_writer_properties.py
+  - tests/unit/test_ac_coverage.py
+  - tests/unit/test_ac_tests.py
+  - tests/unit/test_adapter.py
+  - tests/unit/test_adapter_declaration.py
+  - tests/unit/test_autonomy.py
+  - tests/unit/test_base_files.py
+  - tests/unit/test_base_inputs.py
+  - tests/unit/test_bench_isolation.py
+  - tests/unit/test_capture_submit.py
+  - tests/unit/test_ci_evidence.py
+  - tests/unit/test_ci_read.py
+  - tests/unit/test_claude_code.py
+  - tests/unit/test_claude_code_channel.py
+  - tests/unit/test_claude_code_hook.py
+  - tests/unit/test_claude_code_pretool_hook.py
+  - tests/unit/test_claude_code_read_hook.py
+  - tests/unit/test_claude_code_reads.py
+  - tests/unit/test_claude_code_shell_allow.py
+  - tests/unit/test_claude_code_store.py
+  - tests/unit/test_cli_approve.py
+  - tests/unit/test_cli_decision.py
+  - tests/unit/test_cli_evaluate.py
+  - tests/unit/test_cli_import.py
+  - tests/unit/test_cli_init.py
+  - tests/unit/test_cli_run.py
+  - tests/unit/test_conformance_cb_files.py
+  - tests/unit/test_conformance_files.py
+  - tests/unit/test_conformance_rc_files.py
+  - tests/unit/test_conformance_risk_files.py
+  - tests/unit/test_context_compiler.py
+  - tests/unit/test_contract_path.py
+  - tests/unit/test_decision_replay.py
+  - tests/unit/test_decision_replay_acceptance.py
+  - tests/unit/test_decision_replay_watch.py
+  - tests/unit/test_derived_channel.py
+  - tests/unit/test_derived_facts.py
+  - tests/unit/test_done.py
+  - tests/unit/test_drift.py
+  - tests/unit/test_eval_inputs.py
+  - tests/unit/test_evaluate_command.py
+  - tests/unit/test_evaluation.py
+  - tests/unit/test_evaluation_channel.py
+  - tests/unit/test_evaluation_derive.py
+  - tests/unit/test_evaluation_failed.py
+  - tests/unit/test_evaluation_intake.py
+  - tests/unit/test_evaluation_modes.py
+  - tests/unit/test_evaluation_policy.py
+  - tests/unit/test_evaluation_policy_file.py
+  - tests/unit/test_evaluation_repeated.py
+  - tests/unit/test_evaluation_sources.py
+  - tests/unit/test_evaluation_violation.py
+  - tests/unit/test_evaluator_covers_evidence_paths.py
+  - tests/unit/test_eventlog.py
+  - tests/unit/test_execution.py
+  - tests/unit/test_execution_list_tasks.py
+  - tests/unit/test_execution_status.py
+  - tests/unit/test_export_fixtures.py
+  - tests/unit/test_export_governor.py
+  - tests/unit/test_export_reference.py
+  - tests/unit/test_export_resume.py
+  - tests/unit/test_export_round2.py
+  - tests/unit/test_gate_records.py
+  - tests/unit/test_gitread.py
+  - tests/unit/test_governor.py
+  - tests/unit/test_handoff_file.py
+  - tests/unit/test_held_decision_record.py
+  - tests/unit/test_intent_map.py
+  - tests/unit/test_launcher.py
+  - tests/unit/test_launcher_end.py
+  - tests/unit/test_launcher_gone.py
+  - tests/unit/test_launcher_outside.py
+  - tests/unit/test_mcp_server.py
+  - tests/unit/test_mcp_server_work_order.py
+  - tests/unit/test_metrics_report.py
+  - tests/unit/test_native_isolation.py
+  - tests/unit/test_read_set_gone.py
+  - tests/unit/test_read_set_record.py
+  - tests/unit/test_reconcile.py
+  - tests/unit/test_records.py
+  - tests/unit/test_records_audit_copies.py
+  - tests/unit/test_records_ci_fetch.py
+  - tests/unit/test_records_execution.py
+  - tests/unit/test_records_held_decision.py
+  - tests/unit/test_records_read_set.py
+  - tests/unit/test_records_session_claims.py
+  - tests/unit/test_recovery.py
+  - tests/unit/test_replay.py
+  - tests/unit/test_resume_check.py
+  - tests/unit/test_resume_inputs.py
+  - tests/unit/test_resume_log_inputs.py
+  - tests/unit/test_runner.py
+  - tests/unit/test_runner_cb.py
+  - tests/unit/test_runner_rc.py
+  - tests/unit/test_runner_risk.py
+  - tests/unit/test_scope_drift.py
+  - tests/unit/test_scope_reconcile.py
+  - tests/unit/test_session_violation.py
+  - tests/unit/test_session_violation_hardening.py
+  - tests/unit/test_session_violation_once.py
+  - tests/unit/test_stale.py
+  - tests/unit/test_startup.py
+  - tests/unit/test_submit.py
+  - tests/unit/test_t0.py
+  - tests/unit/test_task_capture.py
+  - tests/unit/test_task_contract.py
+  - tests/unit/test_verification_records.py
+  - tests/unit/test_violation.py
+  - tests/unit/test_writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      Scope and bytes. The task commit changes only the eight paths of the write set. They are as drafted in a scratch clone:
+      src/aieos_bootstrap/cli.py cbba74f3849a506651cc46267bd49a18b8a28ca7b8d7865686cca1f5d8fa8d6f (972 lines);
+      src/aieos_bootstrap/launcher.py a5d8d8ca9c2ad5fbf32ebc39ff30b057e1bf18fe83a58cbc460f5c706a9036ca (2251 lines);
+      src/aieos_runtime/claude_starter.py 54bb8806dadd99120ae0cbbce9e2562efc6cdc077b04d6a60d858f0346fd1fcc (109 lines);
+      tests/property/test_claude_starter_properties.py 05dc3a4f71d5041a2cb7252c8f8c7161e118ab52a43088af9cd3662ed885d348 (263 lines);
+      tests/unit/test_claude_starter.py 4b5a8dff2ff44264bdba09fbc6b2bec680fb0b861711f06e8e59bf5f53e673b0 (412 lines);
+      tests/unit/test_cli.py 29c0f8444d0eca7bc31f34b67c7a8c18ae19f8cf5571c6bd92ca04e0859870cf (493 lines);
+      tests/unit/test_cli_launch.py e9e286dcec5b2e4012fb1536986313ad2059ed5468c90402259d05426f8ddaad (1318 lines);
+      tests/unit/test_commit_models.py 7e031cea4eafc654167075d6fe8a06f6e2feb6a850181f238140c1b2a2731bf0 (148 lines).
+      The whole suite ran on that draft (72 slices: 48 unit, 12 integration and 12 property, trial_t206b.sh) and its output is
+      given with the request: 4332 run on the draft, four more than the base tests (the new tests).
+  - AC2: >-
+      The starter. MODEL is bound once to 'claude-sonnet-5-5'; the one call's argument list is the twelve elements the starter
+      rule of revision 40 fixes, in its order ('--model', MODEL directly after the prompt); EXE_PATH and EXE_SHA256 are the
+      build 2.1.334 pin (2d475c75332dfeb351a5b3596afdef2d9c9a221364b8c975c52bf350a3f62886), whose help lists --model (the help
+      read of D-8645); every other refusal and constant is
+      unchanged.
+  - AC3: >-
+      The launcher. launch_outside takes requested_model, default None; a value that is not None and not a non-empty str (a
+      subclass included) gives "refused" with reason "argument" before the clock and begin are called; the capture step passes it
+      to capture_and_submit as a keyword only when it is given; a value in form without capture and restore changes nothing, and
+      a value out of form refuses either way (tested with capture).
+  - AC4: >-
+      The command. main and _run pass requested_model to _launch, which passes it to launch_outside only with capture and
+      restore; the entry line passes
+      claude_starter.MODEL, so the id given to the runtime and the id recorded are the same constant.
+  - AC5: >-
+      Grouping (carried from TASK-205). In one task, a commit with a model keeps its entry while another commit without one gets
+      none, and two commits with two models give two entries.
+  - AC6: >-
+      CI and whole-repo rules. deterministic_rule (revision 40) 0 findings; static_security_analysis and lint succeed; no line of
+      src or tests holds MEASURED, ENFORCED or GUARANTEED without a decision-matrix row; the unit, integration and property steps
+      are OK; conformance and the decision replay of the existing records pass.
+  - AC7: >-
+      CI evidence, pre-registered before the task commit exists: on the task branch and on main the lines of the aieos-checks run
+      are those of a shape file made before the push; among the base tests (the copies at base_commit, run by the CI on the task's
+      source, reporting only) exactly seventeen fail, all pins of the old runtime build, argument list, entry line and signatures
+      in test_claude_starter (13), test_claude_starter_properties (1), test_cli (1) and test_cli_launch (2); the task's own copies
+      pass; aieos-native passes on the task branch and on main. Any other departure is brought to the decision agent, and any
+      bandit or pyflakes finding (lint is the CI's pyflakes step) on the write set is brought
+      alone before any fast-forward of main.
+  - AC8: >-
+      Evidence profile for critical (assurance-model.md section 5, cumulative on high, medium and low): build, lint, unit_test,
+      integration_test (the existing tests; the task adds none, stated), property_test, deterministic_rule,
+      static_security_analysis, and the ai_review (cross-model) entry by the pair of section 3 (A59): an other_model_review of
+      way 2 by claude-haiku-5-5, naming its model and the implementer's, claude-sonnet-5-5, and a separate decision_agent_review
+      standing for this entry (both same vendor); a review of each applicable article, as TASK-134 AC11. The human_review
+      entries (the architecture entry; INV-003's) are the owner's own review, or, only after a "có" of the owner to the question
+      of D-8687 recorded in the decision matrix with the owner's words, a second, separate decision_agent_review standing for
+      them. The review that satisfies the human_review entry checks whether the property tests cover the related invariants
+      (section 5). The GOV-003 shadow result is a stated departure as in TASK-134.
+  - AC9: >-
+      Limits, stated at acceptance. (1) The acceptance is the owner's, as the header says; no launch uses this change before it.
+      (2) Whether the runtime accepts claude-sonnet-5-5, or the flag at run time beyond the help listing, is not checked; the
+      paid trial is the first check. (3) requested_model is
+      the id asked, not proof of the model the runtime uses; the launcher accepts any non-empty str, an alias too. (4) With no
+      capture step the runtime still gets --model and nothing is recorded. (5) The launcher's check (type is str) is stricter than
+      capture_and_submit's and submit's. (6) A new version of the desktop app removes the pinned build again; DEF-0177 and
+      DEF-0175 stay open. (7) The "not built" words of specification 7 :36 and :125 and of specification 2 :201 are stale and are
+      carried to their next revision.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/cli.py, src/aieos_bootstrap/launcher.py, src/aieos_runtime/claude_starter.py, tests/property/test_claude_starter_properties.py, tests/unit/test_claude_starter.py, tests/unit/test_cli.py, tests/unit/test_cli_launch.py, tests/unit/test_commit_models.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 1500k, wall_time: 10h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied (human_review entries only as AC8 states) AND the aieos-checks and aieos-native runs of the accepted commit succeed AND the acceptance is the owner's, or the decision agent's only after the owner's "có" to the question of D-8687
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+# owner_kept_act: true. The acceptance and the human_review entries are the owner's until the owner answers the question of D-8687 (CR-002:61, specification 7 :98); with true the governor counts no decision-agent approval or review for them (as TASK-190.yaml). If the owner answers "có", a later contract version under a decision of the decision agent sets it to false.
+owner_kept_act: true
