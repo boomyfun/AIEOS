@@ -83,7 +83,9 @@ What it does:
   pinned runtime; who decides each real launch, and the first real run, is set by specification 7 :35. The entry line
   also passes capture and restore (task TASK-148), the two functions of src/aieos_runtime.task_capture; launch hands
   them to launcher.launch_outside as keywords only when both are given, and then the session's changes are captured on
-  refs/heads/task/<id> and submitted before the session's end (the capture step is capture_submit's).
+  refs/heads/task/<id> and submitted before the session's end (the capture step is capture_submit's). The entry line
+  also passes requested_model, the MODEL of that starter (task TASK-206); launch hands it to launch_outside only with
+  capture and restore, and the submission records it.
 - approve <task>, edit <task> and reject <task> (task TASK-096; specification 7 section 4, specification 1 section
   12), ``aieos approve``, ``aieos edit`` and ``aieos reject``, record an approval, an edit note or a rejection of the
   task's drafted contract version through launcher.approval_act, which writes through the writer. --class is
@@ -569,16 +571,18 @@ def _render_launch(answer, as_json):
     return ''.join(line + '\n' for line in lines)
 
 
-def _launch(task, root, as_json, environ, clock, starter, capture=None, restore=None):
+def _launch(task, root, as_json, environ, clock, starter, capture=None, restore=None, requested_model=None):
     """(the exit code, the whole output) of launch. capture and restore (task TASK-148) are passed to
-    launcher.launch_outside as keywords only when both are not None; the four-argument call is otherwise unchanged."""
+    launcher.launch_outside as keywords only when both are not None, and with them requested_model (task TASK-206) only
+    when it is not None; the four-argument call is otherwise unchanged."""
     if in_runtime(environ):
         return 1, _findings([LAUNCH_RUNTIME_REFUSAL], as_json)
     if starter is None:
         return 1, _findings([NO_STARTER], as_json)
     try:
         if capture is not None and restore is not None:
-            answer = launcher.launch_outside(root, task, clock, starter, capture=capture, restore=restore)
+            extra = {} if requested_model is None else {'requested_model': requested_model}
+            answer = launcher.launch_outside(root, task, clock, starter, capture=capture, restore=restore, **extra)
         else:
             answer = launcher.launch_outside(root, task, clock, starter)
     except Exception as exc:
@@ -870,7 +874,7 @@ def _decision(task, root, args, as_json, environ, clock):
     return 0, 'held %s for %s: record %s\n' % (decision_id, task, answer['record_id'])
 
 
-def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None):
+def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None):
     """(the exit code, the whole output)."""
     try:
         parsed = _parse(argv)
@@ -896,7 +900,7 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command == 'launch':
         try:
-            return _launch(session, root, as_json, environ, clock, starter, capture, restore)
+            return _launch(session, root, as_json, environ, clock, starter, capture, restore, requested_model)
         except Exception as exc:
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command in APPROVAL_COMMANDS:
@@ -934,15 +938,17 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
         return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
 
 
-def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None, stdin=None):
+def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None):
     """Run one command; return 0, 1 or 2; never raise an Exception. environ is read by end, init, launch, approve,
     edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record in the same
     way; tasks and status do not read it. stdin is None unless a caller passes one, and only evaluate reads it; the
     entry line passes sys.stdin. starter is None unless a caller passes one; the entry line passes the starter of src/aieos_runtime. capture and restore (task
     TASK-148) are None unless a caller passes them; the entry line passes the two functions of
-    src/aieos_runtime.task_capture, and launch hands them to launcher.launch_outside only when both are given."""
+    src/aieos_runtime.task_capture, and launch hands them to launcher.launch_outside only when both are given.
+    requested_model (task TASK-206) is None unless a caller passes one; the entry line passes the starter's MODEL, and
+    launch hands it to launcher.launch_outside only with capture and restore."""
     try:
-        code, text = _run(argv, environ, clock, starter, capture, restore, stdin)
+        code, text = _run(argv, environ, clock, starter, capture, restore, stdin, requested_model)
     except Exception:
         return 1
     try:
@@ -962,4 +968,5 @@ def _clock():
 if __name__ == '__main__':
     from aieos_runtime import claude_starter, task_capture
     sys.exit(main(sys.argv[1:], sys.stdout, os.environ, _clock, starter=claude_starter.starter,
-                  capture=task_capture.capture, restore=task_capture.restore, stdin=sys.stdin))
+                  capture=task_capture.capture, restore=task_capture.restore, stdin=sys.stdin,
+                  requested_model=claude_starter.MODEL))

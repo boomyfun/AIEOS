@@ -814,13 +814,13 @@ def dirty_reads():
 
 class TASK127AfterRead(unittest.TestCase):
     def test_the_keyword_and_the_reasons(self):
-        """TASK-094 AC1 (amended by TASK-127 AC1 and by TASK-148 AC5): launch_outside has the keywords read, capture
-        and restore, default None, after base; LAUNCH_REASONS keeps its seven values in order, then "root after" and
+        """TASK-094 AC1 (amended by TASK-127 AC1, TASK-148 AC5 and TASK-206): launch_outside has the keywords read, capture,
+        restore and requested_model, default None, after base; LAUNCH_REASONS keeps its seven values, then "root after" and
         "capture"; a read neither None nor callable gives "refused" with reason "argument", a finding naming read,
         and no callee and no read called."""
         params = list(inspect.signature(launcher.launch_outside).parameters.values())
-        self.assertEqual([p.name for p in params][-4:], ['base', 'read', 'capture', 'restore'])
-        self.assertEqual([p.default for p in params][-3:], [None, None, None])
+        self.assertEqual([p.name for p in params][-5:], ['base', 'read', 'capture', 'restore', 'requested_model'])
+        self.assertEqual([p.default for p in params][-4:], [None, None, None, None])
         self.assertEqual(launcher.LAUNCH_REASONS, ('argument', 'clock', 'start', 'contract', 'run', 'end', 'handoff',
                                                    'root after', 'capture'))
         for bad in (3, 'x', [], {}):
@@ -1066,13 +1066,13 @@ class TASK148Cli(unittest.TestCase):
         return rc, stand, clock
 
     def test_the_keywords_go_through_only_when_both_are_given(self):
-        """TASK-094 AC4, as TASK-148 AC6 changes it: main, _run and _launch have the keywords capture and restore after
+        """TASK-094 AC4, as TASK-148 AC6 and TASK-206 change it: main, _run and _launch have the keywords capture, restore and requested_model (and main and _run stdin), after
         starter, default None (main and _run also stdin after restore, default None, as TASK-162 AC11 adds it); launch_outside is called with them as keywords only when both are not None, and the
         four-argument call stays as it was otherwise (a lone one is not passed on: launch_outside's own argument check
         is for a caller that passes a lone one)."""
-        for name, tail in (('main', ['starter', 'capture', 'restore', 'stdin']),
-                           ('_run', ['starter', 'capture', 'restore', 'stdin']),
-                           ('_launch', ['starter', 'capture', 'restore'])):
+        for name, tail in (('main', ['starter', 'capture', 'restore', 'stdin', 'requested_model']),
+                           ('_run', ['starter', 'capture', 'restore', 'stdin', 'requested_model']),
+                           ('_launch', ['starter', 'capture', 'restore', 'requested_model'])):
             params = list(inspect.signature(getattr(cli, name)).parameters.values())
             self.assertEqual([p.name for p in params][-len(tail):], tail, name)
             self.assertEqual([p.default for p in params][1 - len(tail):], [None] * (len(tail) - 1), name)
@@ -1089,6 +1089,20 @@ class TASK148Cli(unittest.TestCase):
         for over in ({'capture': one}, {'restore': two}):
             rc, stand, clock = self.main_with(**over)
             self.assertEqual((rc, stand.calls), (0, [((ROOT, TASK, clock, starter), {})]), over)
+
+    def test_the_requested_model_goes_through_only_with_capture_and_restore(self):
+        """TASK-094 AC4, as TASK-206 AC3 adds: with capture and restore, launch_outside gets requested_model when one is given;
+        without them it is not passed."""
+        def one(*args):
+            return None
+
+        def two(*args):
+            return None
+        rc, stand, clock = self.main_with(capture=one, restore=two, requested_model='m1')
+        self.assertEqual((rc, stand.calls), (0, [((ROOT, TASK, clock, starter),
+                                                  {'capture': one, 'restore': two, 'requested_model': 'm1'})]))
+        rc, stand, clock = self.main_with(requested_model='m1')
+        self.assertEqual((rc, stand.calls), (0, [((ROOT, TASK, clock, starter), {})]))
 
     def test_aieos_runtime_is_named_only_in_the_entry_block_in_one_statement(self):
         """TASK-094 AC2, as TASK-148 AC6 changes it: by ast cli.py names aieos_runtime only in the entry block, in ONE
@@ -1177,6 +1191,26 @@ class TASK148LauncherCapture(unittest.TestCase):
                 out = launch(world, **over)
             self.assertEqual((out['result'], out['reason']), ('refused', 'argument'), over)
             self.assertEqual(world.calls, [], over)
+            patched.assert_not_called()
+
+    def test_the_requested_model_reaches_the_step_only_when_given(self):
+        """TASK-094 AC1, as TASK-206 AC2 adds: the step gets requested_model exactly when launch_outside was given one."""
+        for over, want in (({}, {}), ({'requested_model': 'm1'}, {'requested_model': 'm1'})):
+            _, out, patched = self.run_with(step_answer(), **over)
+            self.assertEqual((out['result'], patched.call_args.kwargs), ('done', want), over)
+
+    def test_a_requested_model_out_of_form_is_an_argument_refusal(self):
+        """TASK-094 AC1, as TASK-206 AC2 adds: an empty str, a number or a str subclass gives "refused" with reason "argument" before the clock and
+        begin are called."""
+        class Text(str):
+            pass
+        for value in ('', 3, Text('m1')):
+            world = World(contract_at=contract_forbidden())
+            with step_patch(world, step_answer()) as patched:
+                out = launch(world, capture=capture_stand_in, restore=restore_stand_in, requested_model=value)
+            self.assertEqual((out['result'], out['reason']), ('refused', 'argument'), value)
+            self.assertIn('argument: requested_model is neither None nor a non-empty string', out['findings'])
+            self.assertEqual(world.calls, [], value)
             patched.assert_not_called()
 
     def test_the_step_runs_only_after_a_returned_run(self):

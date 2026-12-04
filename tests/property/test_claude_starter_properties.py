@@ -2,7 +2,8 @@
 with fixed seeds. For random values, an input out of form by construction never starts a process and the starter raises
 StarterError; an input in form starts the process once, returns no value and passes an environment that is a subset of
 the contract's lists, with the values of its sources; a stand-in file whose bytes differ from the pinned ones is
-refused. The process function, the file functions and the environment are stand-ins put in place through mock.patch;
+refused. For TASK-206, launch_outside takes or refuses random requested_model values before its clock. The process
+function, the file functions and the environment are stand-ins put in place through mock.patch;
 no process starts and no file is read or written. Each test names its criteria in its own docstring."""
 
 import hashlib
@@ -13,6 +14,7 @@ import types
 import unittest
 from unittest import mock
 
+from aieos_bootstrap import launcher
 from aieos_runtime import claude_starter
 
 SEEDS = (1, 2, 3, 5, 8, 13, 21, 34)
@@ -237,7 +239,7 @@ class TASK132PropertiesFiles(unittest.TestCase):
                 self.assertEqual((value, sub.calls), (None, []), (seed, path))
 
     def test_the_argument_list_does_not_depend_on_the_env(self):
-        """TASK-134 AC3: for random env values in form, the list passed to the process is the same ten elements."""
+        """TASK-134 AC3: for random env values in form, the list passed to the process is the same twelve elements."""
         first = None
         for seed in SEEDS:
             rng = random.Random(seed)
@@ -245,9 +247,31 @@ class TASK132PropertiesFiles(unittest.TestCase):
                 sub, _, error = launch(good_env(rng), good_environ(rng))
                 self.assertIsNone(error)
                 args = sub.calls[0][0]
-                self.assertEqual(len(args), 10)
+                self.assertEqual(len(args), 12)
+                self.assertEqual(args[3:5], ['--model', claude_starter.MODEL])
                 first = args if first is None else first
                 self.assertEqual(args, first)
+
+
+class TASK206PropertiesModel(unittest.TestCase):
+    def test_the_launcher_takes_none_or_a_non_empty_str_only(self):
+        """TASK-206 AC3: for random values with no capture step, launch_outside refuses with reason "argument" exactly
+        when the value is neither None nor an exact non-empty str, before the clock; otherwise it goes on to the clock."""
+        class Text(str):
+            pass
+
+        def clock():
+            raise RuntimeError('stop here')
+
+        for seed in SEEDS:
+            rng = random.Random(seed)
+            for _ in range(ROUNDS):
+                word = ''.join(rng.choice(SESSION_CHARS) for _ in range(rng.randrange(1, 30)))
+                value, good = rng.choice([(None, True), (word, True), ('', False), (Text(word), False),
+                                          (rng.randrange(-5, 5), False), ([word], False), (word.encode(), False)])
+                out = launcher.launch_outside('C:\\root-206', 'TASK-1', clock, lambda env: None, requested_model=value)
+                self.assertEqual((out['result'], out['reason']), ('refused', 'clock' if good else 'argument'),
+                                 (seed, value))
 
 
 class TASK132PropertiesThisFile(unittest.TestCase):
