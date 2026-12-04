@@ -1,9 +1,10 @@
-# Task contract TASK-204 (DEF-0171: the command aieos decision record; session 3f15befe, 2026-12-04; decisions D-8583, D-8587, D-8618 and the decision that approves this text; the id TASK-204 is the next free id after docs/tasks/TASK-203.yaml).
+# Task contract TASK-204 (DEF-0171: the command aieos decision record; session 3f15befe, 2026-12-04; decisions D-8583, D-8587, D-8618, D-8624, D-8625 and the decision that approves this text; the id TASK-204 is the next free id after docs/tasks/TASK-203.yaml).
+# VERSION 2: the first local task commit (D-8624) failed the deterministic_rule step, because the integration test of version 1 imported shutil and tempfile, which that rule refuses there; version 2 re-pins AC1 to an integration test that keeps the event log in memory, rewords AC5 and adds a limit to AC8. The first task commit was never pushed and is not accepted. This contract commit's parent is the commit that landed version 1; the seven other files of the write set keep their pinned bytes.
 # Base commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
 # The CI's G0 refuses a contract commit whose one parent is not base_commit, so this contract's commit must be the next commit on main.
 # The touch list (master plan section 6 point (6) (b)): the open items that name a file of the write set by file name at base_commit are listed by a Grep of the Deferred folder in the request that brings this contract. DEF-0171, which this task serves, stays open.
 task: TASK-204
-contract_version: v1
+contract_version: v2
 task_type: implementation
 objective: >-
   The command `aieos decision record <task> --root <path> --id <id> --file <path> --model <model> --session <session> --line <n>`
@@ -18,7 +19,7 @@ traces_to:
   - docs/specs/spec-07-cli-and-zero-friction-path.md
   - docs/specs/spec-02-aieos-file-format.md
 input_state:
-  base_commit: f6731262c9b737274f90469623274836811cbe07
+  base_commit: 255c31d95f27b0358a63d1e4ef318dbf7c3f28f5
   depends_on: []
   intent_versions:
     docs/specs/spec-07-cli-and-zero-friction-path.md: 283f043155bfcfaf4af38664377fb64b8883c7bf65690794166ec2d3d31c3ac1
@@ -290,15 +291,15 @@ forbidden:
 constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
 acceptance_criteria:
   - AC1: >-
-      Scope and bytes. The task commit changes only the eight paths of the write set. They are as drafted in a scratch clone at
-      base_commit: src/aieos_bootstrap/cli.py 93078375f44b49e150c60c64ca8e36a3186c82e4993d649eef59aa38274b0940 (965 lines);
+      Scope and bytes. The task commit changes only the eight paths of the write set. They are as drafted in a scratch clone
+      (the same bytes apply at base_commit, which differs from the draft clone's base by the contract of version 1 only): src/aieos_bootstrap/cli.py 93078375f44b49e150c60c64ca8e36a3186c82e4993d649eef59aa38274b0940 (965 lines);
       src/aieos_bootstrap/held_decision_record.py ff6066f7111a5537a3973ee3081f2f424e3340ae0047094c3e24fe1c52252fef (74 lines, new);
       tests/unit/test_cli.py a3b8c19b64c62aa65287a8dd4d670eb5b30e8a5d4f93e02fe7f8f85539e453bd (493 lines);
       tests/unit/test_cli_decision.py 3bfe19be6435c18a0a37cc3cba9c9d592d976390ebdb8478ed05b6cb66342e0b (103 lines, new);
       tests/unit/test_cli_init.py cb4e1e882a6cfcee76709141b7f0f666e8af8e304b73b50599d51897ca8131f8 (366 lines);
       tests/unit/test_execution_status.py 88c63066c6e3435d2b764c3ecff0ab1bd5869f8e3067d1151a151f79f1c04afc (538 lines);
       tests/unit/test_held_decision_record.py 0d7e1d3b2187cc7eca179fe5c7763f87a3b6ba0f8d90802c46c899b090e13bb7 (106 lines, new);
-      tests/integration/test_held_decision_flow.py e7150ecb8b2a6333ddeb967c257325c946a4222e41753d24beac6de8747d2de5 (57 lines, new).
+      tests/integration/test_held_decision_flow.py a33f6d934fe6bc4e16f1b984000b71653e8358a9b5c53919fb6b7cca4f55839c (74 lines, new).
       The whole suite ran on that draft (24 slices) and its output is given with the request.
   - AC2: >-
       The record. held_decision_record.record appends one record.added event whose payload is the held_decision record of
@@ -317,7 +318,7 @@ acceptance_criteria:
       bytes within 1 MiB is refused (exit 1); done is exit 0, a refusal exit 1. USAGE, COMMANDS (decision before import) and the
       docstring name it.
   - AC5: >-
-      The path. Over a real log, the record it appends is taken by the facts and keeps a decision_agent record of the same task, never
+      The path. Over a real event log kept in memory and appended by eventlog.append, the record it appends is taken by the facts and keeps a decision_agent record of the same task, never
       a human_authority record or a record of another task (the integration test).
   - AC6: >-
       CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; no line of src or tests holds
@@ -338,7 +339,10 @@ acceptance_criteria:
       with any form finding, a malformed held_decision record among them, makes every later call refuse (reason log). (11) The file is
       read whole before the 1 MiB check; a device or a pipe may never return. (12) An exception after the writer's line was written
       gives exit 1 although the record may be in the log; a retry answers repeated. (13) --line takes at most 18 digits and a value
-      beginning "--" cannot be given; specification 7 states neither.
+      beginning "--" cannot be given; specification 7 states neither. (14) The integration test does not exercise the writer's append, its
+      store or the refusal of a project without one; the writer's own refusal of a guarded call without a store is tested by
+      tests/unit/test_writer.py test_a_guard_without_a_store_is_refused_and_creates_nothing, and no test runs the recorder through
+      the real writer.
 capabilities:
   filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/cli.py, src/aieos_bootstrap/held_decision_record.py, tests/unit/test_cli.py, tests/unit/test_cli_decision.py, tests/unit/test_cli_init.py, tests/unit/test_execution_status.py, tests/unit/test_held_decision_record.py, tests/integration/test_held_decision_flow.py]}
   shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
