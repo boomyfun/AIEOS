@@ -1,0 +1,21 @@
+# L-0057: Before a launch, name the open deferred items on its path and compile the Work Order
+
+Rule: Before asking for a launch, name in the request every open deferred item on the launch path, found by a recorded read-only command, and make the launch gate compile the Work Order on a scratch clone at the launch commit and refuse on failure; the decision agent checks for that compile before it approves a launch.
+
+- Status: active
+- Category: process
+- Binding: record only. Related: L-0019, L-0043; decisions D-8725, D-8731, D-8735, D-8736.
+
+## Pattern
+A launch was planned and approved through several requests whose gate checked the pins, the commits, the working tree and the task's state, but never whether the session's first tool call could be answered. The repository had been past the compiler's 16 MiB limit for weeks, and an open deferred item (DEF-0142) said so, with its cause.
+
+## Occurrences
+- 2026-12-04 (../History/2026-12/2026-12-04-2040-m8-stage-8-the-def-0175-trial-launch-did-no-work-def-0178-opened-3f15befe.md, session 3f15befe; D-8735, D-8736; mine, and the decision agent's by its own statement): the one launch of TASK-207 spent a paid session that did no work, with the error of DEF-0142. Neither the worker's requests nor the decisions named DEF-0142 or compiled the Work Order.
+
+## Why it happens
+A gate is built from the failures already in mind (pins, dirty tree, wrong commit). The deferred records are many, and nothing made the launch request search them. Copying the shape of earlier launch scripts copied their blind spot.
+
+## Prevention and detection
+- Run a recorded search of the open deferred items for the launcher, the Work Order tool, the compiler and the starter, and list each hit in the launch request with why it does or does not stop the launch.
+- Compile the Work Order of the exact task on a scratch clone at the launch commit, with the log as it will be, and refuse on any finding.
+- Name the expected size of the Work Order in the request.
