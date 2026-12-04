@@ -1,11 +1,12 @@
-# Task contract TASK-206 (DEF-0175 task 2 and DEF-0177: the starter asks the pinned model and the launcher records it; session 3f15befe, 2026-12-04; decisions D-8681 to D-8693, D-8696 to D-8698 and the decision that approves this text; the id TASK-206 is the next free id after docs/tasks/TASK-205.yaml).
+# Task contract TASK-206 (DEF-0175 task 2 and DEF-0177: the starter asks the pinned model and the launcher records it; session 3f15befe, 2026-12-04; decisions D-8681 to D-8693, D-8696 to D-8710 and the decision that approves this text; the id TASK-206 is the next free id after docs/tasks/TASK-205.yaml).
+# VERSION 3: the decision agent's review of the task commit of version 2 (8018ab0e, on the branch task/TASK-206, not accepted and never on main; D-8709) upholding a way-2 review (claude-haiku-5-5), found that no property test covered the recorded value being the value given, and that two limits (check (D) of derived_channel.py; resubmission) were not stated. Changes from version 2: this line and the decision list of line 1; the G0 line (the base_commit of the version read); contract_version; base_commit 9cb40463 (the main that holds version 2); the intent versions of submit.py and derived_channel.py (added, with both in the read set); AC1 (the property test's pin, the run and its counts); AC3 and AC4 (properties P1 to P3); AC5 (stated example-covered); AC9 (9) and (10). The other seven files keep their pinned bytes. The CI's G0 reads version 1 (its base_commit bdc4d152).
 # VERSION 2: a Haiku review of the first local task commit (never pushed, not accepted) found two stated invariants without a property test and two false docstring sentences, and the owner answered the question of D-8687 (decision-matrix rows A91 to A93). Changes from version 1: this line and the decision list of line 1; the WHO ACCEPTS lines; contract_version; base_commit f53644e8 (the commit that adds rows A91 to A93, whose parent is the commit that landed version 1); the intent version of the decision matrix; AC1 (the corrected pins of launcher.py and claude_starter.py, whose docstrings changed, and of the property test, which gained one assertion and one test; and the run); AC2, AC3, AC8, AC9; the RISK comment (its clause on GOV-003 paths was false); the exit condition, the closing comment and owner_kept_act false. The CI's G0 reads version 1 (its base_commit bdc4d152).
 # Base commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
-# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be base_commit; a later version of this file is not read by G0. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit written in that version (version 1: bdc4d152); a later version of this file is not read by G0. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
 # The touch list (master plan section 6 point (6) (b)): the open items that name a file of the write set by file name at base_commit are listed by a Grep of the Deferred folder in the request that brings this contract. DEF-0175 and DEF-0177, which this task serves, stay open.
 # WHO ACCEPTS: the decision agent, labelled "decided by: decision agent (A41, A51, A91)", the owner told after (owner decision, DM row A91, answer to the question of D-8687 about CR-002 part 4 limit 5, docs/pre-genesis/CR-002-concept-errata.md:61). Its review together with a review by another Claude model stands in for the owner's own review step. No acceptance before row A91 is on main and the CI of that push succeeded (D-8693 C5). Later changes of the starter software: row A92. DM rows A75 and A78 covered the first starter software only.
 task: TASK-206
-contract_version: v2
+contract_version: v3
 task_type: implementation
 objective: >-
   The second part of the supplier of specification 2 revision 21 section 10 point 11 (D), and the new runtime pin of DEF-0177:
@@ -19,7 +20,7 @@ traces_to:
   - docs/specs/spec-07-cli-and-zero-friction-path.md
   - docs/specs/spec-02-aieos-file-format.md
 input_state:
-  base_commit: f53644e8ae9682a257258e8112b6d789fdf00c17
+  base_commit: 9cb40463dede4536f5c5b547b77eeedce64a510f
   depends_on: []
   intent_versions:
     docs/specs/spec-07-cli-and-zero-friction-path.md: 619bf1fa81126d81e561ecf430b6cca36dec8b177c8899525e693a3ab8f932d3
@@ -31,6 +32,8 @@ input_state:
     docs/Deferred/DEF-0177-the-starter-pins-one-runtime-build-and-refuses-after-every-app-update.md: 8c235ab5040110e5cb2af906d8d5405b383bc77f4d0456696c6ca5c1ea950a76
     src/aieos_bootstrap/capture_submit.py: d53c6b9b751cea767ff830e20607f95b2c0e89bc4f361fd5401e4c391eda66a6
     src/aieos_bootstrap/derived_facts.py: ad587542133af6fc9e5d95f5984f79d31c319efdb6b7a103bc5663df21398079
+    src/aieos_bootstrap/submit.py: 08465be30135ff9ab347584d341c14798a7d5aaf27ab25cd292bfe820458e5c5
+    src/aieos_bootstrap/derived_channel.py: a1ea55a56f09847f46c9db93e2294511dc34f3a355306dc3ed8bffe362e56f19
     src/aieos_bootstrap/cli.py: 93078375f44b49e150c60c64ca8e36a3186c82e4993d649eef59aa38274b0940
     src/aieos_bootstrap/launcher.py: f1c256de54278deab32af30004a6ea5a2438912116978e3c0863e75ee873655a
     src/aieos_runtime/claude_starter.py: 87f8337cd640715789d1f2471a12fea2946beaf47eb9449400337d875ab355f1
@@ -61,6 +64,8 @@ read_set:
     - docs/Deferred/DEF-0177-the-starter-pins-one-runtime-build-and-refuses-after-every-app-update.md
     - src/aieos_bootstrap/capture_submit.py
     - src/aieos_bootstrap/derived_facts.py
+    - src/aieos_bootstrap/submit.py
+    - src/aieos_bootstrap/derived_channel.py
     - src/aieos_bootstrap/cli.py
     - src/aieos_bootstrap/launcher.py
     - src/aieos_runtime/claude_starter.py
@@ -358,13 +363,13 @@ acceptance_criteria:
       src/aieos_bootstrap/cli.py cbba74f3849a506651cc46267bd49a18b8a28ca7b8d7865686cca1f5d8fa8d6f (972 lines);
       src/aieos_bootstrap/launcher.py 23969174b383a86bf470881db0a4491946b568a93894ca13fcc5bfb220611b61 (2252 lines);
       src/aieos_runtime/claude_starter.py 3072238815537e2cf40fbda0ead85e5fa23897ca123bcd02ad9aaecaee1f989d (109 lines);
-      tests/property/test_claude_starter_properties.py dcc46ed5cb226c1d6fb5f794911082af27a9bfb593b429952b33320003786295 (287 lines);
+      tests/property/test_claude_starter_properties.py e9271e22ac2dd417444ada0dbfe018a237357af4e4e9a89212e1b8de064ef1e5 (421 lines);
       tests/unit/test_claude_starter.py 4b5a8dff2ff44264bdba09fbc6b2bec680fb0b861711f06e8e59bf5f53e673b0 (412 lines);
       tests/unit/test_cli.py 29c0f8444d0eca7bc31f34b67c7a8c18ae19f8cf5571c6bd92ca04e0859870cf (493 lines);
       tests/unit/test_cli_launch.py e9e286dcec5b2e4012fb1536986313ad2059ed5468c90402259d05426f8ddaad (1318 lines);
       tests/unit/test_commit_models.py 7e031cea4eafc654167075d6fe8a06f6e2feb6a850181f238140c1b2a2731bf0 (148 lines).
-      The whole suite ran on that draft (72 slices: 48 unit, 12 integration and 12 property, trial_t206c.sh) and its output is
-      given with the request: 4333 run on the draft, five more than the base tests (the new tests).
+      The whole suite ran on that draft (72 slices: 48 unit, 12 integration and 12 property, trial_t206d.sh) and its output is
+      given with the request: 4336 run on the draft, eight more than the base tests (the new tests).
   - AC2: >-
       The starter. MODEL is bound once to 'claude-sonnet-5-5'; the one call's argument list is the twelve elements the starter
       rule of revision 40 fixes, in its order ('--model', MODEL directly after the prompt); EXE_PATH and EXE_SHA256 are the
@@ -376,14 +381,21 @@ acceptance_criteria:
       The launcher. launch_outside takes requested_model, default None; a value that is not None and not a non-empty str (a
       subclass included) gives "refused" with reason "argument" before the clock and begin are called; the capture step passes it
       to capture_and_submit as a keyword only when it is given; a value in form without capture and restore changes nothing, and
-      a value out of form refuses either way (tested with capture, and by a property test without capture).
+      at launch_outside a value out of form refuses either way (tested with capture, and by a property test without capture).
+      The value in the submit payload equals the value given, with fixed seeds over random values in form (look-alikes, whitespace, non-ASCII and long strings
+      among them) and None: P1, the capture step of launch_outside passes requested_model equal to it, and no such keyword for
+      None; P3, capture_and_submit gives its submit callee the same value, and submit.submit writes payload requested_model
+      equal to it, with no such key for None.
   - AC4: >-
       The command. main and _run pass requested_model to _launch, which passes it to launch_outside only with capture and
       restore; the entry line passes
-      claude_starter.MODEL, so the id given to the runtime and the id recorded are the same constant.
+      claude_starter.MODEL, so the id given to the runtime and the id recorded are the same constant. P2, a property test with
+      fixed seeds: with random presence of capture and restore and a random value or None, launch_outside gets requested_model
+      equal to the value exactly when capture and restore are both given and the value is not None. The entry line is covered
+      by the exact test of its source text.
   - AC5: >-
       Grouping (carried from TASK-205). In one task, a commit with a model keeps its entry while another commit without one gets
-      none, and two commits with two models give two entries.
+      none, and two commits with two models give two entries. Covered by examples, not by a property test.
   - AC6: >-
       CI and whole-repo rules. deterministic_rule (revision 40) 0 findings; static_security_analysis and lint succeed; no line of
       src or tests holds MEASURED, ENFORCED or GUARANTEED without a decision-matrix row; the unit, integration and property steps
@@ -421,7 +433,11 @@ acceptance_criteria:
       capture_and_submit's and submit's. (6) A new version of the desktop app removes the pinned build again; DEF-0177 and
       DEF-0175 stay open. (7) The "not built" words of specification 7 :36 and :125, of specification 2 :201 and of specification 1 :137 are stale and are
       carried to their next revision. (8) launch_outside called from Python may be given another non-empty str than the id the
-      runtime is asked for; only the command's entry line ties the two to one constant.
+      runtime is asked for; only the command's entry line ties the two to one constant. (9) Check (D) of derived_channel.py
+      compares a record's models.implementer with the model asked for; its reason texts say 'the model that made the commit';
+      passing (D) does not show which model ran; the wording is a separate change. (10) A resubmission of one commit with another
+      requested_model has the same event id; which value stays is not checked here (were both in the log, the facts would give that
+      commit no commit_models entry and check (D) would lower its record).
 capabilities:
   filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/cli.py, src/aieos_bootstrap/launcher.py, src/aieos_runtime/claude_starter.py, tests/property/test_claude_starter_properties.py, tests/unit/test_claude_starter.py, tests/unit/test_cli.py, tests/unit/test_cli_launch.py, tests/unit/test_commit_models.py]}
   shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
