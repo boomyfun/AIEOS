@@ -1,0 +1,136 @@
+# Task contract TASK-210 (DEF-0174: a review record that names no decision counts as agent_declared; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-05; decisions D-8786, D-8787, D-8789, D-8790 and the decision that approves this text; the id TASK-210 is the next free id after .aieos/tasks/TASK-209.yaml).
+# Base commit and every sha256 of input_state were computed from git by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0175 names derived_channel.py (its carried point on the reason texts of check (D) is not taken: those texts follow specification 2 section 10 point 11 (D), changing code alone would part them from it, and it closes nothing (D-8790 (2)); DEF-0175 stays open and keeps the point). DEF-0176 (no writer of acceptance approvals) is in the module's subject and under the owner trigger D-8380; it stays open.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile. The change only lowers standing that the check gives (it follows specification 2 section 10 point 11 (A), which is not changed); it weakens no evidence requirement and gives no class to any record. That reading lapses if the diff keeps a record that is lowered today, or touches evaluation.py, evaluation_policy.py, the governor, the risk rules or the profiles; then the task goes to the owner.
+task: TASK-210
+contract_version: v1
+task_type: implementation
+objective: >-
+  In the derived-channel check, a record of class same_lineage_review that names no decision (no decision_ref) counts as
+  agent_declared, whatever its approval_binding, as specification 2 section 10 point 11 (A) says for a review; this makes the
+  code change that DEF-0174 asks for (closing the item is a records act after acceptance). gov-AIEOS stays at L1; the
+  standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0174-a-review-record-with-only-an-approval-binding-keeps-its-class.md
+  - docs/specs/spec-02-aieos-file-format.md
+input_state:
+  base_commit: dc2ed28f775de85fba4746e1063067d37f4f3bb4
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0174-a-review-record-with-only-an-approval-binding-keeps-its-class.md: bb586b6a739649a040d8725c3cb41ab1b8d75ed826d204385c8221c36eec5ed6
+    docs/specs/spec-02-aieos-file-format.md: 686c163fd1f3fab17313b13064f703607523252d76135f05f534d7977b100524
+    src/aieos_bootstrap/derived_channel.py: a1ea55a56f09847f46c9db93e2294511dc34f3a355306dc3ed8bffe362e56f19
+    src/aieos_bootstrap/evaluation.py: 2a256ff881ffdd2a957ca5a9e8958bc0ff112c419073adeec9707098ce070d9f
+    src/aieos_bootstrap/records.py: fb34d4e4c4b82c77a96490c0625444232775e355122537bacb564ea81223732d
+    src/aieos_bootstrap/governor.py: e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e
+    tests/unit/test_derived_channel.py: e861884cb53dbbb9721a682d2979612f948e8d88b6909d1fb2a802ae294718a4
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 7102d3601ef70e23011c72d0bd514fd5e908f0d93776a47e0e0fe0edebb971f0
+write_set:
+  paths:
+    - src/aieos_bootstrap/derived_channel.py
+    - tests/unit/test_derived_channel.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0174-a-review-record-with-only-an-approval-binding-keeps-its-class.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - src/aieos_bootstrap/derived_channel.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/governor.py
+    - tests/unit/test_derived_channel.py
+    - tests/unit/test_commit_models.py
+    - tests/unit/test_evaluation_channel.py
+    - tests/unit/test_evaluate_command.py
+    - tests/unit/test_governor.py
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/CR-002-concept-errata.md
+# RISK, from docs/specs/risk-rules-gov-aieos.md at base_commit, read as for TASK-203: both paths are src/** or tests/**: R2 (medium) raised by R3 (high, fail closed until an architecture entity exists); no other rule raises it; both paths are GOV-003 evaluator paths and derived_channel.py is an evidence-defining path (evaluation_policy.py); GOV-003 and INV-011 bar auto-accept.
+# The forbidden list names globs for the folders with no write path and, in src/aieos_bootstrap and tests/unit, relies on the write_set (G0 scope refuses a changed path outside it); a departure from the file-by-file lists of earlier contracts, stated in the request.
+forbidden:
+  - .github/**
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/records.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the two paths of the write set, as tried on a copy of base_commit:
+      src/aieos_bootstrap/derived_channel.py f13eec99f2cd59ce62115ba5189e8a21c10838f883963e7e0c101c221853cafc (304 lines);
+      tests/unit/test_derived_channel.py a1c310b9473bf69aeb28a6ed136e363a2ce4f90b378041c1e150072e14e684a1 (675 lines).
+  - AC1: >-
+      The rule. In check_records, a record whose source_class is same_lineage_review and that has the key approval_binding and
+      no key decision_ref gets the reason "(A) a review rests on the decision it names: it has no decision_ref" (besides any
+      reason of its binding) and the standing agent_declared. One with neither key is lowered as before, with the reason "(A)
+      no approval_binding and no decision_ref: nothing to resolve". One with a decision_ref that the held_decisions resolve,
+      and a binding that resolves or no binding, keeps its class as before. human_authority and decision_agent records are
+      judged as before.
+  - AC2: >-
+      The docstring of the module states AC1's rule in (A) and in the paragraph on the classes.
+  - AC3: >-
+      Tests. A new test: a same_lineage_review record whose contract approval_binding resolves and has no decision_ref has
+      exactly the reasons list [the AC1 reason] and is lowered; with a held decision_ref it is kept; with a held decision_ref
+      and a binding that does not resolve it stays lowered with the binding reason only. The two helpers that give
+      same_lineage_review only a binding (the seeded cases and EveryClass.case) are changed in their same_lineage_review
+      branch only, to give a decision_ref and a held_decisions entry of TASK-1; human_authority and decision_agent keep their
+      binding; the seeded property still shows kept == the keeping classes.
+  - AC4: >-
+      What stays. No other behaviour changes: test_commit_models.py, test_evaluation_channel.py, test_evaluate_command.py,
+      test_governor.py and the conformance suite pass unchanged; evaluation.py is not edited.
+  - AC5: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; no line of src or tests
+      holds MEASURED, ENFORCED or GUARANTEED without a decision-matrix row; the unit, integration and property steps are OK;
+      conformance and the decision replay of the existing records pass.
+  - AC6: >-
+      CI evidence, pre-registered before the task commit exists: on the task branch and on main the lines of the aieos-checks
+      run are those of a shape file made before the push, which names, from a local run of the base tests, every base test that
+      the CI's step GOV-003 base tests reports as failing (the local run on the copy: EveryClass test_rule_d_judges_each_class,
+      test_rule_f_judges_each_class, test_the_base_case_of_each_class_keeps_its_class and Properties
+      test_300_seeded_inputs_never_raise_only_lower_change_no_argument_and_ignore_order, which give same_lineage_review only a
+      binding). Any other departure is brought to the decision agent, and any bandit
+      or pyflakes finding on the write set is brought alone before any fast-forward of main.
+  - AC7: >-
+      Limits, stated at acceptance. (1) No consumer rewards a same_lineage_review class without an other_model_review and a
+      decision_ref today, so no past decision changes (a reading of the consumers found by search). (2) A held decision stays
+      the writer's statement (specification 2 section 10 point 11, revision 20). (3) A fail or blocking record keeps its stated
+      class in the evaluation (revision 18 and 19). (4) The reason texts of check (D) are not changed (DEF-0175). (5) Local
+      runs are on Windows only; the behaviour on Linux rests on the CI of the task branch. (6) The class same_lineage_review
+      is read as a review for rule (A), whatever the record's fact_kind: an authority record of that class with only an
+      approval_binding, a shape the record checker accepts, is lowered too; the governor counts no approval from that class,
+      and no such record is in the repository (the review's search).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/derived_channel.py, tests/unit/test_derived_channel.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
