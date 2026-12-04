@@ -6,7 +6,7 @@
   and leaves max_risk to its caller; these requirements are carried here).
 - Decision group: A (later M7 tasks within the self-build; launching with a runtime for the self-build is the decision agent's decision since DM A73; permission prompts and what Claude's safety rules or the owner's command guard require the owner to permit stay the owner's).
 - Blocks v0.1: yes (`aieos launch` now ships the real starter (TASK-134, accepted at D-6205, effective at D-6208), never run for real; the first real run no longer waits for this item: decision D-6227 moved its one open point, a change made and undone between the read and the grant or during the session, to after the run; the point stays open and the item stays a v0.1 item)
-- Scheduled in: after the first real run: a task or a decision on a change made and undone between the read and the grant or during the session, before the M8 exit review
+- Scheduled in: M8, after the first real run: a task or a decision on a change made and undone between the read and the grant or during the session, before the M8 exit review
 
 ## What
 TASK-086's launcher (src/aieos_bootstrap/launcher.py) runs the core's expiry, the Resume Check and the grant over

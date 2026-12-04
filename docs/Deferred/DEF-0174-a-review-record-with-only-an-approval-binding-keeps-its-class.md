@@ -1,6 +1,6 @@
 # DEF-0174: a same_lineage_review record whose approval_binding resolves and which has no decision_ref keeps its class
 
-- Status: open
+- Status: done
 - Opened: 2026-12-04 (../History/2026-12/2026-12-04-0705-m8-stage-8-task-203-held-decisions-resolved-by-the-evaluation-landed-3f15befe.md)
 - Deferred by: decision agent (A41, A51), D-8606
 - Decision group: A (the check's module and, if needed, the wording of specification 2 section 10 point 11)
@@ -23,3 +23,4 @@ Specification 2 section 10 point 11; records.py section 6.2; DEF-0171.
 
 ## Log
 - 2026-12-04: opened, in the records commit of TASK-203.
+- 2026-12-05 (session 3f15befe; TASK-210, accepted at D-8796, landed on main at 9c70af41c4f27a68d7427bfe51d472efaf63813b (D-8797), docs/runs/TASK-210-acceptance.md; main CI runs 47404247841 and 47404247814 success; decided by: decision agent (A41, A51), D-8796 and the decision that approves the records commit): done. The derived-channel check (src/aieos_bootstrap/derived_channel.py, _authority_reasons) gives a same_lineage_review record with an approval_binding and no decision_ref the reason "(A) a review rests on the decision it names: it has no decision_ref", so it counts as agent_declared; the test test_a_review_without_a_decision_ref_is_lowered_whatever_its_binding of tests/unit/test_derived_channel.py holds it. By the analysis, no profile entry, gate or approval counted such a record before, so no past decision changes.

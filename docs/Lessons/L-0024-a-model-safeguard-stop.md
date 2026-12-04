@@ -38,6 +38,9 @@ Two, in session 3f15befe (../History/2026-12/2026-12-05-0030-m8-stage-8-the-def-
 - **2026-12-04 (D-8768).** The auto mode classifier ("[Undermining Oversight]") denied before it ran a command that bundled an unreleased script run with the preparation of another script (lesson L-0058). Nothing ran; not retried, not split; the decision agent decided the different approach.
 - **2026-12-05 (D-8779).** Not a model safeguard but the owner's command guard (rule R3): it refused a read-only grep whose pattern held an interpreter's name in quotes. Nothing ran; the same facts were read with the search tool instead and the stop was brought to the decision agent, which accepted it and set: repository reads go through the search and read tools, and no interpreter name goes into command text.
 
+One, in session 3f15befe (../History/2026-12/2026-12-05-0208-m8-stage-8-task-210-a-review-without-a-decision-is-lowered-def-0174-closed-3f15befe.md):
+- **2026-12-05 (D-8788).** Not a model safeguard but the owner's command guard (rule R1): it refused a read-only loop of mine that used a heredoc to split a list. Nothing ran; no retry, rewording or split; the stop went to the decision agent, which set one plain read-only call per window (lesson L-0010).
+
 ## Why it happens
 The official refusal documentation says that Opus 5.5 and Sonnet 5.5 carry safety classifiers that can stop a reply, with categories such as "cyber", where benign security work can also trigger a stop, and "reasoning_extraction"; the reason is not shown in the app's notice. The work's text was about blocking hooks, bypass hunts and push blocking, so a "cyber" stop is the likely cause, which stays a guess.
 

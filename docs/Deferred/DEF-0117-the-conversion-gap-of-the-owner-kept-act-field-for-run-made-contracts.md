@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41, A51), D-4596 and D-4647
 - Decision group: A (self-build)
 - Blocks v0.1: yes (the governor's evaluation of a run-made contract stays owner-routed only through this gap, which is not a control, DEF-0117:9; the first real run goes through launch and the governor, master-plan.md :116)
-- Scheduled in: after the first real run: the second gap (statements by act and not by path); the conversion gap was met by TASK-128 (decision D-6227); before the M8 exit review
+- Scheduled in: M8, after the first real run: the second gap (statements by act and not by path); the conversion gap was met by TASK-128 (decision D-6227); before the M8 exit review
 
 ## What
 First gap, the conversion gap (TASK-115.yaml r7 :4 and AC3 :70; t115/survey.md section 7): base_inputs._parse_contract_text yields plain text, so a run-made contract's owner_kept_act reads as the text false or true; governor.py:586 (kept = contract['owner_kept_act'] is not False) needs the boolean False; and no code in src/ builds the governor's contract mapping from a contract file's text. The governor's evaluation of a run-made contract therefore stays owner-routed, but only through this gap, which is not a control and is not counted as one. Since TASK-115, approval_act's effective refusal is loosened for run-made contracts: with `--class decision_agent --owner-kept-act false` a decision_agent approval is accepted and makes the task READY (spec 7 :32, spec 1 :65), after which a lease may be granted (spec 1 :78). A task that closes the gap makes the caller's statement reach the governor as well, and must decide that on purpose.
