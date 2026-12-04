@@ -709,6 +709,12 @@ def check_payload(event_type, payload, where='payload'):
         if 'paths' not in payload and 'interfaces' not in payload:
             findings.append(Finding('6.3:missing_key', '%s has neither paths nor interfaces' % where))
         return findings
+    if event_type == 'task.submitted' and 'requested_model' in payload:
+        # the launcher's capture submission only (specification 2 section 6.3, revision 21; task TASK-205)
+        findings = _keys_and_forms(payload, dict(PAYLOAD_FORMS[event_type], requested_model=_STR_FORM), '6.3', where)
+        if payload.get('compensating') is True:
+            findings.append(Finding('6.3:requested_model', '%s is compensating and carries requested_model' % where))
+        return findings
     return _keys_and_forms(payload, PAYLOAD_FORMS[event_type], '6.3', where)
 
 

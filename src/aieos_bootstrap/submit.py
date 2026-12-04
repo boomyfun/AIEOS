@@ -10,7 +10,8 @@
    subject line: git's trailer rule differs from the contract's for a one-paragraph message, DEF-0052 F6), and
    recovery.trailers must give exactly one AIEOS-Task, equal to the task, with no finding on that key. Otherwise the
    commit cannot be identified as this task's submission, so nothing is recorded and nothing is appended.
-4. The append (AC3, AC4): the task.submitted event, payload {commit, compensating false}, goes through
+4. The append (AC3, AC4): the task.submitted event, payload {commit, compensating false} and, when the caller gives one,
+   requested_model (task TASK-205; specification 1 section 5.1), goes through
    writer.append_event with the commit's AIEOS-Fence token, or with no token when the commit carries no usable fence.
    The fence decision is the writer's (it passes the store's held lease to eventlog.append, which refuses a token that
    is not the held lease's, or a lease expired at or before ``now``, and the writer records the refusal as an
@@ -164,8 +165,11 @@ def _identify(message, task_id):
     return trailer['fence'], [], []
 
 
-def submit(root, repo, commit_id, task_id, event_id, recorder, now, read=None, append=None, release=None, held=None):
-    """Take one commit as the submission of one task (TASK-025 AC1 to AC7); returns a mapping with RESULT_KEYS."""
+def submit(root, repo, commit_id, task_id, event_id, recorder, now, read=None, append=None, release=None, held=None,
+           requested_model=None):
+    """Take one commit as the submission of one task (TASK-025 AC1 to AC7); returns a mapping with RESULT_KEYS.
+    ``requested_model``, given only by the launcher's capture step, is None or a non-empty string: the model id the core
+    asked the runtime for, put in the payload (task TASK-205)."""
     read = gitread.run if read is None else read
     append = writer.append_event if append is None else append
     release = writer.release_lease_token if release is None else release
@@ -175,6 +179,8 @@ def submit(root, repo, commit_id, task_id, event_id, recorder, now, read=None, a
         found = _argument_findings(root, repo, commit_id, task_id, event_id, recorder, now)
     except Exception as exc:  # AC6: an argument whose own methods raise (for example a tzinfo's utcoffset)
         found = ['argument: checking the arguments raised %s' % type(exc).__name__]
+    if requested_model is not None and not _is_str(requested_model):
+        found.append('argument: requested_model is neither None nor a non-empty string')
     if found:
         return _refused('argument', found)
     try:
@@ -191,6 +197,8 @@ def submit(root, repo, commit_id, task_id, event_id, recorder, now, read=None, a
         return _refused('trailer', not_identified)
 
     payload = {'commit': commit_id, 'compensating': False}
+    if requested_model is not None:
+        payload['requested_model'] = requested_model
     try:
         w = append(root, 'task.submitted', payload, event_id, now, recorder, task_id=task_id, fencing_token=fence)
     except Exception as exc:  # AC6

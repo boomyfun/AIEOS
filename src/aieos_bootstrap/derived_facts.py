@@ -41,8 +41,11 @@ What is taken, each only from envelopes whose task_id is the task:
   envelope has no key fencing_token; a record with that key in its envelope is ignored with a finding. A decision_id that more
   than one record.added of the whole log holds in a held_decision value (any task, a tokened or a malformed one among them,
   which is stricter than the specification) gives no entry, with a finding.
-- leases, acceptances, change_requests, baselines, derivations, commit_models and bound_exceptions: always empty; no supplier
-  exists.
+- commit_models (task TASK-205; specification 2 revision 21, section 10 point 11 (D)): {commit, model} from the task.submitted
+  events of the task: one entry for a commit whose every submission carries the same non-empty requested_model, compensating
+  false and an envelope with the key fencing_token; a commit with any submission that lacks one of these, or with two models,
+  gives no entry. The model is the one the core asked the runtime for, not proof of the model used.
+- leases, acceptances, change_requests, baselines, derivations and bound_exceptions: always empty; no supplier exists.
 
 Limits: rule (C) lowers every record whose envelope carries a fencing token, whether or not a lease matches; empty leases lose
 only the bound-exception path, and bound_exceptions is empty; no lease supplier is needed for the wiring. Review and delegated
@@ -223,6 +226,24 @@ def _held(events, task_id, findings):
     return out
 
 
+def _commit_models(mine):
+    """The commit_models of the task: see the module docstring."""
+    named = {}
+    for event in mine:
+        if event['type'] != 'task.submitted':
+            continue
+        payload = event['payload']
+        commit = payload.get('commit')
+        if not (isinstance(commit, str) and _COMMIT.fullmatch(commit)):
+            continue
+        model = payload.get('requested_model')
+        if not (_text(model) and payload.get('compensating') is False and 'fencing_token' in event):
+            model = None
+        named.setdefault(commit, set()).add(model)
+    return [{'commit': commit, 'model': next(iter(models))} for commit, models in sorted(named.items())
+            if len(models) == 1 and None not in models]
+
+
 def _build(events, task_id, plan):
     facts, findings = _empty(), []
     mine = [e for e in events if e.get('task_id') == task_id]
@@ -231,6 +252,7 @@ def _build(events, task_id, plan):
     facts['submitted_commits'] = [{'task': task_id, 'commit': v}
                                   for v in _all_or_none(mine, 'task.submitted', 'commit', _COMMIT, findings)]
     facts['held_decisions'] = _held(events, task_id, findings)
+    facts['commit_models'] = _commit_models(mine)
     jobs = {}
     for event in mine:
         if event['type'] not in records.RECORD_PAYLOAD_TYPES:
