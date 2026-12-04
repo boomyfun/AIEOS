@@ -1,0 +1,142 @@
+# Task contract TASK-213 (DEF-0177 step 3: the starter pins the self-build's copy of the runtime build and passes a third fixed switch; session 3f15befe, 2026-12-05; decisions D-8841, D-8842, D-8851 and the decision that approves this text; the id TASK-213 is the next free id after .aieos/tasks/TASK-212.yaml).
+# Base commit and every sha256 below were computed from git and from the scratch copy by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# WHO ACCEPTS: the decision agent, labelled "decided by: decision agent (A41, A51, A92)", the owner told after (DM row A92: a later change of the runtime-starter software of `aieos launch`). No launch is made by this task.
+task: TASK-213
+contract_version: v1
+task_type: implementation
+objective: >-
+  The starter of `aieos launch` pins, with the same SHA-256, the copy of runtime build 2.1.334 that the self-build keeps in
+  C:\Users\Admin\AIEOS-runtime\builds\2.1.334\claude.exe, instead of the build folder of the desktop app, which an app
+  update removes; and it passes a third fixed switch, DISABLE_AUTOUPDATER=1, besides the two of TASK-211. No real launch
+  is made by this task and the effect of the switch is not measured. gov-AIEOS stays at L1; the standing stays advisory
+  (A31).
+traces_to:
+  - docs/Deferred/DEF-0177-the-starter-pins-one-runtime-build-and-refuses-after-every-app-update.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: cc0289d46955e4eb876fa3caaa3496896b7b4c44
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 619bf1fa81126d81e561ecf430b6cca36dec8b177c8899525e693a3ab8f932d3
+    docs/pre-genesis/decision-matrix.md: 644192c231d64d61ecde95219fa53b71bc77c4dfa6b9cd191296922b3e042ef8
+    docs/pre-genesis/CR-002-concept-errata.md: 446c8523339a11c62ada936ba4b3001cde26dc5e3eac6ea234b78cec13b4a3e1
+    docs/Deferred/DEF-0177-the-starter-pins-one-runtime-build-and-refuses-after-every-app-update.md: 5b38d598e11bd0c4b7891f8c2eca2cd16ba3ff8838fc12fb0462e1a0538710f8
+    src/aieos_runtime/claude_starter.py: 9f78bd159fca2db4dd6838245b088476e08300c8faccb5b01f7119a3f40403e1
+    tests/unit/test_claude_starter.py: 4c6982956f6ae0082f9f74cbb3c44b3d3fefb8aa1027e719abf34c0b940e7f17
+    tests/property/test_claude_starter_properties.py: 63d1c6cf1f23d6c04b6b1b760525c5a702bc045363e9e1402e9dbef7667a1fe3
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 0bd8362c0d8d47bef50629ddfed4a48facbf0c63d9ab4a9260528dec31327215 (revision 41)
+write_set:
+  paths:
+    - src/aieos_runtime/claude_starter.py
+    - tests/unit/test_claude_starter.py
+    - tests/property/test_claude_starter_properties.py
+read_set:
+  paths:
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/pre-genesis/CR-002-concept-errata.md
+    - docs/Deferred/DEF-0177-the-starter-pins-one-runtime-build-and-refuses-after-every-app-update.md
+    - src/aieos_runtime/claude_starter.py
+    - tests/unit/test_claude_starter.py
+    - tests/property/test_claude_starter_properties.py
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/pre-genesis/constitution.md
+# RISK: critical, as for TASK-211 (D-8687: a change of the program that opens real sessions on the owner's account; the decision agent's floor when unsure is critical and CR-002 limit 8 bars lowering it on its own judgment); R2 gives medium, R3 high; the two test paths are GOV-003 evaluator paths and src/aieos_runtime/claude_starter.py is not on the evaluator list; GOV-003 and INV-011 bar auto-accept.
+forbidden:
+  - .github/**
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the three paths of the write set, as tried on a copy of base_commit:
+      src/aieos_runtime/claude_starter.py 412e9b8561935a15482054298c4f429740004c0fa8d70692699cafac316ee0a7 (117 lines);
+      tests/unit/test_claude_starter.py 52938d5689e8ba693b7bc6cf03f2b1f6ff1349f8026658c03add865f82663d4e (428 lines);
+      tests/property/test_claude_starter_properties.py 99a21917b9b049232f8185dcb29449b8768f18112c277e7f606a195bd9799177 (427 lines).
+  - AC1: >-
+      The pin. EXE_PATH is 'C:\Users\Admin\AIEOS-runtime\builds\2.1.334\claude.exe'; EXE_SHA256 is unchanged
+      (2d475c75332dfeb351a5b3596afdef2d9c9a221364b8c975c52bf350a3f62886). The module docstring states the limits of a kept
+      copy: it stays old until a decided update, the provider may at some point stop accepting it, and a missing or changed
+      copy makes the starter refuse.
+  - AC2: >-
+      The switches. ENV_FIXED is bound once to the tuple of the three pairs ('CLAUDE_CODE_DISABLE_AUTO_MEMORY', '1'),
+      ('CLAUDE_CODE_DISABLE_ADVISOR_TOOL', '1') and ('DISABLE_AUTOUPDATER', '1'). The child's environment is the three
+      launcher variables, the listed variables of the starter's own environment that are present, and the three pairs, which
+      replace any value of the same name; nothing else.
+  - AC3: >-
+      What stays. The pinned argument list, MODEL, PROMPT, the MCP and settings pins, ENV_FROM_LAUNCHER, ENV_FROM_PROCESS,
+      the refusals and the process form do not change. The deterministic_rule of the CI for the starter passes with CI
+      revision 41 (the widened EXE_PATH form).
+  - AC4: >-
+      Tests. Unit: EXE is the copy's path; FIXED holds the three pairs; the test of the switches states three. Property:
+      FIXED holds the three pairs, and for random starter environments with the switch names holding other values the
+      environment passed always holds each switch with "1".
+  - AC5: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; no line of src or
+      tests holds MEASURED, ENFORCED or GUARANTEED without a decision-matrix row; the unit, integration and property steps
+      are OK; conformance and the decision replay of the existing records pass.
+  - AC6: >-
+      CI evidence, pre-registered before the task commit exists: on the task branch and on main the lines of the runs are
+      those of a shape file made before the push, which names, from a local run of the base tests, every base test that the
+      CI's step GOV-003 base tests reports as failing. The local run on the copy (the new test files against the base source)
+      gave exactly 15. In test_claude_starter: TASK132AC1Form test_a_good_env_starts_once_and_returns_none and
+      test_the_longest_and_the_odd_session_forms_are_accepted; TASK132AC2Executable test_the_pinned_constants_are_verbatim;
+      TASK132AC3Arguments test_the_argument_list_is_exact, test_no_option_that_widens_permissions and
+      test_the_prompt_follows_dash_p_and_never_the_variadic_option; TASK132AC4Prompt test_no_file_is_read_for_the_prompt;
+      TASK132AC5Process test_a_non_zero_exit_raises_and_zero_returns_none, test_a_timeout_raises and test_the_process_form;
+      TASK132AC6Environment test_an_absent_listed_variable_is_left_out_but_path_is_required,
+      test_extra_launcher_variables_are_not_passed, test_the_environment_passed_is_exactly_the_lists and
+      test_the_fixed_switches_win_over_the_starters_environment. In test_claude_starter_properties:
+      TASK132PropertiesEnvironment test_the_environment_passed_is_a_subset_of_the_lists. Cause: the unit tests' stand-in file
+      system holds the new path, so the base starter refuses its own old path as missing; the rest pin the old path or the
+      two-switch environment. Any other departure is brought to the decision agent, and any bandit or pyflakes finding on the
+      write set is brought alone before any fast-forward of main.
+  - AC7: >-
+      Evidence profile for critical (assurance-model.md section 5): build, lint, unit_test, integration_test (none added,
+      stated), property_test, deterministic_rule, static_security_analysis, and the ai_review (cross-model) entry by the pair
+      of section 3 (A59): an other_model_review of way 2 by claude-haiku-5-5 and a separate decision_agent_review; a review of
+      each applicable article. The human_review entries get a second, separate decision_agent_review and a second, separate
+      other_model_review of way 2, as in TASK-206 AC8 and DM row A92. The GOV-003 shadow result is a stated departure.
+  - AC8: >-
+      Closing evidence and limits, stated at acceptance. (1) This task is step 3 of five of DEF-0177; the item closes only
+      after the CI rule is narrowed to the new form and one later real launch shows that the run passes with no update or
+      reinstall; that launch is its own decision. (2) The copy was made and hash-checked before this task (D-8842); the
+      starter's own run-time hash check guards it. (3) Nothing here shows that build 2.1.334 honours DISABLE_AUTOUPDATER;
+      the copy's --help output (the D-8841 measurement) lists install and update commands. (4) The kept copy ages until a
+      decided update. (5) The CI starter rule does not pin ENV_FIXED, so removing a switch would be caught only by the unit
+      and property tests. (6) The module docstring's last sentence about "each pinned name" does not hold for the tuple
+      constants; it predates this task and is not changed. (7) No review is independent (all Claude, the same vendor).
+      (8) Local runs are on Windows only.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_runtime/claude_starter.py, tests/unit/test_claude_starter.py, tests/property/test_claude_starter_properties.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied (human_review entries only as AC7 states) AND the aieos-checks and aieos-native runs of the accepted commit succeed AND the acceptance is the decision agent's under DM row A92
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+# owner_kept_act: false. DM row A92 (a later change of the starter software); with true the governor would count no decision-agent approval or review for the acceptance (as TASK-190.yaml).
+owner_kept_act: false
