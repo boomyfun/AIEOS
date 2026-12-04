@@ -1,9 +1,10 @@
-# Task contract TASK-205 (DEF-0175: the facts of the model of a commit; session 3f15befe, 2026-12-04; decisions D-8643 to D-8646, D-8652, D-8654 and the decision that approves this text; the id TASK-205 is the next free id after docs/tasks/TASK-204.yaml).
+# Task contract TASK-205 (DEF-0175: the facts of the model of a commit; session 3f15befe, 2026-12-04; decisions D-8643 to D-8646, D-8652, D-8654, D-8660, D-8666, D-8667 and the decision that approves this text; the id TASK-205 is the next free id after docs/tasks/TASK-204.yaml).
+# VERSION 2: the task commit of version 1 (ac8f41b4, pushed only to the branch task/TASK-205) failed the CI unit_test step, because the new test gave submit.submit the path C:/root-205, which is not absolute on the CI's Linux. Changes from version 1: this line and the decision list of line 1; line 4; contract_version; base_commit a2a14ec9 (the commit that landed version 1); AC1 (the corrected test's pin; the other five files keep their pinned bytes); AC3 wording; AC8 (8) and the new (9) and (10). That commit is not accepted and never reaches main. This contract commit's parent is the commit that landed version 1; the CI's G0 reads version 1 (its base_commit 75d789ed; the tests of 75d789ed and of a2a14ec9 are byte-identical).
 # Base commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
-# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be base_commit; a later version of this file is not read by G0.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit written in that version (version 1: 75d789ed); a later version of this file is not read by G0.
 # The touch list (master plan section 6 point (6) (b)): the open items that name a file of the write set by file name at base_commit are listed by a Grep of the Deferred folder in the request that brings this contract. DEF-0175, which this task serves, stays open.
 task: TASK-205
-contract_version: v1
+contract_version: v2
 task_type: implementation
 objective: >-
   The first part of the supplier of specification 2 revision 21 section 10 point 11 (D): the record checker accepts the payload key
@@ -16,7 +17,7 @@ traces_to:
   - docs/specs/spec-02-aieos-file-format.md
   - docs/specs/spec-01-state-and-event-model.md
 input_state:
-  base_commit: 75d789edd809b6761bf8faac6711c4a2010160f3
+  base_commit: a2a14ec90ca6bdde22e96589e2b40f02d49576e5
   depends_on: []
   intent_versions:
     docs/specs/spec-02-aieos-file-format.md: 686c163fd1f3fab17313b13064f703607523252d76135f05f534d7977b100524
@@ -291,21 +292,21 @@ forbidden:
 constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
 acceptance_criteria:
   - AC1: >-
-      Scope and bytes. The task commit changes only the six paths of the write set. They are as drafted in a scratch clone at
-      base_commit: src/aieos_bootstrap/submit.py 08465be30135ff9ab347584d341c14798a7d5aaf27ab25cd292bfe820458e5c5 (269 lines);
+      Scope and bytes. The task commit changes only the six paths of the write set. They are as drafted in a scratch clone (the
+      same bytes apply at base_commit, which differs from the draft clone's base 75d789ed by the contract of version 1 only): src/aieos_bootstrap/submit.py 08465be30135ff9ab347584d341c14798a7d5aaf27ab25cd292bfe820458e5c5 (269 lines);
       src/aieos_bootstrap/capture_submit.py d53c6b9b751cea767ff830e20607f95b2c0e89bc4f361fd5401e4c391eda66a6 (324 lines);
       src/aieos_bootstrap/records.py fb34d4e4c4b82c77a96490c0625444232775e355122537bacb564ea81223732d (999 lines);
       src/aieos_bootstrap/derived_facts.py ad587542133af6fc9e5d95f5984f79d31c319efdb6b7a103bc5663df21398079 (298 lines);
       tests/unit/test_capture_submit.py fa6ed808260bb1a79a9067974f56003191291d9e99857102f4cc93d1fa14b95e (553 lines);
-      tests/unit/test_commit_models.py 1167adf5ac55a0bbbb7a65cc6803009f7bcd4ef3b9e2ecb658cd21de8fcbd95b (134 lines, new).
+      tests/unit/test_commit_models.py 8493230c96f1baae7773f5867b1f4f4356d2236630b91fb32d16d6b9b2a1a90f (138 lines, new).
       The whole suite ran on that draft (72 slices: 48 unit, 12 integration and 12 property) and its output is given with the request.
   - AC2: >-
       The record checker. check_payload accepts a task.submitted with requested_model, a non-empty string, when compensating is
       false; an empty or non-text value, the key on a compensating event and any other key are findings; without the key nothing
       changes.
   - AC3: >-
-      The facts. derived_facts gives commit_models {commit, model} only for a commit whose every task.submitted of the task carries
-      the same non-empty requested_model, compensating false and an envelope with fencing_token; otherwise no entry.
+      The facts. derived_facts gives commit_models {commit, model} only for a commit all of whose task.submitted events of the task
+      carry the same non-empty requested_model, compensating false and an envelope with fencing_token; otherwise no entry.
   - AC4: >-
       The writers of the key. submit.submit(requested_model=...) puts it in the payload only when given and refuses (reason
       argument) another value than None or a non-empty string; capture_and_submit passes it on only when given and refuses (reason
@@ -332,7 +333,12 @@ acceptance_criteria:
       review stays outside the core. (5) DEF-0175 stays open. (6) submit.submit itself is not restricted to the launcher: any caller of
       the library can pass the key. (7) The event id is fixed by the task and the commit, so the first submission appended for a
       commit fixes its model. (8) The sentences of specifications 1 and 2 revision 21 saying this part is not built and the
-      checker refuses the key are stale after this task and are carried for their next revision.
+      checker refuses the key are stale after this task and are carried for their next revision, noted in a Log line of DEF-0175.
+      (9) A pathological str subclass passes the form checks: one whose != raises makes a direct submit.submit call raise, and
+      through capture_and_submit it raises only after the capture, which ends refused with reason submit, the commit and the ref
+      staying; one whose truth test raises is refused by capture_and_submit with reason capture before any callee. Contrived; to be
+      fixed at the next change of submit.py. (10) Local runs are on Windows only; the behaviour on Linux rests on the CI of the
+      task branch.
 capabilities:
   filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/submit.py, src/aieos_bootstrap/capture_submit.py, src/aieos_bootstrap/records.py, src/aieos_bootstrap/derived_facts.py, tests/unit/test_capture_submit.py, tests/unit/test_commit_models.py]}
   shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
