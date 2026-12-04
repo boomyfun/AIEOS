@@ -1,0 +1,10 @@
+TASK-211 decision_agent_review 2: it stands for the human_review entries (the architecture entry and INV-003), under DM row A92 and the contract's AC6, paired with review211t_2.md. Not a human review. Review record, separate from the approval and from review 1 (D-8813 C2); the text is the decision agent's, copied from D-8813. Session 3f15befe-7f30-47aa-ba55-0ddcddbd8ac0; 2026-12-05. Reviewer: claude-opus-5-5, the decision agent. Same vendor, advisory (A31).
+
+Bound to: commit a72ed103649fe9486ce85dfeda175e459bfd3100 (tree 4c36511db90662dd81f89a1e9f13545bfd5d4eea, diff sha256 3f7a742b07102118012427bcebcbd9701cfad197f97961a2d1e19f32d7de7697); contract docs/tasks/TASK-211.yaml (sha256 ba1b8bf9d99df517e0ca2f4e7b0c5c07b20e11051a363b4ab8be34518bdfe95d); base 49d6ce45691d5a72cb5d937ca043acb376613a71; the intent versions of that contract's input_state (docs/tasks/TASK-211.yaml:21-28).
+
+- Architecture: kept. One subprocess call and one environment builder, _child_environment; no import, file read or write added; the launcher and the core untouched; the two switches go only to the process environment of the starter's child.
+- INV-003: the article reaches src/aieos_runtime and the change keeps it. The starter stays a thin, disposable wrapper; it gains no decision, grant, record or acceptance role.
+- Property tests cover the related invariants: (a) only the listed names and the switches pass; (b) the refused names never pass from the starter's environment; (c) each switch always holds "1" against random other values; (d) a missing PATH still refuses (a base test, unchanged). Gaps: the launcher side of (b) and (c), and the disjointness of ENV_FROM_PROCESS from the switch names; both are accepted limit L2, low risk because _check_env keeps only three keys and the update runs last.
+- The guarantee holds on the process environment only. Whether build 2.1.334 honours the switches, or whether its settings override them, is not shown (R2-4; AC7 (2)).
+
+Verdict: acceptable for these entries.

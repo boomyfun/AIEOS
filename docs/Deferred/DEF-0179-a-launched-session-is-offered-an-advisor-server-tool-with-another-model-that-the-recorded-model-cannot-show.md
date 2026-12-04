@@ -25,3 +25,4 @@ DEF-0175; DEF-0178; DEF-0177 (the pinned build).
 
 ## Log
 - 2026-12-05: opened, in the records commit of the TASK-209 trial.
+- 2026-12-05 (session 3f15befe; decided by: decision agent (A41, A51, A92), D-8805, D-8813 and the decision that approves the records commit): TASK-211 (a72ed103 on main) passes CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1 to the runtime; the documentation read says it disables the advisor tool; whether build 2.1.334 honours it is not shown. Closing needs a later launched trial's transcript. Still open and blocking.
