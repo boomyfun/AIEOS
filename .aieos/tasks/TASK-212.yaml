@@ -1,0 +1,48 @@
+task: TASK-212
+contract_version: v1
+task_type: implementation
+objective: >-
+  Make the change that intent INT-006 states, within the write set.
+traces_to:
+  - docs/runs/switches-trial-change.md
+input_state:
+  base_commit: 11e02abae4345abbf69c13219c3eb6861dcf0fb2
+  depends_on: []
+  intent_versions:
+    docs/runs/switches-trial-change.md: 6cbbba6fc79d58eda852e398540469c20d863eda854e147317b6e6e5886f873e
+write_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+read_set:
+  paths:
+    - docs/runs/switches-trial-change.md
+  interfaces: []
+  schemas: []
+forbidden:
+  - .aieos/**
+constitution: []
+acceptance_criteria:
+  - AC1: >-
+      The change does what intent INT-006 states, within the write set.
+  - AC2: >-
+      No other path is changed.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the write_set paths]}
+  shell: {allow: []}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: low
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 2h, retries: 1, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: lint}
+  - {gate: G3, check: constitution, args: [AC1, AC2]}
+exit_conditions:
+  success: the change is made within the write set and nothing else changed
+  escalate: [needs_out_of_scope_change, needs_owner_act]
+owner_kept_act: false
