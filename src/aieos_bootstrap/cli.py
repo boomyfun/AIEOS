@@ -1,7 +1,16 @@
 """The bootstrap's command-line entry point and its commands, tasks, end, status, init, launch, approve, edit, reject,
-import, run and evaluate (tasks TASK-091, TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097, TASK-098 and
-TASK-162; specification 7 revision 4, section 3 :26, :28, :29, :30, :31, :32, :33-35; section 4; section 5 :45, :48; section 10
-points 4, 5, 6, 10, 11 and 15; specification 7 revision 14, section 3 :37-:46).
+import, run and evaluate, and decision record (tasks TASK-091, TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097,
+TASK-098, TASK-162 and TASK-204; specification 7 revision 4, section 3 :26, :28, :29, :30, :31, :32, :33-35; section 4;
+section 5 :45, :48; section 10 points 4, 5, 6, 10, 11 and 15; specification 7 revision 14, section 3 :37-:46; specification 7
+revision 20, section 3).
+
+decision record (task TASK-204; DEF-0171; specification 7 revision 20 section 3): argv is decision, record, the task,
+--root, --id, --file, --model, --session and --line (a positive integer of at most 18 digits), each once, and --json;
+any other flag, --fencing-token among them, is a usage error (exit 2), as is a value beginning "--". It refuses (exit 1)
+inside a runtime, before it reads the file; reads the whole file, then refuses one over DECISION_FILE_CAP bytes (a
+device or a pipe may never return, as for --reviews); and calls held_decision_record.record once. An exception raised
+after the writer's line was written (its read-back) gives exit 1 although the record may be in the log; a retry then
+answers repeated.
 
 What it does:
 - It is run as ``python -m aieos_bootstrap.cli <command> [flags]``; the installed name is open (specification 7 :26),
@@ -9,8 +18,8 @@ What it does:
   1 or 2 and never raises: every Exception is caught; KeyboardInterrupt and SystemExit are not. os.environ is read only
   in the entry line, which passes the starter of src/aieos_runtime.
 - Its own parser, not argparse: argv is exactly a list of str; argv[0] is a command of COMMANDS, tasks, end, status,
-  init, launch, approve, edit, reject, import, run or evaluate; end takes its session as argv[1], and launch, approve,
-  edit, reject, import, run and evaluate their task as argv[1]; run takes its intent as argv[2] (a non-empty value not beginning
+  init, launch, approve, edit, reject, import, run or evaluate, or decision (decision record, below); end takes its
+  session as argv[1], and launch, approve, edit, reject, import, run and evaluate their task as argv[1]; run takes its intent as argv[2] (a non-empty value not beginning
   "--"); the flags are --root <path> (required, once, a non-empty value not beginning "--") and --json (optional,
   once); approve, edit and reject also take --class and --by (each required, once) and edit --note (required, once,
   edit only); run also takes --class and --by (each required, once), --write <path> (any number of times),
@@ -143,7 +152,8 @@ What it does:
   name whose value is '' counts as present (two stated choices, both fail-closed); an environment whose membership
   test raises counts as inside. tasks and status do not call it; end and init call it after the parse; launch also
   calls it after the parse, then refuses with no starter; approve, edit and reject also call it after the parse; import
-  also calls it after the parse; run also calls it after the parse; evaluate also calls it after the parse.
+  also calls it after the parse; run also calls it after the parse; evaluate also calls it after the parse; decision
+  record also calls it after the parse, before it reads its file.
 
 Limits, stated: a determined agent can start a nested runtime with an environment it chooses (spec 5 :120); a root
 value beginning "--" cannot be given; a root that names no folder gives only list_tasks' "a step raised" finding; a
@@ -161,10 +171,12 @@ import sys
 
 from aieos_bootstrap import evaluate_command
 from aieos_bootstrap import execution
+from aieos_bootstrap import held_decision_record
 from aieos_bootstrap import launcher
 
 RUNTIME_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
-COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'import', 'run', 'evaluate')
+COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'import', 'run',
+            'evaluate')
 USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli end <session> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli status --root <path> [--json]\n'
@@ -182,6 +194,8 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '[--write <path>]... [--trace <path>]... [--json]\n'
          '       python -m aieos_bootstrap.cli evaluate <task> --root <path> --repo <path> [--reviews <path>] '
          '[--json]\n'
+         '       python -m aieos_bootstrap.cli decision record <task> --root <path> --id <id> --file <path> '
+         '--model <model> --session <session> --line <n> [--json]\n'
          '  tasks          the tasks that may be taken\n'
          '  end <session>  end a crashed session from outside the runtime\n'
          '  status         the status of the project\n'
@@ -193,6 +207,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  import <task>  make and record a drafting task for a repository\'s proposals\n'
          '  run <task>     record an intent and make and record its task\n'
          '  evaluate <task> evaluate a submitted task, its CI data given on standard input\n'
+         '  decision record <task> hold one decision of the decision agent for a task (it accepts no fencing token)\n'
          '  --root <path>  the project root (required)\n'
          '  --repo <path>  the Git repository (evaluate only; required)\n'
          '  --reviews <path> the reviews file (evaluate only; at most once)\n'
@@ -228,6 +243,13 @@ APPROVAL_RUNTIME_REFUSAL = ('%s: refused inside a runtime (it writes; specificat
                             'is refused for the same reason)')
 APPROVAL_OUT_OF_FORM = '%s: approval_act gave an answer out of form'
 _APPROVAL_FLAGS = ('--class', '--by', '--note')
+_DECISION_FLAGS = ('--id', '--file', '--model', '--session', '--line')
+DECISION_ID = r'[A-Za-z0-9-]+'
+LINE = r'[1-9][0-9]{0,17}'
+DECISION_FILE_CAP = 1048576
+DECISION_RUNTIME_REFUSAL = 'decision record: refused inside a runtime (it writes; specification 7 section 3)'
+DECISION_FILE_REFUSAL = 'decision record: the file gave no bytes within the cap'
+DECISION_OUT_OF_FORM = 'decision record: record gave an answer out of form'
 _APPROVAL_EVENTS = {'approve': 2, 'edit': 1, 'reject': 1}
 IMPORT_RUNTIME_REFUSAL = ('import: refused inside a runtime (it writes; specification 7 :34 names end and launch, and '
                           'import is refused for the same reason)')
@@ -277,6 +299,10 @@ def _parse(argv):
         if not rest or not _session_in_form(rest[0]):
             return None
         session, rest = rest[0], rest[1:]
+    elif command == 'decision':
+        if len(rest) < 2 or rest[0] != 'record' or re.fullmatch(TASK, rest[1]) is None:
+            return None
+        session, rest = rest[1], rest[2:]
     elif command in ('launch', 'import', 'run', 'evaluate') or command in APPROVAL_COMMANDS:
         if not rest or re.fullmatch(TASK, rest[0]) is None:
             return None
@@ -292,6 +318,8 @@ def _parse(argv):
         allowed = _APPROVAL_FLAGS[:2]
     elif command == 'evaluate':
         allowed = ('--repo', '--reviews')
+    elif command == 'decision':
+        allowed = _DECISION_FLAGS
     root, as_json, values, write, kept, i, trace = None, False, {}, [], None, 0, []
     while i < len(rest):
         flag = rest[i]
@@ -328,7 +356,11 @@ def _parse(argv):
         return None
     if kept is not None and values['--class'] != 'decision_agent':
         return None
-    if command == 'run':
+    if command == 'decision':
+        if (re.fullmatch(DECISION_ID, values['--id']) is None or re.fullmatch(LINE, values['--line']) is None):
+            return None
+        note = (values['--id'], values['--file'], values['--model'], values['--session'], int(values['--line']))
+    elif command == 'run':
         note = intent
     elif command == 'evaluate':
         note = values.get('--repo')
@@ -801,6 +833,43 @@ def _evaluate(task, root, repo, as_json, environ, clock, stdin, reviews=None):
     return code, _render_evaluate(answer, as_json)
 
 
+def _decision_in_form(answer):
+    return (isinstance(answer, dict) and set(answer) == set(held_decision_record.RESULT_KEYS)
+            and answer['result'] in ('done', 'refused') and _str_list(answer['findings'])
+            and all(_none_or_str(answer[k]) for k in ('reason', 'record_id', 'event_id')))
+
+
+def _decision(task, root, args, as_json, environ, clock):
+    """(the exit code, the whole output) of decision record."""
+    if in_runtime(environ):
+        return 1, _findings([DECISION_RUNTIME_REFUSAL], as_json)
+    decision_id, path, model, session, line = args
+    try:
+        data = pathlib.Path(path).read_bytes()
+        if type(data) is not bytes or len(data) > DECISION_FILE_CAP:
+            data = None
+    except Exception:
+        data = None
+    if data is None:
+        return 1, _findings([DECISION_FILE_REFUSAL], as_json)
+    try:
+        answer = held_decision_record.record(root, task, decision_id, data, model, session, line, clock())
+    except Exception as exc:
+        return 1, _findings(['decision record: a step raised %s' % type(exc).__name__], as_json)
+    try:
+        in_form = _decision_in_form(answer)
+    except Exception:
+        in_form = False
+    if not in_form:
+        return 1, _findings([DECISION_OUT_OF_FORM], as_json)
+    if answer['result'] != 'done':
+        return 1, _findings(['decision record: refused %s' % answer['reason']] + answer['findings'], as_json)
+    if as_json:
+        return 0, json.dumps({'result': 'done', 'record_id': answer['record_id'], 'event_id': answer['event_id']},
+                             sort_keys=True) + '\n'
+    return 0, 'held %s for %s: record %s\n' % (decision_id, task, answer['record_id'])
+
+
 def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None):
     """(the exit code, the whole output)."""
     try:
@@ -835,6 +904,11 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
             return _approval(command, session, root, source_class, who, note, as_json, environ, clock)
         except Exception as exc:
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
+    if command == 'decision':
+        try:
+            return _decision(session, root, note, as_json, environ, clock)
+        except Exception as exc:
+            return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command == 'import':
         try:
             return _import(session, root, as_json, environ, clock)
@@ -862,9 +936,9 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
 
 def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None, stdin=None):
     """Run one command; return 0, 1 or 2; never raise an Exception. environ is read by end, init, launch, approve,
-    edit, reject, import, run and evaluate, after the parse, through in_runtime; tasks and status do not read it.
-    stdin is None unless a caller passes one, and only evaluate reads it; the entry line passes sys.stdin. starter is
-    None unless a caller passes one; the entry line passes the starter of src/aieos_runtime. capture and restore (task
+    edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record in the same
+    way; tasks and status do not read it. stdin is None unless a caller passes one, and only evaluate reads it; the
+    entry line passes sys.stdin. starter is None unless a caller passes one; the entry line passes the starter of src/aieos_runtime. capture and restore (task
     TASK-148) are None unless a caller passes them; the entry line passes the two functions of
     src/aieos_runtime.task_capture, and launch hands them to launcher.launch_outside only when both are given."""
     try:
