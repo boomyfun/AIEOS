@@ -15,6 +15,8 @@ ended by it (no lease renewal); a new version of the desktop app changes the fol
 refuses until a new pin is decided. The runtime is asked for the model MODEL, a full model id passed with --model (task
 TASK-206; specification 7 section 3); the entry line of cli.py gives the same id to the launcher, which records it on the
 submission when capture and restore are given. That is the model asked for, not proof of the model the runtime uses.
+The process also gets the two fixed switches of ENV_FIXED (task TASK-211), which ask the runtime to turn off its auto
+memory and its advisor tool; their effect on the pinned program is not measured here.
 Each pinned name below is bound once, to a constant string."""
 
 import hashlib
@@ -35,10 +37,11 @@ SETTINGS_FILE = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-settings.json'
 SETTINGS_SHA256 = 'c0f2e19246889ac12dcc08e64c0c3edf281ffcdbc318ee2ba05e5be60c0094e1'
 
 # the environment of the process (AC6): the three variables of the launcher's copy, then the listed variables of the
-# starter's own environment that are present; nothing else is passed
+# starter's own environment that are present, then the fixed switches of ENV_FIXED; nothing else is passed
 ENV_FROM_LAUNCHER = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 ENV_FROM_PROCESS = ('PATH', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'PATHEXT', 'USERPROFILE', 'APPDATA',
                     'LOCALAPPDATA', 'TEMP', 'TMP')
+ENV_FIXED = (('CLAUDE_CODE_DISABLE_AUTO_MEMORY', '1'), ('CLAUDE_CODE_DISABLE_ADVISOR_TOOL', '1'))
 
 
 class StarterError(Exception):
@@ -83,6 +86,7 @@ def _child_environment(values):
     for key in ENV_FROM_PROCESS:
         if key in os.environ:
             child[key] = os.environ[key]
+    child.update(ENV_FIXED)
     return child
 
 

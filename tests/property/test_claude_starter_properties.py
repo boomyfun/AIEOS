@@ -35,6 +35,8 @@ BAD_CHARS = ' /\\:*?"<>|\n\t\x00éß'
 LAUNCHER_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 PROCESS_VARS = ('PATH', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'PATHEXT', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA',
                 'TEMP', 'TMP')
+# TASK-211: the fixed switches of the child environment
+FIXED = {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1', 'CLAUDE_CODE_DISABLE_ADVISOR_TOOL': '1'}
 # AC6: the variables that must never reach the runtime; a tuple of names, as in the unit tests (bandit B105)
 REFUSED_VARS = ('API_KEY', 'GH_TOKEN', 'PYTHONPATH', 'HOME', 'ANTHROPIC_API_KEY')
 
@@ -188,8 +190,10 @@ class TASK132PropertiesInput(unittest.TestCase):
 
 class TASK132PropertiesEnvironment(unittest.TestCase):
     def test_the_environment_passed_is_a_subset_of_the_lists(self):
-        """TASK-134 AC6: for random starter environments, with other names added (credentials included), the
-        environment passed is a subset of the contract's lists and holds the values of its sources."""
+        """TASK-134 AC6 and TASK-211 AC3: for random starter environments, with other names added (credentials
+        included) and with the names of the fixed switches holding other values, the environment passed is a subset of
+        the contract's lists and the fixed switches, holds the values of its sources and always holds each fixed switch
+        with its own value."""
         for seed in SEEDS:
             rng = random.Random(seed)
             for _ in range(ROUNDS):
@@ -197,10 +201,12 @@ class TASK132PropertiesEnvironment(unittest.TestCase):
                 environ = good_environ(rng)
                 extra = {name: 'v' for name in REFUSED_VARS}
                 extra['EXTRA_%d' % rng.randrange(100)] = 'x'
+                extra.update({name: rng.choice(['0', '', 'false']) for name in FIXED if rng.random() < 0.5})
                 sub, _, error = launch(env, dict(environ, **extra))
                 self.assertIsNone(error)
                 passed = sub.calls[0][1]['env']
-                self.assertLessEqual(set(passed), set(LAUNCHER_VARS) | set(PROCESS_VARS))
+                self.assertLessEqual(set(passed), set(LAUNCHER_VARS) | set(PROCESS_VARS) | set(FIXED))
+                self.assertEqual({name: passed.get(name) for name in FIXED}, FIXED)
                 for name in LAUNCHER_VARS:
                     self.assertEqual(passed[name], env[name])
                 for name in PROCESS_VARS:

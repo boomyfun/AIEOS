@@ -35,6 +35,8 @@ LAUNCHER_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 PROCESS_VARS = ('PATH', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'PATHEXT', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA',
                 'TEMP', 'TMP')
 PROCESS = {name: 'value-of-' + name for name in PROCESS_VARS}
+# TASK-211: the fixed switches of the child environment
+FIXED = {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1', 'CLAUDE_CODE_DISABLE_ADVISOR_TOOL': '1'}
 # AC6: the variables that must never reach the runtime; a tuple of names, so that no literal pairs a
 # credential-like name with a string value (bandit B105 refuses such a pair in a test file)
 REFUSED_VARS = ('PYTHONPATH', 'HOME', 'ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'OTHER')
@@ -325,6 +327,7 @@ class TASK132AC6Environment(unittest.TestCase):
         self.assertIsNone(error)
         want = dict(ENV)
         want.update(PROCESS)
+        want.update(FIXED)
         self.assertEqual(w.sub.calls[0][1]['env'], want)
 
     def test_an_absent_listed_variable_is_left_out_but_path_is_required(self):
@@ -333,7 +336,8 @@ class TASK132AC6Environment(unittest.TestCase):
         environ = {k: v for k, v in PROCESS.items() if k not in ('SYSTEMROOT', 'TMP')}
         w, _, error = run_starter(environ=environ)
         self.assertIsNone(error)
-        self.assertEqual(set(w.sub.calls[0][1]['env']), set(LAUNCHER_VARS) | (set(PROCESS_VARS) - {'SYSTEMROOT', 'TMP'}))
+        self.assertEqual(set(w.sub.calls[0][1]['env']),
+                         set(LAUNCHER_VARS) | (set(PROCESS_VARS) - {'SYSTEMROOT', 'TMP'}) | set(FIXED))
         without = {k: v for k, v in PROCESS.items() if k != 'PATH'}
         w, got, error = run_starter(environ=without)
         self.assertIsInstance(error, claude_starter.StarterError)
@@ -346,6 +350,17 @@ class TASK132AC6Environment(unittest.TestCase):
         w, _, error = run_starter(env)
         self.assertIsNone(error)
         self.assertNotIn('AIEOS_EXTRA', w.sub.calls[0][1]['env'])
+
+    def test_the_fixed_switches_win_over_the_starters_environment(self):
+        """TASK-134 AC6, as TASK-211 AC1 and AC3 change it: ENV_FIXED is exactly the two switches, and each is passed with
+        the value "1" even when the starter's own environment holds another value for the same name."""
+        self.assertEqual(claude_starter.ENV_FIXED, tuple(FIXED.items()))
+        environ = dict(PROCESS)
+        environ.update({name: '0' for name in FIXED})
+        w, _, error = run_starter(environ=environ)
+        self.assertIsNone(error)
+        passed = w.sub.calls[0][1]['env']
+        self.assertEqual({name: passed[name] for name in FIXED}, FIXED)
 
 
 class TASK132AC7NoCore(unittest.TestCase):
