@@ -140,8 +140,9 @@ class TASK148AC1Module(unittest.TestCase):
         self.assertEqual(public, ['capture_and_submit'])
         self.assertEqual(list(inspect.signature(capture_submit.capture_and_submit).parameters),
                          ['root', 'repo', 'task_id', 'token', 'base_head', 'write_set', 'forbidden', 'state_name',
-                          'clock', 'recorder', 'read', 'capture', 'restore', 'submit_fn'])
+                          'clock', 'recorder', 'read', 'capture', 'restore', 'submit_fn', 'requested_model'])
         self.assertIsNone(inspect.signature(capture_submit.capture_and_submit).parameters['submit_fn'].default)
+        self.assertIsNone(inspect.signature(capture_submit.capture_and_submit).parameters['requested_model'].default)
 
     def test_the_done_path(self):
         """TASK-148 AC1: a changed path in the write set gives the calls config, head, status, capture, clock, submit
@@ -170,6 +171,19 @@ class TASK148AC1Module(unittest.TestCase):
         own function, looked up at the call, and the stand-in form with submit_fn given is what the tests use."""
         source = (SRC / 'capture_submit.py').read_bytes().decode('utf-8')
         self.assertIn('submit.submit if submit_fn is None else submit_fn', source)
+
+    def test_the_requested_model_reaches_submit_fn_only_when_given(self):
+        """TASK-205 AC4: through capture_and_submit, submit_fn gets the keyword requested_model exactly when one is given."""
+        for model, want in ((None, {}), ('m1', {'requested_model': 'm1'})):
+            seen = []
+
+            def submit_fn(*args, **keywords):
+                seen.append(keywords)
+                return {'result': 'submitted', 'reason': None, 'findings': []}
+
+            fake = Fake()
+            out = run(fake, submit_fn=submit_fn, requested_model=model)
+            self.assertEqual((out['result'], seen), ('done', [want]), model)
 
     def test_no_exception_escapes(self):
         """TASK-148 AC1: every callee that raises an Exception gives a refused mapping with exactly KEYS and a reason of
@@ -210,6 +224,10 @@ class TASK148AC1Module(unittest.TestCase):
         fake = Fake()
         out = run(fake, submit_fn=3)
         self.assertEqual((out['result'], out['reason'], fake.calls), ('refused', 'status', []))
+        for value in ('', 3):
+            fake = Fake()
+            out = run(fake, requested_model=value)
+            self.assertEqual((out['result'], out['reason'], fake.calls), ('refused', 'status', []), value)
         for key in ('write_set', 'forbidden'):
             for value in (None, [], 'a', ['a/'], ['a b'], ['**x'], [3], ['/a'], ['a//b'], ['..']):
                 fake = Fake()

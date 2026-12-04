@@ -5,7 +5,7 @@ after a session, the changes it left in the working tree are written as one comm
 refs/heads/task/<id> and submitted while the lease is held, and the tree is put back.
 
 ``capture_and_submit(root, repo, task_id, token, base_head, write_set, forbidden, state_name, clock, recorder, read,
-capture, restore, submit_fn=None)`` returns a mapping with exactly the keys result ("done", "none" or "refused"), reason
+capture, restore, submit_fn=None, requested_model=None)`` returns a mapping with exactly the keys result ("done", "none" or "refused"), reason
 (None, or one of "status", "config", "identity", "scope", "staged", "capture", "submit"), findings (a list of str), commit
 (40 lowercase hex or None) and paths (the captured paths, or []). It never raises an Exception. It starts no process,
 opens no file and has no clock of its own: every effect is the callee's (read, capture, restore, submit_fn, clock). In
@@ -28,7 +28,8 @@ order, each refusal ending the step with no capture and no restore unless stated
    a body of one sentence and a last paragraph of the two trailers AIEOS-Task and AIEOS-Fence. A refusal is "capture";
    restore is not called.
 8. A fresh clock read, then submit_fn(root, repo, commit, task_id, event_id, recorder, now2) with the event id the
-   SHA-256 hex of "task.submitted", the task id and the commit id joined by LF. A result other than "submitted" or
+   SHA-256 hex of "task.submitted", the task id and the commit id joined by LF; a requested_model that is not None is
+   passed on as the keyword requested_model (task TASK-205; specification 1 section 5.1). A result other than "submitted" or
    "duplicate" is "submit"; the commit and the ref stay, the lease is NOT released by a refused submission, and
    restore is NOT called (the tree stays as the session left it). The answers "submitted" and "duplicate" are taken as
    they are: submit.submit also gives them when its release of the lease raised or was not the commit's, or, for
@@ -80,10 +81,10 @@ def _utc_whole(value):
             and value.microsecond == 0)
 
 
-def _call(callee, *args):
+def _call(callee, *args, **keywords):
     """(the answer, None), or (None, the exception's name): an Exception of a callee is data here."""
     try:
-        return callee(*args), None
+        return callee(*args, **keywords), None
     except Exception as exc:
         return None, type(exc).__name__
 
@@ -94,7 +95,7 @@ def _read_ok(answer):
 
 
 def _arguments(root, repo, task_id, token, base_head, write_set, forbidden, state_name, clock, recorder, read, capture,
-               restore, submit_fn):
+               restore, submit_fn, requested_model):
     """Step 1: None, or (the reason, findings)."""
     found = []
     for name, value in (('root', root), ('repo', repo), ('recorder', recorder)):
@@ -117,6 +118,8 @@ def _arguments(root, repo, task_id, token, base_head, write_set, forbidden, stat
             found.append('argument: %s is not callable' % name)
     if submit_fn is not None and not callable(submit_fn):
         found.append('argument: submit_fn is neither None nor callable')
+    if requested_model is not None and not (isinstance(requested_model, str) and requested_model):
+        found.append('argument: requested_model is neither None nor a non-empty string')
     if found:
         return 'status', found
     for name, value in (('write_set', write_set), ('forbidden', forbidden)):
@@ -270,15 +273,17 @@ def _before_capture(repo, base_head, write_set, forbidden, state_name, read):
     return None, identity, paths, classes
 
 
-def _after_capture(root, repo, task_id, commit, paths, classes, state_name, clock, recorder, restore, submit_fn):
+def _after_capture(root, repo, task_id, commit, paths, classes, state_name, clock, recorder, restore, submit_fn,
+                   requested_model):
     """Steps 8 and 9, after a done capture of commit."""
     now2, raised = _call(clock)
     if raised is not None or not _utc_whole(now2):
         return _refused('submit', ['submit: the clock gave no timezone-aware UTC time with whole seconds (%s)'
                                    % (raised or 'out of form')], commit, paths)
     event_id = hashlib.sha256('\n'.join((_EVENT_TYPE, task_id, commit)).encode('utf-8')).hexdigest()
+    extra = {} if requested_model is None else {'requested_model': requested_model}
     answer, raised = _call(submit.submit if submit_fn is None else submit_fn, root, repo, commit, task_id, event_id,
-                           recorder, now2)
+                           recorder, now2, **extra)
     if raised is not None or not isinstance(answer, dict) or answer.get('result') not in _SUBMITTED:
         shown = raised or (answer.get('result') if isinstance(answer, dict) else type(answer).__name__)
         return _refused('submit', ['submit: the submission gave %s (the commit and the ref stay, nothing is restored)'
@@ -294,11 +299,11 @@ def _after_capture(root, repo, task_id, commit, paths, classes, state_name, cloc
 
 
 def capture_and_submit(root, repo, task_id, token, base_head, write_set, forbidden, state_name, clock, recorder, read,
-                       capture, restore, submit_fn=None):
+                       capture, restore, submit_fn=None, requested_model=None):
     """The step of the module's docstring; a mapping with exactly result, reason, findings, commit and paths."""
     try:
         refusal = _arguments(root, repo, task_id, token, base_head, write_set, forbidden, state_name, clock, recorder,
-                             read, capture, restore, submit_fn)
+                             read, capture, restore, submit_fn, requested_model)
         if refusal is not None:
             return _refused(refusal[0], refusal[1])
         stop, identity, paths, classes = _before_capture(repo, base_head, write_set, forbidden, state_name, read)
@@ -314,6 +319,6 @@ def capture_and_submit(root, repo, task_id, token, base_head, write_set, forbidd
             return _refused('capture', ['capture: the capture gave %s' % shown] +
                             _strs(answer.get('findings') if isinstance(answer, dict) else None))
         return _after_capture(root, repo, task_id, commit, paths, classes, state_name, clock, recorder, restore,
-                              submit_fn)
+                              submit_fn, requested_model)
     except Exception as exc:
         return _refused('capture', ['capture: a step raised %s' % type(exc).__name__])
