@@ -1,0 +1,132 @@
+# Task contract TASK-211 (DEF-0179, and the memory-index part of DEF-0178: the starter passes two fixed switches to the runtime; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-05; decisions D-8803, D-8805 and the decision that approves this text; the id TASK-211 is the next free id after docs/tasks/TASK-210.yaml).
+# Base commit and every sha256 below were computed from git and from the scratch copy by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# WHO ACCEPTS: the decision agent, labelled "decided by: decision agent (A41, A51, A92)", the owner told after (DM row A92: a later change of the runtime-starter software of `aieos launch`). No launch is made by this task.
+task: TASK-211
+contract_version: v1
+task_type: implementation
+objective: >-
+  The starter of `aieos launch` passes to the runtime two fixed environment switches, CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 and
+  CLAUDE_CODE_DISABLE_ADVISOR_TOOL=1, besides what it passes today, so that a launched session is asked not to load the
+  user's auto memory and not to be offered the advisor tool. No real launch is made by this task and the effect on the
+  pinned program is not measured. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0178-a-launched-session-is-given-the-users-auto-memory-the-git-status-and-the-users-email-besides-the-work-order.md
+  - docs/Deferred/DEF-0179-a-launched-session-is-offered-an-advisor-server-tool-with-another-model-that-the-recorded-model-cannot-show.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 49d6ce45691d5a72cb5d937ca043acb376613a71
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 619bf1fa81126d81e561ecf430b6cca36dec8b177c8899525e693a3ab8f932d3
+    docs/pre-genesis/decision-matrix.md: 57f38015b3f167be2186cc6890a90ce4ec4ecedde5ef4c217ce7953c33997a2e
+    docs/pre-genesis/CR-002-concept-errata.md: 446c8523339a11c62ada936ba4b3001cde26dc5e3eac6ea234b78cec13b4a3e1
+    docs/Deferred/DEF-0178-a-launched-session-is-given-the-users-auto-memory-the-git-status-and-the-users-email-besides-the-work-order.md: 85f4c8630f0f4997ed86a66d5a6acd0f6b79512a83be086788fe75e1df6df29a
+    docs/Deferred/DEF-0179-a-launched-session-is-offered-an-advisor-server-tool-with-another-model-that-the-recorded-model-cannot-show.md: 209a987ea80e5d8caab46ffe079b1e8679cb793f489c8f9732bb43df60fe524b
+    src/aieos_runtime/claude_starter.py: 3072238815537e2cf40fbda0ead85e5fa23897ca123bcd02ad9aaecaee1f989d
+    tests/unit/test_claude_starter.py: 4b5a8dff2ff44264bdba09fbc6b2bec680fb0b861711f06e8e59bf5f53e673b0
+    tests/property/test_claude_starter_properties.py: e9271e22ac2dd417444ada0dbfe018a237357af4e4e9a89212e1b8de064ef1e5
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 7102d3601ef70e23011c72d0bd514fd5e908f0d93776a47e0e0fe0edebb971f0
+write_set:
+  paths:
+    - src/aieos_runtime/claude_starter.py
+    - tests/unit/test_claude_starter.py
+    - tests/property/test_claude_starter_properties.py
+read_set:
+  paths:
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/pre-genesis/CR-002-concept-errata.md
+    - docs/Deferred/DEF-0178-a-launched-session-is-given-the-users-auto-memory-the-git-status-and-the-users-email-besides-the-work-order.md
+    - docs/Deferred/DEF-0179-a-launched-session-is-offered-an-advisor-server-tool-with-another-model-that-the-recorded-model-cannot-show.md
+    - src/aieos_runtime/claude_starter.py
+    - tests/unit/test_claude_starter.py
+    - tests/property/test_claude_starter_properties.py
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/pre-genesis/constitution.md
+# RISK: critical, as for TASK-206 (D-8687: a change of the program that opens real sessions on the owner's account; the decision agent's floor when unsure is critical and CR-002 limit 8 bars lowering it on its own judgment); R2 gives medium, R3 high; the two test paths are GOV-003 evaluator paths and src/aieos_runtime/claude_starter.py is not on the evaluator list; GOV-003 and INV-011 bar auto-accept.
+forbidden:
+  - .github/**
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the three paths of the write set, as tried on a copy of base_commit:
+      src/aieos_runtime/claude_starter.py 9f78bd159fca2db4dd6838245b088476e08300c8faccb5b01f7119a3f40403e1 (113 lines);
+      tests/unit/test_claude_starter.py 4c6982956f6ae0082f9f74cbb3c44b3d3fefb8aa1027e719abf34c0b940e7f17 (427 lines);
+      tests/property/test_claude_starter_properties.py 63d1c6cf1f23d6c04b6b1b760525c5a702bc045363e9e1402e9dbef7667a1fe3 (427 lines).
+  - AC1: >-
+      The switches. claude_starter binds ENV_FIXED once to the tuple of the two pairs ('CLAUDE_CODE_DISABLE_AUTO_MEMORY', '1')
+      and ('CLAUDE_CODE_DISABLE_ADVISOR_TOOL', '1'). The environment given to the process is the three launcher variables,
+      the listed variables of the starter's own environment that are present, and the two pairs, which replace any value of the
+      same name; nothing else.
+  - AC2: >-
+      What stays. The pinned argument list, EXE_PATH, EXE_SHA256, MODEL, PROMPT, the MCP and settings pins, ENV_FROM_LAUNCHER,
+      ENV_FROM_PROCESS, the refusals and the process form do not change. The deterministic_rule of the CI for the starter
+      passes unchanged.
+  - AC3: >-
+      Tests. Unit: the exact-environment tests expect the two pairs; a new test shows that the pairs win over another value of
+      the same name in the starter's environment. Property: for random starter environments, with the two names holding other
+      values at random, the environment passed is a subset of the lists and the switches and always holds each switch with "1".
+  - AC4: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; no line of src or tests
+      holds MEASURED, ENFORCED or GUARANTEED without a decision-matrix row; the unit, integration and property steps are OK;
+      conformance and the decision replay of the existing records pass.
+  - AC5: >-
+      CI evidence, pre-registered before the task commit exists: on the task branch and on main the lines of the runs are those
+      of a shape file made before the push, which names, from a local run of the base tests, every base test that the CI's step
+      GOV-003 base tests reports as failing (the local run on the copy: exactly three, all exact pins of the old environment:
+      test_claude_starter TASK132AC6Environment test_the_environment_passed_is_exactly_the_lists and
+      test_an_absent_listed_variable_is_left_out_but_path_is_required, and test_claude_starter_properties
+      TASK132PropertiesEnvironment test_the_environment_passed_is_a_subset_of_the_lists). Any other departure is brought to the decision agent, and any bandit or pyflakes
+      finding on the write set is brought alone before any fast-forward of main.
+  - AC6: >-
+      Evidence profile for critical (assurance-model.md section 5): build, lint, unit_test, integration_test (none added,
+      stated), property_test, deterministic_rule, static_security_analysis, and the ai_review (cross-model) entry by the pair of
+      section 3 (A59): an other_model_review of way 2 by claude-haiku-5-5 and a separate decision_agent_review; a review of each
+      applicable article. The human_review entries get a second, separate decision_agent_review and a second, separate
+      other_model_review of way 2, as in TASK-206 AC8 and DM row A92. The GOV-003 shadow result is a stated departure.
+  - AC7: >-
+      Closing evidence and limits, stated at acceptance. (1) This is a clean-up task of the (6)(c) series. It aims to close
+      DEF-0179, and the memory-index part of DEF-0178, only with the transcript of a later launched trial that shows the parts
+      absent; that trial is its own decision, and neither item is closed or counted toward the 25 by this task alone.
+      (2) The names are in the pinned program's text and in the public documentation; no run shows that build 2.1.334 honours
+      them. (3) The git status and the e-mail address in "session_context" are not addressed by this task: by the public
+      documentation read for D-8805 C1 (environment variables page), CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS removes the git
+      status snapshot and also the built-in commit and pull-request instructions, which is wider than the git status, so it is
+      not set; that read found no documented switch for the e-mail address. DEF-0178 therefore cannot close through this task
+      alone and stays open and blocking for those parts. (4) The worker's own repository instructions (CLAUDE.md loading) are not touched. (5) No review is independent (all
+      Claude, the same vendor). (6) Local runs are on Windows only.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_runtime/claude_starter.py, tests/unit/test_claude_starter.py, tests/property/test_claude_starter_properties.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied (human_review entries only as AC6 states) AND the aieos-checks and aieos-native runs of the accepted commit succeed AND the acceptance is the decision agent's under DM row A92
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+# owner_kept_act: false. DM row A92 (a later change of the starter software); with true the governor would count no decision-agent approval or review for the acceptance (as TASK-190.yaml).
+owner_kept_act: false
