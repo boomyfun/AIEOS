@@ -12,7 +12,10 @@ captured. A timeout or a non-zero exit raises StarterError, which launch_outside
 Stated limits: the file can change between the hash check and the start; a permission prompt the runtime denies is not
 detected here; child processes the runtime started may survive its termination; a session longer than the timeout is
 ended by it (no lease renewal); a new version of the desktop app changes the folder name and the hash, so the starter
-refuses until a new pin is decided. Each pinned name below is bound once, to a constant string."""
+refuses until a new pin is decided. The runtime is asked for the model MODEL, a full model id passed with --model (task
+TASK-206; specification 7 section 3); the entry line of cli.py gives the same id to the launcher, which records it on the
+submission when capture and restore are given. That is the model asked for, not proof of the model the runtime uses.
+Each pinned name below is bound once, to a constant string."""
 
 import hashlib
 import ntpath
@@ -21,8 +24,9 @@ import re
 import subprocess
 from pathlib import Path
 
-EXE_PATH = 'C:\\Users\\Admin\\AppData\\Roaming\\Claude\\claude-code\\2.1.326\\d31a4581af92\\claude.exe'
-EXE_SHA256 = '44e85ac6d3e36b924a0d631d3f69c13a6907491115d71e97c8eb6160c82b2aed'
+EXE_PATH = 'C:\\Users\\Admin\\AppData\\Roaming\\Claude\\claude-code\\2.1.334\\1e0f0968ccce\\claude.exe'
+EXE_SHA256 = '2d475c75332dfeb351a5b3596afdef2d9c9a221364b8c975c52bf350a3f62886'
+MODEL = 'claude-sonnet-5-5'
 PROMPT = ('Call the AIEOS tool get_work_order of the connected aieos MCP server, do the work its Work Order describes '
           'within its limits, and stop when it is done.')
 MCP_FILE = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-mcp.json'
@@ -94,8 +98,8 @@ def starter(env):
     _check_file(SETTINGS_FILE, SETTINGS_SHA256, 'the settings file')
     child = _child_environment(values)
     try:
-        result = subprocess.run([EXE_PATH, '-p', PROMPT, '--permission-prompts', 'none', '--strict-mcp-config',
-                                 '--mcp-config', MCP_FILE, '--settings', SETTINGS_FILE],
+        result = subprocess.run([EXE_PATH, '-p', PROMPT, '--model', MODEL, '--permission-prompts', 'none',
+                                 '--strict-mcp-config', '--mcp-config', MCP_FILE, '--settings', SETTINGS_FILE],
                                 shell=False, stdin=subprocess.DEVNULL, cwd=values['AIEOS_ROOT'], env=child,
                                 timeout=6600, check=False)
     except subprocess.TimeoutExpired:

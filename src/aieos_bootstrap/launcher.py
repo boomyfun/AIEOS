@@ -1112,8 +1112,10 @@ def _launch_strs(value):
     return [f for f in value if isinstance(f, str)] if isinstance(value, (list, tuple)) else []
 
 
-def _launch_argument_findings(root, task_id, clock, starter, callees, base='main'):
+def _launch_argument_findings(root, task_id, clock, starter, callees, base='main', requested_model=None):
     found = []
+    if requested_model is not None and not (type(requested_model) is str and requested_model != ''):
+        found.append('argument: requested_model is neither None nor a non-empty string')
     if not (isinstance(root, str) and _WINDOWS_ROOT.fullmatch(root) is not None):
         found.append('argument: root is not an absolute Windows path')
     if not (isinstance(task_id, str) and _TASK.fullmatch(task_id) is not None):
@@ -1197,14 +1199,16 @@ def _launch_forbidden(answer):
 
 def _launch_capture_step(state, clock, head, capture, restore):
     """Step 5b (TASK-148): after a session whose starter returned, capture_submit.capture_and_submit with the grant's
-    head, the contract's write set and forbidden list, the clock, the recorder and the two injected callees; a refusal
+    head, the contract's write set and forbidden list, the clock, the recorder and the two injected callees, and, only
+    when launch_outside was given one, the keyword requested_model (task TASK-206); a refusal
     sets the reason "capture" when no earlier reason is set; an Exception of the step is a finding and the same reason;
     a BaseException is not caught here, so the end still runs in the caller's finally."""
     findings = state['findings']
+    extra = {} if state.get('requested_model') is None else {'requested_model': state['requested_model']}
     try:
         got = capture_submit.capture_and_submit(state['root'], state['root'], state['task_id'], state['token'], head,
                                                 state['write_set'], state['forbidden'], writer.STATE_DIR, clock,
-                                                state['recorder'], state['read'], capture, restore)
+                                                state['recorder'], state['read'], capture, restore, **extra)
         ok = type(got) is dict and got.get('result') in ('done', 'none', 'refused')
         if ok:
             findings.append('capture: %s %s' % (got.get('result'), got.get('reason')))
@@ -1293,7 +1297,7 @@ def _launch_finish(state, clock, finish, finish_outside, write_handoff):
 
 
 def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, finish=None, finish_outside=None,
-                   write_handoff=None, base='main', read=None, capture=None, restore=None):
+                   write_handoff=None, base='main', read=None, capture=None, restore=None, requested_model=None):
     """Launch one session from outside the runtime (task TASK-094; `aieos launch`, specification 7 :34-35, sections 5
     and 7): start with no tier argument (the tier is the declaration read at the base, TASK-117), on a grant the
     contract's write set at the grant's head, the caller's starter, the
@@ -1324,10 +1328,16 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
     step is a finding and the same reason; a BaseException is not caught there, so the end and the handoff are made and
     it is re-raised after them. "none" and "done" add their findings only. The end goes on as before; a session that
     submitted has had its lease released by the submission, so the end finds it gone. With the two keywords None nothing
-    changes (DEF-0147 stays true on that path)."""
+    changes (DEF-0147 stays true on that path).
+
+    The keyword requested_model (task TASK-206; default None; None or a non-empty str, else "refused" with reason
+    "argument" before the clock and begin are called) is the model id the caller says the runtime was asked for; the
+    entry line passes the starter's MODEL. It is not given to the starter here; the capture step passes it to
+    capture_and_submit, which records it on the submission. With no capture step a None or a value in form changes
+    nothing, and a value out of form is still refused."""
     callees = (begin, contract_at, finish, finish_outside, write_handoff, read, capture, restore)
     try:
-        found = _launch_argument_findings(root, task_id, clock, starter, callees, base)
+        found = _launch_argument_findings(root, task_id, clock, starter, callees, base, requested_model)
     except Exception as exc:  # an argument whose own methods raise
         found = ['argument: checking the arguments raised %s' % type(exc).__name__]
     if found:
@@ -1366,7 +1376,7 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
     head, environment = started.get('head_commit'), started.get('environment')
     state = {'root': root, 'task_id': task_id, 'now': now, 'started': started, 'findings': findings, 'reason': None,
              'run': None, 'write_set': None, 'session_id': session_id, 'token': token, 'recorder': None, 'read': read,
-             'forbidden': None}
+             'forbidden': None, 'requested_model': requested_model}
     if not _launch_grant_in_form(session_id, token, head, environment):
         findings.append('start: the granted answer is out of form')
         if type(session_id) is not str:

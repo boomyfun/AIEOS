@@ -58,6 +58,16 @@ class Facts(unittest.TestCase):
                   submitted(payload(OTHER, requested_model='m2'), task='TASK-8', fencing_token=FENCE)]
         self.assertEqual(models(events), [{'commit': COMMIT, 'model': 'm1'}])
 
+    def test_two_commits_of_one_task_are_grouped_apart(self):
+        """TASK-206 AC5 (carried from TASK-205): in one task, a commit with a model keeps its entry while another commit
+        without one gets none, and two commits with two models give two entries."""
+        good = submitted(payload(requested_model='m1'), fencing_token=FENCE)
+        self.assertEqual(models([good, submitted(payload(OTHER), fencing_token=FENCE)]),
+                         [{'commit': COMMIT, 'model': 'm1'}])
+        both = models([good, submitted(payload(OTHER, requested_model='m2'), fencing_token=FENCE)])
+        self.assertEqual(sorted(both, key=lambda e: e['commit']),
+                         [{'commit': COMMIT, 'model': 'm1'}, {'commit': OTHER, 'model': 'm2'}])
+
     def test_no_entry_without_every_condition(self):
         """AC3: no key, no fencing token, a compensating event, two models, or one with and one without give no entry."""
         good = submitted(payload(requested_model='m1'), fencing_token=FENCE)

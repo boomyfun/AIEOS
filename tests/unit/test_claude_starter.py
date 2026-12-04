@@ -23,7 +23,7 @@ ROOT = 'C:\\aieos-root-132'
 SESSION = 'sess-132.a_b'
 BASE = 'a' * 40
 ENV = {'AIEOS_SESSION_ID': SESSION, 'AIEOS_ROOT': ROOT, 'AIEOS_BASE': BASE}
-EXE = 'C:\\Users\\Admin\\AppData\\Roaming\\Claude\\claude-code\\2.1.326\\d31a4581af92\\claude.exe'
+EXE = 'C:\\Users\\Admin\\AppData\\Roaming\\Claude\\claude-code\\2.1.334\\1e0f0968ccce\\claude.exe'
 MCP = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-mcp.json'
 SETTINGS = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-settings.json'
 EXE_BYTES = b'stand-in bytes of the executable'
@@ -38,8 +38,8 @@ PROCESS = {name: 'value-of-' + name for name in PROCESS_VARS}
 # AC6: the variables that must never reach the runtime; a tuple of names, so that no literal pairs a
 # credential-like name with a string value (bandit B105 refuses such a pair in a test file)
 REFUSED_VARS = ('PYTHONPATH', 'HOME', 'ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'OTHER')
-ARGS = [EXE, '-p', PROMPT, '--permission-prompts', 'none', '--strict-mcp-config', '--mcp-config', MCP, '--settings',
-        SETTINGS]
+ARGS = [EXE, '-p', PROMPT, '--model', 'claude-sonnet-5-5', '--permission-prompts', 'none', '--strict-mcp-config',
+        '--mcp-config', MCP, '--settings', SETTINGS]
 FORBIDDEN_FLAGS = ('--dangerously-skip-permissions', '--allow-dangerously-skip-permissions', '--permission-mode',
                    '--allowedTools', '--tools', '--add-dir', '--setting-sources')
 
@@ -181,7 +181,8 @@ class TASK132AC2Executable(unittest.TestCase):
     def test_the_pinned_constants_are_verbatim(self):
         """TASK-134 AC2: EXE_PATH and EXE_SHA256 are the pinned values of the contract, as constant strings."""
         self.assertEqual(claude_starter.EXE_PATH, EXE)
-        self.assertEqual(claude_starter.EXE_SHA256, '44e85ac6d3e36b924a0d631d3f69c13a6907491115d71e97c8eb6160c82b2aed')
+        self.assertEqual(claude_starter.EXE_SHA256, '2d475c75332dfeb351a5b3596afdef2d9c9a221364b8c975c52bf350a3f62886')
+        self.assertEqual(claude_starter.MODEL, 'claude-sonnet-5-5')
 
     def test_refusals_of_the_executable(self):
         """TASK-134 AC2: a missing executable, one that is not a regular file and one whose hash differs each raise
@@ -217,7 +218,7 @@ class TASK132AC2Executable(unittest.TestCase):
 
 class TASK132AC3Arguments(unittest.TestCase):
     def test_the_argument_list_is_exact(self):
-        """TASK-134 AC3: the process is started with exactly the ten-element list of the contract, in order."""
+        """TASK-134 AC3: the process is started with exactly the twelve-element list of the contract (TASK-206), in order."""
         w, _, error = run_starter()
         self.assertIsNone(error)
         self.assertEqual(w.sub.calls[0][0], ARGS)

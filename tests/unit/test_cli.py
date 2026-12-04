@@ -270,8 +270,8 @@ class TASK091AC3NeverRaises(unittest.TestCase):
         """TASK-091 AC3, as changed by TASK-132 AC10 and by TASK-148 AC5: the module's entry block is exactly `if
         __name__ == '__main__':` followed by `from aieos_runtime import claude_starter, task_capture` and
         `sys.exit(main(sys.argv[1:], sys.stdout, os.environ, _clock, starter=claude_starter.starter,
-        capture=task_capture.capture, restore=task_capture.restore, stdin=sys.stdin))`, as TASK-162 AC11 changes
-        it, checked by ast."""
+        capture=task_capture.capture, restore=task_capture.restore, stdin=sys.stdin,
+        requested_model=claude_starter.MODEL))`, as TASK-162 AC11 and TASK-206 change it, checked by ast."""
         tree = ast.parse((SRC / 'cli.py').read_bytes().decode('utf-8'))
         last = tree.body[-1]
         self.assertIsInstance(last, ast.If)
@@ -280,7 +280,7 @@ class TASK091AC3NeverRaises(unittest.TestCase):
                          ['from aieos_runtime import claude_starter, task_capture',
                           'sys.exit(main(sys.argv[1:], sys.stdout, os.environ, _clock, '
                           'starter=claude_starter.starter, capture=task_capture.capture, '
-                          'restore=task_capture.restore, stdin=sys.stdin))'])
+                          'restore=task_capture.restore, stdin=sys.stdin, requested_model=claude_starter.MODEL))'])
 
     def test_clock_form(self):
         """TASK-091 AC3: _clock gives a timezone-aware UTC datetime with microsecond 0."""
