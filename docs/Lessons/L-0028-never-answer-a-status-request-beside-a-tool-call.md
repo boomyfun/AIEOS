@@ -142,3 +142,4 @@ The app's request reads as asking for words now, and the worker adds them to the
 - A message with a tool call holds no text at all; check before every call.
 - On a status request mid-task: keep sending tool-call-only messages; the status goes into the next closing reply (after the next wait for the decision agent or at the part's end), never beside a call and never as a lone message that stops the work.
 - After a slip: stop the next command, bring it to the decision agent, find the line by a narrow Grep, and ask the owner to list it; never write the listing file yourself.
+- 2026-12-04 (../History/2026-12/2026-12-04-1530-m8-stage-8-task-205-commit-model-facts-landed-3f15befe.md, session 3f15befe; D-8671; mine): after a reminder asking for a status I wrote one sentence beside a Read; the hook refused it; the status goes only in a reply without a call.

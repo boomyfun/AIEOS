@@ -28,3 +28,4 @@ A message that holds a request and the command that makes its premise true is wr
 - Send a request only after the thing it says is done exists, or say "will be written by the command below".
 - For a diff report, print the whole diff, count its hunks and list every changed line by number; compare the count with the report before sending it.
 - Number lines and bullets separately and say which one a number is.
+- 2026-12-04 (../History/2026-12/2026-12-04-1530-m8-stage-8-task-205-commit-model-facts-landed-3f15befe.md, session 3f15befe; D-8647, D-8648; mine): an edit dropped a space in three decision-matrix rows and I reported no departure; compare the committed rows with the approved text before saying so.
