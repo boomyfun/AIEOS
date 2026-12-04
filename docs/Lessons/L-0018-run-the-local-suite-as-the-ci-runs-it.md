@@ -33,3 +33,4 @@ The local run was treated as a proxy for the CI's run without checking what the 
 - When a test lists a folder, expect build artefacts in it.
 - Before commit X, scan the added lines for bandit's B608 and B105 forms; a hit is fixed or named before the push.
 - Standing step (D-8530): every task's local chain runs the CI's pinned analysers over the job tree and expects "DONE analysers 0 0" before the CI shape is made.
+- 2026-12-04 (../History/2026-12/2026-12-04-1115-m8-stage-8-task-204-the-command-decision-record-landed-3f15befe.md, session 3f15befe; D-8625; mine): three trials of the TASK-204 draft ran the suite, the analysers, conformance and replay but not the workflow's deterministic_rule step, so a test importing refused modules reached the contract; run the task-bound rule steps on the trial tree too.
