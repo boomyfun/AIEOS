@@ -31,7 +31,9 @@ Limits (TASK-001 AC7):
   - outcomes_fired a list of the fired values of specification 3 section 7 (STOP: violation, STOP: scope invalid,
     STOP: runtime insufficient, ESCALATE, BLOCKED, REPLAN, CONTINUE_WITH; CONTINUE is not one of them), without
     repeats and in that order; when decision is not null, decision must equal its first value, or CONTINUE when it is
-    empty;
+    empty; when checks is present and of the form above, outcomes_fired must hold exactly the distinct outcomes of
+    its fired checks (specification 3 section 9, revision 7), also when decision is null; a record with only one of
+    the two keys is not held to this;
   - policy_version a non-empty string or null;
   - intent_versions, for this payload type only, either in the record form or an object mapping each entry to exactly
     {contract, current}, each a non-empty string or null; any other value is refused (a reading, decision D-337's
@@ -666,6 +668,9 @@ def _check_execution_keys(payload, where):
             bad('outcomes_fired', 'a list of fired execution values without repeats in the order of section 7')
         elif payload.get('decision') is not None and payload.get('decision') != (fired[0] if fired else 'CONTINUE'):
             bad('outcomes_fired', 'a list whose first value is the decision (CONTINUE when it is empty)')
+        elif 'checks' in payload and _is_checks(payload['checks']) and set(fired) != {
+                item['outcome'] for item in payload['checks'] if item['status'] == 'fired'}:
+            bad('outcomes_fired', 'the list of the distinct outcomes of the fired checks')
     if 'policy_version' in payload and not (payload['policy_version'] is None or _is_str(payload['policy_version'])):
         bad('policy_version', 'a non-empty string or null')
     if 'intent_versions' in payload:

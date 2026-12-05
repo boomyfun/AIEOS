@@ -80,6 +80,8 @@ class Properties(unittest.TestCase):
             for _ in range(ROUNDS):
                 p = well_formed(rng)
                 key = rng.choice(sorted(CORRUPT))
+                if key == 'outcomes_fired':
+                    p.pop('checks', None)  # so that the tie to the checks cannot be what names the key
                 p[key] = CORRUPT[key](rng)
                 found = [f.rule for f in records.check_decision('decision.execution', p)]
                 self.assertIn('6.4:' + key, found, (seed, key, p[key]))
@@ -98,6 +100,7 @@ class Properties(unittest.TestCase):
             rng = random.Random(seed)
             for _ in range(ROUNDS):
                 p = well_formed(rng)
+                p.pop('checks', None)  # the first-value rule alone
                 p['outcomes_fired'] = sorted(rng.sample(list(records.EXECUTION_ORDER), rng.randint(0, 3)),
                                              key=records.EXECUTION_ORDER.index)
                 value = rng.choice(sorted(records.EXECUTION_DECISIONS) + ['ACCEPT', 'STOP'])
@@ -107,6 +110,24 @@ class Properties(unittest.TestCase):
                 self.assertEqual('6.4:decision' in found, value not in records.EXECUTION_DECISIONS, (seed, value))
                 if value in records.EXECUTION_DECISIONS:
                     self.assertEqual('6.4:outcomes_fired' in found, value != first, (seed, value, first))
+
+    def test_outcomes_fired_is_tied_to_the_fired_checks(self):
+        order = records.EXECUTION_ORDER
+        for seed in SEEDS:
+            rng = random.Random(seed)
+            for _ in range(ROUNDS):
+                by_check = {n: rng.choice(order[2:5]) for n in rng.sample(range(1, 9), rng.randint(0, 3))}
+                p = well_formed(rng)
+                p['checks'] = [{'check': n, 'status': 'fired' if n in by_check else 'passed',
+                                'outcome': by_check.get(n), 'detail': ''} for n in range(1, 9)]
+                fired = sorted(rng.sample(order[2:5], rng.randint(0, 3)), key=order.index)
+                if rng.random() < 0.5:
+                    fired = sorted(set(by_check.values()), key=order.index)
+                p['outcomes_fired'] = fired
+                p['decision'] = fired[0] if fired else 'CONTINUE'
+                found = [f.rule for f in records.check_decision('decision.execution', p)]
+                expected = [] if set(fired) == set(by_check.values()) else ['6.4:outcomes_fired']
+                self.assertEqual(found, expected, (seed, fired, by_check))
 
     def test_the_same_input_gives_the_same_findings(self):
         for seed in SEEDS:
@@ -160,6 +181,8 @@ class Properties(unittest.TestCase):
         ]
         for key, value in cases:
             p = well_formed(random.Random(1))
+            if key == 'outcomes_fired':
+                p.pop('checks', None)
             p[key] = value
             found = [f.rule for f in records.check_decision('decision.execution', p)]
             self.assertIn('6.4:' + key, found, (key, value))

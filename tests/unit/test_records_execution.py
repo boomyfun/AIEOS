@@ -136,7 +136,8 @@ class R2Forms(unittest.TestCase):
             self.assertEqual(rules('decision.execution', p), [], outcome)
 
     def test_outcomes_fired_order_and_first_value(self):
-        good = execution(decision='STOP: scope invalid', outcomes_fired=['STOP: scope invalid', 'ESCALATE', 'REPLAN'])
+        good = execution(decision='STOP: scope invalid', outcomes_fired=['STOP: scope invalid', 'ESCALATE', 'REPLAN'],
+                         checks=checks({2: 'STOP: scope invalid', 4: 'ESCALATE', 6: 'REPLAN'}))
         self.assertEqual(rules('decision.execution', good), [])
         for decision, fired in (('REPLAN', ['REPLAN', 'ESCALATE']),
                                 ('ESCALATE', ['ESCALATE', 'ESCALATE']),
@@ -144,14 +145,44 @@ class R2Forms(unittest.TestCase):
                                 ('ESCALATE', ['REPLAN']),
                                 ('CONTINUE', ['REPLAN']),
                                 ('REPLAN', [])):
+            # no checks key, so that only the form, order and first-value rules can give the finding
             self.assertIn('6.4:outcomes_fired', rules('decision.execution', execution(decision=decision,
-                                                                                        outcomes_fired=fired)),
+                                                                                        outcomes_fired=fired,
+                                                                                        checks=None)),
                           (decision, fired))
 
     def test_an_error_record_with_outcomes_fired_is_not_held_to_the_first_value(self):
-        p = execution(error='no log', outcomes_fired=['REPLAN'])
+        p = execution(error='no log', outcomes_fired=['REPLAN'], checks=checks({4: 'REPLAN'}))
         p['decision'] = None
         self.assertEqual(rules('decision.execution', p), [])
+
+    def test_outcomes_fired_holds_exactly_the_outcomes_of_the_fired_checks(self):
+        """Specification 3 section 9, revision 7."""
+        for decision, fired, by_check in (('CONTINUE', [], {4: 'ESCALATE'}),
+                                          ('REPLAN', ['REPLAN'], {}),
+                                          ('ESCALATE', ['ESCALATE'], {3: 'ESCALATE', 4: 'REPLAN'}),
+                                          ('ESCALATE', ['ESCALATE', 'REPLAN'], {3: 'ESCALATE'}),
+                                          ('REPLAN', ['REPLAN'], {4: 'BLOCKED'})):
+            p = execution(decision=decision, outcomes_fired=fired, checks=checks(by_check))
+            self.assertEqual(rules('decision.execution', p), ['6.4:outcomes_fired'], (decision, fired, by_check))
+        for decision, fired, by_check in (('REPLAN', ['REPLAN'], {3: 'REPLAN', 4: 'REPLAN'}),
+                                          ('ESCALATE', ['ESCALATE', 'REPLAN'], {3: 'REPLAN', 8: 'ESCALATE'}),
+                                          ('CONTINUE', [], {})):
+            p = execution(decision=decision, outcomes_fired=fired, checks=checks(by_check))
+            self.assertEqual(rules('decision.execution', p), [], (decision, fired, by_check))
+
+    def test_the_tie_needs_both_keys_and_well_formed_checks(self):
+        self.assertEqual(rules('decision.execution', execution(decision='REPLAN', outcomes_fired=['REPLAN'],
+                                                               checks=None)), [])
+        self.assertEqual(rules('decision.execution', execution(checks=checks({4: 'ESCALATE'}),
+                                                               outcomes_fired=None)), [])
+        self.assertEqual(rules('decision.execution', execution(decision='REPLAN', outcomes_fired=['REPLAN'],
+                                                               checks=checks()[:7])), ['6.4:checks'])
+
+    def test_an_error_record_is_held_to_the_tie(self):
+        p = execution(error='no log', outcomes_fired=['REPLAN'])
+        p['decision'] = None
+        self.assertEqual(rules('decision.execution', p), ['6.4:outcomes_fired'])
 
 
 class R3IntentVersions(unittest.TestCase):
