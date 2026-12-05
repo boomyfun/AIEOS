@@ -1,0 +1,123 @@
+# Task contract TASK-225 (the lease of `aieos launch` covers the session and the capture step; DEF-0151; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-06; decisions D-9090, D-9091 and the decision that approves this text; the id TASK-225 is the next free id after docs/tasks/TASK-224.yaml).
+# Base commit and every sha256 were computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0151 is the item of this task. Open items that name launcher.py or test_cli_launch.py, none whose Resume when this task meets: DEF-0101, DEF-0131, DEF-0142, DEF-0145, DEF-0147, DEF-0152, DEF-0156.
+# DEF-0151's own Resume when (a launch that ends with the reason "capture" for an expired lease) has not happened; the item is taken now as a clean-up item (D-9090). D-7773 R2 ruled its option (c) for the second real run only (its Log).
+# Batch (point (6) (c)): the clean-up series has closed 18 of 25 as done before this task; this task would close 1 (DEF-0151): 19 of 25.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: both paths are src/** or tests/**: R2 (medium) raised by R3 (high, which cannot be evaluated until an approved architecture entity exists and so matches these paths); no other rule raises it. Both paths are GOV-003 evaluator paths. In read_set and forbidden, "forbidden" bars writing.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-225
+contract_version: v1
+task_type: implementation
+objective: >-
+  LAUNCH_LEASE of `aieos launch` becomes 2 h 15 min, so that a session that uses the starter's whole time bound still
+  leaves the capture step time to submit before the lease expires, and a unit test holds that margin against the limits
+  read from the sources. Closing DEF-0151 (option (a)) is a records act after acceptance. gov-AIEOS stays at L1; the
+  standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0151-the-capture-and-submit-step-of-aieos-launch-has-no-spare-time-in-the-lease-when-a-session-uses-its-whole-timeout.md
+input_state:
+  base_commit: fbbb12fb283ce6cd6fdda118195b6cf30f1eed60
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0151-the-capture-and-submit-step-of-aieos-launch-has-no-spare-time-in-the-lease-when-a-session-uses-its-whole-timeout.md: d25a7a75a13be86129076f43378bab23c4523e036b470d65e6ee73419780c94a
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_cli_launch.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0151-the-capture-and-submit-step-of-aieos-launch-has-no-spare-time-in-the-lease-when-a-session-uses-its-whole-timeout.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/capture_submit.py
+    - src/aieos_bootstrap/submit.py
+    - src/aieos_bootstrap/writer.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_runtime/claude_starter.py
+    - src/aieos_runtime/task_capture.py
+    - tests/unit/test_cli_launch.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the two paths of the write set, with the bytes tried in a scratch
+      clone of base_commit (sha256, lines): src/aieos_bootstrap/launcher.py
+      3ee3c4808beec68c67dac0d652afdc4f4a9692a2c69a801ce2e543eb46356c5f (2259);
+      tests/unit/test_cli_launch.py d9e1c86a1deb78330fbdf2c1611c16be0182d962a28b2893c085ff52873f402d (1345).
+  - AC1: >-
+      The lease. LAUNCH_LEASE is datetime.timedelta(hours=2, minutes=15), 8100 s. Its comment states the bound from the
+      session's return to the submission's append with every call at its time limit: the starter's 6600 s for the
+      session, then nine git calls of at most 60 s (task_capture._capture), five core reads of at most 30 s (three in
+      capture_submit._before_capture, two in submit._read_commit) and the writer's lock wait of 30 s, 720 s in all; the
+      other 780 s are spare. Nothing else of launcher.py changes.
+  - AC2: >-
+      Tests. The pin of the lease becomes 2 h 15 min. A new unit test reads the starter's and the capture module's
+      subprocess time limits from their sources, takes capture_submit's, gitread.run's and the writer's limits from the
+      modules, asserts the 720 s bound and that the lease leaves at least 600 s after the session and that bound. The
+      call counts (9, 3 and 2) are constants of the test, citing the functions. The test module's docstring names the two
+      runtime files it now reads.
+  - AC3: >-
+      No check, rule, step or limit is removed or narrowed. The pin of the former value (two hours) is replaced by the pin
+      of the new one.
+  - AC4: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK with 3857, 279 and 239 tests (base_commit 3856, 279, 239; one new unit test);
+      conformance and the decision replay pass with the replay counts of base_commit (15, passed 13, failed 0, not
+      replayed 2); aieos-checks keeps 27 "conclusion" success and 25 "##[group]Run". The step "GOV-003 base tests
+      (failing tests are reported only)" may report the former pin of two hours failing; which fail is written in the
+      shape file before the push.
+  - AC5: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad). Any departure is brought to the decision agent.
+  - AC6: >-
+      Limits, stated at acceptance. (1) The bound counts the calls to the submission's append; the writer compares the
+      lease's expiry with the clock read made before the submission, so counting the submission's two reads and the lock
+      wait is on the safe side. (2) The lease starts at the clock read before the session; the reads of begin and
+      contract_at and the starter's file checks before the session are not bounded call by call. The margin left after
+      the 720 s bound is therefore 780 s less their time; the test does not measure that time. (3) The call counts in the
+      test are constants: a call added later to the capture or submission is not counted by itself, and the test reads
+      only subprocess.run time limits (the CI rules for the two runtime files accept one subprocess.run each). (4) A
+      longer lease keeps a crashed launch's task held 15 minutes longer before the lease runs out. (5) No launch ran with
+      the new lease; how long the calls take on the owner's disk is not measured. (6) A call's time limit is not a hard
+      bound where a killed child leaves its pipes held (as CPython's subprocess.run does on Windows, not tried here).
+      (7) The second real run's pre-run record (A12) states the two-hour margin as it was for that run; it is history and
+      is not edited, as are the earlier contracts and acceptance texts that say two hours.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/launcher.py, tests/unit/test_cli_launch.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
