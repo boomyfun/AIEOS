@@ -63,6 +63,8 @@ PINNED = {
     SET_FILE: 'f3297aec6d9ba78df02c7e335cb64e26dd43ee5583b94f8ba45ac9bdaaa5e5ec',
     SET_FREEZE_RECORDS: 'a7c49e1f14981b24a0debc1fc234fd7e7b077edf1b4dfc5c4d8878248b7af4ca',
 }
+# DEF-0047 F7: the sha256 of the one line of TASK-014's records that holds the freeze of the set file TASK-020 replaced.
+FREEZE_LINE_14_SHA256 = 'f391fc59109d701c0f0fcc57a5b2a9888d4e58600ccb8dc3a264624471169c73'
 
 
 def read(path):
@@ -129,6 +131,13 @@ class RcSetTest(unittest.TestCase):
             self.assertEqual(len(value['cases']), 1, sid)
             self.assertEqual(value['cases'][0]['expected'], {'decision': [cell], 'not_fixed': []}, sid)
             self.assertEqual(value['cases'][0]['when'], 'resume', sid)
+
+    def test_the_replaced_freeze_record_is_unchanged(self):
+        """DEF-0047 F7 (TASK-020 AC4): TASK-014's freeze record of the replaced set file still exists unchanged: its one
+        line has the pinned sha256 (the records are append-only, so the line does not change)."""
+        lines = [line for line in read(SET_FREEZE_RECORDS_14).split(b'\n')
+                 if b'"record_id": "TASK-014-freeze-set"' in line]
+        self.assertEqual([sha256(line) for line in lines], [FREEZE_LINE_14_SHA256])
 
     def test_the_set_file_is_bound_by_its_freeze_records(self):
         """TASK-099 AC4 (in place of TASK-059 AC4, which was in place of TASK-040 AC4, TASK-020 AC4 and TASK-014 AC4): the
