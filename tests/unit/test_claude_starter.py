@@ -23,7 +23,7 @@ ROOT = 'C:\\aieos-root-132'
 SESSION = 'sess-132.a_b'
 BASE = 'a' * 40
 ENV = {'AIEOS_SESSION_ID': SESSION, 'AIEOS_ROOT': ROOT, 'AIEOS_BASE': BASE}
-EXE = 'C:\\Users\\Admin\\AppData\\Roaming\\Claude\\claude-code\\2.1.334\\1e0f0968ccce\\claude.exe'
+EXE = 'C:\\Users\\Admin\\AIEOS-runtime\\builds\\2.1.334\\claude.exe'
 MCP = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-mcp.json'
 SETTINGS = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-settings.json'
 EXE_BYTES = b'stand-in bytes of the executable'
@@ -35,8 +35,8 @@ LAUNCHER_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 PROCESS_VARS = ('PATH', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'PATHEXT', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA',
                 'TEMP', 'TMP')
 PROCESS = {name: 'value-of-' + name for name in PROCESS_VARS}
-# TASK-211: the fixed switches of the child environment
-FIXED = {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1', 'CLAUDE_CODE_DISABLE_ADVISOR_TOOL': '1'}
+# TASK-211 and TASK-213: the fixed switches of the child environment
+FIXED = {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1', 'CLAUDE_CODE_DISABLE_ADVISOR_TOOL': '1', 'DISABLE_AUTOUPDATER': '1'}
 # AC6: the variables that must never reach the runtime; a tuple of names, so that no literal pairs a
 # credential-like name with a string value (bandit B105 refuses such a pair in a test file)
 REFUSED_VARS = ('PYTHONPATH', 'HOME', 'ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'OTHER')
@@ -352,8 +352,9 @@ class TASK132AC6Environment(unittest.TestCase):
         self.assertNotIn('AIEOS_EXTRA', w.sub.calls[0][1]['env'])
 
     def test_the_fixed_switches_win_over_the_starters_environment(self):
-        """TASK-134 AC6, as TASK-211 AC1 and AC3 change it: ENV_FIXED is exactly the two switches, and each is passed with
-        the value "1" even when the starter's own environment holds another value for the same name."""
+        """TASK-134 AC6, as TASK-211 AC1 and AC3 change it: ENV_FIXED is exactly the three switches (TASK-213 adds the
+        third), and each is passed with the value "1" even when the starter's own environment holds another value for the
+        same name."""
         self.assertEqual(claude_starter.ENV_FIXED, tuple(FIXED.items()))
         environ = dict(PROCESS)
         environ.update({name: '0' for name in FIXED})

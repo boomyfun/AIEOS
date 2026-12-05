@@ -11,12 +11,15 @@ standard input closed, the root as its working directory and a fixed timeout; th
 captured. A timeout or a non-zero exit raises StarterError, which launch_outside records before it ends the session.
 Stated limits: the file can change between the hash check and the start; a permission prompt the runtime denies is not
 detected here; child processes the runtime started may survive its termination; a session longer than the timeout is
-ended by it (no lease renewal); a new version of the desktop app changes the folder name and the hash, so the starter
-refuses until a new pin is decided. The runtime is asked for the model MODEL, a full model id passed with --model (task
+ended by it (no lease renewal); the pinned program is a copy, bytes unchanged, of one build of the desktop app's
+runtime, kept in a folder of the self-build (task TASK-213): the app's updates do not remove it, so it stays old until a
+decided update of the copy, the provider may at some point stop accepting an old build, and a missing or changed copy
+makes the starter refuse. The runtime is asked for the model MODEL, a full model id passed with --model (task
 TASK-206; specification 7 section 3); the entry line of cli.py gives the same id to the launcher, which records it on the
 submission when capture and restore are given. That is the model asked for, not proof of the model the runtime uses.
-The process also gets the two fixed switches of ENV_FIXED (task TASK-211), which ask the runtime to turn off its auto
-memory and its advisor tool; their effect on the pinned program is not measured here.
+The process also gets the three fixed switches of ENV_FIXED (tasks TASK-211 and TASK-213), which ask the runtime to
+turn off its auto memory, its advisor tool and its auto updater; their effect on the pinned program is not measured
+here.
 Each pinned name below is bound once, to a constant string."""
 
 import hashlib
@@ -26,7 +29,7 @@ import re
 import subprocess
 from pathlib import Path
 
-EXE_PATH = 'C:\\Users\\Admin\\AppData\\Roaming\\Claude\\claude-code\\2.1.334\\1e0f0968ccce\\claude.exe'
+EXE_PATH = 'C:\\Users\\Admin\\AIEOS-runtime\\builds\\2.1.334\\claude.exe'
 EXE_SHA256 = '2d475c75332dfeb351a5b3596afdef2d9c9a221364b8c975c52bf350a3f62886'
 MODEL = 'claude-sonnet-5-5'
 PROMPT = ('Call the AIEOS tool get_work_order of the connected aieos MCP server, do the work its Work Order describes '
@@ -41,7 +44,8 @@ SETTINGS_SHA256 = 'c0f2e19246889ac12dcc08e64c0c3edf281ffcdbc318ee2ba05e5be60c009
 ENV_FROM_LAUNCHER = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 ENV_FROM_PROCESS = ('PATH', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'PATHEXT', 'USERPROFILE', 'APPDATA',
                     'LOCALAPPDATA', 'TEMP', 'TMP')
-ENV_FIXED = (('CLAUDE_CODE_DISABLE_AUTO_MEMORY', '1'), ('CLAUDE_CODE_DISABLE_ADVISOR_TOOL', '1'))
+ENV_FIXED = (('CLAUDE_CODE_DISABLE_AUTO_MEMORY', '1'), ('CLAUDE_CODE_DISABLE_ADVISOR_TOOL', '1'),
+             ('DISABLE_AUTOUPDATER', '1'))
 
 
 class StarterError(Exception):

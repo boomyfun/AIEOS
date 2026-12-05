@@ -35,8 +35,8 @@ BAD_CHARS = ' /\\:*?"<>|\n\t\x00éß'
 LAUNCHER_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 PROCESS_VARS = ('PATH', 'SYSTEMROOT', 'SYSTEMDRIVE', 'COMSPEC', 'PATHEXT', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA',
                 'TEMP', 'TMP')
-# TASK-211: the fixed switches of the child environment
-FIXED = {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1', 'CLAUDE_CODE_DISABLE_ADVISOR_TOOL': '1'}
+# TASK-211 and TASK-213: the fixed switches of the child environment
+FIXED = {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1', 'CLAUDE_CODE_DISABLE_ADVISOR_TOOL': '1', 'DISABLE_AUTOUPDATER': '1'}
 # AC6: the variables that must never reach the runtime; a tuple of names, as in the unit tests (bandit B105)
 REFUSED_VARS = ('API_KEY', 'GH_TOKEN', 'PYTHONPATH', 'HOME', 'ANTHROPIC_API_KEY')
 
