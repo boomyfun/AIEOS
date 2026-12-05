@@ -26,3 +26,4 @@ DEF-0178; DEF-0177 (the pinned build); DM rows on the owner's words and on the u
 
 ## Log
 - 2026-12-05: opened, in the records commit of the switches trial (TASK-212).
+- 2026-12-05 (session 3f15befe; decided by: decision agent (A41, A51), D-8883 and the decision that approves the records commit): seen again in the launch of TASK-214 (transcript ca043470-9567-4b2e-8600-02748bcab707, build 2.1.334): the session called the Agent tool once for aieos-decider; the AIEOS hook refused it as uncovered; the session said the project asks for that check, went on within its write set, and said so.
