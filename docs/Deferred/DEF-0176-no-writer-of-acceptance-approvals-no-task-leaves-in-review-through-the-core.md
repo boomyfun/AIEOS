@@ -23,3 +23,4 @@ Specification 2 section 10 point 11 (A); governor specification section 5; D-838
 
 ## Log
 - 2026-12-04: opened, in the records commit of the DEF-0171 review.
+- 2026-12-05 (session 3f15befe; decided by: decision agent (A41, A51), D-8983, D-8985 and the decision that approves this records commit): DEF-0171 is closed; acceptance-kind approvals, which its text also named, are held here (derived_facts.py supplies no acceptances).
