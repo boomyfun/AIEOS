@@ -23,3 +23,4 @@ none. Related: DEF-0161 (the same step's time), DEF-0107 point 5.
 
 ## Log
 - 2026-12-01: opened, in the records commit of TASK-185 (decision D-8099 C2).
+- 2026-12-05 (session 3f15befe; TASK-218, commit e52bdbd4f11b2c259ca8b9f993d78eb9e015946e, docs/runs/TASK-218-acceptance.md; decided by: decision agent (A41, A51, A66), D-8966, D-8978 and the decision that approves this records commit): points (a) and (b) are done (CI revision 43: a group that the base holds and that has no summary line or ran zero tests fails the step). Point (c), counts from logs the code under test can write, is not fixed. A group whose modules fail to import still counts as run (printed as ERROR lines). Status stays open for (c).

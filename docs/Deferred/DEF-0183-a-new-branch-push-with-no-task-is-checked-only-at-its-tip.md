@@ -1,6 +1,6 @@
 # DEF-0183: on a push of a new branch with no task, aieos-checks collects only the tip commit
 
-- Status: open
+- Status: done
 - Opened: 2026-12-05 (../History/2026-12/2026-12-05-1450-m8-stage-8-the-specification-push-and-a-ci-limit-def-0183-3f15befe.md)
 - Deferred by: decision agent (A41, A51), D-8946 and the decision that approves the records commit
 - Decision group: A (a change under .github/ needs its own decision, A66)
@@ -23,3 +23,4 @@ Nothing.
 
 ## Log
 - 2026-12-05: opened (session 3f15befe; D-8946). Until then a branch push of more than one commit with no task is split, or the earlier commits are pushed to their own branch first (D-8946, D-8947).
+- 2026-12-05 (session 3f15befe; TASK-218, commit e52bdbd4f11b2c259ca8b9f993d78eb9e015946e, docs/runs/TASK-218-acceptance.md; decided by: decision agent (A41, A51, A66), D-8973, D-8978 and the decision that approves this records commit): closed, done: CI revision 43 makes the Collect step take every pushed commit that main does not hold, or the tip when there is none, when there is no task and no usable previous tip. Shown by trials on Windows (a new branch with two commits lists both); on Linux the changed path first runs on a records branch push (the acceptance's limit L1).
