@@ -17,8 +17,9 @@ The Work Order has the keys task, contract_version, contract_hash, base, session
 work_order_hash, the SHA-256 of the canonical form (UTF-8, keys sorted, no insignificant whitespace) of the object
 without that key. Its five layers, in the concept's order:
 (1) constitution: the articles of the record's constitution.applicable;
-(2) components: the components one of whose paths meets a write-set or read_set.paths pattern (a path with no
-    wildcard read as "<it>/**"), and those a read_set.interfaces entry names, each with the interfaces that name it;
+(2) components: the components one of whose paths meets a write-set or read_set.paths pattern (a component path read
+    as resume_check._folder reads it: itself and, with no wildcard, also "<it>/**"), and those a read_set.interfaces
+    entry names, each with the interfaces that name it;
 (3) traced: the traces_to entries that are not ADRs, the acceptance criteria, and the ADRs that traces_to names;
 (4) files: the files a write-set or read_set.paths pattern matches, the files under a component a read_set.interfaces
     entry names, the file each read_set.schemas entry resolves to (exactly one, else findings), and the derived paths
@@ -292,10 +293,11 @@ def _check_sources(inp, findings):
 # The layers (specification 6 section 6)
 
 def _folder(path):
-    """A component path: a path with no wildcard is read as the folder it may name, <it>/**."""
+    """A component path, read as resume_check._folder reads it: the path itself and, when it has no wildcard, the
+    folder it may name (<it>/**). As patterns of resume_check, a path without "/" is met at any depth."""
     if '*' in path:
-        return path
-    return path.rstrip('/') + '/**'
+        return [path]
+    return [path, path.rstrip('/') + '/**']
 
 
 def _stem(path):
@@ -312,9 +314,9 @@ def _layers(inp, findings):
     owner = {i['id']: i['component'] for i in inp['interfaces']}
     named = {owner[e] for e in rs.get('interfaces', [])}
     selected = [x for x in components if x['id'] in named
-                or any(resume_check.meet(_folder(p), d) for p in x['paths'] for d in declared)]
-    named_paths = [_folder(p) for x in components if x['id'] in named for p in x['paths']]
-    selected_paths = [_folder(p) for x in selected for p in x['paths']]
+                or any(resume_check.meet(q, d) for p in x['paths'] for q in _folder(p) for d in declared)]
+    named_paths = [q for x in components if x['id'] in named for p in x['paths'] for q in _folder(p)]
+    selected_paths = [q for x in selected for p in x['paths'] for q in _folder(p)]
     files = inp['files']
 
     schema_files = set()

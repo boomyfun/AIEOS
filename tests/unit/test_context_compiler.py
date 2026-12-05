@@ -12,7 +12,7 @@ import sys
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import conformance, context_compiler
+from aieos_bootstrap import conformance, context_compiler, resume_check
 
 HERE = pathlib.Path(__file__).resolve()
 SRC = HERE.parents[2] / 'src' / 'aieos_bootstrap' / 'context_compiler.py'
@@ -382,20 +382,63 @@ class TASK080AC3Layers(Base):
         self.assertIn('component:docs', refs(self.built(inp), 'components'))
 
     def test_layer_2_bare_path_is_a_folder(self):
-        """TASK-080 AC3: a bare component path is read as "<it>/**", so a file under it meets it."""
+        """TASK-080 AC3: a bare component path is also read as "<it>/**", so a file under it meets it."""
         inp = inputs()
         inp['contract']['read_set']['interfaces'] = []
         inp['contract']['read_set']['schemas'] = []
         self.assertEqual(refs(self.built(inp), 'components'), ['component:core'])
 
-    def test_layer_2_slash_less_component_path_as_read_today(self):
-        """TASK-080 AC3: today's reading, pinned: a slash-less component path is read from the root as "<it>/**", so
-        "sub/Makefile" does not meet "Makefile" and "Makefile" does."""
-        for path, met in (('sub/Makefile', False), ('Makefile', True)):
+    def test_layer_2_slash_less_component_path_is_read_as_the_resume_check_reads_it(self):
+        """TASK-080 AC3 (DEF-0096): a component path is itself and "<it>/**" (resume_check._folder), and a slash-less
+        path is met at any depth, so "sub/Makefile" meets "Makefile"; the sibling "sub/Makefile2" does not. (A declared
+        pattern without "/" meets any folder pattern, so it is not a sibling case.)"""
+        for path, met in (('sub/Makefile', True), ('Makefile', True), ('Makefile/x', True), ('sub/Makefile2', False),
+                          ('sub/Makefile.bak', False)):
             inp = inputs()
             inp['components'].append({'id': 'mk', 'paths': ['Makefile'], 'tags': []})
             inp['contract']['read_set']['paths'].append(path)
             self.assertEqual('component:mk' in refs(self.built(inp), 'components'), met, path)
+
+    def test_a_component_whose_path_is_a_file_includes_that_file(self):
+        """TASK-080 AC3 (DEF-0096): a named component whose path is a file gives that file in layer 4 and resolves a
+        schema to it."""
+        inp = inputs()
+        inp['components'].append({'id': 'ev', 'paths': ['events/events.json'], 'tags': []})
+        inp['interfaces'].append({'id': 'pkg.ev', 'component': 'ev'})
+        inp['contract']['read_set']['interfaces'] = ['pkg.ev']
+        inp['contract']['read_set']['schemas'] = ['events']
+        inp['files']['events/events.json'] = '{}'
+        inp['files']['events/events.json.bak'] = 'x'
+        out = self.built(inp)
+        self.assertIn('component:ev', refs(out, 'components'))
+        self.assertIn('events/events.json', refs(out, 'files'))
+        self.assertNotIn('events/events.json.bak', refs(out, 'files'))
+
+    def test_a_component_path_meets_a_declared_path_of_each_form(self):
+        """TASK-080 AC3 (DEF-0096): a file path with "/" is met by itself, and a slash-less one by a write-set path at
+        another depth."""
+        for component, declared, key in (('sub/Makefile', 'sub/Makefile', 'read_set'), ('Makefile', 'sub/Makefile', 'write_set')):
+            inp = inputs()
+            inp['components'].append({'id': 'mk', 'paths': [component], 'tags': []})
+            inp['contract'][key]['paths'].append(declared)
+            self.assertIn('component:mk', refs(self.built(inp), 'components'), component)
+
+    def test_a_schema_that_now_names_two_files_is_refused(self):
+        """TASK-080 AC3 (DEF-0096): a slash-less component path meets the same name at any depth, so a schema may then
+        resolve to two files, and no Work Order is made (fail closed, as specification 3 does)."""
+        inp = inputs()
+        inp['components'].append({'id': 'ev', 'paths': ['events.json'], 'tags': []})
+        inp['interfaces'].append({'id': 'pkg.ev', 'component': 'ev'})
+        inp['contract']['read_set']['interfaces'] = ['pkg.ev']
+        inp['contract']['read_set']['schemas'] = ['events']
+        inp['files']['events.json'] = '{}'
+        inp['files']['lib/events.json'] = '{}'
+        self.assertIn('resolves to 2 files', self.refused(inp)[0])
+
+    def test_the_component_path_reading_is_the_resume_checks(self):
+        """TASK-080 AC3 (DEF-0096): _folder gives what resume_check._folder gives, so a change of either fails here."""
+        for path in ('Makefile', 'src/pkg', 'src/pkg/', 'a/b.json', 'lib/**', '*.md', 'x*', '', 'a/*/b'):
+            self.assertEqual(context_compiler._folder(path), resume_check._folder(path), path)
 
     def test_layer_2_content(self):
         """TASK-080 AC3: a component item's content is the canonical JSON of its declaration and naming interfaces."""
