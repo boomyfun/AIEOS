@@ -1,0 +1,139 @@
+# Task contract TASK-221 (the stale texts of DEF-0128, with CI workflow revision 44 changing comments only; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-05; decisions D-9019, D-9020 and the decision that approves this text; the id TASK-221 is the next free id after docs/tasks/TASK-220.yaml).
+# Base commit and every sha256 of input_state were computed from git by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0128 is the item of this task. In read_set and forbidden, "forbidden" bars writing; reading is by read_set (the form of TASK-218). Open items that name a file of the write set or the .github folder and are not addressed. Items whose Resume when this task meets, with why not taken: DEF-0105 (its 2026-11-27 line: specification 7 does not name --reviews of aieos evaluate; Resume when: the next revision of specification 7, which revision 22 is: not taken, since revision 22 corrects a citation only and adding the flag changes section 3's text; DEF-0105 stays open and cannot close here), DEF-0161 (the next change of the base-tests step: not taken, a comment change; its remedy is in tests or src or would loosen the time limit), DEF-0165 (the next change of conformance-files.md: not taken, since its part B is governor-spec prose bound by the owner's yes and the item cannot close here), DEF-0031 (the workflow's next revision: not taken, its points are governor-spec and governing texts, outside this write set), DEF-0024 (the next task that touches the checker or the evaluator, if a comment change counts: not taken, its points change GOV-003 path lists). Others, not addressed because this task changes no behaviour and none of their points is a text of DEF-0128: DEF-0011 (technical specs list), DEF-0030 (event-log writer and Resume Check pin), DEF-0035 (Resume Check behaviour), DEF-0042 (specification 4 points), DEF-0061 (the evaluator path read from the workflow), DEF-0062 and DEF-0063 (benchmark workflow), DEF-0065 (adapter), DEF-0077 and DEF-0078 (shell allowlist), DEF-0084 (hook process contracts), DEF-0090 (a count of lost reads), DEF-0092 (hook process and conformance inputs), DEF-0093 (AIEOS_BASE; specification 7's launcher half), DEF-0095 (handoff file; its Resume when is a run), DEF-0100 (Resume Check inputs with no full source), DEF-0101 (the launcher), DEF-0115 (G0 detect), DEF-0117 (owner-kept acts), DEF-0121 (EVALUATOR list entry), DEF-0131 (REPLAN and ESCALATE), DEF-0132 (autonomy), DEF-0137 (INV-010 replay), DEF-0139 (a contract's line citation), DEF-0148 (G0 detect's contract hash), DEF-0152 (a record maker), DEF-0154 (EVALUATOR inputs), DEF-0155 (the deterministic_rule step), DEF-0157 (multi-append recovery), DEF-0162 (point (c)), DEF-0167 (CODEOWNERS), DEF-0168 (C13 controls), DEF-0169 (frozen-set hash; kept out by D-9019), DEF-0172 (ADV-02 fixture).
+# Batch (point (6) (c)): the clean-up series has closed 14 of 25 as done before this task; this task would close 1 (DEF-0128): 15 of 25.
+# CHANGE CLASS: critical_cr; .github/** is an evaluator path of GOV-003 and risk R9 (critical). Each change under .github/ is its own decision of the decision agent under DM A66, on the exact diff.
+# WHO ACCEPTS: the decision agent (A41, A51, A66), with the critical evidence profile. The change edits comments, docstrings, one test string and spec citations only. That reading lapses if the diff removes or loosens a check, grants write access, uses a secret or token, changes a setting or an EVALUATOR list; then the task goes to the owner.
+task: TASK-221
+contract_version: v1
+task_type: implementation
+objective: >-
+  The stale citations, comments and docstrings that DEF-0128 names say what the code does at base_commit. No behaviour
+  changes. Closing DEF-0128 is a records act after acceptance. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0128-stale-line-citations-and-comments-after-the-pin-upgrade-of-resume-check-py.md
+input_state:
+  base_commit: e79c89a8774ed8f9fb7c21008a8eb07161ba74d8
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0128-stale-line-citations-and-comments-after-the-pin-upgrade-of-resume-check-py.md: 021afdf25ab0be398a5d754e6d9a19c9a00200ab9ba4f9c3bf7e50e6e72b06e8
+    docs/specs/conformance-files.md: 7fd6196ee36edaf9b3da86b4b21e256ea59bc479264eec3384cc306744f36548
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 619bf1fa81126d81e561ecf430b6cca36dec8b177c8899525e693a3ab8f932d3
+    tests/integration/test_ci_resume_pin_logic.py: 85970904e95383e92ed4c6b3eedb2648de04f6cf2180279745d565530c417f66
+    tests/integration/test_ci_step_forms.py: ecf523b710f6f3f216ad98343711de1b8bc9f80a8c602bd8e5e2e855cc78c35c
+    tests/unit/test_claude_code_channel.py: 9f03106e5127847a8bcda9c586bd45f53a4e42dbe8f4441de155d1e6d14a6de9
+  # at base_commit: .github/workflows/aieos-checks.yml sha256 5625a1bc50e1f7b32ff17114689ea0a98c5186a6e8599527400110a477fb1250,
+  # src/aieos_bootstrap/claude_code_channel.py c1f4a3773f0beec75a74f0a2a0097eed2325215fdd8e68ca903dc49260c0e814,
+  # src/aieos_bootstrap/decision_replay.py ee1ec7f9970c5839e82218f8c9ff3d213f8ad3a5d2f3539aacdc2287bba8bd94
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - docs/specs/conformance-files.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/claude_code_channel.py
+    - src/aieos_bootstrap/decision_replay.py
+    - tests/integration/test_ci_resume_pin_logic.py
+    - tests/integration/test_ci_step_forms.py
+    - tests/unit/test_claude_code_channel.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0128-stale-line-citations-and-comments-after-the-pin-upgrade-of-resume-check-py.md
+    - .github/workflows/aieos-checks.yml
+    - docs/specs/conformance-files.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/claude_code_channel.py
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/resume_check.py
+    - tests/integration/test_ci_resume_pin_logic.py
+    - tests/integration/test_ci_step_forms.py
+    - tests/unit/test_claude_code_channel.py
+# RISK, from docs/specs/risk-rules-gov-aieos.md: .github/** is R9 (critical).
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/tasks/**
+  - docs/Deferred/**
+  - docs/records/**
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the eight paths of the write set, with the bytes tried in a scratch
+      clone of base_commit: .github/workflows/aieos-checks.yml 1e6f707d79aeede047d167389c05e814ea3e6ba517e9f6118f3d382470ddefd5
+      (2391 lines); docs/specs/conformance-files.md 4cd8479dbcd014501ed4429f6aa7106919a5c7655f2943b6ff795bdcf7adb999;
+      docs/specs/spec-07-cli-and-zero-friction-path.md 9c617d44d7e9107f6c1cb125f8080ead2895853ecadd96c6eaf50d87711dcb6a;
+      src/aieos_bootstrap/claude_code_channel.py 40c285e7000b156cf23639bbfff77ef46e39a232e1d780dc2f60a5995a2cb48b;
+      src/aieos_bootstrap/decision_replay.py 01f7ad582a24cb4480849b8d22b0172cd1e842c8104f6d218a969e8146cbe2df;
+      tests/integration/test_ci_resume_pin_logic.py e7210293bb641f310601c403cb45f5c9dac1dd5bd50879be550fbd594def5175;
+      tests/integration/test_ci_step_forms.py 44f63935a0269ab31a5b335d0831537a9035879f6c498cbe6d91a67f479fea49;
+      tests/unit/test_claude_code_channel.py c9528c02e8e4a41d86efd654900ca2441d1d5db5eabb9a154efe602e286ddfc7.
+  - AC1: >-
+      Line citations. claude_code_channel.py's docstring cites resume_check.py:288 and :403 (where write_set.paths is
+      read) and the test that pins the text pins ':288'; conformance-files.md section 11 cites resume_check.py:729 (the
+      empty state effect of CONTINUE); spec-07 section 5 cites resume_check.py:527-528 (check 0). Each cited line of
+      resume_check.py at base_commit holds what the sentence says. Each spec is a new revision (conformance-files 15,
+      spec-07 22) with a header note and a Revisions bullet saying no change of meaning.
+  - AC2: >-
+      Workflow comments only. Every line the diff of the workflow adds or removes is a comment line (its first
+      non-blank character is '#'). The comment of the Resume Check pin names TASK-122 as the setter of the value and
+      keeps 8 lines before the pin line; the replay step's comment says B2 is closed for its command line and names what
+      is not watched; the lists-equal step's comment names the scope-drift caller; the base-tests step's comment says a
+      group that did not run fails it; a "Revision 44" paragraph says comments only, no check added, loosened or
+      removed, no write access, secret, token or setting, EVALUATOR lists unchanged. No line of the earlier header
+      paragraphs is edited: the revision 21 paragraph's "not hashed again as it runs" (the :174 of DEF-0128's Log) stays
+      as history, and revision 44 says it supersedes it (D-9019 point (c)).
+  - AC3: >-
+      Docstrings. The two docstrings of test_ci_resume_pin_logic.py, the module docstring of test_ci_step_forms.py and
+      the signature of main in decision_replay.py's module docstring (with watch=False) say what the code does.
+  - AC4: >-
+      No behaviour change. No code line, value, step, list or pin changes (the one test string of AC1 apart);
+      resume_check.py is unchanged, so no pin changes; the unit, integration and property suites run the same counts as at
+      base_commit (3850, 274, 239) and pass.
+  - AC5: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK; conformance and the decision replay pass; the "GOV-003 base tests" step
+      reports as the shape file says (the base's test of the replaced citation, test_docstring_words of
+      test_claude_code_channel.py, is expected to be reported as failing).
+  - AC6: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad, not in the repository). Any departure is brought to the decision agent.
+  - AC7: >-
+      Limits, stated at acceptance. (1) A citation by line becomes stale at the next change of resume_check.py; no check
+      reads the cited lines. (2) Other line citations in the same texts (for example the other citations of
+      claude_code_channel.py's docstring) are not part of DEF-0128 and are not checked here. (3) The B2 wording rests on
+      reading decision_replay.py and the tests of TASK-187, not on a new measurement. (4) The trial ran on Windows (Git
+      Bash); Linux rests on CI.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, docs/specs/conformance-files.md, docs/specs/spec-07-cli-and-zero-friction-path.md, src/aieos_bootstrap/claude_code_channel.py, src/aieos_bootstrap/decision_replay.py, tests/integration/test_ci_resume_pin_logic.py, tests/integration/test_ci_step_forms.py, tests/unit/test_claude_code_channel.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
