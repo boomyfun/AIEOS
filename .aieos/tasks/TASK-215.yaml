@@ -1,0 +1,48 @@
+task: TASK-215
+contract_version: v1
+task_type: implementation
+objective: >-
+  Make the change that intent INT-008 states, within the write set.
+traces_to:
+  - docs/runs/def0177-launch-check-2-change.md
+input_state:
+  base_commit: b5b24c172055eac31a5800937a18402c8efd0456
+  depends_on: []
+  intent_versions:
+    docs/runs/def0177-launch-check-2-change.md: ce5216132cea2326ecc300a4c5f6116bb311f6f764a2b6b6f367fe5dce6ae604
+write_set:
+  paths:
+    - docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md
+read_set:
+  paths:
+    - docs/runs/def0177-launch-check-2-change.md
+  interfaces: []
+  schemas: []
+forbidden:
+  - .aieos/**
+constitution: []
+acceptance_criteria:
+  - AC1: >-
+      The change does what intent INT-008 states, within the write set.
+  - AC2: >-
+      No other path is changed.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the write_set paths]}
+  shell: {allow: []}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: low
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 2h, retries: 1, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: lint}
+  - {gate: G3, check: constitution, args: [AC1, AC2]}
+exit_conditions:
+  success: the change is made within the write set and nothing else changed
+  escalate: [needs_out_of_scope_change, needs_owner_act]
+owner_kept_act: false
