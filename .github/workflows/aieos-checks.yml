@@ -160,8 +160,8 @@
 # nothing else. (1) deterministic_rule: the package name aieos_runtime joins OWN, and the one path src/aieos_runtime/claude_starter.py may import subprocess (ALLOW), under a pattern rule
 # (check_starter) that accepts exactly one subprocess.run call whose only positional argument is the pinned ten-element list [EXE_PATH, '-p', PROMPT, '--permission-prompts', 'none', '--strict-mcp-
 # config', '--mcp-config', MCP_FILE, '--settings', SETTINGS_FILE], with keywords only from shell (the constant False), stdin (subprocess.DEVNULL), cwd, timeout (the constant 6600), env and check, and
-# no output capture; PROMPT, MCP_FILE, MCP_SHA256, SETTINGS_FILE and SETTINGS_SHA256 are pinned to their exact values (SETTINGS_SHA256 to one value, the hash c0f2e192..., since revision 33, D-7802, BT5 step 5d; revision 32 had accepted two values for a window), EXE_PATH and EXE_SHA256 to their form only (a runtime file of the desktop app's
-# folder (since revision 41, DEF-0177, also C:\Users\Admin\AIEOS-runtime\builds\<version>\claude.exe), and 64 lowercase hexadecimal characters). (2) static_security_analysis: that one file is run without B404 and B603 (not B607). The revision also ADDS checks: only src/aieos_bootstrap/cli.py,
+# no output capture; PROMPT, MCP_FILE, MCP_SHA256, SETTINGS_FILE and SETTINGS_SHA256 are pinned to their exact values (SETTINGS_SHA256 to one value, the hash c0f2e192..., since revision 33, D-7802, BT5 step 5d; revision 32 had accepted two values for a window), EXE_PATH and EXE_SHA256 to their form only (a file
+# of the form C:\Users\Admin\AIEOS-runtime\builds\<version>\claude.exe since revision 42, DEF-0177, the desktop app's folder no longer accepted, and 64 lowercase hexadecimal characters). (2) static_security_analysis: that one file is run without B404 and B603 (not B607). The revision also ADDS checks: only src/aieos_bootstrap/cli.py,
 # inside its `if __name__ == '__main__':` block, may import aieos_runtime; a module under src/aieos_runtime/ may not import aieos_bootstrap; the only paths under src/aieos_runtime/ are __init__.py and
 # claude_starter.py. It grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: the rules run over the files Git tracks under src/ at HEAD of
 # a task run; they check the form of the call and of the constants, not what the runtime then does; the executable's path and hash are checked for form only (a change of either is the contract's own
@@ -227,6 +227,13 @@
 # only. It changes nothing else: every other element and refusal of the rule holds. It grants no write access, uses no
 # secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: the rule checks the form only; the hash
 # of the file is checked at run time by the starter, not here; any version number is accepted in either folder.
+# Revision 42 (DEF-0177 step 4; decisions D-8867 and the one that approves this exact diff; the decision agent's own decision
+# under DM A66) TIGHTENS one form check of the starter rule of revision 20 and closes the two-form window of revision 41:
+# EXE_PATH must be a file of the form C:\Users\Admin\AIEOS-runtime\builds\<version>\claude.exe; a runtime file of the
+# desktop app's folder is refused. It changes nothing else: every other element and refusal of the rule holds. It grants no
+# write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: the rule checks
+# the form only; the hash of the file is checked at run time by the starter, not here; any version number is accepted.
+# The refusal text of this check now names revision 42. Only the task-bound step deterministic_rule applies the rule.
 name: aieos-checks
 
 on:
@@ -1768,8 +1775,7 @@ jobs:
           RUNTIME_DIR = 'src/aieos_runtime/'
           RUNTIME_INIT = 'src/aieos_runtime/__init__.py'
           CLI = 'src/aieos_bootstrap/cli.py'
-          EXE_RE = re.compile(r'C:\\Users\\Admin\\AppData\\Roaming\\Claude\\claude-code\\[0-9]+\.[0-9]+\.[0-9]+\\[0-9a-f]{12}\\claude\.exe'
-                              r'|C:\\Users\\Admin\\AIEOS-runtime\\builds\\[0-9]+\.[0-9]+\.[0-9]+\\claude\.exe')
+          EXE_RE = re.compile(r'C:\\Users\\Admin\\AIEOS-runtime\\builds\\[0-9]+\.[0-9]+\.[0-9]+\\claude\.exe')
           HEX64 = re.compile(r'[0-9a-f]{64}')
           PINNED = {
               'MODEL': 'claude-sonnet-5-5',
@@ -1883,7 +1889,7 @@ jobs:
                       findings.append('%s: %s is not bound to a constant string (revision 20)' % (path, name))
                   elif name == 'EXE_PATH':
                       if not EXE_RE.fullmatch(v.value):
-                          findings.append('%s: EXE_PATH is not in the pinned form of the desktop app\'s runtime or of the self-build\'s build folder (revision 41)' % path)
+                          findings.append('%s: EXE_PATH is not in the pinned form of the self-build\'s build folder (revision 42)' % path)
                   elif name in FORMS:
                       if not FORMS[name].fullmatch(v.value):
                           findings.append('%s: %s is not in the pinned form (revision 20)' % (path, name))
