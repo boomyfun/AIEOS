@@ -1,0 +1,109 @@
+# Task contract TASK-218 (CI workflow revision 43: DEF-0183, and points (a) and (b) of DEF-0162; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-05; decisions D-8964, D-8966, D-8968 and the decision that approves this text; the id TASK-218 is the next free id after docs/tasks/TASK-217.yaml).
+# Base commit and every sha256 of input_state were computed from git by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0183 and DEF-0162 (points (a), (b)) are the items of this task; DEF-0162 stays open for point (c). Open items that name the workflow and are not addressed, with why: DEF-0024 (GOV-003 path lists), DEF-0030 (event-log writer and Resume Check pin), DEF-0031 (texts about .github changes; governor-spec), DEF-0101 (the launcher; a past SUBCOMMANDS rule), DEF-0115 (G0 detect, task commits on main), DEF-0121 (EVALUATOR list entry), DEF-0128 (stale comments and citations; none is in the lines this task changes), DEF-0137 (INV-010 replay), DEF-0139 (a line citation of a contract), DEF-0148 (G0 detect's contract hash), DEF-0152 (a record maker), DEF-0154 (EVALUATOR inputs), DEF-0155 (the deterministic_rule step, not changed here), DEF-0161 (the base-tests step's run time; its Resume when is met (223 s) and this task changes that step: it is not fixed here, since its remedy is in tests/src or would loosen the time limit; it stays scheduled in the verification-path fix task), DEF-0168 (evaluator change handling), DEF-0169 (frozen-set hash on a push without task), DEF-0170 (policy file readers).
+# Batch (point (6) (c)): the clean-up series has closed 10 of 25 as done before this task; this task would close 1 (DEF-0183): 11 of 25.
+# CHANGE CLASS: critical_cr; .github/** is an evaluator path of GOV-003 and risk R9 (critical). Each change under .github/ is its own decision of the decision agent under DM A66, on the exact diff.
+# WHO ACCEPTS: the decision agent (A41, A51, A66), with the critical evidence profile. The change tightens two checks and loosens none. That reading lapses if the diff removes or loosens a check, grants write access, uses a secret or token, changes a setting or an EVALUATOR list; then the task goes to the owner.
+task: TASK-218
+contract_version: v1
+task_type: implementation
+objective: >-
+  The aieos-checks step "Collect the pushed commits and their changed paths" takes, when there is no task and no usable
+  previous tip, every pushed commit that main does not hold, or the tip when there is none. The step "GOV-003 base tests
+  (failing tests are reported only)" fails when a test group that the base holds ran no test or printed no summary line.
+  Closing DEF-0183 is a records act after acceptance. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0183-a-new-branch-push-with-no-task-is-checked-only-at-its-tip.md
+  - docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md
+input_state:
+  base_commit: a92b830ac6c9b589a9b8a4eea4c32b37fe7e567c
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0183-a-new-branch-push-with-no-task-is-checked-only-at-its-tip.md: a822ef51330630d6ed044cbbf569acaa0a0e79227ae42d2abdf506ff56d2fc1c
+    docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md: 17d7f526ec5d1b4e575ca041065200e66b6fe41a50d6ae9855c61d62b02b32b2
+    tests/integration/test_ci_step_forms.py: 333e0fd2ea689bdfb1339dd881ab4bb916baeafecfdc570aadc47f2dff4632d4
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 6efab306e8d87fadc9d6962aaee3fa79392a1269637fb6a32e76657f5c75e8e6
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_step_forms.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0183-a-new-branch-push-with-no-task-is-checked-only-at-its-tip.md
+    - docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_step_forms.py
+    - docs/specs/risk-rules-gov-aieos.md
+# RISK, from docs/specs/risk-rules-gov-aieos.md: .github/** is R9 (critical).
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - tests/conformance/**
+  - tests/unit/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the two paths of the write set, with the bytes tried in a scratch clone
+      of base_commit: .github/workflows/aieos-checks.yml 5625a1bc50e1f7b32ff17114689ea0a98c5186a6e8599527400110a477fb1250
+      (2384 lines); tests/integration/test_ci_step_forms.py
+      ecf523b710f6f3f216ad98343711de1b8bc9f80a8c602bd8e5e2e855cc78c35c (160 lines).
+  - AC1: >-
+      DEF-0183. With no task and a previous tip that is all zeros, missing or not an ancestor, commits.txt holds the
+      commits of refs/remotes/origin/main..HEAD, oldest first, and HEAD alone when that range is empty; the task path and
+      the ancestor path are unchanged. Shown by a trial of the unchanged step block in a scratch clone (a new branch with
+      two commits lists both; a branch at main's tip lists the tip; an unknown previous tip lists both; a previous tip that
+      is not an ancestor lists both) and by a text test.
+  - AC2: >-
+      DEF-0162 (a) and (b). After the summed-count check, for each of unit, integration and property whose folder the
+      base holds, the step ends with 1 and prints "GOV-003 base tests: group did not run: <group>" when that group's log
+      has no "Ran N tests" line or counts 0; a group the base does not hold is not required; failing tests are still only
+      reported. Shown by a trial of the unchanged new lines with crafted logs and by a text test.
+  - AC3: >-
+      Nothing loosened. No step, check, rule, pin, list or limit is removed or loosened; the header gains a "Revision 43"
+      paragraph saying that it tightens two checks, loosens none, grants no write access, uses no secret or token and
+      changes no setting.
+  - AC4: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK; conformance and the decision replay pass; the "GOV-003 base tests" line
+      shows no group failure.
+  - AC5: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad, not in the repository). Any departure is brought to the decision agent.
+  - AC6: >-
+      Limits, stated at acceptance. (1) The counts of the base-tests step come from logs that the code under test can
+      write (DEF-0162 (c)); DEF-0162 stays open for it. (2) The text tests compare text only; the behaviour is shown by
+      the trials and by CI. (3) The new fallback needs refs/remotes/origin/main, which the first step fetches. (4) The
+      trials run on Windows (Git Bash); Linux rests on CI. (5) A group whose test modules fail to import still counts
+      those failures as run tests, so the new line does not refuse it; they are printed as ERROR lines and, like other
+      failing tests, only reported.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_step_forms.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
