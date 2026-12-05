@@ -1,0 +1,140 @@
+# Task contract TASK-216 (DEF-0036, DEF-0046 and DEF-0114: a drift guard over the copied test state helpers, one test of a changed fixture file, and a preload that ends the order dependence of two runner test modules; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-05; decisions D-8789, D-8922 to D-8927 and the decision that approves this text; the id TASK-216 is the next free id after .aieos/tasks/TASK-215.yaml).
+# Base commit and every sha256 of input_state were computed from git by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0036, DEF-0046 and DEF-0114 are the items of this task; DEF-0029 and DEF-0134 are done; DEF-0034 (open) names test_runner_rc_run.py for TASK-008's part, already settled (its log), and its open point is in records.py, outside the write set.
+# Batch (point (6) (c)): the clean-up series has closed 4 of 25 as done before this task; this task would close up to 3.
+# CHANGE CLASS: critical_cr; the four paths are under tests/unit/** and tests/integration/**, which are evaluator paths of GOV-003 (D-3599).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile. The change adds tests and a preload; it removes no test, no assertion and no check, and gives no class to any record. That reading lapses if the diff removes or loosens an assertion, or touches .github/**, src/** or tests/run_tests.py; then the task goes to the owner.
+task: TASK-216
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close the risk of silent drift between the state helpers copied in conformance test modules (the copies stay), test that
+  the state helper fails when the frozen fixture file's bytes, read through a stand-in, differ from the set entry's
+  SHA-256, and make tests/integration/test_runner_run.py and tests/unit/test_runner.py pass when each is run alone.
+  Closing the items is a records act after acceptance. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0036-the-state-helpers-copied-in-three-tree-run-test-modules.md
+  - docs/Deferred/DEF-0046-the-review-findings-carried-from-task-019.md
+  - docs/Deferred/DEF-0114-the-order-dependence-of-two-runner-test-modules.md
+input_state:
+  base_commit: 7a8b704cfc7cbc6887a498aba20373e5c2f83ed5
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0036-the-state-helpers-copied-in-three-tree-run-test-modules.md: f9f04b6576f0e0a9b4fa73c0a14c2d2146c67d789cd391e81122c5c530dcc1d9
+    docs/Deferred/DEF-0046-the-review-findings-carried-from-task-019.md: 743ca614759534ff4cf22704eb752a7a98f226f74ee94c2a4b6ab1289929021d
+    docs/Deferred/DEF-0114-the-order-dependence-of-two-runner-test-modules.md: da7869dde934e8aaecfb8d2b7e20f56e82c1216947ca24c2646dafeff96351a7
+    tests/integration/test_runner_risk_run.py: 739e4e1c6389c3dbc7cb245aeca797e95a21ead590ae289efa2aa325c6cdf2ad
+    tests/integration/test_runner_run.py: 7aef97fc0cfe71829c717f5eaf1ffaa1226996a218fbfa27ecbba1967148da45
+    tests/unit/test_runner.py: 847acde2e3716286f28a562a089cd5f9deca794e195177165f874c301d05b1f9
+    tests/integration/test_governor_conformance.py: 3e1de8d3cfc9448327e2f4f13f3cc16775c3358b0498f097af01a5a500b93933
+    tests/integration/test_runner_rc_run.py: cfe13733f95db9b916e4f8782269b8e9ea002d36d0cf75aed14a246f66f35672
+    tests/integration/test_runner_cb_run.py: 84d9088166b533cff33c4191e439e43b4663b445b636b788ea17748cf7335c9d
+    tests/property/test_runner_cb_properties.py: bcfd891fe9990b4f9aeb53dd5378abb0277c00873c8c3b523c10f9084e92ccc4
+    tests/unit/test_runner_cb.py: f870aa8be259a50a2413a425c57e35f1b3ac02f521ef2f1408781b5f10cc1aa6
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 6efab306e8d87fadc9d6962aaee3fa79392a1269637fb6a32e76657f5c75e8e6
+write_set:
+  paths:
+    - tests/unit/test_runner_state_copies.py
+    - tests/integration/test_runner_risk_run.py
+    - tests/integration/test_runner_run.py
+    - tests/unit/test_runner.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0036-the-state-helpers-copied-in-three-tree-run-test-modules.md
+    - docs/Deferred/DEF-0046-the-review-findings-carried-from-task-019.md
+    - docs/Deferred/DEF-0114-the-order-dependence-of-two-runner-test-modules.md
+    - tests/integration/test_governor_conformance.py
+    - tests/integration/test_runner_rc_run.py
+    - tests/integration/test_runner_cb_run.py
+    - tests/integration/test_runner_risk_run.py
+    - tests/integration/test_runner_run.py
+    - tests/property/test_runner_cb_properties.py
+    - tests/unit/test_runner.py
+    - tests/unit/test_runner_cb.py
+    - src/aieos_bootstrap/conformance.py
+    - src/aieos_bootstrap/evaluation.py
+    - docs/specs/risk-rules-gov-aieos.md
+# RISK, from docs/specs/risk-rules-gov-aieos.md: tests/** is R2 (medium) raised by R3 (high, fail closed until an architecture entity exists), as D-3599 read it; GOV-003 and INV-011 bar auto-accept.
+# The forbidden list names globs for the folders with no write path and, in tests/unit and tests/integration, relies on the write_set (G0 scope refuses a changed path outside it), as for TASK-210.
+forbidden:
+  - .github/**
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the four paths of the write set, as tried on a clone of base_commit:
+      tests/unit/test_runner_state_copies.py (new) 15b69bc39bb58074bc3f9b905fe8e1dd309ff7996b3ea1856c10095df85bbe42 (86 lines);
+      tests/integration/test_runner_risk_run.py 21f9617bec2d946bc5ce1d6d08d4ec4be4c5579bdae2e6034a99271d83f48403 (266 lines);
+      tests/integration/test_runner_run.py 837c6c77c943e86aa730afbe3d2d11476a303518eada91904928fd8f29745e6a (382 lines);
+      tests/unit/test_runner.py a2b66ae83b2727092a9663687fba2a3af7b4dd552c2a68389bc8ec32c104d88d (902 lines).
+  - AC1: >-
+      Drift guard. tests/unit/test_runner_state_copies.py fails when two copies of one of ADV_02_SHA256, CB_SET_SHA256,
+      cb_record, cb_state (seven modules), RISK_01_SHA256, risk_state (four), GOVERNOR_IDS, RC_STATE_IDS, present_results,
+      rc_state, resume_check_record (three) differ, when a listed module lacks or doubles its copy, and when another test
+      module of unit, integration or property defines one of the names as a module-level function or single-name
+      assignment. Its own tests show that a changed copy, a missing copy and an extra copy are found. The copies stay: the
+      CI import rule refuses a non-relative import outside the standard library and the own packages
+      (.github/workflows/aieos-checks.yml at base_commit, lines 2165-2174), and tests/ has no package file (D-3599); what
+      is closed is silent drift, not the copies. Other copied test helpers (for example wrap, ROOT, real_files,
+      freeze_line, Absent, isolate_governor), some with differing signatures, are not state helpers of DEF-0036 or
+      DEF-0046 F2 and are outside this task.
+  - AC2: >-
+      The changed fixture file (DEF-0046, R5's carried case). A new test in test_runner_risk_run.py: with the RISK-01 entry
+      naming the frozen file and its SHA-256 the state helper returns 'present'; with the file's bytes read as other bytes
+      it raises AssertionError. No file of the tree is changed.
+  - AC3: >-
+      Order. test_runner_run.py and unit/test_runner.py each pass when run alone in a fresh process (before the change each
+      showed three failures); the change is one import of aieos_bootstrap.evaluation and one module-level name that uses it.
+  - AC4: >-
+      What stays. No existing test, assertion or line of the three changed modules is removed or altered; the diff of the
+      three adds lines only.
+  - AC5: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; no line of tests
+      holds MEASURED, ENFORCED or GUARANTEED without a decision-matrix row; the unit, integration and property steps are OK;
+      conformance and the decision replay of the existing records pass.
+  - AC6: >-
+      CI evidence, pre-registered before the task commit exists: on the task branch and on main the lines of the aieos-checks
+      run are those of a shape file made before the push (kept in the session scratchpad, not in the repository), which
+      names, from a local run of the base tests, every base test that the CI's step GOV-003 base tests reports as failing
+      (none is expected). Any departure is brought to the decision agent, and any bandit or pyflakes finding on the write
+      set is brought alone before any fast-forward of main.
+  - AC7: >-
+      Limits, stated at acceptance. (1) The copies stay; drift is detected, not prevented. (2) With evaluation loaded first,
+      the tests that hide the governor now run with evaluation already holding the real governor, so a load of evaluation
+      inside a hiding window is no longer exercised by these two modules. (3) The runs before and after show that loading
+      evaluation first ends the failures of the two modules run alone; the cause was not traced further (DEF-0114 says the
+      priming is not proven). (4) The guard compares the syntax trees of the definitions, docstrings included; comments and
+      layout are not compared. (5) Local runs are on Windows only; Linux rests on the CI of the task branch.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [tests/unit/test_runner_state_copies.py, tests/integration/test_runner_risk_run.py, tests/integration/test_runner_run.py, tests/unit/test_runner.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
