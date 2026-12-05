@@ -1,0 +1,40 @@
+TASK-221 acceptance (session 3f15befe-7f30-47aa-ba55-0ddcddbd8ac0; 2026-12-05). Decided by: decision agent (A41, A51, A66), the decision that approves this text. Bound to the commit bb96508bed6aecdf8048111f42ff6c8cc6ff9b10 and to the contract docs/tasks/TASK-221.yaml (sha256 d58d08cef343b5edf8fbf57cc31f76be1411621f6355860b75fee0f35fd502d0, on main at 6682fc4de211fd9fd09dd6862fe0999ac15fd9cc, base e79c89a8774ed8f9fb7c21008a8eb07161ba74d8). Risk critical, autonomy L1. No human reviewed this change. The reviews are not independent (all Claude, the same vendor) and the standing is advisory (A31).
+
+## The change
+One task commit whose one parent is main 6682fc4de211fd9fd09dd6862fe0999ac15fd9cc, with one AIEOS-Task: TASK-221 trailer: bb96508bed6aecdf8048111f42ff6c8cc6ff9b10 (tree 4f3d69e4ec645069bf43222fc5f78d0ea6e8aee6), eight paths, diff sha256 92fa913423f18c5548cd8175912acd133983998afe7878e6e6a4dbb571fa8855: .github/workflows/aieos-checks.yml (CI revision 44, comment lines only; approved under DM A66 in D-9024), docs/specs/conformance-files.md (revision 15), docs/specs/spec-07-cli-and-zero-friction-path.md (revision 22), src/aieos_bootstrap/claude_code_channel.py, src/aieos_bootstrap/decision_replay.py, tests/integration/test_ci_resume_pin_logic.py, tests/integration/test_ci_step_forms.py, tests/unit/test_claude_code_channel.py. A clean-up task for DEF-0128 (master plan section 6 point (6) (c); D-9019, D-9020).
+
+## The acceptance criteria
+- AC0 scope and bytes: the eight write-set paths; the committed blobs equal the contract's hashes. Met.
+- AC1 line citations: resume_check.py :288 and :403, :729, :527-528 hold what the sentences say (read by both decision-agent reviews). Both specs are new revisions with a header note and a Revisions bullet. Met.
+- AC2 workflow comments only: every added or removed line is a comment; the pin comment keeps 8 lines before the pin; revision 44 is added and no earlier header line is edited. Met.
+- AC3 docstrings: the two of test_ci_resume_pin_logic.py, the module docstring of test_ci_step_forms.py and the signature in decision_replay.py say what the code does. Met.
+- AC4 no behaviour change: no code line, value, step, list or pin changes apart from the one test string; resume_check.py unchanged; local candidate run unit 3850, integration 274, property 239, no failure. Met.
+- AC5 CI and whole-repo rules: deterministic_rule 311 files, changed paths 8, 0 findings; OPS-003 0; bandit "No issues identified." in every block; the static_security_analysis and lint steps succeeded; unit 3850, integration 274, property 239 passed; conformance base run outcome pass (no governor file changed); replay 13 passed, 0 failed; GOV-003 base tests 4363 run, 1 failed, the one expected: test_docstring_words of test_claude_code_channel.py (the base's pin of the replaced citation). Met.
+- AC6 pre-registered CI: branch aieos-checks 47536395729 (26 success) and aieos-native 47536395658 (19 success), the lines of expected_shape_task_221.txt (sha256 da654197b5451acf0cc98076fde7f0fd53310119cfe7a6c6023b08a1884f42ca), written before the push. Met on the branch; the part on main is checked against the landing push's own shape, and a departure there is brought back.
+- Evidence profile for critical (assurance-model.md section 5): other_model_review by claude-haiku-5-5 (review221t_out.md, sha256 cef275e2c4203de090bdfdca707014ecec6b93a38b90306b557002b70535d6ec; the implementer claude-sonnet-5-5) and decision_agent_review D-9026 (PASS, claude-opus-5-5) as the cross-model pair; a second decision_agent_review D-9027 (PASS) standing for human_review, which checked that the CI property_test covers the related invariants (step property_test, workflow lines 1701-1707 after the commit; 239 tests OK in run 47536395729). The engine pin and the governor pin are unchanged.
+- The contract draft review by claude-haiku-5-5 was of an earlier version (sha256 163d97df2fe911f9d32b4219a26fd55af9b93c57248449e131095160b87d03da); its ten findings were disposed of and the decision agent read the later changes before the contract commit (D-9021).
+
+## Review findings and limits
+- Limits, each Blocks v0.1: no:
+  - (1, AC7 (1)) A citation by line goes stale at the next change of resume_check.py; no check reads the cited lines. Blocks v0.1: no (comments and spec citations; no behaviour rests on them). No fix in the task: a check that reads cited lines is a new tool outside DEF-0128 and this write set.
+  - (2, AC7 (2)) Other line citations in the same texts (for example the other citations of claude_code_channel.py's docstring) are not part of DEF-0128 and were not checked. Blocks v0.1: no (comments only). A fix was possible and not made: they are outside the item, and checking every citation is a task of its own.
+  - (3, AC7 (3)) The B2 wording rests on reading decision_replay.py and the tests of TASK-187, not on a new measurement. Blocks v0.1: no (a comment). No fix in the task: a measurement is not part of a text change.
+  - (4, AC7 (4)) The trials ran on Windows (Git Bash); Linux rests on CI. Blocks v0.1: no (CI ran on Linux). No fix in the task: the worker's machine is Windows.
+  - (5, D-9027 F2) Neither the other-model review nor the first decision-agent review read the commit message; the second read the message file the commit was made from. Blocks v0.1: no (the push script checked its trailer, identity and secret scan). No fix in the task: a message cannot be changed after the push without a history rewrite.
+  - (6, D-9027 F3) The cross-model pair is two models of one vendor, so it is not independent evidence. Blocks v0.1: no (the standing is advisory, A31). No fix in the task: no other vendor's model is available to the self-build.
+- D-9027 F6 (an observation, not a limit): the contract's constitution list leaves out INV-005, which test_resume_check_properties.py names; resume_check.py is forbidden and unchanged.
+
+## Departures
+- E1: the task commit was made on a local branch directly in E:/AIEOS, from files tried in a scratch clone (D-9024).
+- E2: the contract was changed after the draft review and not reviewed again by the other model before its commit; the decision agent checked the change (D-9021).
+- E3: the local base-test run took tests/ from the contract commit 6682fc4d instead of base_commit e79c89a8; their tests/ are the same files.
+- E4: the two Revisions bullets were added after D-9019's first bound on spec edits, under D-9020.
+
+## The touch rule (point (6) (b))
+DEF-0128: closed as done by this task (the records commit). The other open items that name a write path are listed in the contract's header with why they are not addressed; of those, the Resume when of DEF-0105, DEF-0161, DEF-0165, DEF-0031 and DEF-0024 is met by this task and not taken. DEF-0128's Log named ":700-:701", which at the base was the replay step's comment and is changed; its ":174" stays as history in revision 21's paragraph, which revision 44 supersedes.
+
+## The clean-up and the batches (point (6) (c); D-8787, D-8789)
+Rises owed for batches 5 to 8: 25. Before this task 14 of 25 were done; this task closes 1 (DEF-0128): 15 of 25, 10 remaining, then the rise of 1 of batch 9. A closed item counts toward one rise only, so the first batch's running total stays 25 of 36. By the strict count of five (D-8787), TASK-221 is the second accepted task of batch 11 (after TASK-220; TASK-219 not accepted), start 75. Entries added to existing items under point (6) (a) in batch 11 so far: one, the stale text added to DEF-0128 under D-8989 (b491b32b), counted at the batch's end. Accepted limits in this task: 6; batch 11's running total: 14.
+
+## Counts (point (6) (d))
+After the records commit: 183 deferred files, 71 open (72 before), 14 of them "Blocks v0.1: yes"; opened 0, closed as done 1, dropped 0, accepted limits 6. The records commit checks these counts by command. The DM section F rows for conformance-files revision 15 and specification 7 revision 22 are not yet made; each is its own decision (D-9019, D-9020 C8).
