@@ -1088,7 +1088,11 @@ def init_project(root, init_layout=None):
 
 LAUNCH_KEYS = ('result', 'reason', 'findings', 'session_id', 'start', 'run', 'end', 'handoff')
 LAUNCH_REASONS = ('argument', 'clock', 'start', 'contract', 'run', 'end', 'handoff', 'root after', 'capture')
-LAUNCH_LEASE = datetime.timedelta(hours=2)
+# TASK-225 (DEF-0151): the lease covers the session (the starter's bound, 6600 s) and the capture step up to the
+# submission: nine git calls of at most 60 s, five core reads of at most 30 s and the writer's 30 s lock wait, 720 s;
+# counted to the append; the writer compares the expiry with the clock read before the submission; the other 780 s are
+# spare for the reads before the session.
+LAUNCH_LEASE = datetime.timedelta(hours=2, minutes=15)
 LAUNCH_ADAPTER = 'claude-code'
 LAUNCH_RECORDER = 'aieos cli launch'
 LAUNCH_HOLDER = 'aieos cli launch'

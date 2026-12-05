@@ -3,7 +3,8 @@
 clock and its starter are stand-ins passed as keyword arguments, or patched through mock.patch.object for the
 defaults, each restored after its test; the command's launch_outside is patched the same way. No process starts, no
 runtime starts and no file is written; the only files read are the package's own launcher.py, cli.py and
-handoff_file.py and this file, with pathlib's read_bytes, for the ast checks; the root is a literal Windows path that
+handoff_file.py and this file, and aieos_runtime's claude_starter.py and task_capture.py (the lease test, TASK-225),
+with pathlib's read_bytes, for the ast checks; the root is a literal Windows path that
 names no folder. Stand-in defaults are sentinels, never a value a case passes (L-0033). Each test names its criteria in
 its own docstring."""
 
@@ -172,7 +173,33 @@ class TASK094AC1Composition(unittest.TestCase):
         self.assertEqual(world.args('finish'), [(ROOT, TASK, SESSION, TOKEN, later, PATHS, [], RECORDER)])
         self.assertEqual(world.args('write_handoff'), [(ROOT, TASK, SESSION, None)])
         self.assertEqual(world.handoff_kwargs, [{'fencing_token': TOKEN}])
-        self.assertEqual(launcher.LAUNCH_LEASE, datetime.timedelta(hours=2))
+        self.assertEqual(launcher.LAUNCH_LEASE, datetime.timedelta(hours=2, minutes=15))
+
+    def test_the_lease_covers_the_session_and_the_capture(self):
+        """TASK-094 AC1 (the lease, as TASK-225 changes it for DEF-0151): after the runtime starter's time bound, the
+        capture step's time up to the submission's append, 720 seconds with every call at its time limit, leaves at
+        least 600 seconds of the lease. Each limit is read from its source."""
+        capture_calls = 9  # task_capture._capture: git dir, HEAD, read-tree, update-index, write-tree, commit-tree,
+        # update-ref, HEAD again, diff
+        before_reads = 3  # capture_submit._before_capture: config, rev-parse HEAD, status
+        submit_reads = 2  # submit._read_commit: cat-file -t and -p, with gitread.run's default time limit
+
+        def run_timeouts(file_name):
+            tree = ast.parse((SRC.parent / 'aieos_runtime' / file_name).read_bytes().decode('utf-8'))
+            return [k.value.value for n in ast.walk(tree)
+                    if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == 'run'
+                    and isinstance(n.func.value, ast.Name) and n.func.value.id == 'subprocess'
+                    for k in n.keywords if k.arg == 'timeout' and isinstance(k.value, ast.Constant)]
+
+        session = run_timeouts('claude_starter.py')
+        capture = run_timeouts('task_capture.py')
+        self.assertEqual((len(session), len(capture)), (1, 1), (session, capture))
+        reads = (before_reads * launcher.capture_submit._TIMEOUT
+                 + submit_reads * inspect.signature(gitread.run).parameters['timeout'].default)
+        to_append = capture_calls * capture[0] + reads + launcher.writer.APPEND_LOCK_TIMEOUT
+        self.assertEqual(to_append, 720)
+        spare = launcher.LAUNCH_LEASE.total_seconds() - session[0] - to_append
+        self.assertGreaterEqual(spare, 600)
 
     def test_a_base_is_passed_to_begin_by_keyword(self):
         """TASK-094 AC1, as TASK-117 AC3 changes it: a non-default base reaches begin as the keyword base with the
