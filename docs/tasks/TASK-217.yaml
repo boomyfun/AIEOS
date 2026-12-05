@@ -1,0 +1,126 @@
+# Task contract TASK-217 (DEF-0034: the record checker ties outcomes_fired of an execution decision record to its fired checks, as specification 3 revision 7 section 9 states; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-05; decisions D-8789, D-8940, D-8941, D-8951 and the decision that approves this text; the id TASK-217 is the next free id after docs/tasks/TASK-216.yaml).
+# Base commit and every sha256 of input_state were computed from git by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0034 is the item of this task. Its TASK-008 part, F-d and the CONTINUE half of F-a are done (its log); what is left is the tie of the fired checks to outcomes_fired. Other open items that name records.py (for example DEF-0173, whose records.py point is outside this task) are not changed.
+# Batch (point (6) (c)): the clean-up series has closed 9 of 25 as done before this task; this task would close 1.
+# CHANGE CLASS: critical_cr; src/aieos_bootstrap/records.py is under src/aieos_bootstrap/**, an evaluator path of GOV-003, and the two test files are under tests/**.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile. The change only adds one refusal of the record checker; it accepts no record that is refused today, weakens no check and gives no class to any record. That reading lapses if the diff makes the checker accept any record it refuses today, removes or loosens an assertion of the product, or touches evaluation.py, evaluation_policy.py, the governor, the risk rules, the profiles or .github/**; then the task goes to the owner.
+task: TASK-217
+contract_version: v1
+task_type: implementation
+objective: >-
+  The record checker gives a "6.4:outcomes_fired" finding for a decision.execution payload that holds both checks, of
+  the checked form, and outcomes_fired, when outcomes_fired does not hold exactly the distinct outcomes of the checks
+  whose status is fired. Closing DEF-0034 is a records act after acceptance. gov-AIEOS stays at L1; the standing stays
+  advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0034-carried-review-findings-and-a-resume-check-escalation.md
+  - docs/specs/spec-03-resume-check-and-decision-engine.md
+input_state:
+  base_commit: d2272413fd2d81e5505cde4d57bcba429cdd1305
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0034-carried-review-findings-and-a-resume-check-escalation.md: 95aa29293c197d1ab5848aa5ee84bc75ee016f0ca0388e0a446fbe7837c68fe4
+    docs/specs/spec-03-resume-check-and-decision-engine.md: 1578a5fe69cffbd8980faab7e5e64b314a250213467aeb6655e813c82fdfe214
+    src/aieos_bootstrap/records.py: fb34d4e4c4b82c77a96490c0625444232775e355122537bacb564ea81223732d
+    tests/unit/test_records_execution.py: b571b724b08bc601a8f8b3930c93e8f078d091e84d0bdd95156a3836624ed90c
+    tests/property/test_records_execution_properties.py: b401621cb24b19406b078aa2d509b4f94fed30ca28afc2806b3d85687f898038
+    src/aieos_bootstrap/resume_check.py: b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76
+    src/aieos_bootstrap/violation.py: 60335d248da2b7c3e3fa94bff0529661efd78ce405e24ef08037c79a51df9736
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 6efab306e8d87fadc9d6962aaee3fa79392a1269637fb6a32e76657f5c75e8e6
+write_set:
+  paths:
+    - src/aieos_bootstrap/records.py
+    - tests/unit/test_records_execution.py
+    - tests/property/test_records_execution_properties.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0034-carried-review-findings-and-a-resume-check-escalation.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/violation.py
+    - tests/unit/test_records_execution.py
+    - tests/property/test_records_execution_properties.py
+    - docs/specs/risk-rules-gov-aieos.md
+# RISK, from docs/specs/risk-rules-gov-aieos.md: src/** and tests/** are R2 (medium) raised by R3 (high, fail closed until an architecture entity exists; records.py is part of the verification of records), as D-3599 read it; GOV-003 and INV-011 bar auto-accept.
+forbidden:
+  - .github/**
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the three paths of the write set, as tried on a clone of base_commit:
+      src/aieos_bootstrap/records.py b3a12c049637b6768f31f981c902edf94bcefccbcb1df0e2e8a2134c73c0c282 (1004 lines);
+      tests/unit/test_records_execution.py 340852e4c98f9f25a0cfc7e6a3330ed9a6d7350122afeba8f2bf16cbafd4bf7b (221 lines);
+      tests/property/test_records_execution_properties.py b6f72f336dacf25f465efaee3cac375986407dae7531749d1800846ce5afb069 (192 lines).
+  - AC1: >-
+      The tie (specification 3 revision 7 section 9). For a decision.execution payload whose checks are of the checked
+      form and whose outcomes_fired is of its form and agrees with the decision, a set of outcomes_fired different from
+      the set of outcomes of the checks whose status is fired gives exactly one "6.4:outcomes_fired" finding, also when
+      decision is null; an equal set gives no finding, two fired checks with one outcome counted once. With checks of a
+      wrong form only "6.4:checks" is given for that part; a payload with only one of the two keys gets no tie finding.
+      The example of DEF-0034 (a fired ESCALATE check, outcomes_fired [] and decision CONTINUE) gets the finding.
+  - AC2: >-
+      Nothing is loosened. Every payload that check_decision refuses at base_commit it still refuses: the change adds one
+      elif branch after the existing two, and its docstring sentence; no other line of records.py changes except the
+      docstring's added words.
+  - AC3: >-
+      Tests. The changed existing tests keep what they tested: where an order or first-value case could now be named by
+      the tie as well, the test removes the checks key, so the older rule alone can give the finding; the good case of the
+      order test and the error-record test get matching checks. The new unit tests and one property test cover AC1.
+  - AC4: >-
+      Existing records. The records of .aieos/events.jsonl, and the outputs of resume_check.py and violation.py, get no
+      new finding: the unit, integration and property suites pass, and the CI replay step gives the same counts as at
+      base_commit (15 decision records: 13 replayed and passed, 0 failed, 2 not replayed).
+  - AC5: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; no line of the
+      write set holds a newly added MEASURED, ENFORCED or GUARANTEED without a decision-matrix row; the unit, integration
+      and property steps are OK; conformance passes.
+  - AC6: >-
+      CI evidence, pre-registered before the task commit exists: on the task branch and on main the lines of the
+      aieos-checks run are those of a shape file made before the push (kept in the session scratchpad, not in the
+      repository), which names, from a local run of the base tests, every base test that the CI's step GOV-003 base tests
+      reports as failing. Any departure is brought to the decision agent, and any bandit or pyflakes finding on the write
+      set is brought alone before any fast-forward of main.
+  - AC7: >-
+      Limits, stated at acceptance. (1) A record without checks, or without outcomes_fired, is not held to the tie: a
+      payload with a fired check and decision CONTINUE but no outcomes_fired key still passes the form check, as the
+      form rules require no key. (2) The checker still does not tie decision to the fired checks when outcomes_fired is
+      absent. (3) The Go port under native/** and the ports under bench/** are not changed; they do not check records
+      with this module. The record-check ports of the stack benchmark (bench/go/round2/logcheck.go,
+      bench/rust/src/records2.rs and bench/ts/r2_records.ts) keep the first-value rule without the tie, so they accept a
+      record that this module now refuses. (4) records.py is not part of the pinned identity of governor.py or resume_check.py (the module's
+      own docstring), so no pin sees this change. (5) Local runs are on Windows only; Linux rests on the CI of the task
+      branch.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/records.py, tests/unit/test_records_execution.py, tests/property/test_records_execution_properties.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
