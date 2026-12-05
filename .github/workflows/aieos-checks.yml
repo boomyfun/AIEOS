@@ -248,6 +248,13 @@
 # not watched (this supersedes revision 21's "not hashed again as it runs" (B2)); (3) the comment of the step "GOV-003 evaluator
 # lists equal" names the scope-drift caller, not the governor, as the reader of the list; (4) the comment of the step "GOV-003 base
 # tests (failing tests are reported only)" says, as revision 43 made it, when a group that did not run fails the step.
+# Revision 45 (TASK-222; DEF-0169; decision D-9038 and the decision that approves this exact diff; the decision agent's own decision
+# under DM A66) TIGHTENS one check and loosens none: a new step "conformance set hash (every push)", after the owner-kept step and
+# before the replay step, fails unless the scenario file at the pushed commit has the SHA-256 that tests/conformance/set.py of the
+# same commit binds as scenario_set_file_hash. It runs on every push, with no task or trailer condition. It has no `if`, so the
+# failure of an earlier step skips it, and the job has then failed already. It grants no write access, uses no secret or token and
+# changes no setting; the EVALUATOR lists are unchanged. Limits: it compares that one hash only (no row and no fixture hash), and
+# it reads the set file's data with its own few lines, not with the runner's parser.
 name: aieos-checks
 
 on:
@@ -747,6 +754,55 @@ jobs:
           if __name__ == '__main__':
               args = sys.argv[1:] or os.environ.get('AIEOS_ARGS', '').split()
               sys.exit(main(args[0]))
+
+      - name: conformance set hash (every push)
+        working-directory: work
+        shell: python3 {0}
+        run: |
+          # AIEOS CI: DEF-0169 (revision 45). Standard library only. On every push: the scenario file at the pushed commit must have
+          # the SHA-256 that tests/conformance/set.py at the same commit binds as scenario_set_file_hash (conformance-files.md
+          # section 3). Both are read as bytes from Git's object store; nothing from src/ or tests/ is imported or run.
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+
+          SCENARIOS = 'docs/pre-genesis/conformance-scenarios-initial.md'
+          SET = 'tests/conformance/set.py'
+          FIRST = b"DATA = r'''"
+          LAST = b"'''\n"
+
+
+          def fail(why):
+              print('::error::conformance set hash: ' + why)
+              raise SystemExit(1)
+
+
+          def blob(commit, path):
+              done = subprocess.run(['git', 'cat-file', 'blob', commit + ':' + path], capture_output=True)
+              if done.returncode != 0:
+                  fail('%s is not in the pushed commit' % path)
+              return done.stdout
+
+
+          head = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
+          if not head or head != os.environ.get('GITHUB_SHA'):
+              fail('the checkout is not the pushed commit')
+          data = blob(head, SET)
+          if not (len(data) >= len(FIRST) + len(LAST) and data.startswith(FIRST) and data.endswith(LAST)):
+              fail('%s is not in the wrapped form' % SET)
+          try:
+              value = json.loads(data[len(FIRST):-len(LAST)].decode('utf-8'))
+          except ValueError:
+              fail('%s does not hold UTF-8 JSON' % SET)
+          bound = value.get('scenario_set_file_hash') if isinstance(value, dict) else None
+          if not (isinstance(bound, str) and re.fullmatch('[0-9a-f]{64}', bound)):
+              fail('%s holds no scenario_set_file_hash of 64 lowercase hex digits' % SET)
+          got = hashlib.sha256(blob(head, SCENARIOS)).hexdigest()
+          if got != bound:
+              fail('%s has SHA-256 %s, the set binds %s' % (SCENARIOS, got, bound))
+          print('conformance set hash: equal, ' + got)
 
       - name: INV-010 replay
         if: ${{ !cancelled() }}
