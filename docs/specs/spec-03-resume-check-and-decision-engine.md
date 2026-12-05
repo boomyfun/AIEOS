@@ -1,7 +1,7 @@
 # Specification 3: Resume Check & Decision Engine
 
-> - **Status:** revision 6, a draft until approved. Whether it is approved and baselined is recorded in DM section F, not in this file. It decides nothing that a decision matrix (DM) row or a bound document decides.
-> - **Drafted under:** decision agent decision D-243 (the drafting plan for specification 3, approved with its condition C2; Master Plan §4 M3). Decision files are kept outside the repository (`docs/WORKING-RECORDS.md`).
+> - **Status:** revision 7, a draft until approved. Whether it is approved and baselined is recorded in DM section F, not in this file. It decides nothing that a decision matrix (DM) row or a bound document decides.
+> - **Drafted under:** decision agent decision D-243 (the drafting plan for specification 3, approved with its condition C2; Master Plan §4 M3), and D-8940, D-8941 and the decision that approves it (revision 7). Decision files are kept outside the repository (`docs/WORKING-RECORDS.md`).
 > - **Path:** `docs/specs/spec-03-resume-check-and-decision-engine.md` is interim, like specifications 1 and 2: the layout is settled (DM F16), but files move only when a core writes the project-state directory (spec 2 §10 point 2).
 > - **Sources:** "concept line N" is a line of `AIEOS-concept.md` (v0.5, unchanged, A22). "DM A15" is a row of `docs/pre-genesis/decision-matrix.md`. "Spec 1" and "spec 2" are `docs/specs/spec-01-state-and-event-model.md` and `docs/specs/spec-02-aieos-file-format.md`; "the risk rules" is `docs/specs/risk-rules-gov-aieos.md`. "(proposed)" marks a choice of this specification where the concept is silent or says less; each one is also listed in section 12.
 
@@ -121,10 +121,10 @@ Execution decisions are also taken while a session runs (line 277):
 | `log_seq` | the sequence number of the last event of the log the check read (spec 2 §6.1) |
 | `delta` | the paths of `Δ`, each with its change: added, modified or deleted |
 | `checks` | eight entries `{check, status, outcome, detail}`, `status` one of `passed`, `fired`, `skipped`, `not_run` |
-| `outcomes_fired` | every fired outcome, in the order of section 7 |
+| `outcomes_fired` | every fired outcome, in the order of section 7; when the record holds `checks`, exactly the distinct outcomes of the checks whose `status` is `fired`, in that order (revision 7; proposed; the record checker applies this once a task extends it) |
 | `read_set` | the effective entries with their sources; `estimate`; `unresolved`; `unanalysed` |
 | `signatures` | for each met entry: `{entry, kind, verdict, reason}`, `verdict` `breaking` or `non_breaking` |
-| `intent_versions` | for each entry: the contract's version and the current one |
+| `intent_versions` | an object mapping each entry to exactly `{contract, current}`: the contract's version and the current one, each a non-empty string or null (revision 7; proposed). This form applies only to the execution decision record; in that payload the record form of specification 2 section 6.2 is also accepted |
 | `dependencies` | for each task of `depends_on`: its state |
 | `constitution` | the applicable articles, those violated at HEAD, and those with no result |
 | `runtime` | the adapter, its `max_risk` and the task's risk as section 2 check 7 computes it |
@@ -188,3 +188,4 @@ This settles spec 1 §10 point 7, with spec 1's events only and no new state (pr
 - Revision 4: decision D-245: check 8's retry branch fires over the limit, as in revision 2, since the k-th decision that sends a task to REWORK opens its k-th retry; RC-10's "used up" is read as a count over the limit, and the branch is a backstop behind the governor's routing (section 12 point 11).
 - Revision 5: decisions D-1324 and D-1325 (the follow-up of decision D-1281 C4): the sources of two inputs of section 1 now cite where specification 2 revision 6 set them: the observed read-set record (spec 2 §6.2) and the adapter declaration (spec 2 §7.1). No check, rule or outcome changes.
 - Revision 6 (decisions D-3604 and the decision that approves it; DEF-0083): citation only: the section 1 input row for the base branch's name and the module roots, and section 12 point 10, cite the keys `base_branch` and `module_roots` of specification 2 §7 (proposed there), where they said that specification 2 §7 has no key for them; the status line. No check, rule, input, outcome or decision value changes.
+- Revision 7 (D-8940, D-8941 and the decision that approves it; DEF-0033, DEF-0034): section 9's `outcomes_fired` is tied to the fired `checks` (the record checker applies this once a task extends it); section 9's `intent_versions` names its form, and that the record form is accepted there too; the status line and the Drafted-under line. No check, input, outcome or decision value changes.
