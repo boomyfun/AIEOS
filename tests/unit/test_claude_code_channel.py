@@ -340,7 +340,7 @@ class Statements(unittest.TestCase):
         limits."""
         doc = ast.get_docstring(ast.parse(SRC.read_text(encoding='utf-8')))
         for words in ('"duplicate"', 'tool_use_id', 'a counter per session', 'fencing_token', 'session id',
-                      'write_set.paths', 'resume_check.py:290', 'writer.py:11', 'never changed',
+                      'write_set.paths', 'resume_check.py:288', 'writer.py:11', 'never changed',
                       'specification 5 section 8', "specification 5 section 6's table", 'neither refuses nor records',
                       'CC-3', 'No observed read-set record', 'claude_code.py:61-66, :169, :183-186',
                       'can itself hold a secret', 'not pure', 'ties weakly', 'only "a refusal"', 'violation.py:35-38', 'same blocking_kind and subject', 'is then not known',

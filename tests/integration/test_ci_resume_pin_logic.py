@@ -81,8 +81,8 @@ A, B, C, D = 'a' * 64, 'b' * 64, 'c' * 64, 'd' * 64
 class AC1TheEnvValue(unittest.TestCase):
 
     def test_the_env_line_and_its_comment(self):
-        """TASK-121 AC1 and AC6: the pin line is as before; right after it come the comment block, which begins by
-        saying it qualifies the Pinned sentence, and the previous-value line; no forbidden word is in the added block."""
+        """TASK-121 AC1 and AC6: the pin line stands once; right after it come the comment block, which begins by saying
+        it qualifies the Pinned sentence, and the previous-value line; no forbidden word is in the added block."""
         lines = workflow_lines()
         self.assertEqual(lines.count(ENV_PIN_LINE), 1)
         self.assertEqual(lines.count(ENV_PREVIOUS_LINE), 1)
@@ -107,8 +107,9 @@ class AC1TheEnvValue(unittest.TestCase):
         self.assertTrue(lines[i - 9].startswith(' ' * 6 + "AIEOS_PINNED_GOVERNOR: '"))
 
     def test_the_previous_value_line_and_the_two_pins(self):
-        """TASK-122 AC2(c) and AC4: the one line of AIEOS_PINNED_RESUME_CHECK_PREVIOUS equals ENV_PREVIOUS_LINE; the
-        pin P and the previous value Q are each 64 lowercase hex digits and P differs from Q."""
+        """TASK-122 AC2(c) and AC4: the one line of AIEOS_PINNED_RESUME_CHECK_PREVIOUS equals ENV_PREVIOUS_LINE (empty
+        since TASK-123); the constants NEW_PIN, the pin, and OLD_PIN, the version the pin left, are each 64 lowercase hex
+        digits and differ."""
         hits = [ln for ln in workflow_lines() if ln.strip().startswith('AIEOS_PINNED_RESUME_CHECK_PREVIOUS:')]
         self.assertEqual(hits, [ENV_PREVIOUS_LINE])
         self.assertRegex(NEW_PIN, '^' + HEXRE + '$')

@@ -6,7 +6,7 @@ every difference, and it fails closed on everything else.
 ``replay_execution(repo, log_bytes, record_index, accepted_engines, checked_commit=None, read=None, engine=None, engine_text=None,
 build_inputs=None)`` returns (True, []) or (False, findings), findings being non-empty strs, and never raises; with no ``engine`` given it
 refuses and imports nothing (erratum E1.7). ``record_index`` is the 0-based position of the record among the lines of the log
-(``log_bytes`` is the whole log). ``main(argv, read=None, out=print, engine=None)``
+(``log_bytes`` is the whole log). ``main(argv, read=None, out=print, engine=None, watch=False)``
 is the command-line entry (run as ``PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [--governor-pin <sha256>] [<accepted engine sha256> ...]``, erratum E1.7)
 and returns the exit code, 0 only when every decision record of the checked tree was replayed and passed, a recognised record of the violation path excepted (task TASK-141).
 

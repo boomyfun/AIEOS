@@ -1,5 +1,5 @@
-"""Integration tests of the text of three step forms of the workflow .github/workflows/aieos-checks.yml (task
-TASK-185): the two pip install lines, the step that compares the two evaluator lists, and the base-tests step. They
+"""Integration tests of the text of step forms of the workflow .github/workflows/aieos-checks.yml: the two pip install
+lines, the step that compares the two evaluator lists and the base-tests step (task TASK-185), and the Collect step. They
 compare text only: they do not show that a line is reached, that the lists step refuses a given file when it runs, or
 that a job fails on GitHub; that follows from the form of the step and from the reading of the exact diff (DM A66).
 Each test names its criteria in its own docstring."""

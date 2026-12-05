@@ -241,6 +241,13 @@
 # are reported only)" fails when a test group that the base holds ran no test or printed no summary line. It grants no write
 # access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: the base-tests counts
 # come from logs that the code under test can write (DEF-0162 point (c), open).
+# Revision 44 (TASK-221; DEF-0128; decision D-9019 and the decision that approves this exact diff; the decision agent's own decision
+# under DM A66) changes comments only: it adds, loosens and removes no check, grants no write access, uses no secret or token and
+# changes no setting; the EVALUATOR lists are unchanged. Changed comments: (1) the comment above AIEOS_PINNED_RESUME_CHECK names
+# TASK-122 as the setter of the value; (2) the comment of the replay step says that B2 is closed for its command line, and what is
+# not watched (this supersedes revision 21's "not hashed again as it runs" (B2)); (3) the comment of the step "GOV-003 evaluator
+# lists equal" names the scope-drift caller, not the governor, as the reader of the list; (4) the comment of the step "GOV-003 base
+# tests (failing tests are reported only)" says, as revision 43 made it, when a group that did not run fails the step.
 name: aieos-checks
 
 on:
@@ -273,9 +280,9 @@ jobs:
       # do not fail on a version. Pinned: the conformance base run fails unless the base's Resume Check file and the run
       # record's resume_check have this SHA-256, and a push to main that changes the file must leave it at this SHA-256.
       # Set it only once the set file names the Resume Check fixtures (TASK-005b): a pinned base run whose record names
-      # no Resume Check fails. Set by revision 6 to the version accepted by decision D-363 (the file at commit
-      # 99cd8c5c). The one place; changing it is the decision agent's, each change its own decision (DM A66;
-      # decision D-317).
+      # no Resume Check fails. Revision 6 first set it (D-363). The value here is the one that TASK-122 set (commit 837f4ec;
+      # decisions D-5007 and D-5008, accepted at D-5016). The one place; changing it is the decision agent's, each change
+      # its own decision (DM A66; decision D-317).
       AIEOS_PINNED_RESUME_CHECK: 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
       # AIEOS_PINNED_RESUME_CHECK_PREVIOUS qualifies the "Pinned:" sentence above. Empty means off. When a pinned upgrade of
       # the Resume Check file lands, this holds the version that the upgrade leaves (the SHA-256 of the file before the
@@ -657,8 +664,8 @@ jobs:
         shell: python3 {0}
         run: |
           # AIEOS CI: GOV-003 / DEF-0109: the evaluator list is embedded twice in this file (the gov003 and ops002 steps). The
-          # governor reads it from the base's workflow (scope_reconcile.evaluator_from_workflow) and takes no list at all if the
-          # copies differ. This step reads the copies from this file's own text and fails if they are not exactly two equal lists.
+          # scope-drift caller reads it from the base's workflow (scope_reconcile.evaluator_from_workflow) and takes no list at all
+          # if the copies differ. This step reads the copies from this file's own text and fails if they are not exactly two equal lists.
           import ast
           import re
 
@@ -753,8 +760,8 @@ jobs:
           # THE EXCEPTION (TASK-141): a decision.execution record that violation_path_record recognises (the form the violation path writes: the decision and recorder of violation.py, no head_commit, an event_id that is its refers_to followed by /decision, and an earlier violation.detected line whose event_id is that refers_to, for the same task) is reported "NOT REPLAYED: violation-path record", is counted apart and does not fail the step. With no accepted engine, or in a file that is not in the writer's form, it fails like any other. Limit: a forged pair of such lines is accepted by this exception, because nothing recomputes the record.
           # This step no longer fails on a decision record as such: it fails on a record that does not replay, a recognised record of the violation path excepted (revision 21 says so plainly: a loosening of this check). The entry and its reader modules run from the tree under check,
           # not from a base: GOV-003 does not hold for them (decision D-6332), and only the engine is tied to the record by its hash and to the pin, and, from revision 31, the governor of a decision.acceptance record is tied to the record by its ruleset_version and to AIEOS_PINNED_GOVERNOR by its hash. Before the entry runs, this step refuses a runner older than Python 3.11 (the -P flag)
-          # and a src folder that holds a top-level name that a standard-library module has, or sitecustomize or usercustomize, because PYTHONPATH=src would then shadow it (decision D-6335 C4, B3). The one limit left open
-          # is B2: the engine file that runs is the repository's own file, checked by path and by hash against the record, the pin and the commit, and not hashed again at the moment it runs.
+          # and a src folder that holds a top-level name that a standard-library module has, or sitecustomize or usercustomize, because PYTHONPATH=src would then shadow it (decision D-6335 C4, B3). B2 is closed for the
+          # command line that this step runs (task TASK-187): the engine is also hashed as the interpreter compiles it, and unless those bytes have the checked engine's SHA-256 they do not run. Not watched: calls made in process without watch, the engine's imports, the entry's own modules, and a module of another form put in the engine's place after the status read (such a module runs before the entry refuses it).
           import os
           import subprocess
           import sys
@@ -2349,7 +2356,7 @@ jobs:
         timeout-minutes: 8
         run: |
           # AIEOS CI: DEF-0107 point 7: the base's tests against the change. Failing tests are reported only: it prints one summary line and the
-          # names of the failing tests, and exits 0 when tests ran. A merged tree is made as a git worktree of the pushed commit whose tests/
+          # names of the failing tests; failing tests do not fail it, but from revision 43 a test group that the base holds and that ran no test or printed no summary line does. A merged tree is made as a git worktree of the pushed commit whose tests/
           # are replaced by the tests/ of the task's base commit (task.json), so the base's tests run against the change's src,
           # docs and fixtures and have git access. Same-lineage evidence; it does not judge tests the change adds. A failed
           # setup command prints "setup failed" and a run of zero tests prints "zero tests ran"; each fails the step and the job.

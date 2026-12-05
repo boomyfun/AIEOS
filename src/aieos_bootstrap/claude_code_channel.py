@@ -20,7 +20,7 @@ The context (AC1, AC7): exactly root, task_id, session_id, fencing_token, write_
   and adapter.violation takes no session id. The core does not check it.
   The tie is a substring test, so a very short session_id ties weakly.
 - The write-set (proposed): the caller takes it from the lease's task contract at the base, the contract's
-  write_set.paths, the same key the Resume Check reads from the contract it is given (resume_check.py:290, :405).
+  write_set.paths, the same key the Resume Check reads from the contract it is given (resume_check.py:288, :403).
   This module reads no file; it checks only the form, as judge does.
 - The allowlist is the caller's policy (specification 5 section 11 point 6); only its form is checked, by
   claude_code_hook.allowlist_findings.
