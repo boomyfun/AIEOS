@@ -565,7 +565,12 @@ class AC6TheEvidenceDefiningPaths(unittest.TestCase):
                 'src/aieos_bootstrap/base_files.py', 'src/aieos_bootstrap/evaluation.py', 'src/aieos_bootstrap/ci_evidence.py',
                 'src/aieos_bootstrap/evaluation_intake.py', 'src/aieos_bootstrap/intent_map.py',
                 'src/aieos_bootstrap/evaluate_command.py', 'src/aieos_bootstrap/ci_read.py',
-                'src/aieos_bootstrap/derived_facts.py', 'src/aieos_bootstrap/derived_channel.py')
+                'src/aieos_bootstrap/derived_facts.py', 'src/aieos_bootstrap/derived_channel.py',
+                'src/aieos_bootstrap/__init__.py', 'src/aieos_bootstrap/autonomy.py', 'src/aieos_bootstrap/contract_path.py',
+                'src/aieos_bootstrap/eventlog.py', 'src/aieos_bootstrap/gate_records.py', 'src/aieos_bootstrap/gitread.py',
+                'src/aieos_bootstrap/records.py', 'src/aieos_bootstrap/recovery.py', 'src/aieos_bootstrap/resume_check.py',
+                'src/aieos_bootstrap/scope_drift.py', 'src/aieos_bootstrap/writer.py', 'AIEOS-concept.md',
+                'docs/pre-genesis/measurement-protocol.md', 'docs/pre-genesis/measurements/**')
 
     def test_the_list_is_a_tuple_of_the_paths_of_the_contract(self):
         paths = evaluation_policy.EVIDENCE_DEFINING_PATHS
@@ -586,8 +591,42 @@ class AC6TheEvidenceDefiningPaths(unittest.TestCase):
 
     def test_the_paths_that_exist_in_the_repository_exist(self):
         for p in self.EXPECTED:
-            if p != 'docs/specs/evaluation-policy-gov-aieos.md':
+            if p.endswith('/**'):
+                self.assertTrue((ROOT / p[:-3]).is_dir(), p)
+            elif p != 'docs/specs/evaluation-policy-gov-aieos.md':
                 self.assertTrue((ROOT / p).is_file(), p)
+
+    def test_every_package_module_that_a_listed_module_imports_is_listed(self):
+        """DEF-0154: the closure is computed here from the import statements, at any depth and inside functions too."""
+        package = ROOT / 'src' / 'aieos_bootstrap'
+        modules = {p.stem for p in package.glob('*.py')}
+        prefix = 'src/aieos_bootstrap/'
+        listed = {p[len(prefix):-3] for p in evaluation_policy.EVIDENCE_DEFINING_PATHS if p.startswith(prefix)}
+        seen, todo, missing = set(), sorted(listed), set()
+        while todo:
+            name = todo.pop()
+            if name in seen:
+                continue
+            seen.add(name)
+            for node in ast.walk(ast.parse((package / (name + '.py')).read_bytes().decode('utf-8'))):
+                found = []
+                if isinstance(node, ast.Import):
+                    found = [a.name.split('.')[1] for a in node.names if a.name.startswith('aieos_bootstrap.')]
+                elif isinstance(node, ast.ImportFrom) and node.module == 'aieos_bootstrap':
+                    found = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom) and (node.module or '').startswith('aieos_bootstrap.'):
+                    found = [node.module.split('.')[1]]
+                elif isinstance(node, ast.ImportFrom) and node.level:
+                    self.fail('a relative import in %s, which this closure does not read' % name)
+                self.assertNotIn('*', found, 'a star import in %s, which this closure does not read' % name)
+                for other in found:
+                    if other in modules:
+                        todo.append(other)
+                        if other not in listed:
+                            missing.add(other)
+        self.assertEqual(missing, set())
+        self.assertIn('__init__', listed)
+        self.assertIn('gitread', seen)
 
 
 if __name__ == '__main__':

@@ -42,7 +42,9 @@ def _ref(paths, dot_first=True, fold=True, malformed=True):
     for p in paths:
         if type(p) is not str or p == '' or (malformed and _ref_malformed(p)):
             return dict(TRUE)
-        if (p.casefold() if fold else p) in listed or (dot_first and p.split('/')[0].startswith('.')):
+        key = p.casefold() if fold else p
+        under = any(e.endswith('/**') and key.startswith(e[:-2]) for e in listed)
+        if key in listed or under or (dot_first and p.split('/')[0].startswith('.')):
             return dict(TRUE)
     return dict(FALSE)
 
@@ -103,6 +105,15 @@ class AC3EvidenceComparison(unittest.TestCase):
             self.check([entry], TRUE)
             self.check(UNRELATED + [entry], TRUE)
             self.check([entry] + UNRELATED, TRUE)
+
+    def test_a_folder_entry_names_every_path_strictly_under_it(self):
+        for row in ('docs/pre-genesis/measurements/new.md', 'docs/pre-genesis/measurements/a/b.json',
+                    'DOCS/PRE-GENESIS/MEASUREMENTS/X.md'):
+            self.check([row], TRUE)
+            self.check(UNRELATED + [row], TRUE)
+        for row in ('docs/pre-genesis/measurements-x.md', 'docs/pre-genesis/measurements', 'docs/pre-genesis/measurementsx/y.md',
+                    'x/docs/pre-genesis/measurements/y.md'):
+            self.check([row], FALSE)
 
     def test_the_case_rows(self):
         for row in CASE_ROWS:
@@ -268,8 +279,8 @@ class AC4PlainDataAndPurity(unittest.TestCase):
 class AC5TheEvidencePathEntry(unittest.TestCase):
     def test_the_module_is_an_entry_of_the_list(self):
         paths = evaluation_policy.EVIDENCE_DEFINING_PATHS
-        self.assertEqual(len(paths), 22)
-        self.assertEqual(len(set(paths)), 22)
+        self.assertEqual(len(paths), 36)
+        self.assertEqual(len(set(paths)), 36)
         self.assertEqual(paths[8], 'src/aieos_bootstrap/eval_inputs.py')
         self.assertEqual(paths[9], 'src/aieos_bootstrap/evaluation_derive.py')
         self.assertEqual(list(paths[10:16]), ['src/aieos_bootstrap/evaluation_sources.py', 'src/aieos_bootstrap/scope_reconcile.py', 'src/aieos_bootstrap/base_inputs.py', 'src/aieos_bootstrap/base_files.py', 'src/aieos_bootstrap/evaluation.py', 'src/aieos_bootstrap/ci_evidence.py'])
@@ -281,7 +292,8 @@ class AC5TheEvidencePathEntry(unittest.TestCase):
         self.assertEqual(paths[21], 'src/aieos_bootstrap/derived_channel.py')
         for p in paths:
             self.assertFalse(p.startswith('/') or '..' in p.split('/') or '\\' in p, p)
-        self.assertTrue((ROOT / paths[-1]).is_file())
+        self.assertTrue((ROOT / paths[21]).is_file())
+        self.assertTrue(paths[-1].endswith('/**') and (ROOT / paths[-1][:-3]).is_dir(), paths[-1])
 
     def test_the_test_file_names_neither_forbidden_string(self):
         source = pathlib.Path(__file__).read_bytes().decode('utf-8')

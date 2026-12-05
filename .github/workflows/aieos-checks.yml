@@ -255,6 +255,11 @@
 # failure of an earlier step skips it, and the job has then failed already. It grants no write access, uses no secret or token and
 # changes no setting; the EVALUATOR lists are unchanged. Limits: it compares that one hash only (no row and no fixture hash), and
 # it reads the set file's data with its own few lines, not with the runner's parser.
+# Revision 46 (TASK-223; DEF-0154; decision D-9055 and the decision that approves this exact diff; the decision agent's own decision
+# under DM A66) widens the EVALUATOR list and loosens nothing: both embedded copies gain AIEOS-concept.md, the measurement protocol and
+# the measurements folder, so a change to them is also reported as an evaluator change and judged by the base version. OWNER_PATHS is
+# unchanged, so the owner-kept routing of the measurement files stays. It adds and removes no check, grants no write access, uses no
+# secret or token and changes no setting.
 name: aieos-checks
 
 on:
@@ -622,7 +627,9 @@ jobs:
                        '**/go.mod', '**/go.sum', '**/Cargo.lock', '**/Cargo.toml', '**/tsconfig.json',
                        '**/package-lock.json',
                        'docs/pre-genesis/assurance-model.md', 'docs/pre-genesis/decision-matrix.md',
-                       'docs/pre-genesis/governor-spec.md', 'docs/specs/evaluation-policy-gov-aieos.md']
+                       'docs/pre-genesis/governor-spec.md', 'docs/specs/evaluation-policy-gov-aieos.md',
+                       'AIEOS-concept.md', 'docs/pre-genesis/measurement-protocol.md',
+                       'docs/pre-genesis/measurements/**']
           OWNER_PATHS = ['docs/pre-genesis/measurement-protocol.md', 'docs/pre-genesis/measurements/**']
 
 
@@ -712,7 +719,9 @@ jobs:
                        '**/go.mod', '**/go.sum', '**/Cargo.lock', '**/Cargo.toml', '**/tsconfig.json',
                        '**/package-lock.json',
                        'docs/pre-genesis/assurance-model.md', 'docs/pre-genesis/decision-matrix.md',
-                       'docs/pre-genesis/governor-spec.md', 'docs/specs/evaluation-policy-gov-aieos.md']
+                       'docs/pre-genesis/governor-spec.md', 'docs/specs/evaluation-policy-gov-aieos.md',
+                       'AIEOS-concept.md', 'docs/pre-genesis/measurement-protocol.md',
+                       'docs/pre-genesis/measurements/**']
           OWNER_PATHS = ['docs/pre-genesis/measurement-protocol.md', 'docs/pre-genesis/measurements/**']
 
 

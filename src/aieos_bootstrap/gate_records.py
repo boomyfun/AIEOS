@@ -77,7 +77,7 @@ over src and tests), so neither checks a change outside src and tests, such as a
 in a run that has no task; the CI class rests on the steps the caller gives; only build and lint are made, so an entry of
 another CI type stays unmet; the record_id binds neither the outcome nor the intent versions; the governor counts every
 record in the log of the CI source class with that type under that dimension, so whoever writes the log is trusted; this
-module is not on EVIDENCE_DEFINING_PATHS (evaluation_policy.py), an open part of DEF-0154. A gate record satisfies no
+module is on EVIDENCE_DEFINING_PATHS (evaluation_policy.py). A gate record satisfies no
 build or lint entry, since it carries no evidence_type and no dimension.
 
 What the caller owes (the limits of this function): (1) the arguments are plain data, as loaded from JSON; an object of

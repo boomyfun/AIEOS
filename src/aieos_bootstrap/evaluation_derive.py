@@ -17,7 +17,7 @@ exactly that form: the governor sets weakens_evidence unless the value is exactl
 "./" or "/", a ".." or an interior "." segment, an empty segment, a trailing "/", a control character, whitespace at an end
 of the path or of a segment, a colon, a trailing dot or space in a segment, a character that is not ASCII, or a tilde in a
 segment); when a path equals, after str.casefold, an entry of evaluation_policy.EVIDENCE_DEFINING_PATHS (read by name at
-each call); and when the FIRST segment of a path begins with a dot (the project-state, CI-channel and agent-settings
+each call), or lies strictly under the folder of an entry that ends in "/**", compared after str.casefold; and when the FIRST segment of a path begins with a dot (the project-state, CI-channel and agent-settings
 directories and the dot files of the root). It answers {weakens: False} otherwise, and for the empty list ("no path
 changed"). This is a path-based over-approximation, not the reference comparison of the governor's specification:
 {weakens: False} says only that no evidence-defining path and no dot-first path was changed, and it is sound only under the
@@ -93,10 +93,11 @@ def evidence_comparison(changed_paths):
         if type(changed_paths) is not list:
             return {'weakens': True}
         listed = frozenset(entry.casefold() for entry in evaluation_policy.EVIDENCE_DEFINING_PATHS)
+        folders = tuple(entry[:-2] for entry in listed if entry.endswith('/**'))
         for path in changed_paths:
             if type(path) is not str or path == '' or _malformed(path):
                 return {'weakens': True}
-            if path.casefold() in listed or path.split('/')[0].startswith('.'):
+            if path.casefold() in listed or path.casefold().startswith(folders) or path.split('/')[0].startswith('.'):
                 return {'weakens': True}
         return {'weakens': False}
     except Exception:
