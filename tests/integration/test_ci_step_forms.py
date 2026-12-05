@@ -108,7 +108,7 @@ class BaseTestsStep(unittest.TestCase):
         exit with 1."""
         lines = code_lines(step(BASE_NAME))
         marks = ['no base commit in task.json', 'setup failed: worktree', 'setup failed: archive',
-                 'setup failed: extract', 'setup failed: import', 'zero tests ran']
+                 'setup failed: extract', 'setup failed: import', 'zero tests ran', 'group did not run: $g']
         for mark in marks:
             with self.subTest(mark=mark):
                 found = [ln for ln in lines if 'echo "GOV-003 base tests: %s"' % mark in ln]
@@ -127,6 +127,33 @@ class BaseTestsStep(unittest.TestCase):
         self.assertEqual(zero[1], 'exit 0')
         self.assertEqual(lines[-1], 'exit 0')
         self.assertEqual([ln for ln in lines if '$FAILED' in ln and 'exit' in ln], [])
+
+    def test_each_group_the_base_has_must_run(self):
+        """TASK-218 AC2 (DEF-0162 points (a) and (b)): after the summed-count line, each of the three groups whose folder
+        the base holds must have a summary line that counts at least one test, or the step ends with 1."""
+        lines = [ln.strip() for ln in code_lines(step(BASE_NAME))]
+        i = lines.index('[ -d "tests/$g" ] || continue')
+        self.assertEqual(lines[i - 1], 'for g in unit integration property; do')
+        self.assertEqual(lines[i + 1], "N=$(grep -E '^Ran [0-9]+ tests?' ../gov003_$g.log | awk '{s+=$2} END{print s+0}')")
+        self.assertEqual(lines[i + 2],
+                         'if [ "$N" = 0 ]; then echo "GOV-003 base tests: group did not run: $g"; exit 1; fi')
+        self.assertEqual(lines[i + 3], 'done')
+        self.assertGreater(i, lines.index('if [ "$RUN" = 0 ]; then echo "GOV-003 base tests: zero tests ran"; exit 1; fi'))
+
+
+class CollectStep(unittest.TestCase):
+
+    NAME = 'Collect the pushed commits and their changed paths'
+
+    def test_with_no_usable_previous_tip_the_commits_main_does_not_hold_are_taken(self):
+        """TASK-218 AC1 (DEF-0183): the branch for a new branch or an unusable previous tip lists the pushed commits that
+        main does not hold, and takes the tip only when that list is empty."""
+        lines = [ln.strip() for ln in code_lines(step(self.NAME))]
+        i = lines.index('else')
+        self.assertEqual(lines[i + 1], 'git rev-list --reverse refs/remotes/origin/main..HEAD > ../commits.txt')
+        self.assertEqual(lines[i + 2], 'if [ ! -s ../commits.txt ]; then git rev-parse HEAD > ../commits.txt; fi')
+        self.assertEqual(lines[i + 4], 'fi')
+        self.assertEqual([ln for ln in lines if ln == 'git rev-parse HEAD > ../commits.txt'], [])
 
 
 if __name__ == '__main__':

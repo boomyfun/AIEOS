@@ -234,6 +234,13 @@
 # write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: the rule checks
 # the form only; the hash of the file is checked at run time by the starter, not here; any version number is accepted.
 # The refusal text of this check now names revision 42. Only the task-bound step deterministic_rule applies the rule.
+# Revision 43 (TASK-218; DEF-0183 and DEF-0162 points (a) and (b); decision D-8966 and the decision that approves this exact
+# diff; the decision agent's own decision under DM A66) TIGHTENS two checks and loosens none: (1) the step "Collect the
+# pushed commits and their changed paths" takes, when there is no task and no usable previous tip, every pushed commit that
+# main does not hold, or the tip when there is none (before: the tip alone); (2) the step "GOV-003 base tests (failing tests
+# are reported only)" fails when a test group that the base holds ran no test or printed no summary line. It grants no write
+# access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: the base-tests counts
+# come from logs that the code under test can write (DEF-0162 point (c), open).
 name: aieos-checks
 
 on:
@@ -501,8 +508,9 @@ jobs:
             git rev-list --reverse "$BEFORE..HEAD" > ../commits.txt
             WHY="range: previous tip to pushed commit"
           else
-            git rev-parse HEAD > ../commits.txt
-            if [ "$BEFORE" = "$Z" ]; then WHY="range: last commit only (new branch)"; else WHY="range: last commit only (previous tip not found or not an ancestor)"; fi
+            git rev-list --reverse refs/remotes/origin/main..HEAD > ../commits.txt
+            if [ ! -s ../commits.txt ]; then git rev-parse HEAD > ../commits.txt; fi
+            if [ "$BEFORE" = "$Z" ]; then WHY="range: pushed commits not in main, else the tip (new branch)"; else WHY="range: pushed commits not in main, else the tip (previous tip not found or not an ancestor)"; fi
           fi
           EMPTY=$(git hash-object -t tree /dev/null)
           mkdir -p ../c
@@ -2367,5 +2375,10 @@ jobs:
           FAILED=$(cat ../gov003_*.log | grep -cE '^(FAIL|ERROR): ' || true)
           echo "GOV-003 base tests: $RUN run, $FAILED failed, tests from $BASE, src from $HEADSHA"
           if [ "$RUN" = 0 ]; then echo "GOV-003 base tests: zero tests ran"; exit 1; fi
+          for g in unit integration property; do
+            [ -d "tests/$g" ] || continue
+            N=$(grep -E '^Ran [0-9]+ tests?' ../gov003_$g.log | awk '{s+=$2} END{print s+0}')
+            if [ "$N" = 0 ]; then echo "GOV-003 base tests: group did not run: $g"; exit 1; fi
+          done
           cat ../gov003_*.log | grep -E '^(FAIL|ERROR): ' || true
           exit 0
