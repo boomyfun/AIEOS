@@ -1,0 +1,129 @@
+# Task contract TASK-223 (the evaluator inputs join EVIDENCE_DEFINING_PATHS and the evaluator lists; CI workflow revision 46; DEF-0154; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-06; decisions D-9054, D-9055 and the decision that approves this text; the id TASK-223 is the next free id after docs/tasks/TASK-222.yaml).
+# Base commit and every sha256 were computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0154 is the item of this task (its Resume when is met by this change of the lists). Open items whose Resume when this task meets or may meet, with why not taken: DEF-0168 (a task that changes the evaluator-path steps; its point is what the governor does with an evaluator change, which this task does not read or change), DEF-0092 (the next workflow revision, G-1 to G-7; each is its own change under A66), DEF-0024 (the next task that touches the evaluator; its points are the checker follow-ups and governing texts, outside this write set), DEF-0162 (the CI workflow revision task; point (c) needs a design that keeps the code under test from writing the counts). Not met: DEF-0121 (no measurement value is made to resolve), DEF-0152 (not the BT3 contract). DEF-0111, DEF-0109 and DEF-0110, which name the lists, are done.
+# Batch (point (6) (c)): the clean-up series has closed 16 of 25 as done before this task; this task would close 1 (DEF-0154): 17 of 25.
+# ONE TASK FOR FOURTEEN PATHS: DEF-0154's Decision group line ("each by its own task and its own A66 decision") is read, as its Log line of 2026-11-25 records (D-7063 D4), as concerning the workflow's EVALUATOR lists; the three paths that join those lists here share one task, one diff and one A66 decision, which the approving decision of this text states.
+# CHANGE CLASS: critical_cr; .github/** is an evaluator path of GOV-003 and risk R9 (critical). Each change under .github/ is its own decision of the decision agent under DM A66, on the exact diff.
+# WHO ACCEPTS: the decision agent (A41, A51, A66), with the critical evidence profile. Every change widens a list or makes a comparison stricter. That reading lapses if the diff removes or narrows an entry or a rule, removes or loosens a check, grants write access, uses a secret or token or changes a setting; then the task goes to the owner.
+task: TASK-223
+contract_version: v1
+task_type: implementation
+objective: >-
+  Every module of src/aieos_bootstrap that a listed module imports, the package's __init__.py, the concept, the
+  measurement protocol and the measurements folder are entries of EVIDENCE_DEFINING_PATHS and are matched by both CI
+  EVALUATOR lists. Closing DEF-0154 is a records act after acceptance. gov-AIEOS stays at L1; the standing stays
+  advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0154-the-evaluator-inputs-outside-the-pinned-lists-and-evidence-defining-paths.md
+input_state:
+  base_commit: f72c23c49ac8d5707efce6b1bac60a84c40ca19e
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0154-the-evaluator-inputs-outside-the-pinned-lists-and-evidence-defining-paths.md: 489e09fadc036065fe8a7a9138f10a749b2245a4f4e596a4f132e0fc64b864bb
+  # at base_commit: .github/workflows/aieos-checks.yml sha256 c344d4e3486f0cad0ae0cdcf3043c7a59357579eaab3d397787fa064681cdfcf
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/evaluation_derive.py
+    - src/aieos_bootstrap/evaluation_policy.py
+    - src/aieos_bootstrap/gate_records.py
+    - tests/unit/test_evaluation_derive.py
+    - tests/unit/test_evaluation_policy.py
+    - tests/unit/test_evaluation_sources.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0154-the-evaluator-inputs-outside-the-pinned-lists-and-evidence-defining-paths.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/**
+    - tests/unit/**
+    - docs/specs/risk-rules-gov-aieos.md
+# RISK, from docs/specs/risk-rules-gov-aieos.md: .github/** is R9 (critical). In read_set and forbidden, "forbidden" bars writing.
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the seven paths of the write set, with the bytes tried in a scratch
+      clone of base_commit (sha256, lines): .github/workflows/aieos-checks.yml
+      096c13903523c2ae3437de7fb263f466fe115221caeac4d7132bf8ea66170622 (2456);
+      src/aieos_bootstrap/evaluation_derive.py a5272b1fb0f08dace0daf8aa32cc25eed26dcd6aa160e6a2bf464858b69a9d3e (136);
+      src/aieos_bootstrap/evaluation_policy.py d1bc361babf13c033e4ae4953bcea2d7e63c212cd29790c8690a6d65e524308e (467);
+      src/aieos_bootstrap/gate_records.py aca1a606386a26363d81a2363ee4622e00f309e56ad584b4a8d85dac9707b8eb (332);
+      tests/unit/test_evaluation_derive.py dcbc7876b35cff4ecbe88d8cca8cd596c567cfe3de5199abc5033bef1e1ebc1e (305);
+      tests/unit/test_evaluation_policy.py 95693b48d59d98ef7eba7e1ff2f1b4a46f74c4b2d875f3988e32febdb06126ca (633);
+      tests/unit/test_evaluation_sources.py 2b3060a4e8a0db8410ac1961b5b1f68792ff2dec4aa80937928f2acb01681398 (1435).
+  - AC1: >-
+      The list. EVIDENCE_DEFINING_PATHS keeps its 22 entries in their places and gains fourteen after them: the eleven
+      package files __init__, autonomy, contract_path, eventlog, gate_records, gitread, records, recovery, resume_check,
+      scope_drift and writer; AIEOS-concept.md; docs/pre-genesis/measurement-protocol.md; and
+      docs/pre-genesis/measurements/**. A unit test computes, from the import statements of the listed modules at any
+      depth, that no imported module of src/aieos_bootstrap is missing.
+  - AC2: >-
+      The folder form. evidence_comparison answers weakens true for a path strictly under the folder of an entry that ends
+      in "/**", after str.casefold, and not for a sibling with the same prefix, the folder path itself or the same path
+      below another folder; every other rule of it is unchanged.
+  - AC3: >-
+      The CI lists. Both embedded EVALUATOR lists gain 'AIEOS-concept.md', 'docs/pre-genesis/measurement-protocol.md' and
+      'docs/pre-genesis/measurements/**' and stay equal (43 entries); OWNER_PATHS is unchanged; the header gains a
+      "Revision 46" paragraph; no other line of the workflow changes.
+  - AC4: >-
+      Nothing loosened. No entry, rule, step, check, pin or limit is removed or narrowed; governor.py and resume_check.py
+      are not edited. The tests that pin the former list are changed to the new one and keep what they checked: the order
+      of all 36 entries is asserted, and the last entry is checked to be an existing folder.
+  - AC5: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK with 3852, 279 and 239 tests (base_commit 3850, 279, 239; two new unit tests); conformance and the decision replay pass with
+      the replay counts of base_commit (15, passed 13, failed 0, not replayed 2); aieos-checks keeps 27 "conclusion"
+      success and 25 "##[group]Run". The step "GOV-003 base tests (failing tests are reported only)" may report failures
+      of base tests that pin the former list (reported only); which fail is written in the shape file before the push.
+  - AC6: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad, not in the repository). Any departure is brought to the decision agent.
+  - AC7: >-
+      Limits, stated at acceptance. (1) The closure test reads import statements only: an import through importlib or
+      __import__, or a submodule reached as an attribute without an import statement, is not seen; a relative or a star
+      import fails the test. (2) The closure is of the listed modules: cli.py, which
+      calls the evaluate command and is imported by no listed module, is not an entry; src/aieos_runtime/** and
+      .aieos/project.yaml stay outside by the owner's answer (DM A82). (3) The folder form is a trailing "/**" only.
+      (4) More changes now give weakens true (core modules among them), so more tasks carry that flag. (5) The statement
+      that the list is incomplete against governor-spec :44 for requirement entities is unchanged. (6) Closing DEF-0154
+      claims nothing about GOV-003's review part (whether the pinned list covers every input A29 names), which DEF-0154's
+      What says was not closed by TASK-156; the records commit says so. (7) The module docstring of evaluation_derive.py
+      still says that nothing calls the module yet, which was already false at base_commit; not changed here.
+      The closing record in docs/ is the records commit's, after acceptance, outside this write set.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, src/aieos_bootstrap/evaluation_derive.py, src/aieos_bootstrap/evaluation_policy.py, src/aieos_bootstrap/gate_records.py, tests/unit/test_evaluation_derive.py, tests/unit/test_evaluation_policy.py, tests/unit/test_evaluation_sources.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
