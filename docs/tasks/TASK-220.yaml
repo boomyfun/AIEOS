@@ -1,0 +1,121 @@
+# Task contract TASK-220 (DEF-0047 F4 and F7: a per-function, per-position assertion check in the tests, and a test that TASK-014's freeze record line is unchanged; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-05; decisions D-8993 to D-9007 and the decision that approves this text; the id TASK-220 is the next free id after docs/tasks/TASK-219.yaml).
+# Supersedes TASK-219 (docs/tasks/TASK-219.yaml, added by 34cfb1e89526c556ee8c28cbe873151c83302d07; its task commit df83a4a5 on task/TASK-219 passed CI and is not accepted): the other-model review found that its check does not count a raise of AssertionError, a form the tests use (D-9005). The CI's G0 reads a contract at the commit that adds it (DEF-0148), so a revised contract is a new contract, as D-7982 and D-7993 did.
+# Base commit and every sha256 of input_state were computed from git by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0047 is the item of this task; a Grep of docs/Deferred for the two write paths names no other item that is not done.
+# Batch (point (6) (c)): the clean-up series has closed 13 of 25 as done before this task; this task would close 1.
+# CHANGE CLASS: critical_cr; the two paths are under tests/unit/** and tests/integration/**, which are evaluator paths of GOV-003 (D-3599).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile. The change adds tests only; it removes no test, no assertion and no check, and gives no class to any record. That reading lapses if the diff removes or loosens an assertion, or touches .github/**, src/** or tests/run_tests.py; then the task goes to the owner.
+task: TASK-220
+contract_version: v1
+task_type: implementation
+objective: >-
+  Settle DEF-0047's two open points by a repository change: a check, in the tests, that compares two versions of a test
+  file per function and per position and reports the removed or changed entries that AC1 lists (F4), and a test that
+  TASK-014's freeze record of the replaced set file exists unchanged (F7). Closing the item is a records act after
+  acceptance. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0047-the-review-findings-carried-from-task-020.md
+input_state:
+  base_commit: 34cfb1e89526c556ee8c28cbe873151c83302d07
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0047-the-review-findings-carried-from-task-020.md: c7b88e205110d085291caea7d911d2ea229f0d1e16c98ed15d348dbec4219e8c
+    tests/integration/test_conformance_rc_set.py: b0fa82cdbe74e4f1339dcd077b123c51450504deed485871aee385c1d0f1a998
+    docs/records/TASK-014.jsonl: 430c101930df130731a0b94a6418bab3483c6afe13a347aaf2ac0b14952e1720
+    docs/tasks/TASK-219.yaml: 0b55460e835d2212f4e31ae1f2b9dc499da777589639e0bcad2f785a138acd59
+  # .github/workflows/aieos-checks.yml at base_commit: sha256 5625a1bc50e1f7b32ff17114689ea0a98c5186a6e8599527400110a477fb1250
+write_set:
+  paths:
+    - tests/unit/test_assertion_positions.py
+    - tests/integration/test_conformance_rc_set.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0047-the-review-findings-carried-from-task-020.md
+    - docs/tasks/TASK-020.yaml
+    - docs/tasks/TASK-219.yaml
+    - docs/records/TASK-014.jsonl
+    - tests/integration/test_conformance_rc_set.py
+    - docs/specs/risk-rules-gov-aieos.md
+# RISK, from docs/specs/risk-rules-gov-aieos.md: tests/** is R2 (medium) raised by R3 (high, fail closed until an architecture entity exists), as D-3599 read it; GOV-003 and INV-011 bar auto-accept.
+# The forbidden list names globs for the folders with no write path and, in tests/unit and tests/integration, relies on the write_set (G0 scope refuses a changed path outside it), as for TASK-216.
+forbidden:
+  - .github/**
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the two paths of the write set, as tried on a clone of base_commit:
+      tests/unit/test_assertion_positions.py (new) 23e0ea9fd4c070c1f642a662828ece20276f436a77f1d6e278a50dd3749fab08 (231 lines);
+      tests/integration/test_conformance_rc_set.py e1212471c83c0a5a7b642455052c52f40a0ab48cbe4c94e9d7480aac9456ba63 (244 lines).
+  - AC1: >-
+      F4. tests/unit/test_assertion_positions.py gives, for two texts of a Python test file, for each function, method and
+      class body by qualified name, its entries in order: an assert statement; a call of an attribute whose name starts
+      with "assert" or is "fail" or "skipTest"; a raise of SkipTest or AssertionError; a call by name, self.name or
+      cls.name of a function or method defined in either text whose own body holds one of those. It reports every entry
+      removed or changed at its position, every new one, a removed function, a changed decorator and a name defined twice,
+      whose later definitions are compared as name#2 and so on. Run with two file paths it prints them. Its tests hold two
+      trial pairs where a copy, in the module, of the pass condition of TASK-020's line checker (the count of assertion calls not lower) is true and
+      the new check reports the removal: an assertion hidden by an equal line elsewhere, and one offset by an assertion
+      added in another test; a changed assertion, a removed test, a skip decorator, an added skipTest call or SkipTest raise, a second
+      definition with a removal in the first, a class-body assertion, a removed raise of AssertionError and a removed call
+      of a helper (a function and a method) are found; a call of a function with no entry, and an unchanged text with no name defined twice, give
+      nothing.
+  - AC2: >-
+      F7. A new test in test_conformance_rc_set.py: exactly one line of docs/records/TASK-014.jsonl holds the key and value "record_id":
+      "TASK-014-freeze-set" and its sha256 is f391fc59109d701c0f0fcc57a5b2a9888d4e58600ccb8dc3a264624471169c73 (the line as
+      at base_commit), which is the record that TASK-020's AC4 (docs/tasks/TASK-020.yaml :251-257) requires to exist
+      unchanged. With that line changed in a scratch clone, exactly this test of the module fails.
+  - AC3: >-
+      What stays. No existing test, assertion or line of test_conformance_rc_set.py is removed or altered; its diff adds
+      nine lines only (the pin constant with its comment, and the new test).
+  - AC4: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; no line of tests
+      holds MEASURED, ENFORCED or GUARANTEED without a decision-matrix row; the unit, integration and property steps are OK;
+      conformance and the decision replay of the existing records pass.
+  - AC5: >-
+      CI evidence, pre-registered before the push: on the task branch and on main the lines of the aieos-checks run are
+      those of a shape file made before the push (kept in the session scratchpad, not in the repository), which names, from
+      a local run of the base tests, every base test that the CI's step GOV-003 base tests reports as failing (none is
+      expected). Any departure is brought to the decision agent, and any bandit or pyflakes finding on the write set is
+      brought alone before any fast-forward of main.
+  - AC6: >-
+      Limits, stated at acceptance. (1) An entry left unchanged but made unreachable (a return before it, a changed loop,
+      condition or data) is not seen. The arguments of an entry are compared as syntax, not by value. (2) A helper is
+      followed one level only: a call of a function that only calls a helper, a helper from another file or one called
+      through another object is not counted. Which names are helpers is taken from the names of the functions in either
+      text, so a call of another function of the same name counts too. Other forms are not counted: a raise of another exception, which the repository's tests use as a check on malformed input (for example in unwrap of tests/integration/test_conformance_rc_set.py and in tests/integration/test_conformance_set.py), an assertion function imported from another file, and pytest.raises (not used in the repository's tests). (3) The check is run by a worker or a reviewer on a
+      changed test file; no CI step runs it on a change. (4) F6 and F8 of DEF-0047 were settled earlier (TASK-102). (5)
+      Local runs are on Windows only; Linux rests on the CI of the task branch.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [tests/unit/test_assertion_positions.py, tests/integration/test_conformance_rc_set.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
