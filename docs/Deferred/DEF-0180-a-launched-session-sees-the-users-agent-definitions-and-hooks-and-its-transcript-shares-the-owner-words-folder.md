@@ -4,8 +4,8 @@
 - Opened: 2026-12-05 (../History/2026-12/2026-12-05-0531-m8-stage-8-the-switches-trial-ran-def-0179-closed-3f15befe.md)
 - Deferred by: decision agent (A41, A51), D-8832, D-8833 and the decision that approves the records commit
 - Decision group: unknown (the starter's arguments or the user's own configuration; a change of the user's settings, agents or hooks is the owner's or the decision agent's by its own row)
-- Blocks v0.1: yes (fail closed until an analysis shows otherwise)
-- Scheduled in: M8, to be analysed before the M8 exit review
+- Blocks v0.1: no (analysed 2026-12-05: transcript part closed by DM F117, agent part held by the hook; see Log, D-8918)
+- Scheduled in: the next task that changes claude_starter.py
 
 ## What
 In the switches trial of TASK-212 (transcript 7149dcabe073ec68aab5ed7d9c615280c4db10fb2645832e7c5afe020d217258, build 2.1.334):
@@ -19,7 +19,7 @@ If this is not done: a launched session can act on instructions of the user's co
 Observed after the trial's own criteria; any change of the starter or of the user's configuration is its own decision.
 
 ## Resume when
-With the analysis of DEF-0178, before the next launched session is used for more than a trial.
+With the next task that changes claude_starter.py, which adds the second layer (see Log).
 
 ## Depends on
 DEF-0178; DEF-0177 (the pinned build); DM rows on the owner's words and on the user's configuration.
@@ -28,3 +28,4 @@ DEF-0178; DEF-0177 (the pinned build); DM rows on the owner's words and on the u
 - 2026-12-05: opened, in the records commit of the switches trial (TASK-212).
 - 2026-12-05 (session 3f15befe; decided by: decision agent (A41, A51), D-8883 and the decision that approves the records commit): seen again in the launch of TASK-214 (transcript ca043470-9567-4b2e-8600-02748bcab707, build 2.1.334): the session called the Agent tool once for aieos-decider; the AIEOS hook refused it as uncovered; the session said the project asks for that check, went on within its write set, and said so.
 - 2026-12-05 (session 3f15befe; decided by: decision agent (A41, A51), D-8902 and the decision that approves the records commit): seen a third time in the launch of TASK-215 (transcript 47e7d26c-a0f2-4515-808d-def1a9214a49, build 2.1.334): one Agent call to aieos-decider, refused by the AIEOS hook as uncovered; the session said so and stayed within its write set. The launched session also wrote a usage entry into the user's plugins folder (store/cc-plugin-agents-md_builtin-b049b47b3618.json); the marketplace list under plugins/synced was refreshed in the same second (its writer not shown).
+- 2026-12-05 (session 3f15befe; read-only study, no launch; decided by: decision agent (A41, A51), D-8918 and the decision that approves the records commit): (1) the transcript part is closed by DM F117: a record with "entrypoint":"sdk-cli" is never a source of the owner's words (every launched transcript found carries it; a working session's records carry "claude-desktop"). (2) The agent definitions part is held by the AIEOS hook, which refused the Agent call in all three launches where one was seen. (3) Second layer, not yet in: the next task that changes claude_starter.py adds --disallowed-tools for Agent, CronCreate, RemoteTrigger, SendMessage and PushNotification, with its own trial criterion; the help of build 2.1.334 documents the switch as denying the named tools, and whether the agent listing disappears is not shown. (4) The user's own hooks stay: they only restrict, and removing them is the owner's. (5) The usage entry in the user's plugins folder is logged and has no effect on the change. (6) Each later launch is its own decision and lists every attachment and every Agent or outward-tool call; an outward call that the hook did not refuse is a finding. Blocks v0.1 changed from yes to no. Open until the second layer is in.
