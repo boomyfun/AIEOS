@@ -1,0 +1,126 @@
+# Task contract TASK-224 (the Context Compiler reads component paths as the Resume Check does; specification 6 revision 9; DEF-0096; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-06; decisions D-9069 and the decision that approves this text; the id TASK-224 is the next free id after docs/tasks/TASK-223.yaml).
+# Base commit and every sha256 were computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0096 is the item of this task (its Resume when, a change of context_compiler.py, is met). Open items that name context_compiler, none whose Resume when this task meets: DEF-0035 (the Resume Check's next revision or its input reader), DEF-0100 (specification 3's next revision or a budget parse), DEF-0142 and DEF-0145 (launched runs).
+# Batch (point (6) (c)): the clean-up series has closed 17 of 25 as done before this task; this task would close 1 (DEF-0096): 18 of 25.
+# This contract replaces TASK-080's AC3 reading of a component path with no wildcard ("<it>/**" only), and its test pin of that reading (tests/unit/test_context_compiler.py, test_layer_2_slash_less_component_path_as_read_today).
+# CHANGE CLASS: critical_cr (a binding specification's revision: docs/specs/** is critical under the risk rules).
+# WHO ACCEPTS: the decision agent (A41, A51), with the critical evidence profile. The approval of specification 6 revision 9 in the owner's place (DM section F) is a later step, its own decision.
+task: TASK-224
+contract_version: v1
+task_type: implementation
+objective: >-
+  context_compiler reads a component path as resume_check._folder reads it, so a Work Order no longer leaves out a file
+  or component that the Resume Check meets through that path; specification 6 states the reading. Closing DEF-0096 is a
+  records act after acceptance. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0096-the-context-compilers-reading-of-component-paths.md
+input_state:
+  base_commit: f8603d62b72af7c5630e53cca212356ee91ba213
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0096-the-context-compilers-reading-of-component-paths.md: 4a51efd213fd733a37c91db17b3cf007d218dd93cea240c27e272921c2d61395
+  # at base_commit: docs/specs/spec-06-mcp-protocol-and-work-orders.md sha256 ff2f80e24e8b519d3cb4ab7904e613f6dfb6c5c3a991c63bf38de4826def8b69
+write_set:
+  paths:
+    - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+    - src/aieos_bootstrap/context_compiler.py
+    - tests/unit/test_context_compiler.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0096-the-context-compilers-reading-of-component-paths.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/context_compiler.py
+    - src/aieos_bootstrap/resume_check.py
+    - tests/unit/test_context_compiler.py
+# RISK, from docs/specs/risk-rules-gov-aieos.md: docs/specs/** is critical. In read_set and forbidden, "forbidden" bars writing.
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the three paths of the write set, with the bytes tried in a scratch
+      clone of base_commit (sha256, lines): docs/specs/spec-06-mcp-protocol-and-work-orders.md
+      68a798dea21f640362c8b7ab0fbde72e88ea8110ad93f2830bfad2ac615bb60f (119);
+      src/aieos_bootstrap/context_compiler.py 0b8b2e7f321980c3d85f3afc4b354ed2050667eead1d14b09b24e3c7b148ebb9 (374);
+      tests/unit/test_context_compiler.py 2e667da8ae8e5a57621c79488bb91065b5dcc42b182da291eb8b813785240bde (755).
+  - AC1: >-
+      The reading. A component path is read as the path itself and, with no wildcard, also "<it>/**", the same list as
+      resume_check._folder, in layer 2's selection, in the named paths of layer 4 and in the schema resolution.
+      resume_check.py is not changed.
+  - AC2: >-
+      Tests. A slash-less file path "Makefile" meets a declared "sub/Makefile" and does not meet "sub/Makefile2" or
+      "sub/Makefile.bak"; a file path with "/" is met by itself and a slash-less one by a write-set path; a component
+      whose path is a file includes that file in layer 4 and resolves a schema to it, and not its same-prefix sibling; a
+      schema that now names two files is refused; context_compiler._folder equals resume_check._folder on a table of
+      forms. The former pin of the narrower reading is replaced.
+  - AC3: >-
+      Specification text. Specification 6 becomes revision 9: section 6 layer (2) states the reading, for layer (2), the
+      files of a named component in layer (4) and schema resolution, citing src/aieos_bootstrap/resume_check.py:185-189
+      for the file case and specification 3 lines 55 and 57 for the folder and slash-less cases, and that a schema then
+      naming two files gives no Work Order; section 11 point 8 names it; section 12 gets its revision 9 entry; the status
+      and "Drafted under" lines say so. Nothing else changes.
+  - AC4: >-
+      No check, rule, step or limit is removed or narrowed. Components and files can be added to a Work Order; two
+      effects go the other way and are stated: a read_set.schemas entry may now name two files, and then no Work Order
+      is made (fail closed, as specification 3 does for schemas; the self-build's reader refuses schemas anyway), and a
+      layer over its byte budget may turn into references an item it held in full before.
+  - AC5: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK with 3856, 279 and 239 tests (base_commit 3852, 279, 239; four new unit
+      tests, one replaced); conformance and the decision replay pass with the replay counts of base_commit (15, passed 13,
+      failed 0, not replayed 2); aieos-checks keeps 27 "conclusion" success and 25 "##[group]Run". The step "GOV-003
+      base tests (failing tests are reported only)" may report the former pin failing; which fail is written in the shape
+      file before the push.
+  - AC6: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad). Any departure is brought to the decision agent.
+  - AC7: >-
+      Limits, stated at acceptance. (1) A component path with no "/" is now met at any depth, as the Resume Check reads
+      it; this widens a Work Order, the byte budgets then turn more items into references, and a schema may name two files
+      (AC4). A declared pattern with no "/" met any folder pattern before this task and still does. (2) In the self-build a component's path is a module
+      file (base_inputs), so a Work Order of a task whose contract names an interface now holds that module's file in
+      layer 4, and its work_order_hash differs from before. (3) The Context Compiler keeps its own copy of the reading
+      (a test holds it equal to resume_check._folder on a table of forms, not on all inputs). (4) N1 of DEF-0096: the
+      review record TASK-080-way2-t80s-S2-GOV-003 cites context_compiler.py:21-22 for the comment that was at :59-60; the
+      record is not edited, and the acceptance carries that as an erratum line. (5) Specification 6 revision 9 is
+      approved in the owner's place only by its later DM section F row. DEF-0096's S2-1 was settled by TASK-102
+      (its Log).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [docs/specs/spec-06-mcp-protocol-and-work-orders.md, src/aieos_bootstrap/context_compiler.py, tests/unit/test_context_compiler.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
