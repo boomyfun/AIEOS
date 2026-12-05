@@ -1,6 +1,6 @@
 # DEF-0169: C13 gap G3: the frozen-set hash is not compared on a push that has no task or on a main push of a commit without exactly one trailer line
 
-- Status: open
+- Status: done
 - Opened: 2026-12-03 (../History/2026-12/2026-12-03-0100-m8-stage-8-the-c13-control-design-draft-bd47a24b.md)
 - Deferred by: decision agent (A41, A51), D-8315, D-8316
 - Decision group: A
@@ -23,3 +23,4 @@ conformance-files.md section 3; DM B17 control (3); DEF-0168.
 
 ## Log
 - 2026-12-03: opened, in the records commit of the C13 design file.
+- 2026-12-06 (session 3f15befe; TASK-222, commit fa8489d074f67edf352873297216d54b777ed3c6, docs/runs/TASK-222-acceptance.md; decided by: decision agent (A41, A51, A66), D-9038 and D-9048): closed, done. The read: aieos-bench.yml and aieos-native.yml make no comparison with the scenario file. Fixed: the step "conformance set hash (every push)" of aieos-checks.yml (revision 45) compares scenario_set_file_hash with the scenario file's SHA-256 on every push, with or without a task. Its limits are in the acceptance; the text-test and parser gaps are DEF-0184. DEF-0168 stays open.
