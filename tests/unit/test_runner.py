@@ -16,11 +16,14 @@ import types
 import unittest
 
 from aieos_bootstrap import conformance
+from aieos_bootstrap import evaluation
 from aieos_bootstrap.records import check_record
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMIT = 'a' * 40
 TASK = 'TASK-003'
+# evaluation imports the governor at module level; loaded here, before a test hides the governor (DEF-0114, DEF-0134)
+EVALUATION = evaluation
 FIRST, LAST = conformance.FIRST, conformance.LAST
 TEST_RECORDS = 'docs/records/TEST-9.jsonl'
 

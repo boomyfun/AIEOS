@@ -10,10 +10,13 @@ import sys
 import unittest
 
 from aieos_bootstrap import conformance
+from aieos_bootstrap import evaluation
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 COMMIT = 'a' * 40
 TASK = 'TASK-003'
+# evaluation imports the governor at module level; loaded here, before a test hides the governor (DEF-0114, DEF-0134)
+EVALUATION = evaluation
 
 
 RC_STATE_IDS = ['RC-%02d' % n for n in range(1, 12)]

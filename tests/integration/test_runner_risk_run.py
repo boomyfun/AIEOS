@@ -6,6 +6,7 @@ import copy
 import json
 import pathlib
 import unittest
+from unittest import mock
 
 from aieos_bootstrap import conformance
 
@@ -219,6 +220,16 @@ class RunnerRiskEndToEndTest(unittest.TestCase):
         # AC10's outcome rule with a Risk Engine scenario PASS in a real run (in memory; a test of the runner).
         self.assertTrue(r.value['counts'], r.problems)
         self.assertEqual(r.record['outcome'], 'pass')
+
+    def test_a_changed_fixture_file_fails_the_state_helper(self):
+        """DEF-0046, R5's carried case: the entry names the frozen file and its SHA-256, the file's bytes differ."""
+        value = conformance.unwrap((ROOT / conformance.SET_FILE).read_bytes())
+        entry = [e for e in value['scenarios'] if e['capability'] == conformance.RISK_ENGINE][0]
+        entry['fixture'] = {'path': conformance.expected_path('RISK-01', conformance.RISK_ENGINE), 'sha256': RISK_01_SHA256}
+        self.assertEqual(risk_state(value), 'present')
+        with mock.patch.object(pathlib.Path, 'read_bytes', return_value=b'changed'):
+            with self.assertRaises(AssertionError):
+                risk_state(value)
 
     def test_a_derivation_that_classifies_low_fails(self):
         def derive(values):
