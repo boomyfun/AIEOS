@@ -31,3 +31,4 @@ Specification 2 section 10 point 11; DEF-0051 (done); DEF-0171.
 
 ## Log
 - 2026-12-04: opened, in the records commit that closes DEF-0051.
+- 2026-12-05 (session 3f15befe; commit 80cd1e32dd36d9108fc52ee9bddba8a28d6d07e8; decided by: decision agent (A41, A51), D-8940, D-8942 and the decision that approves the records commit): Y2-7 settled: specification 4 revision 5 section 5 item 3 follows point 11 (C) (DM F120). Left: Y1-6, Y3-6, Y1-9, Y3-9, Y2-5, Y3-8, Y2-8, Y3-4 (their full texts are not in the repository; DEF-0051 line 19 gives labels and short glosses only) and verification_records.py line 39. Status stays open.
