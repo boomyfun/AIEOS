@@ -55,6 +55,7 @@ Session d01f63a5 (2026-11-07; checkpoint file d01f63a5, cp692; D-5377; the worke
 - 2026-12-03 (session 3f15befe; D-8444, D-8473; mine): twice a route's check of the remote refs after a push expected main before the pushed branch, although ls-remote lists refs by name, and "contract/" and "ci/" sort before "main". Each time the push was the released one and only the check failed.
 - 2026-12-03 (session 3f15befe; D-8503; mine and the decision agent's): a stated check asked for four diff hunks where I had counted changed places; the diff had three, so the check failed on a correct change. A count named in a check is taken from the output of the same command.
 - 2026-12-04 (session 3f15befe; TASK-200; D-8544; mine): an acceptance criterion named the records "of the form the command writes", and my three tests tried only one of its two forms (a refused answer, not a read one). Each form a criterion names is tried by its own case.
+- 2026-12-05 (session 3f15befe; D-8914; the worker's own claim until checked): case c of a check script selected review records by evidence type only, not by task; the real log held an older other_model_review of another task, so the case refused before calling the code under test; the selector was fixed in two lines and the case run once.
 
 ## Why it happens
 A pattern is written from a look at two or three names, and a comment is written before the last edit of the script; no step runs the pattern against the full listing or the comment against the file.
