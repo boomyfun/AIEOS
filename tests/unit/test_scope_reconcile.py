@@ -569,9 +569,14 @@ class Purity(unittest.TestCase):
         text = SRC.read_text(encoding='utf-8')
         tree = ast.parse(text)
         self.assertEqual(purity_findings(text), [])
-        imported = {'%s.%s' % (node.module, a.name) for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
-                    for a in node.names}
-        self.assertIn('aieos_bootstrap.gitread', imported)
+        names = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names.update(a.name for a in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                names.update('%s.%s' % (node.module, a.name) for a in node.names)
+        self.assertEqual(names, {'datetime', 'hashlib', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.records',
+                                 'aieos_bootstrap.scope_drift', 'aieos_bootstrap.writer'})
         doc = ast.get_docstring(tree)
         for s in ('Reading B1 (proposed', 'Departure D1', 'Limit L1', "DEF-0030's caller"):
             self.assertIn(s, doc)
@@ -830,9 +835,9 @@ class MergesAndEventIds(unittest.TestCase):
         self.assertEqual((out['result'], out['reason'], mem.calls), ('refused', 'git', []), out)
 
     def test_the_two_id_form_is_pinned(self):
-        """TASK-228 AC2 (DEF-0061 L1): gitread accepts the one two-id diff-tree form, the one-id form without
-        "--root" taken twice, and refuses it with one id, with three, with a name that is no id, and the "--root" form
-        with two ids."""
+        """TASK-228 AC2 (DEF-0061 L1): gitread accepts the one two-id diff-tree form (DIFF_PARENT and two ids), and
+        refuses DIFF_PARENT with one id, with three, with a name that is no id, with a "--" separator, and the "--root"
+        form with two ids."""
         self.assertEqual(gitread.DIFF_PARENT, ['diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames',
                                                '--no-ext-diff', '--no-textconv', '-z'])
         repo = str(SRC.parent)

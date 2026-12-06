@@ -2,7 +2,8 @@
 section 12 point 4; DEF-0030): the first piece of the core's caller, and INV-001's single process wrapper.
 
 INV-001 allows a process only "through one wrapper with a pinned list of allowed executables". This module is that
-wrapper. Its pinned list is [git], and git runs only with one of six read-only subcommands, each in one fixed form:
+wrapper. Its pinned list is [git], and git runs only with one of six read-only subcommands, each in a fixed form
+(cat-file and diff-tree in two forms):
 
 - rev-parse: ["rev-parse", "--verify", "--end-of-options", <name>], the name an object id, HEAD, or "refs/heads/" followed by
   one branch name that is_base_name accepts (specification 7 revision 5, section 5: the launcher's base-tip check; TASK-106);

@@ -37,7 +37,7 @@ class Repo:
     """A stand-in repository answering cat-file -p and the pinned diff-tree form."""
 
     def __init__(self):
-        self.objects, self.paths = {}, {}
+        self.objects, self.paths, self.first = {}, {}, {}
 
     def tree(self, files):
         entries, sub = {}, {}
@@ -64,13 +64,16 @@ class Repo:
         head = 'tree %s\n' % self.tree(files) + ''.join('parent %s\n' % p for p in parents)
         self.objects[cid] = (head + 'author A <a> 1 +0000\ncommitter A <a> 1 +0000\n\n' + msg).encode('utf-8')
         self.paths[cid] = paths
+        if len(parents) > 1:
+            self.first[cid] = parents[0]
         return cid
 
     def __call__(self, repo, args, *rest):
         if args[:2] == ['cat-file', '-p'] and args[2] in self.objects:
             return {'exit': 0, 'out': self.objects[args[2]], 'err': b'', 'error': None}
-        two = args[:-2] == gitread.DIFF_PARENT and len(args) > 1
-        if (args[:-1] == gitread.DIFF_TREE or two) and args[-1] in self.paths:
+        one = args[:-1] == gitread.DIFF_TREE and args[-1] not in self.first
+        two = args[:-2] == gitread.DIFF_PARENT and args[-1] in self.first and args[-2] == self.first[args[-1]]
+        if (one or two) and args[-1] in self.paths:
             return {'exit': 0, 'out': b''.join(p.encode('utf-8') + b'\0' for p in self.paths[args[-1]]), 'err': b'',
                     'error': None}
         return {'exit': 128, 'out': b'', 'err': b'fatal', 'error': None}
