@@ -1341,5 +1341,174 @@ class TASK148LauncherCapture(unittest.TestCase):
         self.assertIn('write_handoff', world.names())
 
 
+def contract_with(paths, forbidden):
+    """contract_at's answer with the given write-set paths and forbidden list (TASK-227)."""
+    return ({'task': TASK, 'write_set': {'paths': list(paths)}, 'forbidden': list(forbidden)}, 'f' * 64), None
+
+
+def inside_world(status, contract_at=GOOD):
+    """A world whose root after the session answers the clean configuration and then the given status bytes."""
+    return World(contract_at=contract_forbidden() if contract_at is GOOD else contract_at,
+                 reads=[read_answer(), read_answer(status)])
+
+
+class TASK227RootAfterInside(unittest.TestCase):
+    def test_changes_only_inside_the_write_set_do_not_refuse(self):
+        """TASK-227 AC1, TASK-094 AC2 (DEF-0147): a root after the session whose entries are a modification, an
+        untracked file and a deletion, each path inside the write set and outside the forbidden list, gives "done" with
+        no reason, the finding "root after: only paths of the write set changed: 3" and one finding per path; the end
+        and the handoff are made as before and there are exactly two reads."""
+        status = (b' M src/aieos_bootstrap/mod.py\0?? tests/unit/new.py\0 D tests/unit/old.py\0')
+        world = inside_world(status)
+        out = launch(world)
+        self.assertEqual((out['result'], out['reason'], world.names()), ('done', None, ORDER))
+        self.assertEqual(out['findings'], ['gone_records: one line', 'end: a line',
+                                           'root after: only paths of the write set changed: 3',
+                                           "root after: 'src/aieos_bootstrap/mod.py'",
+                                           "root after: 'tests/unit/new.py'", "root after: 'tests/unit/old.py'"])
+        self.assertNotIn('root after: clean', out['findings'])
+        self.assertEqual(len(world.reads), 2)
+        self.assertEqual((out['end'], out['handoff']), (ended(), handoff()))
+
+    def test_every_other_answer_keeps_the_refusal(self):
+        """TASK-227 AC2, TASK-094 AC2 (DEF-0147): a path outside the write set, one change among inside ones, a staged
+        entry, a forbidden path, an entry of another kind, a path that is not UTF-8 and a status out of form each give
+        "refused" with reason "root after" and the findings of the root check (the count line, or the form finding)."""
+        wide = contract_with(['docs/**'], ['docs/secret/**'])
+        cases = [('outside', b' M other.py\0', GOOD),
+                 ('one outside among inside', b' M src/aieos_bootstrap/mod.py\0 M other.py\0', GOOD),
+                 ('staged', b'M  src/aieos_bootstrap/mod.py\0', GOOD),
+                 ('staged and new', b'A  tests/unit/new.py\0', GOOD),
+                 ('another kind', b' T src/aieos_bootstrap/mod.py\0', GOOD),
+                 ('both columns', b'MM src/aieos_bootstrap/mod.py\0', GOOD),
+                 ('forbidden inside the write set', b' M docs/secret/a.md\0', wide),
+                 ('not UTF-8', b' M src/aieos_bootstrap/\xff.py\0', GOOD),
+                 ('out of form', b' M src/aieos_bootstrap/mod.py', GOOD),
+                 ('not well formed', b' M tests/unit/a b.py\0', GOOD)]
+        for name, status, contract_at in cases:
+            with self.subTest(case=name):
+                world = inside_world(status, contract_at)
+                out = launch(world)
+                self.assertEqual((out['result'], out['reason'], world.names()), ('refused', 'root after', ORDER), name)
+                self.assertTrue([f for f in out['findings'] if f.startswith('root after:')], name)
+                self.assertFalse([f for f in out['findings'] if f.startswith('root after: only paths')], name)
+                self.assertEqual((out['end'], out['handoff']), (ended(), handoff()), name)
+        out = launch(inside_world(b' M other.py\0'))
+        self.assertIn('root after: root: 1 entries (changes against HEAD in the index or the working tree, or '
+                      'untracked files)', out['findings'])
+
+    def test_no_usable_forbidden_list_keeps_the_refusal(self):
+        """TASK-227 AC2, TASK-094 AC2 (DEF-0147): a contract with no forbidden key, an empty list or a list that holds
+        a non-str gives the refusal for a change inside the write set, as the capture step refuses such a contract."""
+        status = b' M src/aieos_bootstrap/mod.py\0'
+        for forbidden, key in ((GOOD, False), ([], True), (['a', 3], True), ('docs/**', True)):
+            with self.subTest(forbidden=forbidden, key=key):
+                out = launch(inside_world(status, contract_forbidden(forbidden, key)))
+                self.assertEqual((out['result'], out['reason']), ('refused', 'root after'))
+        out = launch(inside_world(status, contract()))
+        self.assertEqual((out['result'], out['reason']), ('refused', 'root after'))
+
+    def test_a_configuration_refusal_and_a_failed_read_keep_the_refusal(self):
+        """TASK-227 AC2, TASK-094 AC2 (DEF-0147): a configuration key, a failed status read and a read that raises give
+        the refusal; only the configuration refusal stops before the status read."""
+        for reads in ([read_answer(b'filter.x.clean\nf\0'), read_answer(b' M src/aieos_bootstrap/mod.py\0')],
+                      [read_answer(), read_answer(exit=128)], [RuntimeError('r')]):
+            with self.subTest(reads=len(reads)):
+                world = World(contract_at=contract_forbidden(), reads=reads)
+                out = launch(world)
+                self.assertEqual((out['result'], out['reason']), ('refused', 'root after'))
+
+    def test_the_findings_are_bounded(self):
+        """TASK-227 AC1, TASK-094 AC2 (DEF-0147): thirty inside paths give the count 30 and the first twenty paths, in
+        the order of the status."""
+        status = b''.join(b'?? tests/unit/f%02d.py\0' % i for i in range(30))
+        out = launch(inside_world(status))
+        self.assertEqual((out['result'], out['reason']), ('done', None))
+        mine = [f for f in out['findings'] if f.startswith('root after:')]
+        self.assertEqual(mine[0], 'root after: only paths of the write set changed: 30')
+        self.assertEqual(mine[1:], ["root after: 'tests/unit/f%02d.py'" % i for i in range(20)])
+
+    def test_the_capture_path_gives_the_same(self):
+        """TASK-227 AC1 and AC2, TASK-094 AC1 (DEF-0147): with capture and restore given and a done step, a root after
+        that still holds a change inside the write set gives "done" and the finding; one outside gives "refused" with
+        reason "root after"."""
+        cases = ((b' M src/aieos_bootstrap/mod.py\0', ('done', None)), (b' M a.py\0', ('refused', 'root after')))
+        for status, want in cases:
+            world = inside_world(status)
+            with step_patch(world, step_answer()):
+                out = launch(world, capture=capture_stand_in, restore=restore_stand_in)
+            self.assertEqual((out['result'], out['reason']), want, status)
+
+    def test_a_pattern_that_is_not_well_formed_keeps_the_refusal(self):
+        """TASK-227 AC2, TASK-094 AC2 (DEF-0147): a forbidden list that holds a pattern that is not well formed gives
+        the refusal for a change inside the write set, as the capture step refuses such a list."""
+        for forbidden in (['docs/a b/**'], ['docs/secret/**', 'docs/a b/**'], ['docs/***']):
+            with self.subTest(forbidden=forbidden):
+                world = inside_world(b' M docs/x.md\0', contract_with(['docs/**'], forbidden))
+                out = launch(world)
+                self.assertEqual((out['result'], out['reason']), ('refused', 'root after'))
+                self.assertFalse([f for f in out['findings'] if f.startswith('root after: only paths')])
+
+    def test_a_long_path_is_cut_at_eighty(self):
+        """TASK-227 AC1, TASK-094 AC2 (DEF-0147): an inside path of 85 characters gives "done" and its finding with
+        the path cut to its first 80 characters."""
+        path = 'tests/unit/' + 'a' * 71 + '.py'
+        self.assertEqual(len(path), 85)
+        out = launch(inside_world(b'?? ' + path.encode('ascii') + b'\0'))
+        self.assertEqual((out['result'], out['reason']), ('done', None))
+        mine = [f for f in out['findings'] if f.startswith('root after:')]
+        self.assertEqual(mine, ['root after: only paths of the write set changed: 1', 'root after: %r' % path[:80]])
+
+    def test_a_contract_that_cannot_be_read_keeps_the_refusal(self):
+        """TASK-227 AC2, TASK-094 AC2 (DEF-0147): a contract that cannot be read gives reason "contract" and, for
+        a change at a path of the usual write set, the findings of the root check and no "only paths" finding."""
+        status = b' M src/aieos_bootstrap/mod.py\0'
+        world = World(contract_at=RuntimeError('c'), reads=[read_answer(), read_answer(status)])
+        out = launch(world)
+        self.assertEqual((out['result'], out['reason']), ('refused', 'contract'))
+        self.assertEqual(len(world.reads), 2)
+        self.assertIn('root after: root: 1 entries (changes against HEAD in the index or the working tree, or '
+                      'untracked files)', out['findings'])
+        self.assertFalse([f for f in out['findings'] if f.startswith('root after: only paths')])
+
+    def test_a_failure_of_the_pattern_test_keeps_the_refusal(self):
+        """TASK-227 AC2, TASK-094 AC2 (DEF-0147): if the pattern test raises, launch_outside raises nothing and a
+        change inside the write set gives the refusal, as for any failure of the check."""
+        world = inside_world(b' M src/aieos_bootstrap/mod.py\0')
+        with mock.patch.object(launcher.capture_submit.conformance, 'pattern_ok', side_effect=AttributeError('x')):
+            out = launch(world)
+        self.assertEqual((out['result'], out['reason']), ('refused', 'root after'))
+        self.assertFalse([f for f in out['findings'] if f.startswith('root after: only paths')])
+
+    def test_root_gives_its_answer_with_or_without_keep(self):
+        """TASK-227 AC3, TASK-094 AC2 (DEF-0147): _root gives the same pair with and without the keep list; the keep
+        list gets the status bytes once when the status was read in form (also out of form) and nothing when it was
+        not read or the read gave no answer."""
+        def reader(answers):
+            given = iter(answers)
+            return lambda *args: next(given)
+        cases = [([read_answer(), read_answer(b' M a.py\0')], [b' M a.py\0']),
+                 ([read_answer(), read_answer(b' M a')], [b' M a']),
+                 ([read_answer(), read_answer()], [b'']),
+                 ([read_answer(b'filter.x.clean\nf\0')], []),
+                 ([read_answer(), read_answer(exit=128)], [])]
+        for answers, kept in cases:
+            with self.subTest(kept=kept):
+                bare = launcher._root(reader(answers), ROOT)
+                keep = []
+                self.assertEqual(launcher._root(reader(answers), ROOT, keep), bare)
+                self.assertEqual(keep, kept)
+
+    def test_the_docstring_states_the_rule(self):
+        """TASK-227 AC4, TASK-094 AC6 (DEF-0147): launch_outside's docstring states the inside-the-write-set finding
+        and that a staged entry, an outside path, a forbidden path and a contract with no forbidden list keep the
+        refusal; the two keywords None sentence no longer says DEF-0147 stays true."""
+        text = ' '.join(ast.get_docstring(function('launch_outside', 'launcher.py')).split())
+        for phrase in ('root after: only paths of the write set changed', 'a staged or other entry',
+                       'a path outside the write set', 'a forbidden path', 'no usable forbidden list keep the refusal'):
+            self.assertIn(phrase, text)
+        self.assertNotIn('DEF-0147 stays true', text)
+
+
 if __name__ == '__main__':
     unittest.main()

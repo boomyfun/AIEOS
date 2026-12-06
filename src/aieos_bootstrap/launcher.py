@@ -475,9 +475,11 @@ def _config_keys(output):
     return refused, None
 
 
-def _root(read, repo):
+def _root(read, repo, keep=None):
     """Step 3b (TASK-109, TASK-110): (None, None) when the root is untouched, else ("refused" or "not granted",
-    findings). The configuration is read first, once; only a clean answer lets the status be read."""
+    findings). The configuration is read first, once; only a clean answer lets the status be read. When keep is a
+    list, the status answer's bytes are appended to it once the answer is in form as a read (TASK-227); the result is
+    the same with or without it."""
     c = read(repo, list(gitread.CONFIG_LIST), TIMEOUT)
     if not (isinstance(c, dict) and c.get('error') is None and c.get('exit') == 0):
         shown = (c.get('error'), c.get('exit')) if isinstance(c, dict) else type(c).__name__
@@ -492,6 +494,8 @@ def _root(read, repo):
     if not (isinstance(r, dict) and r.get('error') is None and r.get('exit') == 0 and isinstance(r.get('out'), bytes)):
         shown = (r.get('error'), r.get('exit')) if isinstance(r, dict) else r
         return 'refused', ['root: git status gave no answer (%r)' % (shown,)]
+    if keep is not None:
+        keep.append(r['out'])
     entries, found = _root_entries(r['out'])
     if found is not None:
         return 'refused', [found]
@@ -1242,6 +1246,38 @@ def _launch_end_call(callee, args, findings):
     return answer, False
 
 
+_ROOT_AFTER_SHOWN = 20
+_ROOT_AFTER_CUT = 80
+
+
+def _root_after_inside(kept, refused, state):
+    """TASK-227 (DEF-0147): the findings of a root after the session whose every change stays inside the contract's
+    write set, or None. The status bytes kept by _root are read with capture_submit's own parser and its own scope check
+    (the check the capture step makes: plain modification, deletion or untracked file only, each path well formed, not
+    under the state directory or .git, inside the write set and outside the forbidden list); no second matcher is
+    written. None for a refusal other than a changed root, for no status kept, for a contract with no write set or no
+    usable forbidden list, for a write-set or forbidden pattern that conformance.pattern_ok refuses (the capture
+    step's own precondition), and for any entry or path the check refuses, so that the refusal stays."""
+    if refused != 'not granted' or len(kept) != 1 or state['write_set'] is None or state['forbidden'] is None:
+        return None
+    try:
+        if not all(capture_submit.conformance.pattern_ok(p) for p in state['write_set'] + state['forbidden']):
+            return None
+        entries, found = capture_submit._status_entries(kept[0])
+        if found is not None:
+            return None
+        got, found = capture_submit._classes(entries)
+        if got is None:
+            return None
+        paths = got[0]
+        if capture_submit._scope(paths, state['write_set'], state['forbidden'], writer.STATE_DIR):
+            return None
+    except Exception:  # a path that is not UTF-8, or an answer whose own methods raise: the refusal stays
+        return None
+    return (['root after: only paths of the write set changed: %d' % len(paths)] +
+            ['root after: %r' % p[:_ROOT_AFTER_CUT] for p in paths[:_ROOT_AFTER_SHOWN]])
+
+
 def _launch_finish(state, clock, finish, finish_outside, write_handoff):
     """Steps 6 to 8: the session's end in every case after a grant, the handoff after a done end, the result."""
     findings, reason = state['findings'], state['reason']
@@ -1263,8 +1299,9 @@ def _launch_finish(state, clock, finish, finish_outside, write_handoff):
                 ended, done = _launch_end_call(finish_outside, (root, session_id, now2, recorder), findings)
     else:
         ended, done = _launch_end_call(finish_outside, (root, session_id, now2, recorder), findings)
+    kept = []
     try:  # TASK-127: the root read once more after the session's end and before the handoff
-        refused, found = _root(state['read'], root)
+        refused, found = _root(state['read'], root, kept)
     except Exception as exc:
         findings.append('root after: reading the root raised %s' % type(exc).__name__)
         reason = reason or 'root after'
@@ -1272,8 +1309,12 @@ def _launch_finish(state, clock, finish, finish_outside, write_handoff):
         if refused is None:
             findings.append('root after: clean')
         else:
-            findings.extend('root after: %s' % f for f in found)
-            reason = reason or 'root after'
+            inside = _root_after_inside(kept, refused, state)  # TASK-227 (DEF-0147)
+            if inside is not None:
+                findings.extend(inside)
+            else:
+                findings.extend('root after: %s' % f for f in found)
+                reason = reason or 'root after'
     handoff = None
     if not done:
         reason = reason or 'end'
@@ -1315,7 +1356,13 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
     the handoff, in every case in which the end is made after a grant, the step root is made again with the same two
     reads. A clean root adds the finding "root after: clean"; any other answer, a read that raises included, adds
     findings that begin "root after:" and, when no earlier reason is set, the reason "root after", so that the result
-    is "refused"; the end and the handoff are made as before. The finding is advisory and no event is written. The
+    is "refused"; the end and the handoff are made as before. With the contract's write set and a usable forbidden list
+    read (TASK-227; DEF-0147), an answer whose entries are all plain modifications, deletions or untracked files and
+    every path of which is inside the write set and outside the forbidden list, by the check the capture step makes
+    (capture_submit), adds the finding "root after: only paths of the write set changed: N" and then one finding per
+    path (the text "root after: " and the quoted path; the first 20) and sets no reason; a staged or other entry, a path
+    outside the write set, a forbidden path, an answer out of form, a pattern that conformance.pattern_ok refuses and a
+    contract with no usable forbidden list keep the refusal. The finding is advisory and no event is written. The
     limits: a change made and undone within the session is not seen; a change after the read is not seen; aieos end
     after a crash makes no read; every limit of the step root applies again; an interrupt (a BaseException that is not
     an Exception) during the read is not caught: it escapes from launch_outside after the end, and no handoff is
@@ -1332,7 +1379,7 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
     step is a finding and the same reason; a BaseException is not caught there, so the end and the handoff are made and
     it is re-raised after them. "none" and "done" add their findings only. The end goes on as before; a session that
     submitted has had its lease released by the submission, so the end finds it gone. With the two keywords None nothing
-    changes (DEF-0147 stays true on that path).
+    changes in the session's end; the root-after read is as stated above.
 
     The keyword requested_model (task TASK-206; default None; None or a non-empty str, else "refused" with reason
     "argument" before the clock and begin are called) is the model id the caller says the runtime was asked for; the
