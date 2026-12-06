@@ -4,7 +4,7 @@
 - Opened: 2026-10-14 (decision D-680)
 - Deferred by: decision agent (A41), D-680 (the dispositions P1 to P15 of the five way-2 reviews; C4, the items carried) and D-681 (C3).
 - Decision group: A (limits of the reconciliation caller within the self-build).
-- Blocks v0.1: yes (master-plan.md :165, the carrier of gap 2 with DEF-0030)
+- Blocks v0.1: yes (master-plan.md :181, the carrier of gap 2 with DEF-0030)
 - Scheduled in: M8, the stale-evidence trigger and re-verify task, before the M8 exit review
 
 ## What
