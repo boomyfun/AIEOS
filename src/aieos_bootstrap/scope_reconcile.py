@@ -17,12 +17,13 @@ commit:
    id, no trailer task is passed (so the commit is detected) and the commit is named uncovered ("trailer out of form").
 3. The base read (AC3): the policy (docs/specs/risk-rules-gov-aieos.md) and the CI workflow
    (.github/workflows/aieos-checks.yml) are read at the commit's first parent, never at the commit judged, by a walk of
-   Git trees with the pinned "cat-file -p <id>" form only (``read_base``). A listing line out of form (a name holding
-   "/", NUL or any other control character included; TASK-035 AC2), a name listed twice in one listing (TASK-035 AC1),
-   a missing path element, a type other than the one expected, a walked element whose mode does not fit its type
-   (040000 for a tree, 100644 or 100755 for the blob; TASK-035 AC3), a failed read or bytes that do not decode stop the
-   run. A name beginning with a double quote (Git's C-quoted form) is kept as an entry under its quoted text, so it
-   never equals a walked element.
+   Git trees, each tree read raw with the pinned "cat-file tree <id>" form (TASK-229, DEF-0061 L2) and the commit and
+   the blob with "cat-file -p <id>" (``read_base``). An entry out of form (no space, no NUL, a short id, a mode that is
+   not octal digits, an empty name, a "/" in a name), a name listed twice in one listing (TASK-035 AC1), a missing path
+   element, a type other than the one expected, a walked element whose mode does not fit its type (040000 for a tree,
+   100644 or 100755 for the blob; TASK-035 AC3), a failed read or bytes that do not decode stop the run. A name of any
+   bytes (a control character, a double quote, a backslash, a byte that is not UTF-8) is kept as an entry, decoded with
+   surrogateescape, and never equals a walked element, whose names are plain ASCII.
 4. The policy's facts (AC4): the list by scope_drift.non_task_list; the rules translated into the governor's form
    {match, class} only (component_tags read as src/** and tests/**, rule R3 by tags; an entry out of form passed on as
    the refused rule {"match": [], "class": None}, so that no path is non-task); the evaluator list from the workflow's
@@ -57,20 +58,19 @@ names (its contract_hash), not "the version the task's lease named" (specificati
 specification 2 carries a contract hash. The facts name the hash used.
 Limit L1 (decision D-713 P3: a merge commit was not read against its first parent) is closed by TASK-228, which pins
 gitread.DIFF_PARENT for it (step 2 above).
-Limit L2 (TASK-035; DEF-0061 m1): a reader that gives a raw newline inside a name (a stand-in, or a Git that does not
-quote) can make a line in form naming a path element no other line names; the parser cannot tell such a line apart.
-It is bounded by the refusal of a name listed twice, by reading R1 for the pinned read, and by the parent being
-governed history.
+Limit L2 (TASK-035; DEF-0061 m1) is closed by TASK-229: a tree is read as raw bytes ("cat-file tree <id>"), whose
+entries end in a NUL and a binary id, so no spelling of a name, a newline or a quote included, can make a second
+entry or change the first; the text of "cat-file -p" is no longer parsed. What a caller's own ``read`` returns for that
+form is its own (every stand-in supplies it).
 
 Readings (the implementer's, not the contract's own words):
 - A literal's item is out of form when it is not a single-quoted text without a quote or a line break; whether an item
   is of the risk rules' point 6 form is left to claims, which then makes no path non-task (the same outcome).
-- A tree listing's name is taken as UTF-8.
-- Reading R1 (the implementer's, unprobed; TASK-035, decision D-725 C2): "git cat-file -p <tree>" prints a tree as
-  ls-tree does, so a name holding a control character, a double quote or a backslash (and, under the default
-  core.quotePath, any non-ASCII name) comes C-quoted in double quotes; a raw tab or newline therefore never reaches the
-  parser from the pinned read. The refusals of a name listed twice and of a control character hold whether or not R1
-  is right.
+- A tree entry's name is decoded as UTF-8 with surrogateescape (TASK-229).
+- Reading R1 (the implementer's, unprobed; TASK-035, decision D-725 C2) is no longer relied on: it said that
+  "git cat-file -p <tree>" C-quotes a name that holds a control character, a double quote or a backslash, which the
+  parser of the text listing needed; the raw form (TASK-229) does not depend on it. It stays unprobed, and it bounds
+  nothing here.
 - An append's result counts by its ``result`` text, as reconcile reads the writer's result.
 
 What it does not do (AC10): it closes no claim, classifies and proposes nothing, changes no task state, grants,
@@ -113,7 +113,7 @@ _RISK = re.compile(r'    risk: (\S+)')
 _QUOTED = re.compile(r'"[^"\n,\]]+"(?:, "[^"\n,\]]+")*')
 _TAGS = re.compile(r'[A-Za-z0-9_-]+(?:, [A-Za-z0-9_-]+)*')
 _LITERAL = re.compile(r"'[^'\n]+'(?:,\s*'[^'\n]+')*,?")
-_LISTING = re.compile(r'([0-7]+) (blob|tree|commit) ([0-9a-f]{40}|[0-9a-f]{64})\t([^/\x00-\x1f\x7f]+)')
+_RAW_MODE = re.compile(rb'[0-7]{5,6}')
 MODES = {'tree': ('040000',), 'blob': ('100644', '100755')}
 _ZERO = datetime.timedelta(0)
 
@@ -199,24 +199,52 @@ def _cat(read, repo, oid, reason):
     return r['out']
 
 
+def _cat_tree(read, repo, oid, reason):
+    """The raw bytes of a tree (TASK-229, DEF-0061 L2): the one fixed form "cat-file tree <id>"."""
+    r = read(repo, ['cat-file', 'tree', oid])
+    why = _read_failure('cat-file tree %s' % oid, r)
+    if why is not None:
+        raise _Stop(reason, ['%s: %s' % (reason, why)])
+    return r['out']
+
+
+def _type_of(read, repo, oid):
+    """The type git gives the object ``oid`` (TASK-229, DEF-0061 L2): the answer of the fixed form "cat-file -t <id>"
+    without its one line feed; a read that fails or an answer of another shape stops."""
+    r = read(repo, ['cat-file', '-t', oid])
+    why = _read_failure('cat-file -t %s' % oid, r)
+    if why is not None:
+        raise _Stop('base', ['base: %s' % why])
+    return r['out'][:-1] if r['out'].endswith(b'\n') else r['out']
+
+
 def _listing(data, oid):
-    """AC3: the entries {name: (mode, type, id)} of a tree's "cat-file -p" output; any line out of form (a control
-    character in a name included, TASK-035 AC2) and a name listed twice (TASK-035 AC1) stop."""
-    try:
-        text = data.decode('utf-8')
-    except UnicodeDecodeError:
-        raise _Stop('base', ['base: the listing of tree %s is not UTF-8' % oid])
-    lines = text.split('\n')
-    if lines and lines[-1] == '':
-        lines = lines[:-1]
+    """AC3: the entries {name: (mode, type, id)} of a tree's raw bytes (TASK-229): "<mode> <name>" NUL and the object's
+    id in binary (half as many bytes as the tree's own hexadecimal id has characters). The mode "40000" is read as
+    "040000"; the type is tree for it, commit for "160000" and blob for every other mode; a name is decoded as UTF-8
+    with surrogateescape, so a name of any bytes is an entry that never equals a walked element (TASK-035 AC2's
+    refusal of a control character in a name is gone with the quoted spelling it was written for). An entry out of
+    form (no space, no NUL, a short id, a mode that is not octal digits, an empty name, a "/" in a name) and a name
+    listed twice (TASK-035 AC1) stop."""
+    width = len(oid) // 2
     out = {}
-    for line in lines:
-        m = _LISTING.fullmatch(line)
-        if m is None:
-            raise _Stop('base', ['base: a line of the listing of tree %s is out of form' % oid])
-        if m.group(4) in out:
-            raise _Stop('base', ['base: the listing of tree %s names %s twice' % (oid, m.group(4))])
-        out[m.group(4)] = (m.group(1), m.group(2), m.group(3))
+    pos = 0
+    while pos < len(data):
+        space = data.find(b' ', pos)
+        nul = data.find(b'\0', space + 1) if space >= 0 else -1
+        end = nul + 1 + width
+        if space < 0 or nul < 0 or end > len(data) or _RAW_MODE.fullmatch(data[pos:space]) is None:
+            raise _Stop('base', ['base: an entry of the listing of tree %s is out of form' % oid])
+        raw = data[space + 1:nul]
+        if raw == b'' or b'/' in raw:
+            raise _Stop('base', ['base: an entry of the listing of tree %s is out of form' % oid])
+        name = raw.decode('utf-8', 'surrogateescape')
+        mode = data[pos:space].decode('ascii').rjust(6, '0')
+        kind = 'tree' if mode == '040000' else 'commit' if mode == '160000' else 'blob'
+        if name in out:
+            raise _Stop('base', ['base: the listing of tree %s names an entry twice' % oid])
+        out[name] = (mode, kind, data[nul + 1:end].hex())
+        pos = end
     return out
 
 
@@ -226,7 +254,7 @@ def _blob_at(read, repo, tree, path):
     parts = path.split('/')
     current = tree
     for k, name in enumerate(parts):
-        entries = _listing(_cat(read, repo, current, 'base'), current)
+        entries = _listing(_cat_tree(read, repo, current, 'base'), current)
         if name not in entries:
             raise _Stop('base', ['base: %s: the element %s is missing' % (path, name)])
         mode, kind, oid = entries[name]
@@ -235,6 +263,10 @@ def _blob_at(read, repo, tree, path):
             raise _Stop('base', ['base: %s: the element %s is a %s, not a %s' % (path, name, kind, want)])
         if mode not in MODES[want]:
             raise _Stop('base', ['base: %s: the element %s has the mode %s, not a %s mode' % (path, name, mode, want)])
+        actual = _type_of(read, repo, oid)
+        if actual != want.encode('ascii'):
+            raise _Stop('base', ['base: %s: the element %s is an object of the type %s, not a %s'
+                                 % (path, name, actual.decode('utf-8', 'replace'), want)])
         current = oid
     data = _cat(read, repo, current, 'base')
     try:
@@ -245,7 +277,8 @@ def _blob_at(read, repo, tree, path):
 
 def read_base(repo, parent, read=None):
     """The base read (TASK-034 AC3): a mapping with exactly the keys policy_blob, policy, workflow_blob and workflow
-    (the two files' blob ids and texts at the commit ``parent``, read with the pinned "cat-file -p <id>" form only), or
+    (the two files' blob ids and texts at the commit ``parent``, read with the pinned forms "cat-file -p <id>" for the
+    commit and the blob, "cat-file tree <id>" for every tree and "cat-file -t <id>" for each walked element), or
     a stop. Called by reconcile_scope; any failure is raised to it, which turns it into a refusal "base"."""
     read = gitread.run if read is None else read
     parsed = gitread.parse_commit(_cat(read, repo, parent, 'base'))

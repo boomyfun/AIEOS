@@ -29,12 +29,14 @@ def gid(kind, data):
 
 
 class Hostile:
-    """A stand-in read over a root listing given as bytes, for both walks."""
+    """A stand-in read over a root listing given as bytes, for both walks: the text listing of "cat-file -p" for
+    base_files and the raw tree of "cat-file tree" for scope_reconcile (TASK-229), built from the same entries."""
 
-    def __init__(self, listing):
+    def __init__(self, listing, entries):
         self.blob = b'alpha\n'
         self.blob_id = gid('blob', self.blob)
         self.listing = listing.replace(b'@BLOB@', self.blob_id.encode('ascii'))
+        self.raw = b''.join(mode + b' ' + name + b'\0' + bytes.fromhex(self.blob_id) for mode, name in entries)
         self.tree = gid('tree', self.listing)
         self.commit_data = ('tree %s\nauthor A B 1 +0000\ncommitter A B 1 +0000\n\nm\n' % self.tree).encode('ascii')
         self.commit = gid('commit', self.commit_data)
@@ -49,6 +51,8 @@ class Hostile:
             out = (oid + '\n').encode('ascii')
         elif args[1] == '-t':
             out = (self.objects[oid][0] + '\n').encode('ascii')
+        elif args[1] == 'tree':
+            out = self.raw
         else:
             out = self.objects[oid][1]
         return {'exit': 0, 'out': out, 'err': b'', 'error': None}
@@ -82,17 +86,30 @@ class TASK081AC5History(unittest.TestCase):
             self.assertEqual(base_files.read_file(ROOT, BASE, path), ({'blob': oid, 'text': text}, None), path)
 
     def test_conformance_on_hostile_listings(self):
-        """TASK-081 AC5: on hostile listings both walks refuse: read_file gives findings where _blob_at stops."""
+        """TASK-081 AC5 (as amended by TASK-229 AC4): on hostile listings read_file gives findings; _blob_at stops on
+        the two it can judge from the raw tree (a name listed twice and a mode that does not fit the blob); on a sibling
+        whose name holds a control character, bytes that are not UTF-8 or a space, _blob_at keeps the entry (a name
+        never equals the walked element, TASK-229 AC2) where read_file, with its own stricter name form (base_files
+        _NAME: no space, quote, backslash or character outside printable ASCII), still refuses: the divergences of the
+        two walks on a sibling; the space one is older than TASK-229."""
         line = b'100644 blob @BLOB@\ta.txt\n'
-        listings = [line + line, b'100600 blob @BLOB@\ta.txt\n', line + b'100644 blob @BLOB@\tb\x01c\n',
-                    line + b'100644 blob @BLOB@\t\xff\xfe\n']
-        for listing in listings:
-            g = Hostile(listing)
+        a = (b'100644', b'a.txt')
+        both = [(line + line, [a, a]), (b'100600 blob @BLOB@\ta.txt\n', [(b'100600', b'a.txt')])]
+        divergent = [(line + b'100644 blob @BLOB@\tb\x01c\n', [a, (b'100644', b'b\x01c')]),
+                     (line + b'100644 blob @BLOB@\t\xff\xfe\n', [a, (b'100644', b'\xff\xfe')]),
+                     (line + b'100644 blob @BLOB@\tb c\n', [a, (b'100644', b'b c')])]
+        for listing, entries in both + divergent:
+            g = Hostile(listing, entries)
             value, findings = base_files.read_file(ROOT, g.commit, 'a.txt', g)
             self.assertIsNone(value, listing)
             self.assertTrue(findings, listing)
+        for listing, entries in both:
+            g = Hostile(listing, entries)
             with self.assertRaises(scope_reconcile._Stop, msg=listing):
                 scope_reconcile._blob_at(g, ROOT, g.tree, 'a.txt')
+        for listing, entries in divergent:
+            g = Hostile(listing, entries)
+            self.assertEqual(scope_reconcile._blob_at(g, ROOT, g.tree, 'a.txt'), (g.blob_id, 'alpha\n'), listing)
 
     def test_naming(self):
         """TASK-081 AC9: every test of this module names "TASK-081 ACn" at the start of its docstring."""

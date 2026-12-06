@@ -40,12 +40,17 @@ def oid(*parts):
 
 
 class Repo:
-    """A stand-in repository: objects {id: bytes} for "cat-file -p" and changed paths {commit: [paths]} for diff-tree
-    (for a merge, the paths against its first parent, answered only to the two-id form naming that parent).
-    reads lists every args list asked."""
+    """A stand-in repository: objects {id: bytes} for "cat-file -p" of a commit or a blob, trees {id: entries} for the
+    raw form "cat-file tree <id>" (TASK-229: each entry is [mode, name as bytes, hexadecimal id]; the answer is the raw
+    tree of git: the mode without leading zeros, a space, the name, a NUL and the id in binary) and changed paths
+    {commit: [paths]} for diff-tree (for a merge, the paths against its first parent, answered only to the two-id form
+    naming that parent). "cat-file -p" of a tree id fails here, so a module that still read a tree as text would be
+    refused. reads lists every args list asked."""
 
     def __init__(self):
-        self.objects, self.paths, self.reads, self.first = {}, {}, [], {}
+        self.objects, self.paths, self.reads, self.first, self.trees = {}, {}, [], {}, {}
+        self.extra = {}  # {tree id: bytes appended to its raw form}, for a tree out of form
+        self.kinds = {}  # {object id: the type "cat-file -t" answers}, for an id that is not a tree or a blob
 
     def tree(self, files):
         """Store the trees for {path: text} and return the root tree's id."""
@@ -62,17 +67,23 @@ class Repo:
                 entries[head] = ('blob', bid)
         for name, files_in in sub.items():
             entries[name] = ('tree', self.tree(files_in))
-        listing = ''.join('%s %s %s\t%s\n' % ('040000' if k == 'tree' else '100644', k, i, n)
-                          for n, (k, i) in sorted(entries.items()))
-        tid = oid('tree', listing)
-        self.objects[tid] = listing.encode('utf-8')
+        listing = [['040000' if k == 'tree' else '100644', n.encode('utf-8'), i]
+                   for n, (k, i) in sorted(entries.items())]
+        tid = oid('tree', repr(listing))
+        self.trees[tid] = listing
         return tid
+
+    def raw(self, tid):
+        """The raw bytes of the stand-in tree tid, as git prints them for "cat-file tree"."""
+        return b''.join(mode.lstrip('0').encode('ascii') + b' ' + name + b'\0' + bytes.fromhex(i)
+                        for mode, name, i in self.trees[tid]) + self.extra.get(tid, b'')
 
     def commit(self, name, parents, files, paths, trailer=None):
         cid = oid('commit', name)
         msg = 'Change %s\n' % name + ('\n%s\n' % trailer if trailer else '')
         head = 'tree %s\n' % self.tree(files) + ''.join('parent %s\n' % p for p in parents)
         self.objects[cid] = (head + 'author A <a> 1 +0000\ncommitter A <a> 1 +0000\n\n' + msg).encode('utf-8')
+        self.kinds[cid] = 'commit'
         self.paths[cid] = paths
         if len(parents) > 1:
             self.first[cid] = parents[0]
@@ -82,6 +93,11 @@ class Repo:
         self.reads.append(list(args))
         if args[:2] == ['cat-file', '-p'] and args[2] in self.objects:
             return {'exit': 0, 'out': self.objects[args[2]], 'err': b'', 'error': None}
+        if args[:2] == ['cat-file', 'tree'] and args[2] in self.trees:
+            return {'exit': 0, 'out': self.raw(args[2]), 'err': b'', 'error': None}
+        if args[:2] == ['cat-file', '-t'] and (args[2] in self.objects or args[2] in self.trees):
+            kind = self.kinds.get(args[2], 'tree' if args[2] in self.trees else 'blob')
+            return {'exit': 0, 'out': kind.encode('ascii') + b'\n', 'err': b'', 'error': None}
         one = args[:-1] == gitread.DIFF_TREE and args[-1] not in self.first
         two = args[:-2] == gitread.DIFF_PARENT and args[-1] in self.first and args[-2] == self.first[args[-1]]
         if (one or two) and args[-1] in self.paths:
@@ -250,6 +266,7 @@ class BaseRead(unittest.TestCase):
         self.assertEqual(out['facts']['policy_blob'], oid('blob', 'risk-rules-gov-aieos.md',
                                                           repr(POLICY_TEXT.encode('utf-8'))))
         child_tree = repo.objects[c].decode('utf-8').split('\n')[0].split()[1]
+        self.assertNotIn(['cat-file', 'tree', child_tree], repo.reads)
         self.assertNotIn(['cat-file', '-p', child_tree], repo.reads)
 
     def test_each_fail_closed_case_of_the_walk_is_refused_base(self):
@@ -258,7 +275,7 @@ class BaseRead(unittest.TestCase):
         cases = []
         repo, p, c = world(['src/x.py'])
         ptree = repo.objects[p].decode('utf-8').split('\n')[0].split()[1]
-        repo.objects[ptree] = repo.objects[ptree] + b'garbage line\n'
+        repo.extra[ptree] = b'garbage line\n'
         cases.append(repo)
         files = dict(BASE_FILES)
         del files[scope_reconcile.WORKFLOW_PATH]
@@ -269,7 +286,7 @@ class BaseRead(unittest.TestCase):
                                                        '.github/workflows/aieos-checks.yml': WORKFLOW_TEXT})[0])
         repo5, p5, c5 = world(['src/x.py'])
         ptree5 = repo5.objects[p5].decode('utf-8').split('\n')[0].split()[1]
-        del repo5.objects[ptree5]
+        del repo5.trees[ptree5]
         cases.append(repo5)
         undecodable = dict(BASE_FILES, **{scope_reconcile.POLICY_PATH: b'\xff\xfe'})
         cases.append(world(['src/x.py'], parent_files=undecodable)[0])
@@ -600,12 +617,13 @@ def tree_of(repo, cid):
 
 def sub(repo, tid, name):
     """The id of the entry name in the stand-in tree tid."""
-    return [x for x in repo.objects[tid].decode('utf-8').split('\n') if x.endswith('\t' + name)][0].split()[2]
+    return [e[2] for e in repo.trees[tid] if e[1] == name.encode('utf-8')][0]
 
 
 def edit(repo, tid, fn):
-    """Replace the listing of the stand-in tree tid by fn(its text); the id stays (the stand-in answers by id)."""
-    repo.objects[tid] = fn(repo.objects[tid].decode('utf-8')).encode('utf-8')
+    """Replace the entries of the stand-in tree tid by fn(a copy of them, each [mode, name bytes, hex id]); the id stays
+    (the stand-in answers by id)."""
+    repo.trees[tid] = fn([list(e) for e in repo.trees[tid]])
 
 
 def refused_base(test, repo, c, label):
@@ -622,36 +640,52 @@ class Hardening(unittest.TestCase):
         distinct names run as before."""
         repo, p, c = world(['src/x.py'])
         root = tree_of(repo, p)
-        line = [x for x in repo.objects[root].decode('utf-8').split('\n') if x.endswith('\tdocs')][0]
-        edit(repo, root, lambda t: t + line + '\n')
+        edit(repo, root, lambda es: es + [e for e in es if e[1] == b'docs'])
         out = refused_base(self, repo, c, 'walked twice')
         self.assertIn('twice', out['findings'][0])
         repo2, p2, c2 = world(['src/x.py'])
         root2 = tree_of(repo2, p2)
-        readme = [x for x in repo2.objects[root2].decode('utf-8').split('\n') if x.endswith('\tREADME.md')][0]
-        edit(repo2, root2, lambda t: t + readme + '\n')
+        edit(repo2, root2, lambda es: es + [e for e in es if e[1] == b'README.md'])
         refused_base(self, repo2, c2, 'sibling twice')
         repo3, p3, c3 = world(['src/x.py'])
         self.assertEqual(len(run(repo3, c3)[0]['appended']), 1)
 
-    def test_control_characters_are_refused_and_quoted_names_kept(self):
-        """TASK-035 AC2: a tab, NUL, a carriage return and other control characters inside a name are refused "base"; a
-        C-quoted non-ASCII sibling leaves the run as before; a quoted name never equals a walked element."""
-        for bad in ('re\tad.md', 're\x01ad.md', 're\x7fad.md', 're\x00ad.md', 're\rad.md'):
+    def test_any_name_is_kept_and_never_equals_a_walked_element(self):
+        """TASK-229 AC2 (TASK-035 AC2 as amended, DEF-0061 L2): a sibling whose name holds a tab, a newline, a carriage
+        return, another control character, a double quote, a backslash, bytes that are not UTF-8, or the text of a whole
+        listing line, is kept: the run is as without it, and the facts name the real policy blob (a NUL cannot be in a
+        raw name: it ends the name); a walked element's name with double quotes around it is not that element (the
+        element is missing)."""
+        fake = b'a\n040000 tree ' + oid('f').encode('ascii') + b'\tdocs'
+        for bad in (b're\tad.md', b're\x01ad.md', b're\x7fad.md', b're\rad.md', b'a\nb.md',
+                    b'"\\303\\244.md"', b'\xff\xfe.md', b'back\\slash', fake):
             repo, p, c = world(['src/x.py'])
             root = tree_of(repo, p)
-            edit(repo, root, lambda t, b=bad: t + '100644 blob %s\t%s\n' % (oid('x'), b))
-            refused_base(self, repo, c, repr(bad))
-        repo, p, c = world(['src/x.py'])
-        root = tree_of(repo, p)
-        edit(repo, root, lambda t: t + '100644 blob %s\t"\\303\\244.md"\n' % oid('y'))
-        out, mem = run(repo, c)
-        self.assertEqual((out['result'], len(out['appended'])), ('reconciled', 1), out)
+            edit(repo, root, lambda es, b=bad: es + [['100644', b, oid('x')]])
+            out, mem = run(repo, c)
+            self.assertEqual((out['result'], len(out['appended'])), ('reconciled', 1), (bad, out))
+            self.assertEqual(out['facts']['policy_blob'], oid('blob', 'risk-rules-gov-aieos.md',
+                                                              repr(POLICY_TEXT.encode('utf-8'))), bad)
         repo2, p2, c2 = world(['src/x.py'])
         root2 = tree_of(repo2, p2)
-        edit(repo2, root2, lambda t: t.replace('\tdocs\n', '\t"docs"\n'))
+        edit(repo2, root2, lambda es: [[m, b'"docs"' if n == b'docs' else n, i] for m, n, i in es])
         out2 = refused_base(self, repo2, c2, 'quoted walked element')
         self.assertIn('missing', out2['findings'][0])
+
+    def test_a_raw_entry_out_of_form_is_refused_base(self):
+        """TASK-229 AC3: an entry with no space, no NUL, a short id, a mode that is not octal, an empty name or a "/" in
+        its name is refused "base" with no event."""
+        tid_hex = oid('t')
+        bad_tails = (b'100644nospace', b'100644 noterminator', b'100644 name\0' + bytes.fromhex(tid_hex)[:5],
+                     b'10x644 name\0' + bytes.fromhex(tid_hex), b'100644 \0' + bytes.fromhex(tid_hex),
+                     b'100644 a/b\0' + bytes.fromhex(tid_hex))
+        for tail in bad_tails:
+            repo, p, c = world(['src/x.py'])
+            repo.extra[tree_of(repo, p)] = tail
+            out = refused_base(self, repo, c, repr(tail))
+            self.assertIn('out of form', out['findings'][0], tail)
+        repo2, p2, c2 = world(['src/x.py'])
+        self.assertEqual(repo2.raw(tree_of(repo2, p2)).count(b'\0'), len(repo2.trees[tree_of(repo2, p2)]))
 
     def test_a_walked_elements_mode_must_fit_its_type(self):
         """TASK-035 AC3: a symbolic link at the policy's path and at the workflow's path, the docs tree element with a
@@ -663,28 +697,82 @@ class Hardening(unittest.TestCase):
         def workflows(repo, p):
             return sub(repo, sub(repo, tree_of(repo, p), '.github'), 'workflows')
 
+        def blobs(mode):
+            # every blob entry of the tree gets the mode
+            return lambda es: [[mode if m == '100644' else m, n, i] for m, n, i in es]
+
         def docs_mode(mode):
-            # the docs line by name, whatever the listing's order (review finding P6)
-            return lambda t: '\n'.join(x.replace('040000 tree', mode + ' tree', 1) if x.endswith('\tdocs') else x
-                                       for x in t.split('\n'))
-        cases = (('symbolic link', lambda r, p: edit(r, specs(r, p), lambda t: t.replace('100644 blob', '120000 blob'))),
-                 ('workflow symbolic link', lambda r, p: edit(r, workflows(r, p), lambda t: t.replace(
-                     '100644 blob', '120000 blob'))),
-                 ('tree with a blob mode', lambda r, p: edit(r, tree_of(r, p), docs_mode('100644'))),
-                 ('submodule mode', lambda r, p: edit(r, tree_of(r, p), docs_mode('160000'))),
-                 ('legacy 100664', lambda r, p: edit(r, specs(r, p), lambda t: t.replace('100644 blob', '100664 blob'))))
-        for label, change in cases:
+            # the docs entry by name, whatever the listing's order (review finding P6)
+            return lambda es: [[mode if n == b'docs' else m, n, i] for m, n, i in es]
+        # TASK-229: the raw form carries the mode only; the type is derived from it (040000 tree, 160000 commit, every
+        # other mode blob), so a tree element with a blob or a submodule mode is refused for its type
+        cases = (('symbolic link', lambda r, p: edit(r, specs(r, p), blobs('120000')), 'mode'),
+                 ('workflow symbolic link', lambda r, p: edit(r, workflows(r, p), blobs('120000')), 'mode'),
+                 ('tree with a blob mode', lambda r, p: edit(r, tree_of(r, p), docs_mode('100644')),
+                  'is a blob, not a tree'),
+                 ('submodule mode', lambda r, p: edit(r, tree_of(r, p), docs_mode('160000')),
+                  'is a commit, not a tree'),
+                 ('legacy 100664', lambda r, p: edit(r, specs(r, p), blobs('100664')), 'mode'))
+        for label, change, said in cases:
             repo, p, c = world(['src/x.py'])
             change(repo, p)
             out = refused_base(self, repo, c, label)
-            self.assertIn('mode', out['findings'][0], label)
+            self.assertIn(said, out['findings'][0], label)
         repo, p, c = world(['src/x.py'])
-        edit(repo, specs(repo, p), lambda t: t.replace('100644 blob', '100755 blob'))
+        edit(repo, specs(repo, p), blobs('100755'))
         self.assertEqual(run(repo, c)[0]['result'], 'reconciled')
         repo2, p2, c2 = world(['src/x.py'])
-        edit(repo2, tree_of(repo2, p2), lambda t: t.replace('100644 blob', '120000 blob'))
-        self.assertTrue(repo2.objects[tree_of(repo2, p2)].count(b'120000 blob'))
+        edit(repo2, tree_of(repo2, p2), blobs('120000'))
+        self.assertTrue(any(e[0] == '120000' for e in repo2.trees[tree_of(repo2, p2)]))
         self.assertEqual(run(repo2, c2)[0]['result'], 'reconciled')
+
+    def test_a_walked_element_of_another_type_than_its_mode_is_refused_base(self):
+        """TASK-229 AC2 (DEF-0061 L2, 229a F1): each walked element's type is read with "cat-file -t <id>" and must
+        be the one its place needs: a final element of the mode 100644 that names a tree or a commit, and an element
+        of the mode 040000 that names a commit or a blob, are refused "base" with no event; a failed or an
+        out-of-form answer of the type read is refused too; a run with the right types reads each element's type
+        once."""
+        def blob_id(repo, p):
+            specs = sub(repo, sub(repo, tree_of(repo, p), 'docs'), 'specs')
+            return sub(repo, specs, scope_reconcile.POLICY_PATH.rsplit('/', 1)[1])
+
+        cases = (('final names a tree', lambda r, p: r.kinds.update({blob_id(r, p): 'tree'}), 'type tree, not a blob'),
+                 ('final names a commit', lambda r, p: r.kinds.update({blob_id(r, p): 'commit'}),
+                  'type commit, not a blob'),
+                 ('middle names a commit', lambda r, p: r.kinds.update({sub(r, tree_of(r, p), 'docs'): 'commit'}),
+                  'type commit, not a tree'),
+                 ('middle names a blob', lambda r, p: r.kinds.update({sub(r, tree_of(r, p), 'docs'): 'blob'}),
+                  'type blob, not a tree'))
+        for label, change, said in cases:
+            repo, p, c = world(['src/x.py'])
+            change(repo, p)
+            out = refused_base(self, repo, c, label)
+            self.assertIn(said, out['findings'][0], label)
+        repo, p, c = world(['src/x.py'])
+        self.assertEqual(run(repo, c)[0]['result'], 'reconciled')
+        self.assertIn(['cat-file', '-t', blob_id(repo, p)], repo.reads)
+        self.assertEqual(sum(1 for r in repo.reads if r[:2] == ['cat-file', '-t']), 6)
+        for bad in ({'exit': 128, 'out': b'', 'err': b'fatal', 'error': None},
+                    {'exit': 0, 'out': b'blob\nmore\n', 'err': b'', 'error': None},
+                    {'exit': 0, 'out': b'', 'err': b'', 'error': None}):
+            repo2, p2, c2 = world(['src/x.py'])
+            orig = repo2.__call__
+
+            def answer(repo_, args, *rest, orig=orig, bad=bad):
+                return bad if args[:2] == ['cat-file', '-t'] else orig(repo_, args)
+            out2, mem2 = run(answer, c2)
+            self.assertEqual((out2['result'], out2['reason'], mem2.calls), ('refused', 'base', []), bad)
+
+    def test_a_short_id_inside_the_data_is_read_with_the_fixed_width(self):
+        """TASK-229 AC3 (229a F4): the raw form has no length field, so an id that is short with more entries after
+        it is read with the fixed width: the next entry's bytes are taken as the rest of the id, and what is left
+        is too short to be an entry, so the listing is refused "base" as out of form, with no event."""
+        repo, p, c = world(['src/x.py'])
+        root = tree_of(repo, p)
+        half = bytes.fromhex(oid('t'))[:5]
+        repo.extra[root] = b'100644 aa\0' + half + b'100644 zz\0' + bytes.fromhex(oid('u'))
+        out = refused_base(self, repo, c, 'short id inside')
+        self.assertEqual(out['findings'][0], 'base: an entry of the listing of tree %s is out of form' % root, out)
 
     def test_a_returned_event_out_of_form_is_refused_append(self):
         """TASK-035 AC4: claims returning an event that is not a mapping, an event without event_id, one without payload,
@@ -718,11 +806,13 @@ class Hardening(unittest.TestCase):
         self.assertIn('out of form', out['findings'][0])
 
     def test_the_docstring_states_r1_and_l2(self):
-        """TASK-035 AC5: the docstring states reading R1 (unprobed), limit L2, B1, D1, L1 and DEF-0030's caller, and no
-        longer says that Git prints names unquoted."""
+        """TASK-035 AC5 (as amended by TASK-229 AC5): the docstring states limit L2 as closed by the raw tree read,
+        reading R1 as no longer relied on (and unprobed), B1, D1, L1 and DEF-0030's caller, and no longer says that Git
+        prints names unquoted."""
         doc = ast.get_docstring(ast.parse(SRC.read_text(encoding='utf-8')))
-        for s in ('Reading R1 (the implementer\'s, unprobed', 'whether or not R1', 'Limit L2', 'Reading B1 (proposed',
-                  'Departure D1', 'Limit L1', "DEF-0030's caller", 'listed twice'):
+        for s in ('Reading R1 (the implementer\'s, unprobed', 'is no longer relied on', 'Limit L2',
+                  'is closed by TASK-229', 'cat-file tree <id>', 'Reading B1 (proposed', 'Departure D1', 'Limit L1',
+                  "DEF-0030's caller", 'listed twice'):
             self.assertIn(s, doc)
         self.assertNotIn('prints names unquoted', doc)
 
@@ -875,9 +965,9 @@ class MergesAndEventIds(unittest.TestCase):
 
 class Naming(unittest.TestCase):
     def test_every_test_names_its_criteria(self):
-        """TASK-034 AC14, TASK-035 AC7 and TASK-176 AC6 (as amended by TASK-228 AC5): every test function of this module
-        names "TASK-034 ACn", "TASK-035 ACn", "TASK-176 ACn" or "TASK-228 ACn" (at least one) in its own docstring, and
-        no other task's AC in qualified form."""
+        """TASK-034 AC14, TASK-035 AC7 and TASK-176 AC6 (as amended by TASK-228 AC5 and TASK-229 AC5): every test
+        function of this module names "TASK-034 ACn", "TASK-035 ACn", "TASK-176 ACn", "TASK-228 ACn" or "TASK-229 ACn"
+        (at least one) in its own docstring, and no other task's AC in qualified form."""
         # The loaded classes' docstrings are read, not this file (TASK-034 AC14: the tests open only package sources).
         tests = [(cls.__name__, name, getattr(cls, name).__doc__ or '') for cls in list(globals().values())
                  if isinstance(cls, type) and issubclass(cls, unittest.TestCase) for name in vars(cls)
@@ -886,7 +976,7 @@ class Naming(unittest.TestCase):
         for cls_name, name, doc in tests:
             named = set(re.findall(r'(TASK-\d+) AC', doc))
             self.assertTrue(named, (cls_name, name))
-            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-176', 'TASK-228'}, (cls_name, name))
+            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-176', 'TASK-228', 'TASK-229'}, (cls_name, name))
 
 
 if __name__ == '__main__':

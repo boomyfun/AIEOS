@@ -3,11 +3,12 @@ section 12 point 4; DEF-0030): the first piece of the core's caller, and INV-001
 
 INV-001 allows a process only "through one wrapper with a pinned list of allowed executables". This module is that
 wrapper. Its pinned list is [git], and git runs only with one of six read-only subcommands, each in a fixed form
-(cat-file and diff-tree in two forms):
+(cat-file in three forms and diff-tree in two):
 
 - rev-parse: ["rev-parse", "--verify", "--end-of-options", <name>], the name an object id, HEAD, or "refs/heads/" followed by
   one branch name that is_base_name accepts (specification 7 revision 5, section 5: the launcher's base-tip check; TASK-106);
-- cat-file: ["cat-file", "-p", <id>] or ["cat-file", "-t", <id>];
+- cat-file: ["cat-file", "-p", <id>], ["cat-file", "-t", <id>] or, for the raw bytes of a tree (TASK-229, DEF-0061 L2;
+  scope_reconcile's tree walk), ["cat-file", "tree", <id>];
 - rev-list: ["rev-list", "--parents", "-n", "1", <id>];
 - diff-tree: ["diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "--no-ext-diff", "--no-textconv",
   "-z", "--root", <id>], or, for a merge read against its first parent (TASK-228, DEF-0061 L1; specification 4 section 7
@@ -172,7 +173,7 @@ def form_error(repo, args, timeout):
     if sub == 'rev-parse':
         ok = len(args) == 4 and args[1:3] == ['--verify', '--end-of-options'] and (args[3] == 'HEAD' or _is_id(args[3]) or _is_branch_ref(args[3]))
     elif sub == 'cat-file':
-        ok = len(args) == 3 and args[1] in ('-p', '-t') and _is_id(args[2])
+        ok = len(args) == 3 and args[1] in ('-p', '-t', 'tree') and _is_id(args[2])
     elif sub == 'rev-list':
         ok = len(args) == 5 and args[1:4] == ['--parents', '-n', '1'] and _is_id(args[4])
     elif sub == 'diff-tree':

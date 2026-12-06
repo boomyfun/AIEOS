@@ -6,7 +6,7 @@ docstring."""
 import pathlib
 import unittest
 
-from aieos_bootstrap import gitread, launcher, writer
+from aieos_bootstrap import gitread, launcher, scope_reconcile, writer
 
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 FIX = '2b7bf15269c57484e3306c6a6532d4cea6b5d3e2'
@@ -47,6 +47,23 @@ class RepositoryHistory(unittest.TestCase):
         r = gitread.run(ROOT, ['rev-parse', '--verify', '--end-of-options', 'HEAD'])
         self.assertEqual(r['exit'], 0)
         self.assertIsNotNone(gitread.OBJECT_ID.fullmatch(r['out'].decode('utf-8').strip()))
+
+    def test_the_raw_tree_form_gives_the_entries_of_the_text_form(self):
+        """TASK-229 AC1 (DEF-0061 L2): cat-file tree of the fix commit's root tree gives raw bytes whose entries, read
+        by scope_reconcile's parser, are the lines of cat-file -p of the same tree (mode, type, id, name), the mode of a
+        tree entry being "40000" in the raw form and "040000" in the text."""
+        tree = gitread.parse_commit(gitread.run(ROOT, ['cat-file', '-p', FIX])['out'])['tree']
+        raw = gitread.run(ROOT, ['cat-file', 'tree', tree])
+        text = gitread.run(ROOT, ['cat-file', '-p', tree])
+        self.assertEqual((raw['exit'], raw['error'], text['exit'], text['error']), (0, None, 0, None))
+        want = {}
+        for line in text['out'].decode('utf-8').split('\n')[:-1]:
+            head, name = line.split('\t')
+            mode, kind, found = head.split(' ')
+            want[name] = (mode, kind, found)
+        self.assertEqual(scope_reconcile._listing(raw['out'], tree), want)
+        self.assertIn(b'40000 ', raw['out'])
+        self.assertNotIn(b'040000 ', raw['out'])
 
     def test_a_missing_branch_ref_gives_a_nonzero_exit(self):
         """TASK-024 AC8, TASK-024 AC1 and TASK-024 AC12: rev-parse of a well-formed refs/heads/ name that exists in no

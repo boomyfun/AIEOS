@@ -27,6 +27,8 @@ FORMS = [
     ['rev-list', '--parents', '-n', '1', A],
     DIFF + [A],
     ['config', '--list', '-z'],
+    ['cat-file', 'tree', A],
+    ['cat-file', 'tree', C],
 ]
 
 
@@ -106,8 +108,9 @@ class BranchRefForm(unittest.TestCase):
 
 class PinnedForms(unittest.TestCase):
     def test_each_pinned_form_starts_one_process(self):
-        """TASK-024 AC1 and TASK-024 AC12: each of the seven pinned forms of this table (the last, the configuration
-        form, added by TASK-110) is accepted and calls the process function once."""
+        """TASK-024 AC1 and TASK-024 AC12 (as amended by TASK-229 AC1): each of the pinned forms of this table (the
+        configuration form added by TASK-110, the raw tree form, with a 40 and a 64 character id, by TASK-229) is
+        accepted and calls the process function once."""
         for f in FORMS:
             r, s = call(list(f))
             self.assertEqual(len(s.calls), 1, f)
@@ -130,6 +133,10 @@ class PinnedForms(unittest.TestCase):
             ['rev-list', '--parents', '-n', '2', A], ['rev-list', '--all'],
             DIFF[:-1] + [A], DIFF + ['--', A], DIFF + ['HEAD'], ['diff-tree', '-p', A],
             ['cat-file', '-p', 1],
+            ['cat-file', 'tree'], ['cat-file', 'tree', 'HEAD'], ['cat-file', 'tree', A, A],
+            ['cat-file', 'tree', A.upper()], ['cat-file', 'tree', A[:39]], ['cat-file', 'tree', '--batch'],
+            ['cat-file', 'blob', A], ['cat-file', 'commit', A], ['cat-file', 'TREE', A], ['cat-file', '--tree', A],
+            ['cat-file', 'tree', A + '\n'],
         ]
         for b in bad:
             r, s = call(b)
@@ -644,19 +651,19 @@ class SingleWrapper(unittest.TestCase):
                                  'src/aieos_runtime/task_capture.py'])
 
     def test_the_three_modules_name_their_criteria(self):
-        """TASK-024 AC11, TASK-024 AC12 and TASK-176 AC6: every test function of the three test modules names
-        "TASK-024 ACn" or "TASK-176 ACn" in its own docstring and no other task's criterion in qualified form; the check
-        finds a test without one."""
+        """TASK-024 AC11, TASK-024 AC12 and TASK-176 AC6 (as amended by TASK-229 AC1): every test function of the three
+        test modules names "TASK-024 ACn", "TASK-176 ACn" or "TASK-229 ACn" in its own docstring and no other task's
+        criterion in qualified form; the check finds a test without one."""
         def problems(text):
             out = []
             for node in ast.parse(text).body:
                 for f in [node] + (list(node.body) if isinstance(node, ast.ClassDef) else []):
                     if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name.startswith('test'):
                         doc = ast.get_docstring(f) or ''
-                        if 'TASK-024 AC' not in doc and 'TASK-176 AC' not in doc:
+                        if 'TASK-024 AC' not in doc and 'TASK-176 AC' not in doc and 'TASK-229 AC' not in doc:
                             out.append(f.name)
                         out.extend(f.name for part in doc.split('TASK-')[1:]
-                                   if part[3:6] == ' AC' and part[:3] not in ('024', '176'))
+                                   if part[3:6] == ' AC' and part[:3] not in ('024', '176', '229'))
             return out
         for group, name in (('unit', 'test_gitread.py'), ('property', 'test_gitread_properties.py'),
                             ('integration', 'test_gitread_repo.py')):

@@ -34,10 +34,10 @@ def oid(*parts):
 
 
 class Repo:
-    """A stand-in repository answering cat-file -p and the pinned diff-tree form."""
+    """A stand-in repository answering cat-file -p, cat-file tree, cat-file -t and the pinned diff-tree form."""
 
     def __init__(self):
-        self.objects, self.paths, self.first = {}, {}, {}
+        self.objects, self.paths, self.first, self.trees = {}, {}, {}, {}
 
     def tree(self, files):
         entries, sub = {}, {}
@@ -51,10 +51,11 @@ class Repo:
                 entries[head] = ('blob', bid)
         for name, inner in sub.items():
             entries[name] = ('tree', self.tree(inner))
-        listing = ''.join('%s %s %s\t%s\n' % ('040000' if k == 'tree' else '100644', k, i, n)
-                          for n, (k, i) in sorted(entries.items()))
-        tid = oid('tree', listing)
-        self.objects[tid] = listing.encode('utf-8')
+        # the raw tree of git: the mode without leading zeros, a space, the name, a NUL and the id in binary (TASK-229)
+        raw = b''.join(('40000' if k == 'tree' else '100644').encode('ascii') + b' ' + n.encode('utf-8') + b'\0'
+                       + bytes.fromhex(i) for n, (k, i) in sorted(entries.items()))
+        tid = oid('tree', repr(raw))
+        self.trees[tid] = raw
         return tid
 
     def commit(self, name, parents, paths, trailer=None):
@@ -71,6 +72,10 @@ class Repo:
     def __call__(self, repo, args, *rest):
         if args[:2] == ['cat-file', '-p'] and args[2] in self.objects:
             return {'exit': 0, 'out': self.objects[args[2]], 'err': b'', 'error': None}
+        if args[:2] == ['cat-file', 'tree'] and args[2] in self.trees:
+            return {'exit': 0, 'out': self.trees[args[2]], 'err': b'', 'error': None}
+        if args[:2] == ['cat-file', '-t'] and (args[2] in self.objects or args[2] in self.trees):
+            return {'exit': 0, 'out': (b'tree\n' if args[2] in self.trees else b'blob\n'), 'err': b'', 'error': None}
         one = args[:-1] == gitread.DIFF_TREE and args[-1] not in self.first
         two = args[:-2] == gitread.DIFF_PARENT and args[-1] in self.first and args[-2] == self.first[args[-1]]
         if (one or two) and args[-1] in self.paths:
@@ -185,7 +190,7 @@ class Naming(unittest.TestCase):
         for cls_name, name, doc in tests:
             named = set(re.findall(r'(TASK-\d+) AC', doc))
             self.assertTrue(named, (cls_name, name))
-            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-228'}, (cls_name, name))
+            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-228', 'TASK-229'}, (cls_name, name))
 
 
 if __name__ == '__main__':
