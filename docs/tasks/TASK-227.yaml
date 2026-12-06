@@ -1,0 +1,159 @@
+# Task contract TASK-227 (the launcher's "root after" check lets a change that stays inside the write set pass; DEF-0147; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-06; decisions D-9120, D-9121 and the decision that approves this text; the id TASK-227 is the next free id after docs/tasks/TASK-226.yaml).
+# Base commit and every sha256 were computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0147 is the item of this task. Open items that name launcher.py or test_cli_launch.py, none whose Resume when this task meets and none addressed: DEF-0101, DEF-0131, DEF-0142, DEF-0145, DEF-0152, DEF-0156. The point DEF-0147 carries from DEF-0140 (a session that did no work ends with exit 0 and "done"; a denied prompt is not detected) is not fixed here; it gets the new item DEF-0187, opened in the records commit (D-9120 C2 (iv)), with Blocks v0.1: no and Scheduled in: M8, the next task that changes the runtime starter's result or the launch result, before the M8 exit review.
+# DEF-0147's own Resume when (before the second real run of a loop task whose result is read by a script) is not what takes it now; the item is taken as a clean-up item (D-9120). The fix is DEF-0147's option (c) (refuse only for a path outside the write set and for a staged change), with three additions: the forbidden list, the capture step's form rules (only " M", " D" and "??", well-formed paths, no state directory or .git) and well-formed patterns. It departs from option (b) of the item in one point: option (b) refuses "an untracked file", and this fix lets an untracked file INSIDE the write set pass, because the capture step classes "??" as "added" and the item's cause paragraph (DEF-0147 :14) calls a change inside the write set what a successful task leaves; refusing a new in-set file would keep the false refusal for most real tasks (D-9124 ruling 1).
+# Batch (point (6) (c)): the clean-up series has closed 20 of 25 as done before this task; this task would close 1 (DEF-0147): 21 of 25.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: both paths are src/** or tests/**: R2 (medium) raised by R3 (high, which cannot be evaluated until an approved architecture entity exists and so matches these paths); no other rule raises it. Both paths are GOV-003 evaluator paths. In read_set and forbidden, "forbidden" bars writing.
+# TEST DUTY: before the task commit, the run_one2 12-slice loop over the unit, integration and property suites in the scratch clone gives OK with 3873, 279 and 239 tests (unit 2266, 519, 543, 545; integration 154, 23, 46, 56, one skip as at base; property 126, 14, 67, 32); its outputs stay in the session scratchpad and their Ran/OK lines go to the decision agent with the acceptance request.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-227
+contract_version: v1
+task_type: implementation
+objective: >-
+  launch_outside's read of the root after the session no longer reports as a refusal a change that stays inside the
+  contract's write set: when the status answer holds only plain modifications, deletions or untracked files, every path
+  inside the write set and outside the forbidden list (the check capture_submit already makes), the launch keeps its
+  result and adds a finding that names the paths; every other answer keeps today's refusal. Closing DEF-0147 (by its
+  option (c) with the additions the header names; it departs from option (b) on untracked files inside the write set)
+  is a records act after acceptance. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0147-the-launchers-root-after-check-reports-a-change-that-stays-inside-the-write-set-as-a-refusal.md
+input_state:
+  base_commit: 024def7bab138c941441ab47f11c9af291d12242
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0147-the-launchers-root-after-check-reports-a-change-that-stays-inside-the-write-set-as-a-refusal.md: b803b95a5e0b57bc3f921f81e3ef1afede3878f0d09b4d6a1d1171f853cd3e9d
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_cli_launch.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0147-the-launchers-root-after-check-reports-a-change-that-stays-inside-the-write-set-as-a-refusal.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/capture_submit.py
+    - src/aieos_bootstrap/conformance.py
+    - src/aieos_bootstrap/gitread.py
+    - tests/unit/test_cli_launch.py
+    - tests/unit/test_capture_submit.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the two paths of the write set, with the bytes tried in a scratch
+      clone of base_commit (sha256, lines): src/aieos_bootstrap/launcher.py
+      a89fa1ae9190a580d6772e73d04f18679566a40833edd637dd195c378080df3c (2306);
+      tests/unit/test_cli_launch.py 294aa2bf9b5c4c524493e925b6cb517d584af1d27371d1e70393c681cda2510c (1514).
+      The 120-column rewrap of the new tests' docstrings and the naming of TASK-227 criteria in them (AC1 to AC4
+      below) are part of those bytes.
+  - AC1: >-
+      A change inside the write set does not refuse. With the contract's write set and a usable forbidden list read
+      (a non-empty list of str, and every write-set and forbidden pattern accepted by conformance.pattern_ok, the
+      capture step's own test), a root after the session whose status answer, read by capture_submit's own parser and
+      scope check, holds only plain modifications (" M"), deletions (" D") and untracked files ("??"), each path well
+      formed, outside the state directory and .git, inside the write set and outside the forbidden list, gives no reason
+      "root after": the launch keeps its result, and its findings hold "root after: only paths of the write set
+      changed: N" and one finding per path for the first 20, each path cut at 80 characters, in the status order. An
+      untracked file inside the write set passes: this departs from option (b) of DEF-0147, which refuses "an
+      untracked file" (reason in the header). This holds with and without the capture and restore keywords. No second
+      matcher is written: the check calls capture_submit's _status_entries, _classes and _scope.
+  - AC2: >-
+      Every other answer keeps today's refusal, with today's findings (the count line of the root check, then up to 20
+      entries, or the form finding of an answer out of form) and the reason "root after": a path outside the write set,
+      one change outside among inside ones, a staged entry or an entry of another kind (including "MM", " T"), a
+      forbidden path, a path that is not well formed, a path that is not UTF-8, a status answer out of form, a
+      configuration key refused, a read that fails or raises, a contract that gives no usable forbidden list (no key, an
+      empty list, a non-str item, a non-list), a write-set or forbidden pattern that is not well formed, a pattern test
+      that raises (the check fails closed and launch_outside raises nothing), and a contract that cannot be read (its own
+      reason "contract" stays). The findings of capture_submit's own refusals (staged, scope) are not added to the
+      root-after findings; the findings are today's (stated as a limit).
+  - AC3: >-
+      _root(read, repo, keep=None) gives, with and without keep, the same pair as before; when keep is a list it gets the
+      status answer's bytes once, when the status answer is a read in form (also when the bytes are out of form), and
+      nothing when the configuration is refused or the status read gave no answer. The call of _root at the grant
+      (start, step 3b) is unchanged.
+  - AC4: >-
+      Docstring. The docstring of launch_outside states the rule of AC1 and AC2 in plain words (the finding's name, what
+      keeps the refusal, that the check is capture_submit's); the sentence "(DEF-0147 stays true on that path)" is
+      replaced; the earlier sentences and limits of the root-after read stay. The new tests are twelve (class
+      TASK227RootAfterInside, tests/unit/test_cli_launch.py), each docstring's first line at most 120 characters and
+      naming its TASK-227 criterion.
+  - AC5: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK with 3873, 279 and 239 tests (base_commit 3861, 279, 239; twelve new unit
+      tests); conformance and the decision replay pass with the replay counts of base_commit (15, passed 13, failed 0,
+      not replayed 2); aieos-checks keeps 27 "conclusion" success and 25 "##[group]Run"; the step "GOV-003 base tests
+      (failing tests are reported only)" runs 4375 tests with no failure (the base tests do not pin the new behaviour).
+      No check, rule, step or limit is removed or narrowed.
+  - AC6: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad). Any departure is brought to the decision agent.
+  - AC7: >-
+      Limits, stated at acceptance. (1) The check reaches three private functions of capture_submit across modules, and
+      conformance.pattern_ok through capture_submit.conformance (launcher.py's import set is pinned by a test); a rename
+      there makes the check raise; the pattern test is inside the try of the check, so the exception is caught and the
+      refusal stays (the test of a raising pattern test shows it). (2) The findings of the refusal are today's: the
+      scope reason of capture_submit is not named in them. (3) The read is the same single read after the session's
+      end: a change made and undone within the session, or after the read, is not seen, and the two reads are not atomic
+      (the limits of step root stay). (4) A launch without capture and restore (only a caller that injects none;
+      `aieos launch` always passes both) with a change inside the write set now ends "done" (exit 0) with the finding;
+      its tree is left as the session left it, the handoff is written with no commit (the handoff finds a commit only
+      from a submission), and the next launch is refused at its start (the grant's root check refuses any status
+      entry). (5) No launch ran with this change; the one observation of the item (D-8775) was a launch with capture;
+      the closure rests on unit tests, and a launch without capture was not tried (the closing log line of DEF-0147
+      says so). (6) The point carried from DEF-0140 (a session that did no work ends "done" with exit 0; a denied prompt
+      is not detected) is not fixed; it is recorded as DEF-0187. (7) The write set and the forbidden list are matched
+      case-sensitively, as the capture step matches them (conformance.py path_matches), while the state directory is
+      compared without regard to case; a name that ends in "." is accepted by conformance.path_ok and matched like any
+      other name; neither is tested. The status read uses --untracked-files=all and --no-renames, so a directory entry
+      or a rename cannot reach the check. (8) The entry type is not checked: a symbolic link or another non-regular file
+      inside the write set with the status " M" or "??" passes; the limits of the root read that the launcher's
+      docstring lists (a symbolic-link, a mode-only, a case-only or a line-ending change, assume-unchanged and
+      skip-worktree entries, submodule changes) now decide an in-set "done". (9) With capture, the root-after read is the
+      only independent check that the restore put the tree back. A restore that does not report "done" gives the reason
+      "capture" before the root-after read; so the finding appears only when the restore reports "done" and leaves a
+      change inside the write set. The launch then ends "done", shows "restore: done" beside "root after: only paths of
+      the write set changed", and writes the handoff with the submitted commit; the next launch is refused at its start,
+      as any leftover change is. (10) The second real run's pre-run record (docs/runs/second-real-run-pre-run-record.md,
+      A12) names DEF-0147 as an open limit of that run; it is history and is not edited, as are earlier records that
+      cite the item as open.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/launcher.py, tests/unit/test_cli_launch.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
