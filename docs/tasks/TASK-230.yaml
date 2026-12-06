@@ -1,0 +1,133 @@
+# Task contract TASK-230 (the drift guard of the copied test state helpers reads every binding of a name it can read, in every .py file under tests/; DEF-0182; a clean-up task of master plan section 6 point (6) (c) (revision 17); session 3f15befe, 2026-12-06; decisions D-9189, D-9190, D-9191, D-9192, D-9193 and the decision that approves this text; the id TASK-230 is the next free id after docs/tasks/TASK-229.yaml).
+# Base commit and every sha256 were computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0182 is the item of this task, named as planned item 23 by D-9191 (master plan point (6) (c), revision 17: "any item a later decision names as planned"). Other items that name tests/unit/test_runner_state_copies.py (Grep of docs/Deferred at base_commit): DEF-0036 and DEF-0046, both Status done, none open, none addressed here.
+# BATCH POSITION (point (6) (c)): the clean-up series has closed 22 of 25 as done before this task (docs/History/2026-12/2026-12-06-1840-m8-stage-8-task-229-accepted-def-0061-closed-3f15befe.md line 9: 22 of 25 after TASK-229); this task closes DEF-0182 (item 23): 23 of 25 after the acceptance and the records that close the item. Batch 9's rise of 1 is a separate rise (master plan :111, revision 17: "a closed item counts toward one rise only"; DEF-0061 counted as item 22, toward the 25) and stays owed, 0 of 1; this task does not count toward it.
+# WHAT CHANGES, stated before the criteria: the file is the one TASK-216 AC0 pinned (86 lines); this task changes it, so that pin is superseded by AC0 below. tree_sources() reads every .py file under tests/ at any depth (before: test_*.py of unit, integration and property, not recursive), keyed by the path from tests/; a file that does not decode or parse makes the guard fail (the exception is not caught), never skipped. definitions() counts a name bound by a statement at module level or inside the bodies, else parts, handlers and cases of module-level if, for, while, try (also except*), with and match statements at any nesting: def, async def and class (the name, the names bound in their decorators, default values, annotations, bases and keywords, which run in the module, and the names their body declares global; the rest of their bodies is not entered), every name stored or deleted by an assignment (plain, chained, tuple, list, starred), an augmented assignment, an annotated assignment with a value, a del, a for, async for or with-as target, a walrus, a comprehension target, a type alias, an import (the asname, or the first part of the dotted name; a star import binds nothing readable), an except name and a match capture; an annotated assignment with no value binds no target (a name bound by a walrus inside its annotation still counts); a lambda body is not entered but its default values are read. Against the base, a binding inside a module-level compound statement or a def's header is now judged (the base saw none: a listed module whose copy sat in an if gave "defines it 0 times", and an unlisted module with such a copy passed); no form the base counted is dropped. Within the forms it reads, it counts a few names a copy does not need (a comprehension target, a global declaration), which can only make the guard fail. The COPIED table, differences() and the three old tests are unchanged in meaning. The module docstring is updated to say this.
+# DYNAMIC FORMS (D-9192 W3): exec, eval, setattr, writes through globals(), vars(), locals() or a module's __dict__, and a star import cannot be read without running the code. They are not limits: the records commit of this task opens a new item for them (Decision group A, Blocks v0.1: no, the wrong-result statement written there), and AC7 names it. A Grep by command over tests/ for these forms (47 lines at base_commit, each classified as a read, a write to another module or object, or text; the __dict__ lines of test_decision_replay_watch.py write to the aieos_bootstrap package namespace, opened at D-9194) goes with the acceptance request.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: the one path is tests/**: R2 (medium) raised by R3 (high, which cannot be evaluated until an approved architecture entity exists and so matches these paths), as TASK-216 and TASK-229 read it (TASK-216.yaml :6 says critical_cr for the change class and :58/:128 say high for the risk; the risk here is high). The path is a GOV-003 evaluator path (src/aieos_bootstrap/evaluation_policy.py :76-78; .github/workflows/aieos-checks.yml :618-632: tests/unit/**), so a change to it is judged by the base version of the evaluator lists. It is not in EVIDENCE_DEFINING_PATHS (evaluation_policy.py :92-129) nor imported by a module in it (tests are not imported by src), so weakens_evidence is false (the comparison of governor-spec :44: the change widens a guard, removes no entry, narrows no scope and lowers no risk); owner_kept_act is false: the task changes no EVIDENCE_DEFINING_PATHS entry and none of the definitions of the owner-kept, weakens-evidence or delegation-in-force inputs or the pinned delegation value (governor-spec :43, D-9192 ruling 4), no .github, specs, pre-genesis or .aieos path.
+# PYTHON: the local Python is 3.14.0; the CI is "runs-on: ubuntu-24.04" with the system python3 (aieos-checks.yml :1756, :1764, :1772) and no version pin: the version is not shown. The tests that need match (3.10), except* (3.11) or the type statement (3.12) skip by sys.version_info; those forms reach ast.parse as data strings only, so the file loads on any Python 3.8 or later. No test skips on the local 3.14.0; on a Python older than 3.12 the type-alias test skips, and so on.
+# TEST DUTY: before the task commit, the run_one2 12-slice loop over the unit, integration and property suites in a scratch clone of base_commit with the file applied gives OK with 3904, 280 and 239 tests (unit 2266, 519, 566, 553; integration 154, 24, 46, 56 with one skip as at base; property 126, 14, 67, 32), the outputs t182i_*.txt in the session scratchpad. The tests j, k, l and v skip by sys.version_info on a Python older than 3.10, 3.11, 3.12 and 3.10; none skips on the local 3.14.0.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-230
+contract_version: v1
+task_type: implementation
+objective: >-
+  The drift guard of the state helpers that conformance test modules each carry (tests/unit/test_runner_state_copies.py)
+  counts a copy bound in any form a reading of the code can see (def, async def, class, every assignment, augmented,
+  annotated, del, for, with, walrus, comprehension, import, except, match and type-alias binding) at module level and in
+  the bodies of module-level compound statements, in every .py file under tests/ at any depth; a test file that does not
+  decode or parse makes it fail (DEF-0182). Forms only a run shows become a new item. gov-AIEOS stays at L1; the
+  standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0182-the-drift-guard-of-the-copied-test-state-helpers-does-not-see-some-forms-and-places-of-a-copy.md
+input_state:
+  base_commit: 8bf53367167a8419246982274a329b0d7d2b9777
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0182-the-drift-guard-of-the-copied-test-state-helpers-does-not-see-some-forms-and-places-of-a-copy.md: 588df901b38c7a5a72b479168af2e3aa3ee2608b485af9653e1e8fb2849ac5f7
+write_set:
+  paths:
+    - tests/unit/test_runner_state_copies.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0182-the-drift-guard-of-the-copied-test-state-helpers-does-not-see-some-forms-and-places-of-a-copy.md
+    - docs/tasks/TASK-216.yaml
+    - docs/specs/risk-rules-gov-aieos.md
+    - tests/unit/test_runner_state_copies.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only tests/unit/test_runner_state_copies.py, with the bytes tried in a
+      scratch clone of base_commit: sha256 9a085b822253da5fbaad23b023dcf382ceee52f7f36153555431d35f1dac229e (308
+      lines). This supersedes the pin of 86 lines of TASK-216 AC0. No file is added; COPIED is unchanged.
+  - AC1: >-
+      Forms. definitions() returns the names listed in the header's "what changes" paragraph, at module level and inside
+      the bodies, else parts, handlers and cases of module-level compound statements, and not those inside a def, an
+      async def, a class or a lambda, except the header expressions and global declarations named above (tests m, s, t);
+      an annotated assignment with no value binds no target and one with a walrus in its annotation binds that name
+      (test a). Tests a to l and s to w judge each form with an assert that a guard missing the form would fail:
+      annotated, def, async def and class, tuple, list and starred, chained, augmented and del, the bodies of if, try
+      (body, handler, else, finally) and with, for, while and async for (body and else) and async with, nesting, walrus,
+      comprehension and import forms, an except name, a walrus in an except clause (u), a match statement with its
+      captures (3.10) and a walrus in a case guard (v, 3.10), an except* body and name (3.11), a type alias (3.12), a
+      walrus in a default, decorator, annotation, base or lambda default (s), a global declaration in a def or method
+      (t), and that a name is counted once for each statement that binds it (w).
+  - AC2: >-
+      Places and the judgement of a listed module. tree_sources() reads every .py file under tests/ by rglob, keyed
+      'folder/name' from tests/, and no other file; test p builds a scratch tests folder (TESTS patched) with a
+      subfolder helper, a conftest.py, a deep fixture and a .txt file and asserts the returned keys and an "also defines
+      it" finding for each .py file; test q asserts that the real tree reaches the seven listed modules, this file and
+      at least one file at each of the depths zero (tests/run_tests.py), one and two (the conformance fixtures). Test o judges a listed module whose copy is an async def beside the real one
+      (defines it 2 times), one emptied (0 times) and one whose assignment is annotated (the copies differ). The real
+      tree has no finding (test_the_copies_agree).
+  - AC3: >-
+      Fail closed. A .py file under tests/ that does not parse makes differences(tree_sources()) raise SyntaxError and
+      one that does not decode as UTF-8 makes tree_sources() raise UnicodeDecodeError, so the guard fails and the file is
+      never skipped (test r, on a scratch folder). At base_commit all 244 .py files under tests/ parse on the local
+      Python 3.14.0 (a command over the clone prints the count); whether they parse on the CI's Python is not shown.
+  - AC4: >-
+      Dynamic forms are not read, and a test states it: test n gives names_of() empty for exec, setattr, writes through
+      globals(), vars() and __dict__ and a star import. The three old tests keep their names and pass unchanged in
+      meaning; twenty-three tests are added (a to w). Every line is at most 120 characters. The docstring states the
+      forms, the places and the dynamic forms.
+  - AC5: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK with 3904, 280 and 239 tests (base_commit 3881, 280, 239; twenty-three new
+      unit tests; one integration skip as at base); conformance and the decision replay pass with the replay counts of
+      base_commit (15, passed 13, failed 0, not replayed 2); aieos-checks keeps 27 "conclusion" success and 25
+      "##[group]Run"; the step "GOV-003 base tests (failing tests are reported only)" runs 4400 tests and reports no
+      failure (no src file changes). No check, rule, step or limit is removed or narrowed.
+  - AC6: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad), compared by a machine command. Any departure is brought to the
+      decision agent.
+  - AC6b: >-
+      Records. The records commit of this task changes DEF-0182 (Status done, Scheduled in none, a Log line citing the
+      acceptance), opens the item for the dynamic forms, adds the DEF-0185 log line of D-9191 C8 and the TASK-223 note
+      of D-9192 ruling 4, each text stated to the decision agent before the commit.
+  - AC7: >-
+      Limits, stated at acceptance (Blocks v0.1: no, with the reason and why it is not fixed here). (1) A copy outside
+      tests/ is not seen: a same-named definition outside tests/ is not a copy of a test helper, so no check is wrong.
+      (2) The dynamic forms of the header (exec, eval, setattr, writes through globals(), vars(), locals() or a module's
+      __dict__, a star import) are not a limit but the item opened by this task's records commit (named at acceptance).
+      (3) The guard counts a few names a copy does not need (a comprehension target, a global declaration); that can
+      only make it fail. A copy bound by the form global in a function that is then called only at run time is read
+      as bound at module level (over-count, safe). (4) The time of one run of the file in the scratch clone: 35.8 seconds, run of 2026-12-06 on the final bytes
+      (26 tests, the file builds the tree sources and parses every .py file under tests/ in most tests); measured, not
+      estimated.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [tests/unit/test_runner_state_copies.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC6b, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
