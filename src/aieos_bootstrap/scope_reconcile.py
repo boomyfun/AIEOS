@@ -7,11 +7,14 @@ commit:
 
 1. Arguments (AC1): every argument is checked before anything is read; a wrong one gives a refusal result.
 2. The commit (AC2): read once with "cat-file -p" through ``read`` and parsed by gitread.parse_commit; its trailer
-   tasks are the values of its "AIEOS-Task" trailers. The parent count is checked first: a commit with other than one
-   parent (a merge or a root commit) is named uncovered ("not one parent") with no further read and no call of claims.
-   Otherwise its changed paths are read with the pinned gitread.DIFF_TREE form; a commit with no changed path is named
-   uncovered ("no changed path") and claims is not called. When an AIEOS-Task trailer value is not a task id, no
-   trailer task is passed (so the commit is detected) and the commit is named uncovered ("trailer out of form").
+   tasks are the values of its "AIEOS-Task" trailers. The parent count is checked first: a root commit (no parent) is
+   named uncovered ("not one parent") with no further read and no call of claims. A commit with one parent has its
+   changed paths read with the pinned gitread.DIFF_TREE form; a merge (two or more parents) has them read with the
+   pinned gitread.DIFF_PARENT form against its first parent (TASK-228, DEF-0061 L1; specification 4 section 7 item 2:
+   "A merge commit is read by its changes against its first parent"), and is then handled as a commit whose parent is
+   that first parent: claims is given parents 1, the count of the parents it is read against. A commit with no changed
+   path is named uncovered ("no changed path") and claims is not called. When an AIEOS-Task trailer value is not a task
+   id, no trailer task is passed (so the commit is detected) and the commit is named uncovered ("trailer out of form").
 3. The base read (AC3): the policy (docs/specs/risk-rules-gov-aieos.md) and the CI workflow
    (.github/workflows/aieos-checks.yml) are read at the commit's first parent, never at the commit judged, by a walk of
    Git trees with the pinned "cat-file -p <id>" form only (``read_base``). A listing line out of form (a name holding
@@ -36,7 +39,7 @@ commit:
 
 The result (AC9) is a mapping with exactly the keys result ("reconciled" or "refused"), reason, findings, appended,
 duplicate, detected, exempt, uncovered and facts (AC8 as amended by erratum E1 to AC8, decision D-716: facts is None
-when the run makes no base read (an argument or git refusal, a merge, a root or a commit with no changed path) or stops
+when the run makes no base read (an argument or git refusal, a root or a commit with no changed path) or stops
 at the base or log read; otherwise it is the mapping of the facts the run used). An exception raised by a called
 function is caught and becomes a result; none escapes.
 
@@ -52,8 +55,8 @@ commit, is that commit's first parent.
 Departure D1 (decision D-713 C2): the contract version used is the one the task's last task.approved event in the log
 names (its contract_hash), not "the version the task's lease named" (specification 4 line 81): no lease event of
 specification 2 carries a contract hash. The facts name the hash used.
-Limit L1 (decision D-713 P3): a merge commit is not read against its first parent (gitread pins no diff form for it);
-it is named uncovered, with no event.
+Limit L1 (decision D-713 P3: a merge commit was not read against its first parent) is closed by TASK-228, which pins
+gitread.DIFF_PARENT for it (step 2 above).
 Limit L2 (TASK-035; DEF-0061 m1): a reader that gives a raw newline inside a name (a stand-in, or a Git that does not
 quote) can make a line in form naming a path element no other line names; the parser cannot tell such a line apart.
 It is bounded by the refusal of a name listed twice, by reading R1 for the pinned read, and by the parent being
@@ -168,6 +171,12 @@ def _argument_findings(root, repo, commit, values, recorder, now):
 
 
 # ---- AC2 and AC3: Git ----
+
+def _shown(value):
+    """The event id as text for a finding (TASK-228, DEF-0061 P7): an id that is not a str is named by its type, so no
+    conversion of it runs inside a handler."""
+    return value if type(value) is str else 'an id of type %s' % type(value).__name__
+
 
 def _read_failure(name, r):
     """Why a read result does not count, or None when it does."""
@@ -380,9 +389,13 @@ def reconcile_scope(root, repo, commit, values, recorder, now, read=None, read_l
         parsed = gitread.parse_commit(_cat(read, repo, commit, 'git'))
         if parsed['error'] is not None:
             raise _Stop('git', ['git: commit %s is out of form: %s' % (commit, parsed['error'])])
-        if len(parsed['parents']) != 1:
+        parents = parsed['parents']
+        if not parents:
             return _result('reconciled', uncovered=[{'ref': commit, 'detail': 'not one parent'}])
-        r = read(repo, gitread.DIFF_TREE + [commit])
+        if len(parents) == 1:
+            r = read(repo, gitread.DIFF_TREE + [commit])
+        else:  # TASK-228: a merge is read against its first parent (specification 4 section 7 item 2)
+            r = read(repo, gitread.DIFF_PARENT + [parents[0], commit])
         why = _read_failure('diff-tree %s' % commit, r)
         if why is not None:
             raise _Stop('git', ['git: ' + why])
@@ -398,7 +411,7 @@ def reconcile_scope(root, repo, commit, values, recorder, now, read=None, read_l
         else:
             tasks = []
             uncovered.append({'ref': commit, 'detail': 'trailer out of form'})
-        parent = parsed['parents'][0]
+        parent = parents[0]
         step = 'base'
         base = read_base(repo, parent, read)
         non_task = scope_drift.non_task_list(base['policy'])
@@ -444,7 +457,7 @@ def reconcile_scope(root, repo, commit, values, recorder, now, read=None, read_l
                 raise TypeError('the result is not a string')
         except Exception as exc:  # AC7, AC9
             return _result('refused', 'append', ['append: the append of %s raised or gave no result (%s); whether it '
-                                                 'was appended is not known' % (eid, type(exc).__name__)],
+                                                 'was appended is not known' % (_shown(eid), type(exc).__name__)],
                            appended, duplicate, detected, exempt, uncovered, facts)
         if outcome == 'appended':
             appended.append(eid)
@@ -455,6 +468,6 @@ def reconcile_scope(root, repo, commit, values, recorder, now, read=None, read_l
                 extra = [f for f in (getattr(w, 'findings', ()) or ()) if type(f) is str]
             except Exception:  # AC9
                 extra = []
-            return _result('refused', 'append', ['append: the writer gave %r for %s' % (outcome, eid)] + extra,
+            return _result('refused', 'append', ['append: the writer gave %r for %s' % (outcome, _shown(eid))] + extra,
                            appended, duplicate, detected, exempt, uncovered, facts)
     return _result('reconciled', None, [], appended, duplicate, detected, exempt, uncovered, facts)

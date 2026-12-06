@@ -9,7 +9,8 @@ wrapper. Its pinned list is [git], and git runs only with one of six read-only s
 - cat-file: ["cat-file", "-p", <id>] or ["cat-file", "-t", <id>];
 - rev-list: ["rev-list", "--parents", "-n", "1", <id>];
 - diff-tree: ["diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "--no-ext-diff", "--no-textconv",
-  "-z", "--root", <id>];
+  "-z", "--root", <id>], or, for a merge read against its first parent (TASK-228, DEF-0061 L1; specification 4 section 7
+  item 2), the same options without "--root" followed by two object ids, the first parent and then the commit;
 - status (TASK-109, DEF-0101, specification 7 revision 7: the launcher's untouched-root check): the constant STATUS_HEAD,
   ["status", "--porcelain=v1", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=all", "--", "."],
   followed by exactly one argument, ":(exclude)" and a name that is_state_name accepts (the project-state directory,
@@ -96,6 +97,7 @@ MAX_TIMEOUT = 120
 OBJECT_ID = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 DIFF_TREE = ['diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames', '--no-ext-diff', '--no-textconv', '-z',
              '--root']
+DIFF_PARENT = DIFF_TREE[:-1]
 STATUS_HEAD = ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all', '--ignore-submodules=all', '--',
                '.']
 CONFIG_LIST = ['config', '--list', '-z']
@@ -173,7 +175,9 @@ def form_error(repo, args, timeout):
     elif sub == 'rev-list':
         ok = len(args) == 5 and args[1:4] == ['--parents', '-n', '1'] and _is_id(args[4])
     elif sub == 'diff-tree':
-        ok = len(args) == len(DIFF_TREE) + 1 and args[:-1] == DIFF_TREE and _is_id(args[-1])
+        ok = ((len(args) == len(DIFF_TREE) + 1 and args[:-1] == DIFF_TREE and _is_id(args[-1]))
+              or (len(args) == len(DIFF_PARENT) + 2 and args[:-2] == DIFF_PARENT and _is_id(args[-2])
+                  and _is_id(args[-1])))
     elif sub == 'status':
         ok = (len(args) == len(STATUS_HEAD) + 1 and args[:-1] == STATUS_HEAD and args[-1].startswith(EXCLUDE_MAGIC)
               and is_state_name(args[-1][len(EXCLUDE_MAGIC):]))

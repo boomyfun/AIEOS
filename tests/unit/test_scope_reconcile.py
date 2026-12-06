@@ -40,11 +40,12 @@ def oid(*parts):
 
 
 class Repo:
-    """A stand-in repository: objects {id: bytes} for "cat-file -p" and changed paths {commit: [paths]} for diff-tree.
+    """A stand-in repository: objects {id: bytes} for "cat-file -p" and changed paths {commit: [paths]} for diff-tree
+    (for a merge, the paths against its first parent, answered only to the two-id form naming that parent).
     reads lists every args list asked."""
 
     def __init__(self):
-        self.objects, self.paths, self.reads = {}, {}, []
+        self.objects, self.paths, self.reads, self.first = {}, {}, [], {}
 
     def tree(self, files):
         """Store the trees for {path: text} and return the root tree's id."""
@@ -73,13 +74,17 @@ class Repo:
         head = 'tree %s\n' % self.tree(files) + ''.join('parent %s\n' % p for p in parents)
         self.objects[cid] = (head + 'author A <a> 1 +0000\ncommitter A <a> 1 +0000\n\n' + msg).encode('utf-8')
         self.paths[cid] = paths
+        if len(parents) > 1:
+            self.first[cid] = parents[0]
         return cid
 
     def __call__(self, repo, args, *rest):
         self.reads.append(list(args))
         if args[:2] == ['cat-file', '-p'] and args[2] in self.objects:
             return {'exit': 0, 'out': self.objects[args[2]], 'err': b'', 'error': None}
-        if args[:-1] == gitread.DIFF_TREE and args[-1] in self.paths:
+        one = args[:-1] == gitread.DIFF_TREE and args[-1] not in self.first
+        two = args[:-2] == gitread.DIFF_PARENT and args[-1] in self.first and args[-2] == self.first[args[-1]]
+        if (one or two) and args[-1] in self.paths:
             return {'exit': 0, 'out': b''.join(p.encode('utf-8') + b'\0' for p in self.paths[args[-1]]), 'err': b'',
                     'error': None}
         return {'exit': 128, 'out': b'', 'err': b'fatal', 'error': None}
@@ -165,20 +170,16 @@ class Arguments(unittest.TestCase):
 
 
 class TheCommit(unittest.TestCase):
-    def test_a_merge_and_a_root_are_uncovered_with_no_further_read(self):
-        """TASK-034 AC2 and TASK-034 AC6: a merge and a root commit: "not one parent", one read only, claims not
-        called (nothing appended), facts None."""
+    def test_a_root_is_uncovered_with_no_further_read(self):
+        """TASK-034 AC2 and TASK-034 AC6 (as amended by TASK-228 AC1): a root commit: "not one parent", one read only,
+        claims not called (nothing appended), facts None."""
         repo = Repo()
         p = repo.commit('P', [], BASE_FILES, ['README.md'])
-        q = repo.commit('Q', [p], BASE_FILES, ['src/a.py'])
-        m = repo.commit('M', [p, q], BASE_FILES, ['src/a.py'])
-        for commit in (m, p):
-            repo.reads = []
-            out, mem = run(repo, commit)
-            self.assertEqual(out['result'], 'reconciled')
-            self.assertEqual(out['uncovered'], [{'ref': commit, 'detail': 'not one parent'}])
-            self.assertEqual(repo.reads, [['cat-file', '-p', commit]])
-            self.assertEqual((out['facts'], out['appended'], mem.calls), (None, [], []))
+        out, mem = run(repo, p)
+        self.assertEqual(out['result'], 'reconciled')
+        self.assertEqual(out['uncovered'], [{'ref': p, 'detail': 'not one parent'}])
+        self.assertEqual(repo.reads, [['cat-file', '-p', p]])
+        self.assertEqual((out['facts'], out['appended'], mem.calls), (None, [], []))
 
     def test_no_changed_path_is_uncovered_and_claims_is_not_called(self):
         """TASK-034 AC2: a one-parent commit with no changed path: "no changed path", no base read, no event."""
@@ -537,6 +538,29 @@ class TheResult(unittest.TestCase):
             self.assertEqual(o['result'], 'refused')
 
 
+def purity_findings(text):
+    """What in a module's source breaks TASK-034 AC10: an import outside the allowed set, a call of a forbidden bare or
+    attribute name, or an assert statement. Empty when nothing does."""
+    tree = ast.parse(text)
+    names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            names.update(a.name for a in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            names.update('%s.%s' % (node.module, a.name) for a in node.names)
+    allowed = {'datetime', 'hashlib', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.records',
+               'aieos_bootstrap.scope_drift', 'aieos_bootstrap.writer'}
+    bare = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    attrs = {n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
+    found = ['import %s' % n for n in sorted(names - allowed)]
+    found += ['call %s' % n for n in ('open', 'eval', 'exec', 'compile', '__import__') if n in bare]
+    found += ['call .%s' % n for n in ('write', 'now', 'utcnow', 'time', 'run', 'Popen', 'system', 'getenv',
+                                       'import_module') if n in attrs]
+    if 'assert ' in text:
+        found.append('assert')
+    return found
+
+
 class Purity(unittest.TestCase):
     def test_imports_calls_and_docstring(self):
         """TASK-034 AC10 and TASK-034 AC11: the module imports only datetime, hashlib, re and gitread, records,
@@ -544,32 +568,24 @@ class Purity(unittest.TestCase):
         and DEF-0030's caller."""
         text = SRC.read_text(encoding='utf-8')
         tree = ast.parse(text)
-        names = set()
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Import):
-                names.update(a.name for a in node.names)
-            elif isinstance(node, ast.ImportFrom):
-                names.update('%s.%s' % (node.module, a.name) for a in node.names)
-        self.assertEqual(names, {'datetime', 'hashlib', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.records',
-                                 'aieos_bootstrap.scope_drift', 'aieos_bootstrap.writer'})
-        bare = {n.func.id for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
-        attrs = {n.func.attr for n in ast.walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
-        for bad in ('open', 'eval', 'exec', 'compile', '__import__'):
-            self.assertNotIn(bad, bare)
-        for bad in ('write', 'now', 'utcnow', 'time', 'run', 'Popen', 'system', 'getenv', 'import_module'):
-            self.assertNotIn(bad, attrs)
-        self.assertNotIn('assert ', text)
+        self.assertEqual(purity_findings(text), [])
+        imported = {'%s.%s' % (node.module, a.name) for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+                    for a in node.names}
+        self.assertIn('aieos_bootstrap.gitread', imported)
         doc = ast.get_docstring(tree)
         for s in ('Reading B1 (proposed', 'Departure D1', 'Limit L1', "DEF-0030's caller"):
             self.assertIn(s, doc)
 
     def test_a_failing_purity_check_is_seen(self):
-        """TASK-034 AC11: the import check above finds an import that is not allowed (a negative control)."""
-        tree = ast.parse('import os\n')
-        self.assertEqual({a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}, {'os'})
-        allowed = {'datetime', 'hashlib', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.records',
-                   'aieos_bootstrap.scope_drift', 'aieos_bootstrap.writer'}
-        self.assertNotIn('os', allowed)
+        """TASK-034 AC11 and TASK-228 AC5 (DEF-0061 t5): the check the test above runs finds each kind of fault in a
+        source that has it (a negative control over the same function)."""
+        self.assertEqual(purity_findings('import os\n'), ['import os'])
+        self.assertEqual(purity_findings('from aieos_bootstrap import governor\n'),
+                         ['import aieos_bootstrap.governor'])
+        self.assertEqual(purity_findings('open("x")\n'), ['call open'])
+        self.assertEqual(purity_findings('x.now()\n'), ['call .now'])
+        self.assertEqual(purity_findings('assert x\n'), ['assert'])
+        self.assertEqual(purity_findings('import re\n'), [])
 
 
 def tree_of(repo, cid):
@@ -768,11 +784,95 @@ class Hardening(unittest.TestCase):
         self.assertEqual(o['facts']['parent'], p)
 
 
+class MergesAndEventIds(unittest.TestCase):
+    """TASK-228 (DEF-0061 L1 and P7)."""
+
+    def _merge(self, paths, trailer=None, second_files=None):
+        repo = Repo()
+        p = repo.commit('P', [], BASE_FILES, ['README.md'])
+        q = repo.commit('Q', [p], BASE_FILES if second_files is None else second_files, ['src/q.py'])
+        m = repo.commit('M', [p, q], {'README.md': 'm\n'}, paths, trailer)
+        return repo, p, q, m
+
+    def test_a_merge_with_a_change_outside_the_list_is_a_claim(self):
+        """TASK-228 AC1 (DEF-0061 L1): a merge is read once with the two-id form naming its first parent, the policy and
+        the workflow are read at that parent, and the change is appended once."""
+        loose = dict(BASE_FILES, **{scope_reconcile.POLICY_PATH: POLICY_TEXT.replace('docs/Lessons/**', 'src/**')})
+        repo, p, q, m = self._merge(['src/x.py', 'docs/History/a.md'], second_files=loose)
+        out, mem = run(repo, m)
+        self.assertEqual((out['result'], out['uncovered'], len(out['appended'])), ('reconciled', [], 1), out)
+        self.assertEqual(out['facts']['parent'], p)
+        self.assertEqual(mem.calls[0][1], {'paths': ['src/x.py'], 'entities': []})
+        self.assertEqual([r for r in repo.reads if r[0] == 'diff-tree'], [gitread.DIFF_PARENT + [p, m]])
+        self.assertNotIn(['cat-file', '-p', q], repo.reads)
+        self.assertNotIn(['cat-file', '-p', tree_of(repo, q)], repo.reads)
+
+    def test_a_merge_held_exempt_or_without_a_path(self):
+        """TASK-228 AC1: a merge held by its approved contract is not detected, a records-only merge is exempt, a merge
+        with no path against its first parent is "no changed path", and none appends."""
+        repo, p, q, m = self._merge(['src/x.py'], trailer='AIEOS-Task: TASK-090')
+        mem = Memory()
+        approve(mem, 'TASK-090', CONTRACT)
+        out, _ = run(repo, m, mem, {'TASK-090': {'contract_bytes': CONTRACT, 'write_set': ['src/x.py']}})
+        self.assertEqual((out['result'], out['detected'], out['appended']), ('reconciled', False, []), out)
+        repo2, p2, q2, m2 = self._merge(['docs/History/a.md'])
+        out2, mem2 = run(repo2, m2)
+        self.assertEqual((out2['detected'], out2['exempt'], mem2.calls), (True, True, []), out2)
+        repo3, p3, q3, m3 = self._merge([])
+        out3, mem3 = run(repo3, m3)
+        self.assertEqual((out3['uncovered'], mem3.calls), ([{'ref': m3, 'detail': 'no changed path'}], []))
+
+    def test_a_failed_merge_read_is_refused_git(self):
+        """TASK-228 AC1: a merge whose two-id read fails is refused "git" with no event."""
+        repo, p, q, m = self._merge(['src/x.py'])
+        del repo.paths[m]
+        out, mem = run(repo, m)
+        self.assertEqual((out['result'], out['reason'], mem.calls), ('refused', 'git', []), out)
+
+    def test_the_two_id_form_is_pinned(self):
+        """TASK-228 AC2 (DEF-0061 L1): gitread accepts the one two-id diff-tree form, the one-id form without
+        "--root" taken twice, and refuses it with one id, with three, with a name that is no id, and the "--root" form
+        with two ids."""
+        self.assertEqual(gitread.DIFF_PARENT, ['diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames',
+                                               '--no-ext-diff', '--no-textconv', '-z'])
+        repo = str(SRC.parent)
+        a, b = 'a' * 40, 'b' * 64
+        self.assertIsNone(gitread.form_error(repo, gitread.DIFF_PARENT + [a, b], 30))
+        for args in (gitread.DIFF_PARENT + [a], gitread.DIFF_PARENT + [a, a, a], gitread.DIFF_PARENT + ['HEAD', a],
+                     gitread.DIFF_PARENT + [a, 'HEAD'], gitread.DIFF_PARENT + ['--', a],
+                     gitread.DIFF_TREE + [a, a]):
+            self.assertEqual(gitread.form_error(repo, args, 30), 'args are not the fixed form of diff-tree', args)
+
+    def test_an_event_id_whose_text_conversion_raises_does_not_escape(self):
+        """TASK-228 AC4 (DEF-0061 P7): claims returning an event whose id raises on conversion to text gives a refusal
+        "append" that names the id by its type, whether the append raises or the writer answers "conflict"."""
+        class Bad:
+            def __str__(self):
+                raise RuntimeError('no text')
+
+            __repr__ = __str__
+
+        class Conflict:
+            result = 'conflict'
+        repo, p, c = world(['src/x.py'])
+        orig = scope_drift.claims
+        for app in (lambda *a, **k: 1 / 0, lambda *a, **k: Conflict()):
+            try:
+                scope_drift.claims = lambda inputs: {'events': [{'event_id': Bad(), 'payload': {}}], 'detected': True,
+                                                     'exempt': False, 'uncovered': [], 'error': None}
+                out = scope_reconcile.reconcile_scope('/state', '/repo', c, {'contracts': {}}, REC, NOW, read=repo,
+                                                      read_log=Memory().read_log, append=app)
+            finally:
+                scope_drift.claims = orig
+            self.assertEqual((out['result'], out['reason']), ('refused', 'append'), out)
+            self.assertIn('an id of type Bad', out['findings'][0])
+
+
 class Naming(unittest.TestCase):
     def test_every_test_names_its_criteria(self):
-        """TASK-034 AC14, TASK-035 AC7 and TASK-176 AC6: every test function of this module names "TASK-034 ACn",
-        "TASK-035 ACn" or "TASK-176 ACn" (at least one) in its own docstring, and no other task's AC in qualified
-        form."""
+        """TASK-034 AC14, TASK-035 AC7 and TASK-176 AC6 (as amended by TASK-228 AC5): every test function of this module
+        names "TASK-034 ACn", "TASK-035 ACn", "TASK-176 ACn" or "TASK-228 ACn" (at least one) in its own docstring, and
+        no other task's AC in qualified form."""
         # The loaded classes' docstrings are read, not this file (TASK-034 AC14: the tests open only package sources).
         tests = [(cls.__name__, name, getattr(cls, name).__doc__ or '') for cls in list(globals().values())
                  if isinstance(cls, type) and issubclass(cls, unittest.TestCase) for name in vars(cls)
@@ -781,7 +881,7 @@ class Naming(unittest.TestCase):
         for cls_name, name, doc in tests:
             named = set(re.findall(r'(TASK-\d+) AC', doc))
             self.assertTrue(named, (cls_name, name))
-            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-176'}, (cls_name, name))
+            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-176', 'TASK-228'}, (cls_name, name))
 
 
 if __name__ == '__main__':

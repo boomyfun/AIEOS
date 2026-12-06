@@ -69,7 +69,8 @@ class Repo:
     def __call__(self, repo, args, *rest):
         if args[:2] == ['cat-file', '-p'] and args[2] in self.objects:
             return {'exit': 0, 'out': self.objects[args[2]], 'err': b'', 'error': None}
-        if args[:-1] == gitread.DIFF_TREE and args[-1] in self.paths:
+        two = args[:-2] == gitread.DIFF_PARENT and len(args) > 1
+        if (args[:-1] == gitread.DIFF_TREE or two) and args[-1] in self.paths:
             return {'exit': 0, 'out': b''.join(p.encode('utf-8') + b'\0' for p in self.paths[args[-1]]), 'err': b'',
                     'error': None}
         return {'exit': 128, 'out': b'', 'err': b'fatal', 'error': None}
@@ -92,9 +93,10 @@ class Memory:
 
 class EndToEnd(unittest.TestCase):
     def test_a_claim_is_appended_once_and_the_others_give_no_event(self):
-        """TASK-034 AC12, TASK-034 AC2, TASK-034 AC5, TASK-034 AC7: a commit with no trailer changing src/ is a claim,
-        appended once to a log with no finding; a rerun gives "duplicate"; a records-only commit is exempt; a task
-        commit held by its approved contract is not detected; a merge is uncovered; none of these appends."""
+        """TASK-034 AC12, TASK-034 AC2, TASK-034 AC5, TASK-034 AC7 and TASK-228 AC1: a commit with no trailer changing
+        src/ is a claim, appended once to a log with no finding; a rerun gives "duplicate"; a records-only commit is
+        exempt; a task commit held by its approved contract is not detected; neither appends. A merge with no trailer
+        is read against its first parent and is a claim, appended once."""
         repo, mem = Repo(), Memory()
         r = eventlog.append(mem.log, 'task.approved', {'contract_version': 'v1',
                                                        'contract_hash': hashlib.sha256(CONTRACT).hexdigest(),
@@ -120,28 +122,45 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(last['payload'], {'paths': ['src/aieos_bootstrap/new.py'], 'entities': []})
         self.assertEqual(go(claim)['duplicate'], [eid])
         before = mem.log
-        out_exempt, out_task, out_merge = go(exempt), go(task), go(merge)
+        out_exempt, out_task = go(exempt), go(task)
         self.assertEqual((out_exempt['detected'], out_exempt['exempt']), (True, True))
         self.assertEqual(out_task['detected'], False)
         self.assertEqual(out_task['facts']['contracts'], {'TASK-095': hashlib.sha256(CONTRACT).hexdigest()})
-        self.assertEqual(out_merge['uncovered'], [{'ref': merge, 'detail': 'not one parent'}])
         self.assertEqual(mem.log, before)
+        out_merge = go(merge)
+        merge_id = hashlib.sha256('\n'.join(('drift.detected', 'scope', merge)).encode('utf-8')).hexdigest()
+        self.assertEqual((out_merge['uncovered'], out_merge['appended']), ([], [merge_id]), out_merge)
+        self.assertEqual(out_merge['facts']['parent'], task)
+        self.assertEqual(records.check_log(mem.log).findings(), [])
 
 
 class RepositoryHistory(unittest.TestCase):
     def test_the_base_read_over_this_repositorys_history(self):
-        """TASK-034 AC12 and TASK-034 AC3 (decision D-714 C1): at fc5c4e5c, a one-parent commit of main whose first
-        parent 57bbe378 holds policy v3, the module's base read with gitread.run reads and decodes the policy and the
-        workflow, the rules number eleven, and the evaluator list equals the workflow's literal at that parent."""
+        """TASK-034 AC12, TASK-034 AC3 (decision D-714 C1) and TASK-228 AC5 (DEF-0061 t2): at fc5c4e5c, a one-parent
+        commit of main whose first parent 57bbe378 holds policy v3, the module's base read with gitread.run reads and
+        decodes the policy and the workflow, the rules are the policy's eleven, each with its match list and class, and
+        the evaluator list equals the workflow's literal at that parent."""
         r = gitread.run(ROOT, ['cat-file', '-p', FIXC])
         self.assertIsNone(r['error'])
         parsed = gitread.parse_commit(r['out'])
         self.assertEqual(parsed['parents'], [FIXP])
         base = scope_reconcile.read_base(ROOT, FIXP)
         self.assertIn('\npolicy_version: v3\n', base['policy'])
-        self.assertEqual(len(scope_reconcile.rules_from_policy(base['policy'])), 11)
-        self.assertTrue(all(set(x) == {'match', 'class'} and x['class'] is not None
-                            for x in scope_reconcile.rules_from_policy(base['policy'])))
+        tags = ['src/**', 'tests/**']  # the tag rule R3, read as the source and test trees
+        self.assertEqual(scope_reconcile.rules_from_policy(base['policy']), [
+            {'match': ['docs/**', '*.md'], 'class': 'low'},
+            {'match': ['src/**', 'tests/**'], 'class': 'medium'},
+            {'match': tags, 'class': 'high'},
+            {'match': ['docs/plan/**', 'docs/WORKING-RECORDS.md', '.gitattributes', '.gitignore'], 'class': 'high'},
+            {'match': ['migrations/**', 'contracts/**', '**/migrations/**', '**/contracts/**'], 'class': 'critical'},
+            {'match': ['AIEOS-concept.md', 'docs/pre-genesis/constitution.md', 'docs/pre-genesis/CR-*.md',
+                       'docs/specs/**'], 'class': 'critical'},
+            {'match': ['docs/pre-genesis/**', 'docs/genesis/**'], 'class': 'critical'},
+            {'match': ['docs/pre-genesis/measurement-protocol.md', 'docs/pre-genesis/measurements/**'],
+             'class': 'critical'},
+            {'match': ['.github/**', '.claude/**', 'CLAUDE.md'], 'class': 'critical'},
+            {'match': ['.aieos/**'], 'class': 'critical'},
+            {'match': ['tests/conformance/**'], 'class': 'critical'}])
         evaluator = scope_reconcile.evaluator_from_workflow(base['workflow'])
         self.assertEqual(evaluator, ['.github/**', 'src/aieos_bootstrap/**', 'tests/conformance/**',
                                      'docs/pre-genesis/conformance-scenarios-initial.md', 'docs/records/**',
@@ -153,9 +172,9 @@ class RepositoryHistory(unittest.TestCase):
 
 class Naming(unittest.TestCase):
     def test_every_test_names_its_criteria(self):
-        """TASK-035 AC7: every test function of this module names "TASK-034 ACn" or "TASK-035 ACn" (at least one) in
-        its own docstring, and no other task's AC in qualified form; the loaded classes' docstrings are read, not this
-        file."""
+        """TASK-035 AC7 (as amended by TASK-228 AC5): every test function of this module names "TASK-034 ACn",
+        "TASK-035 ACn" or "TASK-228 ACn" (at least one) in its own docstring, and no other task's AC in qualified form;
+        the loaded classes' docstrings are read, not this file."""
         tests = [(cls.__name__, name, getattr(cls, name).__doc__ or '') for cls in list(globals().values())
                  if isinstance(cls, type) and issubclass(cls, unittest.TestCase) for name in vars(cls)
                  if name.startswith('test_')]
@@ -163,7 +182,7 @@ class Naming(unittest.TestCase):
         for cls_name, name, doc in tests:
             named = set(re.findall(r'(TASK-\d+) AC', doc))
             self.assertTrue(named, (cls_name, name))
-            self.assertLessEqual(named, {'TASK-034', 'TASK-035'}, (cls_name, name))
+            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-228'}, (cls_name, name))
 
 
 if __name__ == '__main__':
