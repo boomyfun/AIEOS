@@ -23,3 +23,4 @@ TASK-223; DEF-0154.
 
 ## Log
 - 2026-12-06: opened (session 3f15befe), in the records commit of TASK-223.
+- 2026-12-07 (session 3f15befe; decided by: decision agent (A41, A51), D-9191 C8, recorded in the records commit of TASK-230): closure finding of the scoping round of D-9191: the item was not taken as a clean-up closure. src/aieos_bootstrap/cli.py imports evaluate_command, execution, held_decision_record and launcher (cli.py:174-177); adding cli.py to the evidence-defining paths would bring 18 more modules into the list by their imports, so the change is not a small one and is withdrawn as a planned item (D-9191). Status and schedule unchanged.
