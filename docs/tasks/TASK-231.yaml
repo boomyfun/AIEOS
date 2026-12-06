@@ -1,0 +1,198 @@
+# Task contract TASK-231 (the test listing keeps a source text's entry only when it parses, under the int-digit limit and the recursion limit in force, parses it under no warnings filter, and does not take a failure of the process's state for a malformed text; DEF-0186; a clean-up task of master plan section 6 point (6) (c) (revision 17); session 3f15befe, 2026-12-06; decisions D-9194 (ruling 5, the chain), D-9195 (names DEF-0186 planned item 24 and chooses the keyed design), D-9196, D-9197 and the decision that approves this text; the id TASK-231 is the next free id after docs/tasks/TASK-230.yaml).
+# base_commit is the main commit that has TASK-230 and its records landed; it was set by command when the contract commit was made. The bytes below were tried in a clone of 8bf53367167a8419246982274a329b0d7d2b9777, and TASK-230 changes none of the three files; the final runs were redone on a clone of the real base before the contract commit (D-9195 ruling 5).
+# Every sha256 is computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0186 is the item of this task. Other items that name a path of the write set (Grep of docs/Deferred at 8bf53367 for src/aieos_bootstrap/ac_tests.py, tests/unit/test_ac_tests.py and tests/integration/test_ac_tests_tree.py): DEF-0049, DEF-0160 and DEF-0161, all Status done, none addressed here (DEF-0049's older text, lines 50 and 59, reads as open for its findings F1 to F5 and F7 to F11; its Log line 60, 2026-11-29, TASK-178, closes them point by point, so the item stays as it is). DEF-0115 (open, "Blocks v0.1: yes") names ac_tests.py in its log line 53 as one of the writers of CI-class records, parameterised by source_class (listing_record); this task changes no writer (listing_record and its checks are untouched), so DEF-0115 is not addressed, for that reason. DEF-0118 (done) cites ac_tests.py:173 in its log line 35; not addressed.
+# BATCH POSITION (point (6) (c)): the clean-up series has closed 22 of 25 as done before TASK-230; TASK-230 closes DEF-0182 (item 23); this task closes DEF-0186, named planned item 24 by D-9195 (master plan :111, revision 17: "any item a later decision names as planned"): 24 of 25 after its acceptance and the records that close the item. DEF-0186 was opened in batch 12, after batch 8 ended; it counts only through that naming, as DEF-0182 did (D-9191). Batch 9's rise of 1 is a separate rise and stays owed, 0 of 1; item 25 has no candidate (five scoping rounds, D-9195 ruling 6): the shortfall is shown to the owner at the M8 exit review.
+# WHAT CHANGES, stated before the criteria. (1) _entry keeps a text's entry only when the text parses, and keys it by (text, the int-digit limit, the recursion limit), so a kept success answers only in the state that made it (a success kept under another int-digit limit or recursion limit is never answered; DEF-0186's "or the reverse"); the entry is kept only if the state read after the parse equals the key read before it (D-9198 ruling R5: the re-check closes the race of a limit changed by another thread during the parse; a lock would not, since another thread can change the limit without it); where the interpreter has no sys.get_int_max_str_digits the key holds None for it (D-9198 R4); a text that does not parse is not kept and is parsed again at each listing (point B). (2) _parse runs ast.parse inside warnings.catch_warnings() with simplefilter('ignore'), so a warnings filter of the caller cannot turn a text that parses into a malformed one (point A, option (i)). (3) _parse catches SyntaxError (IndentationError and TabError are subclasses) and ValueError only: the failures that belong to the text under the state in force; a RecursionError, a MemoryError or any other exception is a failure of the process's state, is not taken for "does not parse", reaches the caller of listing and keeps nothing (point A, option (ii)); option (iii), an accepted limit, is not chosen: point (6)(a). (4) The module imports sys and warnings, so the import set pinned by TASK-022 AC6 gains two names, and the test of the pin, the module docstring and _entry's and _parse's docstrings say so. (5) tests/integration/test_ac_tests_tree.py's naming test, which accepts the task ids a test of the module may name (TASK-022, TASK-178, TASK-184), also accepts TASK-231 (as it did for TASK-178 and TASK-184): one set and one docstring line. (6) The test that pinned the kept failure (TASK-226 AC2's "unparseable kept") is replaced by one that pins the new behaviour; ten are added (the unit file has 53 tests, base 43). (7) The docstrings say what the code does, among them that listing raises for a failure of the process's state and that the int-digit limit exists only where the interpreter has it.
+# THE PROBE (D-9195 C2, s179/probe_parse_state.py, saved, sha256 3e0d9d24caaa88201641a8ab046bdd30b87786f7e9585d458c99499f3bc953b8, run on Python 3.14.0). The printed output, unedited, is copied here from the run's output; that output was not saved to a file:
+# python 3.14.0 int digit limit 4300
+# a1 big literal at the default limit: SyntaxError: Exceeds the limit (4300 digits) for integer string conversion: value has 5000 di
+# a2 big literal with the limit at 0: parses
+# a3 big literal with the limit restored: SyntaxError: Exceeds the limit (4300 digits) for integer string conversion: value has 5000 di
+# b null byte: SyntaxError: source code string cannot contain null bytes
+# c 100000 parentheses: SyntaxError: too many nested parentheses (<unknown>, line 1)
+# d1 a long sum at the default recursion limit: parses
+# d2 the same text at a recursion limit of 60: parses
+# d3 the same text with the limit restored: parses
+# Read: a 5000-digit decimal literal gives "SyntaxError: Exceeds the limit (4300 digits) for integer string conversion" at the default int-digit limit of 4300, parses with the limit at 0, and gives the same SyntaxError again when the limit is restored; a null byte gives "SyntaxError: source code string cannot contain null bytes"; 100000 parentheses give "SyntaxError: too many nested parentheses"; a long sum parses at the default recursion limit, at a limit of 60 and after the limit is restored. So the int-digit limit is read at parse time and is the state that matters; the recursion limit is keyed as well (an outcome is not shown to depend on it for a parse today) and the C stack depth cannot be keyed (limit 1 of AC9).
+# WHAT THE BASE TESTS WILL SAY: the step "GOV-003 base tests (failing tests are reported only)" runs the tests of base_commit against the candidate's src. Exactly three base tests of tests/unit/test_ac_tests.py pin the old representation and are expected to be REPORTED as failing by that step, which reports failures only: test_imports_and_calls (the import set lacks sys and warnings), test_a_text_that_does_not_parse_is_kept_as_such (parse count 2 and a kept failure) and test_a_str_subclass_is_not_answered_from_a_kept_text (its assert reads the old key, the text itself, of _SEEN, which is now a tuple of the text and two limits). A local run of base_commit's tests/unit/test_ac_tests.py against the candidate's ac_tests.py gives exactly these three (3 failures of 43, no error); base_commit's tests/integration/test_ac_tests_tree.py (6 tests) and tests/property/test_ac_tests_properties.py (7 tests) pass against it. The list is made again from a local base-test run of a clone of the real base_commit before the task branch is pushed (the shape file); any other failure, or a setup error, is a departure.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: src/** and tests/**: R2 (medium) raised by R3 (high, which cannot be evaluated until an approved architecture entity exists and so matches these paths), as TASK-216, TASK-229 and TASK-230 read it; the risk is high. None of the three paths is in EVIDENCE_DEFINING_PATHS (src/aieos_bootstrap/evaluation_policy.py :92-129) and no module in it imports ac_tests (it imports records, which is listed, not the reverse; Grep of src for ac_tests: __init__.py a docstring and an __all__ string, ac_coverage.py a comment); all three are GOV-003 evaluator paths (evaluation_policy.py :76-78; workflow :618-632). weakens_evidence is false, by the comparison of governor-spec :44: the change removes no entry, narrows no scope, changes no entry's type, lets no class or type of record satisfy an entry it did not satisfy, and lowers no risk; it is stricter in two places (a failure is no longer kept; a kept success answers only in its own state) and looser in one process state only (a process with a warnings filter of error, where a text that parses was wrongly called malformed before; a text that fails under the int-digit limit is still malformed under it: the answer is that of the state in force, as for a fresh parse). In that one state the change replaces a wrong malformed finding by the test records a fresh parse gives in every other state: a correction, not a new kind of record satisfying an entry (D-9199 R3 item 6). No gate, check or governor path reads the listing (Grep of src, .github and the tests: no caller; both reviews found the same). owner_kept_act is false: no EVIDENCE_DEFINING_PATHS entry and none of the definitions of the owner-kept, weakens-evidence or delegation-in-force inputs or the pinned delegation value changes (governor-spec :43, D-9192 ruling 4); no .github, specs, pre-genesis or .aieos path.
+# PYTHON: the local Python is 3.14.0; the CI is "runs-on: ubuntu-24.04" with the system python3 and no version pin: the version is not shown. The module needs Python 3.10 (its docstring). sys.get_int_max_str_digits is, by the worker's reading, in Python 3.11 and later and in 3.10 from 3.10.7 (not checked with a tool); the key and the two tests that set the limit guard it (getattr in _state, skipUnless hasattr in the tests), so on an older 3.10 the key holds None and no listing raises AttributeError. The probe above was run on 3.14.0 only, and the warnings-test premise (the plain parse fails under the error filter) is shown on 3.14.0 only; the SyntaxWarning premise of the new warnings test (an invalid escape sequence warns and under the error filter the plain ast.parse fails) holds on 3.14.0 (the test asserts it before using it); on an older Python the same text gives a DeprecationWarning with the same premise. A null byte is a SyntaxError on 3.12 and later and a ValueError before: the ValueError arm is reached by a stand-in in a test.
+# REVIEWS (D-9199 R4): two Haiku 5.5 reviews saw earlier bytes of this contract and of the tests (the last pair read the test file sha256 ff35a9393db2172572aac9df6c35834932a11975795bd2ef206bcc807462c34c and the module e6886cf9..., which is the final module). Made after them and NOT reviewed by another model: in the unit tests the stand-in of the limit-changed test sets the int-digit limit to 0 if saved else 5000 (it was 0 if saved else 1); a new test changes the recursion limit during a parse; the outside listing of the filter test is counted (one parse); the three malformed texts are asserted by exact class of the plain parse first; and in this contract the wording of AC3, AC4, AC9 (8) to (13), the probe sentence, this paragraph, the weakens comparison sentence below and the premise sentence in PYTHON. The acceptance-stage other_model_review names those deltas explicitly. The module src/aieos_bootstrap/ac_tests.py is unchanged since the reviews.
+# TEST DUTY: before the task commit, the run_one2 12-slice loop over the unit, integration and property suites in a scratch clone of the real base_commit with the three files applied gives OK with 3914, 280 and 239 tests (on a643fd0d: unit 2276, 519, 566, 553; integration 154, 24, 46, 56 with one skip as at base; property 126, 14, 67, 32), the outputs t231a_*.txt in s180 of the session scratchpad; the unit count is the base 3904 plus 10 (one replaced test and ten added, net ten).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-231
+contract_version: v1
+task_type: implementation
+objective: >-
+  The test listing (src/aieos_bootstrap/ac_tests.py) keeps the entry of a source text only when the text parses, keyed
+  by the int-digit limit and the recursion limit in force; it parses with every warning ignored; it treats as malformed
+  only the failures that belong to the text (a SyntaxError and a ValueError); a failure of the process's state while
+  parsing reaches the caller and is never kept (DEF-0186). gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0186-a-kept-parse-failure-of-the-listing-can-outlive-the-state-that-caused-it.md
+input_state:
+  base_commit: a643fd0d60f591a3964bccc92b5ed5038102c049
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0186-a-kept-parse-failure-of-the-listing-can-outlive-the-state-that-caused-it.md: 690ee62280e21ad0943d76c57d8882b49d27b39bff42f771119ef71cd1623971
+write_set:
+  paths:
+    - src/aieos_bootstrap/ac_tests.py
+    - tests/integration/test_ac_tests_tree.py
+    - tests/unit/test_ac_tests.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0186-a-kept-parse-failure-of-the-listing-can-outlive-the-state-that-caused-it.md
+    - docs/Deferred/DEF-0161-the-ci-base-tests-step-runs-close-to-its-time-limit.md
+    - docs/runs/TASK-226-acceptance.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/ac_tests.py
+    - tests/integration/test_ac_tests_tree.py
+    - tests/property/test_ac_tests_properties.py
+    - tests/unit/test_ac_tests.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the three paths of the write set, with the bytes tried in a scratch
+      clone of 8bf53367167a8419246982274a329b0d7d2b9777 (sha256, lines): src/aieos_bootstrap/ac_tests.py
+      e6886cf96b0c0832b7ba10d4cc27a1c0ffc481028032d9922a6c8ad6b2d91b09 (499); tests/integration/test_ac_tests_tree.py
+      dc57a97f20ebd6be9b0369a558553212f1fd920ebc5bdcd4e606b50a53f4a21b (136); tests/unit/test_ac_tests.py
+      a737175a514b5bc17db7ce7a2a9a21bd4dad6243a44fed149114558da3d5d2ed (801). No file is added. The base bytes of those
+      files (0967d9da6d29..., d7af44705fae..., 1b2f2dac05ec...) must be those of base_commit; a contract commit made on a
+      base that changes any of them needs these digits redone. The integration file changes in two places only: the
+      allowed set of task ids at the end of test_own_tests_name_their_criteria gains TASK-231 and the test's docstring
+      names it.
+  - AC1: >-
+      A failure is not kept (point B). After listing over a text that does not parse, _SEEN holds no entry for it; two
+      listings of it and one of another text call ast.parse three times and _SEEN holds only the entry of the text that
+      parses (test_a_text_that_does_not_parse_is_not_kept replaces test_a_text_that_does_not_parse_is_kept_as_such); a
+      text that parses is still parsed once for any number of listings in one state (the unchanged
+      test_each_text_is_parsed_once_and_the_results_are_the_same), the limit of 4096 still drops every entry, and a str
+      subclass is still neither kept nor answered from a kept text.
+  - AC2: >-
+      No warnings filter changes the answer, and none is left behind (point A, option (i)). Under
+      warnings.simplefilter("error") a text that parses and warns (an invalid escape sequence) gives the listing a text
+      outside the filter gives: the test asserts first that the plain ast.parse fails on that text under the filter (the
+      premise), then that the listing inside the filter equals the listing outside it and names the test of the text;
+      a second test asserts that warnings.filters is as it was after a listing, that the filter in force while
+      ast.parse runs is ("ignore", None, Warning, None, 0), and that a filter the caller installed survives a listing.
+      The cache is cleared between the listing inside the filter and the one outside it, so the outside listing
+      parses the text itself.
+  - AC3: >-
+      A failure of the process's state is not a malformed text (point A, option (ii); option (iii) is excluded by master
+      plan point (6)(a)). With ast.parse made to raise a RecursionError (one case) and a MemoryError (another), listing raises that
+      error, _SEEN stays empty, and the next listing over the same text gives its real answer. A null byte, an
+      IndentationError and a TabError (each asserted by exact class of the plain ast.parse first; a null byte is a
+      SyntaxError from Python 3.12 and a ValueError before) still give the one malformed finding, and a ValueError of ast.parse (the arm a
+      null byte reaches on a Python before 3.12) gives it too, with nothing kept (a stand-in raises it).
+  - AC4: >-
+      A kept success answers only in the state that made it. A text with a 5000-digit decimal literal lists as parsed
+      with the int-digit limit at 0 and is kept under that state; after the limit is restored (in a finally) the next
+      listing of it is malformed, as a listing with nothing kept is, and the one kept key holds the limit 0; a changed
+      recursion limit is another state (the same text parsed under a limit raised by 10 is parsed anew, and under the
+      restored limit it is answered from the first entry: two parses in all); the premise (the text is malformed at the
+      limit 4300) is asserted in the test, which is skipped where the interpreter has no set_int_max_str_digits. An
+      entry is not kept when a limit changed during the parse: a stand-in that wraps the real parse and sets the int-digit
+      limit during the call leaves _SEEN empty and the limit restored. Where sys has no get_int_max_str_digits the key
+      holds None for it and a listing works (a stand-in sys without it).
+  - AC5: >-
+      Docstrings, the pinned imports and the naming. The module docstring states that a text that does not parse is not
+      kept, that the parse runs with every warning ignored, that a failure of the process's state reaches the caller
+      instead of making the text malformed, that a kept entry is keyed by the text and by the int-digit limit and the
+      recursion limit, the call-depth and memory limits and the cases it does not follow; the docstring test pins those
+      sentences (test_docstring_states_the_limits reads them with the whitespace folded); _entry's, _parse's and
+      _state's docstrings say the same and a test reads them (test_the_docstrings_of_the_parse_and_the_entry_state_the_new_rules);
+      listing's docstring and the module's first paragraph say that a failure of the process's state raises. The import set of TASK-022
+      AC6 gains sys and warnings and the test of it (and its docstring) states the new set; no call named open, exec,
+      eval, compile or __import__ is added. The tests that are new or changed here name TASK-231 and its ACs in their
+      docstrings, and tests/integration/test_ac_tests_tree.py accepts TASK-231 among the ids a test of the module may
+      name.
+  - AC6: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK with 3914, 280 and 239 tests on a643fd0d (base 3904, 280, 239;
+      one replaced test and ten added, net ten, in the unit step); conformance
+      and the decision replay pass with the replay counts of base_commit (15, passed 13, failed 0, not replayed 2);
+      aieos-checks keeps 27 "conclusion" success and 25 "##[group]Run"; the step "GOV-003 base tests (failing tests are
+      reported only)" runs the tests of base_commit and reports exactly the three failures of the header, each by name.
+      No check, rule, step or limit is removed or narrowed.
+  - AC7: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad), compared by a machine command. Any departure is brought to the
+      decision agent.
+  - AC8: >-
+      Records. The records commit of this task changes DEF-0186 (Status done, a Log line citing the acceptance and the
+      design of points A and B); the done item DEF-0161 is left as it is. The text of the Log line is stated to the
+      decision agent before the commit.
+  - AC9: >-
+      Limits, stated at acceptance (each "Blocks v0.1: no", with its reason and why it is not fixed here; D-9198 R5 rules
+      that master plan point (6)(a) is met because no caller of the listing exists in src, .github, scripts or tools,
+      the tree tests run single threaded with the real parse, and a first caller in the core or the CI takes these
+      cases up: that is the event that makes them due, and the module's docstring says so). (1) The C stack depth and
+      the memory are not keys: a kept entry can answer at a call depth where a fresh parse would raise RecursionError
+      and where a fresh parse would raise MemoryError (neither is shown to happen: the probe's d cases never reach a
+      RecursionError); that changes whether an error is raised, never whether a text parses, and a raise fails closed.
+      (2) A listing over a text on which ast.parse runs out of recursion or memory raises instead of giving a
+      malformed finding, and so does any exception other than SyntaxError and ValueError: a change of this module's
+      behaviour for such a text, with no caller in the core to break; the future caller owns the handling; it fails
+      closed. (3) warnings.catch_warnings changes the process-wide filter for the length of one parse and resets the
+      warnings registries on entry and exit, so a warning already shown once may be shown again; it is not thread safe:
+      with two threads listing at once an ignore entry can stay in the filter after both return; the module has no
+      thread and no caller. (4) Not followed: an int-digit or recursion limit changed and restored inside one parse
+      by another thread (the re-check after the parse reads only the end state); a replaced ast.parse that returns a
+      tree (a stand-in with a return value would be kept under the real key; no test does it); only an exact str reaches
+      _entry (a str subclass is neither kept nor answered). Only the int-digit limit and the recursion limit are keyed:
+      the probe on 3.14.0 shows the first to change an outcome and the second none; another setting that changes
+      ast.parse is not shown. (5) A text that does not parse is parsed at each listing; its cost is one parse that
+      fails early. (6) The 4096 bound and the drop of every entry together remain (TASK-226 limits (2) and (3)); the
+      count is of entries, one for each text and state: a dropped entry is recomputed to the same value in the same
+      state, so the bound is a memory bound only. (7) The probe was run on Python 3.14.0; the CI's python is not
+      shown; the Python versions of get_int_max_str_digits are the worker's reading, not checked with a tool. (8)
+      Every warning (the filter is "ignore" for all categories), SyntaxWarning among them, which the base let reach
+      stderr during a parse, is no longer shown; no test reads stderr. (9) The tree test's set of allowed task ids is an
+      upper bound, as it was for TASK-178 and TASK-184. (10) The docstring tests pin wording, not behaviour; the
+      behavioural tests are the guard. (11) The premise that a failure of ast.parse that depends on the caller's depth
+      is a RecursionError or a MemoryError and never a SyntaxError is the worker's reading, not shown by the probe
+      (which has no depth-dependent SyntaxError case). (12) Where listing raises, a blocking record that listing_record
+      would have given is not produced: a future caller must treat the exception as a failure of the listing (an
+      assumption, stated here). (13) Every line this task adds is within 120 characters (checked by awk); lines over
+      120 that the base holds stay.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/ac_tests.py, tests/integration/test_ac_tests_tree.py, tests/unit/test_ac_tests.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
