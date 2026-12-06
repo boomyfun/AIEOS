@@ -4,7 +4,8 @@ and 781: every acceptance criterion maps to evidence, and a test declares the cr
 ``listing`` takes one task id, that task's contract as values (specification 2 section 5.1), the test files as a
 mapping from a path to its source text, and every task's write set, and returns, per AC id of the contract, the tests
 that name it, the tests whose naming is ambiguous, and one "untested" finding for each AC of the contract's G2 tests
-gate that no counting test names. A malformed input gives one "malformed" finding and nothing else (fail closed).
+gate that no counting test names. A malformed input gives one "malformed" finding and nothing else (fail closed); a
+failure of the process's state while a text is parsed is not a malformed input: it raises (DEF-0186, below).
 The forms are checked in the order of the inputs: task_id, the contract, every test path's form, then each source in
 sorted path order, then the write sets; so a bad path form at a late path is reported before a bad source at an earlier one.
 
@@ -71,17 +72,31 @@ Limits (TASK-022 AC6 and AC9):
   There is no caller in the core and no reader of contract or test files.
 - It reads no file, no clock and no environment, and makes no process, network or model call (INV-001 to INV-003).
   It builds syntax trees with ast.parse and runs none of the code it reads.
-- It needs Python 3.10 or later (it reads match patterns).
+- It needs Python 3.10 or later (it reads match patterns). The int-digit limit of the key below exists only where the
+  interpreter has sys.get_int_max_str_digits (the worker's reading: Python 3.11 and later, and 3.10 from 3.10.7);
+  where it has not, the key holds None for it.
 - What a source text gives (its syntax tree, the tree's nodes, the file names they reach and its tests) is kept in the
   process, by the exact text, so a later listing over the same texts does not parse or walk them again (TASK-226,
-  DEF-0161); the kept entries are dropped together when they would exceed 4096 texts, and hold their memory until then.
-  Only a str of exactly that type is kept or answered from what is kept. Reading each listed test's docstring against
-  each task stays per call.
+  DEF-0161); the kept entries are dropped together when they would exceed 4096 entries, one for each text and state,
+  and hold their memory until then. Only a str of exactly that type is kept or answered from what is kept. Reading
+  each listed test's docstring against each task stays per call.
+- A text that does not parse is not kept: it is parsed again at each listing, with every warning ignored, and a failure
+  of the process's state while parsing (RecursionError, MemoryError) reaches the caller instead of making the text
+  malformed (DEF-0186). A kept entry is keyed by the text and by the int-digit limit and the recursion limit in force
+  when it was made, so it answers only in that state; it is not kept when either limit changed during the parse. The
+  int-digit limit changes what ast.parse answers for a long decimal literal (measured on Python 3.14.0 by the probe of
+  DEF-0186); the recursion limit is keyed as a precaution. What the keys do not cover: a kept entry can answer at a
+  call depth where a fresh parse would raise RecursionError, and where a fresh parse would raise MemoryError; that
+  changes whether an error is raised, never whether a text parses. Not followed: a limit changed and restored inside
+  one parse by another thread, and a replaced ast.parse that returns a tree. A first caller in the core or in the CI
+  takes these cases up.
 """
 
 import ast
 import hashlib
 import re
+import sys
+import warnings
 
 from aieos_bootstrap import ac_coverage, records
 
@@ -120,11 +135,18 @@ def _path_form(path):
 
 
 def _parse(source):
-    """The syntax tree of a source text, or None when ast.parse fails on it (TASK-022 AC1; decision D-531 C3)."""
-    try:
-        return ast.parse(source)
-    except Exception:  # only ast.parse's own failures, which make the source malformed (decision D-533 C2)
-        return None
+    """The syntax tree of a source text, or None when the text does not parse (TASK-022 AC1; decision D-531 C3). The
+    parse runs with every warning ignored, so a warnings filter of the caller (error, for one) cannot turn a text that
+    parses into one that does not. Only the text's own failures, a SyntaxError (an IndentationError and a TabError
+    included) and a ValueError (a null byte before Python 3.12, or a text that cannot be encoded), make it malformed; a
+    failure of the process's state (RecursionError, MemoryError and the like) is not caught and reaches the caller
+    (DEF-0186)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')
+        try:
+            return ast.parse(source)
+        except (SyntaxError, ValueError):
+            return None
 
 
 def _bound(node):
@@ -330,23 +352,35 @@ _CACHE = 4096  # more texts than a tree's test files; past it every entry is dro
 _SEEN = {}
 
 
+def _state():
+    """The two settings of the process that key a kept entry: the int-digit limit (a decimal literal over it does not
+    parse; the probe of DEF-0186 measured that on Python 3.14.0; None where the interpreter has no such limit) and the
+    recursion limit (keyed as a precaution: the probe showed no outcome that depends on it)."""
+    digits = getattr(sys, 'get_int_max_str_digits', None)
+    return (digits() if digits is not None else None, sys.getrecursionlimit())
+
+
 def _entry(source):
     """For a source text, (its tree, its nodes, the file names they reach, {imported: its tests}), or None when it does
-    not parse; made once per text and kept (TASK-226). A str subclass could compare equal to another text, so only an
-    exact str is kept or looked up. No entry is changed after it is made but its tests per imported value, and none is
-    returned to a caller of this module's public functions."""
+    not parse; made once per text and kept (TASK-226) when it parses, under the key (text, the int-digit limit, the
+    recursion limit) in force when it was made, so a kept entry answers only in the state that made it (DEF-0186); it
+    is not kept when the state read after the parse differs from the key. A text that does not parse is not kept: it is
+    parsed again at each listing. A str subclass could compare equal to another text, so only an exact str is kept or
+    looked up. No entry is changed after it is made but its tests per imported value, and none is returned to a caller
+    of this module's public functions."""
     exact = type(source) is str
-    if exact and source in _SEEN:
-        return _SEEN[source]
+    key = (source,) + _state() if exact else None
+    if exact and key in _SEEN:
+        return _SEEN[key]
     tree = _parse(source)
-    got = None
-    if tree is not None:
-        nodes = tuple(ast.walk(tree))
-        got = (tree, nodes, frozenset(_reach(nodes)), {})
-    if exact:
+    if tree is None:
+        return None
+    nodes = tuple(ast.walk(tree))
+    got = (tree, nodes, frozenset(_reach(nodes)), {})
+    if exact and _state() == key[1:]:
         if len(_SEEN) >= _CACHE:
             _SEEN.clear()
-        _SEEN[source] = got
+        _SEEN[key] = got
     return got
 
 
@@ -393,7 +427,8 @@ def listing(task_id, contract, tests, write_sets):
     the keys named (each AC id of the contract to the sorted keys of the tests that name it for task_id), ambiguous (the
     sorted keys of the tests listed as ambiguous for task_id) and findings (one "untested" finding per AC of the G2
     tests gate that no counting test names, in plan and args order). A malformed input gives named {}, ambiguous []
-    and exactly one malformed finding. The input is not changed."""
+    and exactly one malformed finding; a failure of the process's state while a source is parsed (RecursionError,
+    MemoryError) is not a malformed input and is raised (DEF-0186). The input is not changed."""
     bad, entries = _input_form(task_id, contract, tests, write_sets)
     if bad is not None:
         return {'named': {}, 'ambiguous': [], 'findings': [bad]}

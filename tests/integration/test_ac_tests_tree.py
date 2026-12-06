@@ -118,8 +118,8 @@ class TheTree(unittest.TestCase):
 
     def test_own_tests_name_their_criteria(self):
         """TASK-022 AC8: every test function of TASK-022's three test modules names TASK-022 criteria, or those of
-        TASK-178 (its AC7) or, since TASK-184 AC7, TASK-184, in its own docstring and names no other task's criterion in
-        qualified form there."""
+        TASK-178 (its AC7) or, since TASK-184 AC7, TASK-184, or, since TASK-231 AC0, TASK-231, in its own docstring and
+        names no other task's criterion in qualified form there."""
         own = [p for p in self.write_sets['TASK-022'] if p.startswith('tests/')]
         self.assertEqual(len(own), 3)
         for path in own:
@@ -129,7 +129,7 @@ class TheTree(unittest.TestCase):
                 with self.subTest(test=path + '::' + part):
                     qualified, bare, names_task = ac_tests._mentions(name, doc)
                     self.assertTrue(qualified)
-                    self.assertLessEqual({t for t, _ in qualified}, {'TASK-022', 'TASK-178', 'TASK-184'})
+                    self.assertLessEqual({t for t, _ in qualified}, {'TASK-022', 'TASK-178', 'TASK-184', 'TASK-231'})
 
 
 if __name__ == '__main__':

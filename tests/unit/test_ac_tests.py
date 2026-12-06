@@ -9,6 +9,7 @@ import hashlib
 import pathlib
 import sys
 import unittest
+import warnings
 from unittest import mock
 
 from aieos_bootstrap import ac_tests, records
@@ -519,8 +520,10 @@ class R5Record(unittest.TestCase):
 class R6ModuleText(unittest.TestCase):
 
     def test_imports_and_calls(self):
-        """TASK-022 AC6: the module imports only ast, hashlib, re and aieos_bootstrap's records and ac_coverage, and
-        calls no open, write, clock, process, exec, eval, compile or __import__."""
+        """TASK-022 AC6 and TASK-231 AC5: the module imports only ast, hashlib, re, sys and warnings (DEF-0186: the
+        parse runs with warnings ignored, and a kept entry is keyed by two settings of the process) and
+        aieos_bootstrap's records and ac_coverage, and calls no open, write, clock, process, exec, eval, compile or
+        __import__."""
         tree = ast.parse((SRC / 'ac_tests.py').read_bytes().decode('utf-8'))
         imports = set()
         for node in ast.walk(tree):
@@ -528,7 +531,8 @@ class R6ModuleText(unittest.TestCase):
                 imports |= {a.name for a in node.names}
             elif isinstance(node, ast.ImportFrom):
                 imports |= {node.module + '.' + a.name for a in node.names}
-        self.assertEqual(imports, {'ast', 'hashlib', 're', 'aieos_bootstrap.records', 'aieos_bootstrap.ac_coverage'})
+        self.assertEqual(imports, {'ast', 'hashlib', 're', 'sys', 'warnings', 'aieos_bootstrap.records',
+                                   'aieos_bootstrap.ac_coverage'})
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
         for bad in ('open', 'exec', 'eval', 'compile', '__import__', 'input', 'print'):
@@ -541,14 +545,36 @@ class R6ModuleText(unittest.TestCase):
         self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.Assert)])
 
     def test_docstring_states_the_limits(self):
-        """TASK-022 AC6: the docstring states line 73's limit and leaves DEF-0042 points 7 and 8 open; the package
-        lists the module."""
+        """TASK-022 AC6 and TASK-231 AC5: the docstring states line 73's limit and leaves DEF-0042 points 7 and 8 open,
+        and the DEF-0186 sentences; the package lists the module."""
         doc = ast.get_docstring(ast.parse((SRC / 'ac_tests.py').read_bytes().decode('utf-8')))
         self.assertIn('a name-based mapping shows that a test claims an AC, not that it tests it', doc)
         self.assertIn('DEF-0042 points 7 and 8', doc)
         self.assertIn('decides no acceptance', doc)
+        flat = ' '.join(doc.split())
+        for phrase in ('A text that does not parse is not kept', 'with every warning ignored',
+                       'reaches the caller instead of making the text malformed',
+                       'keyed by the text and by the int-digit limit and the recursion limit',
+                       'never whether a text parses'):
+            self.assertIn(phrase, flat)  # TASK-231 AC5: the DEF-0186 sentences of the module docstring
         init = (SRC / '__init__.py').read_bytes().decode('utf-8')
         self.assertIn("'ac_tests'", init)
+
+    def test_the_docstrings_of_the_parse_and_the_entry_state_the_new_rules(self):
+        """TASK-231 AC5: the docstrings of _parse and _entry say that every warning is ignored, that a failure of the
+        process's state is not caught, that a kept entry is keyed by the two limits and that a text that does not
+        parse is not kept."""
+        tree = ast.parse((SRC / 'ac_tests.py').read_bytes().decode('utf-8'))
+        docs = {n.name: ' '.join(ast.get_docstring(n).split()) for n in ast.walk(tree)
+                if isinstance(n, ast.FunctionDef) and n.name in ('_parse', '_entry', '_state')}
+        self.assertEqual(sorted(docs), ['_entry', '_parse', '_state'])
+        for phrase in ('every warning ignored', 'is not caught and reaches the caller'):
+            self.assertIn(phrase, docs['_parse'])
+        for phrase in ('the key (text, the int-digit limit, the recursion limit)',
+                       'A text that does not parse is not kept',
+                       'not kept when the state read after the parse differs from the key'):
+            self.assertIn(phrase, docs['_entry'])
+        self.assertIn('keyed as a precaution', docs['_state'])
 
 
 class R7KeptEntries(unittest.TestCase):
@@ -577,9 +603,9 @@ class R7KeptEntries(unittest.TestCase):
         ac_tests._SEEN.clear()
         self.assertEqual(ac_tests.listing(T, contract(), tests, ws), first)
 
-    def test_a_text_that_does_not_parse_is_kept_as_such(self):
-        """TASK-022 AC1, for DEF-0161's cost: a text that does not parse is parsed once and gives the same malformed
-        finding again, and a changed text is parsed anew."""
+    def test_a_text_that_does_not_parse_is_not_kept(self):
+        """TASK-231 AC1, for DEF-0186: a text that does not parse is parsed at each listing and gives the same malformed
+        finding each time, and nothing of it is kept; a changed text is parsed anew."""
         tests = {P: 'def (:\n'}
         with mock.patch.object(ac_tests.ast, 'parse', wraps=ast.parse) as parse:
             first = ac_tests.listing(T, contract(), tests, {})
@@ -587,8 +613,158 @@ class R7KeptEntries(unittest.TestCase):
             changed = ac_tests.listing(T, contract(), {P: src(fn('test_a', 'TASK-099 AC1'))}, {})
         self.assertEqual(first, second)
         self.assertEqual(kinds(first), [('malformed', P)])
-        self.assertEqual(parse.call_count, 2)
+        self.assertEqual(parse.call_count, 3)
+        self.assertEqual([key[0] for key in ac_tests._SEEN], [src(fn('test_a', 'TASK-099 AC1'))])
         self.assertEqual(changed['named']['AC1'], [P + '::test_a'])
+
+    def test_a_text_that_parses_is_not_made_malformed_by_a_warnings_filter(self):
+        """TASK-231 AC2, for DEF-0186: a warnings filter set to error does not turn a text that parses (an invalid
+        escape sequence only warns) into a malformed one, and a listing outside the filter parses it as well."""
+        text = 'def test_a():\n    """TASK-099 AC1"""\n    x = "\\d"\n'
+        with warnings.catch_warnings():
+            warnings.simplefilter('error')
+            with self.assertRaises(SyntaxError):
+                ast.parse(text)  # the premise: this filter makes the plain parse fail on this text
+            inside = ac_tests.listing(T, contract(), {P: text}, {})
+        ac_tests._SEEN.clear()  # the outside listing parses the text itself, it is not answered from the inside one
+        with mock.patch.object(ac_tests.ast, 'parse', wraps=ast.parse) as parse:
+            outside = ac_tests.listing(T, contract(), {P: text}, {})
+        self.assertEqual(parse.call_count, 1)
+        self.assertEqual(inside, outside)
+        self.assertEqual(inside['named']['AC1'], [P + '::test_a'])
+        self.assertEqual(kinds(inside), [('untested', 'AC2')])
+
+    def test_a_failure_of_the_process_state_is_not_taken_for_a_malformed_text_and_is_not_kept(self):
+        """TASK-231 AC3, for DEF-0186: a RecursionError or a MemoryError of ast.parse reaches the caller, nothing of the
+        text is kept, and the next listing over the same text gives its real answer."""
+        text = src(fn('test_a', 'TASK-099 AC1'))
+        for error in (RecursionError, MemoryError):
+            with self.subTest(error=error.__name__):
+                with mock.patch.object(ac_tests.ast, 'parse', side_effect=error):
+                    with self.assertRaises(error):
+                        ac_tests.listing(T, contract(), {P: text}, {})
+                self.assertEqual(ac_tests._SEEN, {})
+                self.assertEqual(ac_tests.listing(T, contract(), {P: text}, {})['named']['AC1'], [P + '::test_a'])
+                ac_tests._SEEN.clear()
+
+    def test_a_null_byte_and_a_bad_indent_are_malformed(self):
+        """TASK-231 AC3, for DEF-0186: the failures that belong to the text (a null byte, which is a SyntaxError on
+        Python 3.12 and later and a ValueError before; an IndentationError; a TabError) still make it malformed."""
+        null_byte = SyntaxError if sys.version_info >= (3, 12) else ValueError
+        for text, error in (('x = 1\x00\n', null_byte), ('def f():\nx = 1\n', IndentationError),
+                            ('if 1:\n\tx = 1\n        y = 2\n', TabError)):
+            with self.subTest(text=text):
+                with self.assertRaises(error) as raised:
+                    ast.parse(text)  # the premise: the plain parse fails with this class (a null byte: 3.12 and later)
+                self.assertIs(type(raised.exception), error)
+                self.assertEqual(kinds(ac_tests.listing(T, contract(), {P: text}, {})), [('malformed', P)])
+
+    def test_a_value_error_of_the_parse_is_malformed_and_not_kept(self):
+        """TASK-231 AC3, for DEF-0186: a ValueError of ast.parse (the arm a null byte reaches on Python before 3.12)
+        makes the text malformed, and nothing is kept."""
+        with mock.patch.object(ac_tests.ast, 'parse', side_effect=ValueError('stand-in')):
+            out = ac_tests.listing(T, contract(), {P: src(fn('test_a', 'TASK-099 AC1'))}, {})
+        self.assertEqual(kinds(out), [('malformed', P)])
+        self.assertEqual(ac_tests._SEEN, {})
+
+    def test_the_filters_are_unchanged_after_a_listing_and_ignore_during_the_parse(self):
+        """TASK-231 AC2, for DEF-0186: a listing leaves warnings.filters as it found them, and the first filter in force
+        while ast.parse runs is the one that ignores every warning."""
+        seen = []
+        real = ast.parse
+
+        def parse(text):
+            seen.append(warnings.filters[0])
+            return real(text)
+        before = list(warnings.filters)
+        with mock.patch.object(ac_tests.ast, 'parse', side_effect=parse):
+            ac_tests.listing(T, contract(), {P: src(fn('test_a', 'TASK-099 AC1'))}, {})
+        self.assertEqual(warnings.filters, before)
+        self.assertEqual(seen, [('ignore', None, Warning, None, 0)])
+        with warnings.catch_warnings():  # a filter of the caller survives a listing
+            warnings.simplefilter('error', DeprecationWarning)
+            held = list(warnings.filters)
+            ac_tests._SEEN.clear()
+            ac_tests.listing(T, contract(), {P: src(fn('test_a', 'TASK-099 AC1'))}, {})
+            self.assertEqual(warnings.filters, held)
+
+    @unittest.skipUnless(hasattr(sys, 'set_int_max_str_digits'), 'the int-digit limit needs Python 3.11 or 3.10.7')
+    def test_a_kept_success_answers_only_in_the_state_that_made_it(self):
+        """TASK-231 AC4, for DEF-0186: a text with a 5000-digit literal is malformed at the limit 4300, parses with the
+        limit at 0 and is kept under that state; once the limit is restored the next listing is malformed, as a
+        listing with nothing kept is; and a changed recursion limit is another state."""
+        text = 'def test_a():\n    """TASK-099 AC1"""\n    x = ' + '1' * 5000 + '\n'
+        saved = sys.get_int_max_str_digits()
+        try:
+            sys.set_int_max_str_digits(4300)
+            self.assertEqual(kinds(ac_tests.listing(T, contract(), {P: text}, {})), [('malformed', P)])  # the premise
+            sys.set_int_max_str_digits(0)
+            inside = ac_tests.listing(T, contract(), {P: text}, {})
+            sys.set_int_max_str_digits(4300)
+            after = ac_tests.listing(T, contract(), {P: text}, {})
+        finally:
+            sys.set_int_max_str_digits(saved)
+        self.assertEqual(inside['named']['AC1'], [P + '::test_a'])
+        self.assertEqual(kinds(after), [('malformed', P)])
+        self.assertEqual([key[1] for key in ac_tests._SEEN], [0])
+        limit = sys.getrecursionlimit()
+        small = src(fn('test_a', 'TASK-099 AC1'))
+        ac_tests._SEEN.clear()
+        with mock.patch.object(ac_tests.ast, 'parse', wraps=ast.parse) as parse:
+            ac_tests.listing(T, contract(), {P: small}, {})
+            sys.setrecursionlimit(limit + 10)
+            try:
+                ac_tests.listing(T, contract(), {P: small}, {})
+            finally:
+                sys.setrecursionlimit(limit)
+            ac_tests.listing(T, contract(), {P: small}, {})
+        self.assertEqual(parse.call_count, 2)
+
+    @unittest.skipUnless(hasattr(sys, 'set_int_max_str_digits'), 'the int-digit limit needs Python 3.11 or 3.10.7')
+    def test_a_success_is_not_kept_when_the_limit_changed_during_the_parse(self):
+        """TASK-231 AC4, for DEF-0186: a limit changed while ast.parse runs (a stand-in that wraps the real parse and
+        sets the int-digit limit to 0 during the call) leaves nothing kept for the text, and the limit is restored."""
+        real = ast.parse
+        saved = sys.get_int_max_str_digits()
+
+        def parse(text):
+            sys.set_int_max_str_digits(0 if saved else 5000)
+            return real(text)
+        try:
+            with mock.patch.object(ac_tests.ast, 'parse', side_effect=parse):
+                out = ac_tests.listing(T, contract(), {P: src(fn('test_a', 'TASK-099 AC1'))}, {})
+        finally:
+            sys.set_int_max_str_digits(saved)
+        self.assertEqual(out['named']['AC1'], [P + '::test_a'])
+        self.assertEqual(ac_tests._SEEN, {})
+        self.assertEqual(sys.get_int_max_str_digits(), saved)
+
+    def test_a_success_is_not_kept_when_the_recursion_limit_changed_during_the_parse(self):
+        """TASK-231 AC4, for DEF-0186: a recursion limit raised by 10 while ast.parse runs (a stand-in that wraps the
+        real parse) leaves nothing kept for the text, and the limit is restored."""
+        real = ast.parse
+        limit = sys.getrecursionlimit()
+
+        def parse(text):
+            sys.setrecursionlimit(limit + 10)
+            return real(text)
+        try:
+            with mock.patch.object(ac_tests.ast, 'parse', side_effect=parse):
+                out = ac_tests.listing(T, contract(), {P: src(fn('test_a', 'TASK-099 AC1'))}, {})
+        finally:
+            sys.setrecursionlimit(limit)
+        self.assertEqual(out['named']['AC1'], [P + '::test_a'])
+        self.assertEqual(ac_tests._SEEN, {})
+        self.assertEqual(sys.getrecursionlimit(), limit)
+
+    def test_the_state_key_has_no_int_digit_limit_where_the_interpreter_has_none(self):
+        """TASK-231 AC4, for DEF-0186: where sys has no get_int_max_str_digits the key holds None for it and a listing
+        still works."""
+        with mock.patch.object(ac_tests, 'sys', mock.Mock(spec=['getrecursionlimit'], getrecursionlimit=lambda: 1000)):
+            self.assertEqual(ac_tests._state(), (None, 1000))
+            out = ac_tests.listing(T, contract(), {P: src(fn('test_a', 'TASK-099 AC1'))}, {})
+        self.assertEqual(out['named']['AC1'], [P + '::test_a'])
+        self.assertEqual([key[1:] for key in ac_tests._SEEN], [(None, 1000)])
 
     def test_the_kept_entries_are_dropped_past_the_limit(self):
         """TASK-022 AC6, for DEF-0161's cost: past the limit every entry is dropped, so a later listing parses the
@@ -605,8 +781,8 @@ class R7KeptEntries(unittest.TestCase):
         self.assertEqual((got, again), (want, want))
 
     def test_a_str_subclass_is_not_answered_from_a_kept_text(self):
-        """TASK-022 AC1 and TASK-022 AC4, for DEF-0161's cost: a str subclass that compares equal to a kept text is
-        parsed by its own content, and is not kept."""
+        """TASK-231 AC1, for DEF-0161's cost and DEF-0186: a str subclass that compares equal to a kept text is parsed
+        by its own content, and is not kept."""
         kept = src(fn('test_a', 'TASK-099 AC1'))
 
         class Alike(str):
@@ -618,7 +794,7 @@ class R7KeptEntries(unittest.TestCase):
         ac_tests.listing(T, contract(), {P: kept}, {})
         out = ac_tests.listing(T, contract(), {P: Alike(src(fn('test_a', 'TASK-099 AC2')))}, {})
         self.assertEqual((out['named']['AC1'], out['named']['AC2']), ([], [P + '::test_a']))
-        self.assertEqual(list(ac_tests._SEEN), [kept])
+        self.assertEqual([key[0] for key in ac_tests._SEEN], [kept])
 
 
 if __name__ == '__main__':
