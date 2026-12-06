@@ -1,4 +1,5 @@
-"""Unit tests of aieos_bootstrap.ac_tests (task TASK-022, its rules R1 to R6, and task TASK-178 AC1 and AC3); every
+"""Unit tests of aieos_bootstrap.ac_tests (task TASK-022, its rules R1 to R6, task TASK-178 AC1 and AC3, and R7 for
+DEF-0161's kept entries); every
 rule has at least one passing case and one failing case. Each test names the criteria it stands for in its own
 docstring."""
 
@@ -8,6 +9,7 @@ import hashlib
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 from aieos_bootstrap import ac_tests, records
 
@@ -547,6 +549,76 @@ class R6ModuleText(unittest.TestCase):
         self.assertIn('decides no acceptance', doc)
         init = (SRC / '__init__.py').read_bytes().decode('utf-8')
         self.assertIn("'ac_tests'", init)
+
+
+class R7KeptEntries(unittest.TestCase):
+    """DEF-0161: a later listing over the same texts does not parse or walk them again."""
+
+    def setUp(self):
+        ac_tests._SEEN.clear()
+        self.addCleanup(ac_tests._SEEN.clear)
+
+    def test_each_text_is_parsed_once_and_the_results_are_the_same(self):
+        """TASK-022 AC1 and TASK-022 AC4, for DEF-0161's cost: two listings over the same texts parse each distinct
+        text once; the second gives what a listing with nothing kept gives, for another task too."""
+        tests = {'tests/unit/test_x.py': src(fn('test_a', 'TASK-099 AC1')),
+                 'tests/unit/test_y.py': src(fn('test_b', 'TASK-098 AC2')),
+                 'tests/unit/test_z.py': src(fn('test_b', 'TASK-098 AC2'))}
+        ws = {T: ['tests/unit/test_x.py'], 'TASK-098': ['tests/unit/test_y.py']}
+        with mock.patch.object(ac_tests.ast, 'parse', wraps=ast.parse) as parse:
+            first = ac_tests.listing(T, contract(), tests, ws)
+            with mock.patch.object(ac_tests.ast, 'walk', wraps=ast.walk) as walk:
+                second = ac_tests.listing('TASK-098', contract(), tests, ws)
+        self.assertEqual(parse.call_count, 2)  # two distinct texts among the three files
+        self.assertEqual(walk.call_count, 0)  # the second listing walks no tree again
+        self.assertEqual(second['named']['AC2'], ['tests/unit/test_y.py::test_b', 'tests/unit/test_z.py::test_b'])
+        ac_tests._SEEN.clear()
+        self.assertEqual(ac_tests.listing('TASK-098', contract(), tests, ws), second)
+        ac_tests._SEEN.clear()
+        self.assertEqual(ac_tests.listing(T, contract(), tests, ws), first)
+
+    def test_a_text_that_does_not_parse_is_kept_as_such(self):
+        """TASK-022 AC1, for DEF-0161's cost: a text that does not parse is parsed once and gives the same malformed
+        finding again, and a changed text is parsed anew."""
+        tests = {P: 'def (:\n'}
+        with mock.patch.object(ac_tests.ast, 'parse', wraps=ast.parse) as parse:
+            first = ac_tests.listing(T, contract(), tests, {})
+            second = ac_tests.listing(T, contract(), tests, {})
+            changed = ac_tests.listing(T, contract(), {P: src(fn('test_a', 'TASK-099 AC1'))}, {})
+        self.assertEqual(first, second)
+        self.assertEqual(kinds(first), [('malformed', P)])
+        self.assertEqual(parse.call_count, 2)
+        self.assertEqual(changed['named']['AC1'], [P + '::test_a'])
+
+    def test_the_kept_entries_are_dropped_past_the_limit(self):
+        """TASK-022 AC6, for DEF-0161's cost: past the limit every entry is dropped, so a later listing parses the
+        texts again, and the results stay the same."""
+        texts = {'tests/unit/test_%d.py' % i: src(fn('test_a', 'TASK-099 AC1 %d' % i)) for i in range(4)}
+        want = ac_tests.listing(T, contract(), texts, {})
+        ac_tests._SEEN.clear()
+        with mock.patch.object(ac_tests, '_CACHE', 2):
+            with mock.patch.object(ac_tests.ast, 'parse', wraps=ast.parse) as parse:
+                got = ac_tests.listing(T, contract(), texts, {})
+                again = ac_tests.listing(T, contract(), texts, {})
+            self.assertLessEqual(len(ac_tests._SEEN), 2)
+        self.assertEqual(parse.call_count, 8)
+        self.assertEqual((got, again), (want, want))
+
+    def test_a_str_subclass_is_not_answered_from_a_kept_text(self):
+        """TASK-022 AC1 and TASK-022 AC4, for DEF-0161's cost: a str subclass that compares equal to a kept text is
+        parsed by its own content, and is not kept."""
+        kept = src(fn('test_a', 'TASK-099 AC1'))
+
+        class Alike(str):
+            def __eq__(self, other):
+                return True
+
+            def __hash__(self):
+                return hash(kept)
+        ac_tests.listing(T, contract(), {P: kept}, {})
+        out = ac_tests.listing(T, contract(), {P: Alike(src(fn('test_a', 'TASK-099 AC2')))}, {})
+        self.assertEqual((out['named']['AC1'], out['named']['AC2']), ([], [P + '::test_a']))
+        self.assertEqual(list(ac_tests._SEEN), [kept])
 
 
 if __name__ == '__main__':

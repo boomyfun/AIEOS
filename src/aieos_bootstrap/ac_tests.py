@@ -72,6 +72,11 @@ Limits (TASK-022 AC6 and AC9):
 - It reads no file, no clock and no environment, and makes no process, network or model call (INV-001 to INV-003).
   It builds syntax trees with ast.parse and runs none of the code it reads.
 - It needs Python 3.10 or later (it reads match patterns).
+- What a source text gives (its syntax tree, the tree's nodes, the file names they reach and its tests) is kept in the
+  process, by the exact text, so a later listing over the same texts does not parse or walk them again (TASK-226,
+  DEF-0161); the kept entries are dropped together when they would exceed 4096 texts, and hold their memory until then.
+  Only a str of exactly that type is kept or answered from what is kept. Reading each listed test's docstring against
+  each task stays per call.
 """
 
 import ast
@@ -321,8 +326,39 @@ def _mentions(name, doc):
     return qualified, bare, names_task
 
 
+_CACHE = 4096  # more texts than a tree's test files; past it every entry is dropped (TASK-226, DEF-0161)
+_SEEN = {}
+
+
+def _entry(source):
+    """For a source text, (its tree, its nodes, the file names they reach, {imported: its tests}), or None when it does
+    not parse; made once per text and kept (TASK-226). A str subclass could compare equal to another text, so only an
+    exact str is kept or looked up. No entry is changed after it is made but its tests per imported value, and none is
+    returned to a caller of this module's public functions."""
+    exact = type(source) is str
+    if exact and source in _SEEN:
+        return _SEEN[source]
+    tree = _parse(source)
+    got = None
+    if tree is not None:
+        nodes = tuple(ast.walk(tree))
+        got = (tree, nodes, frozenset(_reach(nodes)), {})
+    if exact:
+        if len(_SEEN) >= _CACHE:
+            _SEEN.clear()
+        _SEEN[source] = got
+    return got
+
+
+def _counted(entry, imported):
+    """The tests of an entry's module as _tests gives them, made once per entry and imported value (TASK-226)."""
+    if imported not in entry[3]:
+        entry[3][imported] = tuple(_tests(entry[0], imported, entry[1]))
+    return entry[3][imported]
+
+
 def _input_form(task_id, contract, tests, write_sets):
-    """The first form of AC1 that fails, as a malformed finding, or None; and the parsed trees by path."""
+    """The first form of AC1 that fails, as a malformed finding, or None; and the entry of each path's source."""
     if not _full(_TASK, task_id):
         return _finding('malformed', 'task_id', 'task_id is not TASK- followed by three digits'), None
     for f in ac_coverage.check(contract):
@@ -333,15 +369,15 @@ def _input_form(task_id, contract, tests, write_sets):
     for path in tests:
         if not _path_form(path):
             return _finding('malformed', 'tests', 'a test path is not a relative path with / separators'), None
-    trees = {}
+    entries = {}
     for path in sorted(tests):
         source = tests[path]
         if not isinstance(source, str):
             return _finding('malformed', path, 'the source of %s is not a string' % path), None
-        tree = _parse(source)
-        if tree is None:
+        entry = _entry(source)
+        if entry is None:
             return _finding('malformed', path, 'the source of %s does not parse' % path), None
-        trees[path] = tree
+        entries[path] = entry
     if not isinstance(write_sets, dict):
         return _finding('malformed', 'write_sets', 'write_sets is not a mapping'), None
     for task, paths in write_sets.items():
@@ -349,7 +385,7 @@ def _input_form(task_id, contract, tests, write_sets):
             return _finding('malformed', 'write_sets', 'a write_sets key is not a task id'), None
         if not (isinstance(paths, list) and all(_text(p) for p in paths)):
             return _finding('malformed', task, 'the write set of %s is not a list of non-empty strings' % task), None
-    return None, trees
+    return None, entries
 
 
 def listing(task_id, contract, tests, write_sets):
@@ -358,7 +394,7 @@ def listing(task_id, contract, tests, write_sets):
     sorted keys of the tests listed as ambiguous for task_id) and findings (one "untested" finding per AC of the G2
     tests gate that no counting test names, in plan and args order). A malformed input gives named {}, ambiguous []
     and exactly one malformed finding. The input is not changed."""
-    bad, trees = _input_form(task_id, contract, tests, write_sets)
+    bad, entries = _input_form(task_id, contract, tests, write_sets)
     if bad is not None:
         return {'named': {}, 'ambiguous': [], 'findings': [bad]}
     acs = [next(iter(item)) for item in contract['acceptance_criteria']]
@@ -368,14 +404,13 @@ def listing(task_id, contract, tests, write_sets):
             owners.setdefault(p, set()).add(task)
     named = {ac: set() for ac in acs}
     ambiguous = set()
-    walked = {path: list(ast.walk(tree)) for path, tree in trees.items()}
     reached = set()
-    for nodes in walked.values():
-        reached |= _reach(nodes)
-    for path in sorted(trees):
+    for entry in entries.values():
+        reached |= entry[2]
+    for path in sorted(entries):
         own = owners.get(path, set())
         imported = path.rsplit('/', 1)[-1].split('.')[0] in reached
-        for part, name, doc in _tests(trees[path], imported, walked[path]):
+        for part, name, doc in _counted(entries[path], imported):
             key = path + '::' + part
             qualified, bare, names_task = _mentions(name, doc)
             counted = {ac for (task, ac) in qualified if task == task_id}
