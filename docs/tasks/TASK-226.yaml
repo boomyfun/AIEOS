@@ -1,0 +1,115 @@
+# Task contract TASK-226 (the test-to-AC listing parses and walks each test text once; DEF-0161; a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-06; decisions D-9105 and the decision that approves this text; the id TASK-226 is the next free id after docs/tasks/TASK-225.yaml).
+# Base commit and every sha256 were computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0161 is the item of this task (its second Resume when, the next change of src/aieos_bootstrap/ac_tests.py, is met; its first, a run of 220 s or more, was met earlier and reported: D-8292, D-8546, D-8754; DEF-0161's log also records TASK-185's change of the step). Open items that name ac_tests, whose points this task does not address (they name the module in their schedule or their own points concern other behaviour): DEF-0042, DEF-0050, DEF-0055, DEF-0056, DEF-0057, DEF-0059, DEF-0061, DEF-0071, DEF-0115.
+# Batch (point (6) (c)): the clean-up series has closed 19 of 25 as done before this task; this task would close 1 (DEF-0161): 20 of 25.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: both paths are src/** or tests/**: R2 (medium) raised by R3 (high, which cannot be evaluated until an approved architecture entity exists and so matches these paths); no other rule raises it. Both paths are GOV-003 evaluator paths. In read_set and forbidden, "forbidden" bars writing.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-226
+contract_version: v1
+task_type: implementation
+objective: >-
+  ac_tests keeps, by the exact source text, what a test file gives (its syntax tree, the nodes, the names they reach and
+  its tests), so a later listing over the same files does not parse or walk them again (up to the limit of AC7); the listing's results are
+  unchanged. This removes the repeated parse and walk that grew the module's time (the CI effect is reported, AC6).
+  Closing DEF-0161 is a records act after acceptance. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0161-the-ci-base-tests-step-runs-close-to-its-time-limit.md
+input_state:
+  base_commit: 097039946b98bb46f7a91e724054240d272836d1
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0161-the-ci-base-tests-step-runs-close-to-its-time-limit.md: 5aa285a3c8447e86e8212ad2b434125f866c55ecb4d807c7a4634251b3b00287
+write_set:
+  paths:
+    - src/aieos_bootstrap/ac_tests.py
+    - tests/unit/test_ac_tests.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0161-the-ci-base-tests-step-runs-close-to-its-time-limit.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/ac_tests.py
+    - tests/integration/test_ac_tests_tree.py
+    - tests/property/test_ac_tests_properties.py
+    - tests/unit/test_ac_tests.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the two paths of the write set, with the bytes tried in a scratch
+      clone of base_commit (sha256, lines): src/aieos_bootstrap/ac_tests.py
+      0967d9da6d297c1176811d8b4698f3f72c165ef24df3a816cc3276a6aa8658e0 (464);
+      tests/unit/test_ac_tests.py 1b2f2dac05ec8c4b9f9e0509bb0f3736b1d2a1465d0806f4fe68956d0b35354b (625).
+  - AC1: >-
+      The listing keeps per exact source text its tree, its walked nodes, the file names they reach and, per imported
+      value, its tests; a source that does not parse is kept as such. Past 4096 texts every entry is dropped. listing,
+      listing_record and _tests keep their signatures and results; the kept entries are not returned to a caller of the
+      public functions and are not changed after they are made, except for adding tests per imported value. The module's
+      docstring states the keeping and that reading each listed test's docstring stays per call. The module imports
+      nothing new.
+  - AC2: >-
+      Tests. Two listings over the same texts call ast.parse once per distinct text and give what listings with nothing
+      kept give; a text that does not parse is parsed once and gives the same malformed finding again, and a changed
+      text is parsed anew; with the limit lowered the entries are dropped and the results stay the same.
+  - AC3: >-
+      No check, rule, step or limit is removed or narrowed; tests/integration/test_ac_tests_tree.py and the property
+      tests are unchanged and pass.
+  - AC4: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK with 3861, 279 and 239 tests (base_commit 3857, 279, 239; four new unit
+      tests); conformance and the decision replay pass with the replay counts of base_commit (15, passed 13, failed 0,
+      not replayed 2); aieos-checks keeps 27 "conclusion" success and 25 "##[group]Run"; GOV-003 base tests 4375 run
+      with no failure.
+  - AC5: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad). Any departure is brought to the decision agent.
+  - AC6: >-
+      Time, measured and reported, no threshold test. The tree test's module ran 51.3, 54.9 and 54.4 s before and 1.85,
+      1.89 and 1.86 s after (i20b_tree_1..3), on the worker's machine. The CI base-tests step ran 151 s on the TASK-225 task branch (run
+      47585834799); the task branch's step time is reported at acceptance. DEF-0161 closes as done only if the local
+      median after is at most half the median before (D-9105 C8) and the base-tests step on this task's branch is under
+      220 s, the record stating its time.
+  - AC7: >-
+      Limits, stated at acceptance. (1) Reading each listed test's docstring against each task stays per call, so a
+      listing's cost is still contracts times listed tests for that step. (2) The kept entries hold, for the life of the
+      process, up to 4096 texts, each with its source, its syntax tree and its node tuple; there is no byte bound. (3) Past the limit every entry is dropped at once, so a tree
+      with more test texts than the limit would be parsed again on each listing. (4) The CI step time varies between
+      runs (DEF-0161's log); one run does not measure the whole effect. (5) The kept entries have no lock; the module has no threaded caller.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/ac_tests.py, tests/unit/test_ac_tests.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
