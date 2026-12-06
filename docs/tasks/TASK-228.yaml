@@ -1,0 +1,180 @@
+# Task contract TASK-228 (the scope-drift caller: a merge read against its first parent, an event id that cannot be shown, and the test depth of the caller's three test modules; DEF-0061 first part (task A); a clean-up task of master plan section 6 point (6) (c); session 3f15befe, 2026-12-06; decisions D-9140, D-9141, D-9145, D-9146 and the decision that approves this text; the id TASK-228 is the next free id after docs/tasks/TASK-227.yaml).
+# Base commit and every sha256 were computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# DEPARTURE FROM D-9140's SPLIT (accepted at D-9141, recorded here as D-9141 requires): D-9140 named task A as gitread and scope_reconcile for L2, L1 and P7, and task B as t1, t2 and t5. The read of the parked trial showed it already holds L1, P7, t1, t2 and t5; so task A (this one) takes L1, P7, t1, t2 and t5, and task B takes route C (L2) alone, the one change that alters outcomes. DEF-0061 stays open after this task (L2 and the sentence of DEF-0061 on route C); the item counts once, as clean-up item 22, when task B lands and closes it (master plan section 6 point (6) (c), revision 17).
+# NOT CARRIED, and why: the trial's real-repository test file (tests/integration/test_scope_reconcile_git.py: a real merge read against its first parent; a real tree with a newline or a tab in a name) is not part of this task: it imports subprocess and tempfile, and aieos-checks.yml (the deterministic_rule step) gives test modules of gitread no such allowance; a change there is a change under .github/ and its own decision. So the criterion that probed reading R1 (the trial's AC3) is not carried and its number is left unused (AC1, AC2, AC4 and AC5 are the numbers the tests cite). Reading R1 stays the implementer's unprobed reading and limit L2 stays open, for task B. The trial's docstring claims that L2 was "closed for the pinned read" and "tested over a real repository" and that R1 was "probed" are NOT in the files below: main's text of limit L2 and of reading R1 is kept word for word (AC4).
+# The touch list (master plan section 6 point (6) (b)): DEF-0061 is the item of this task. Open items that name gitread.py, scope_reconcile.py or their test modules, none addressed here: DEF-0030 (its caller), DEF-0101, DEF-0168 (names scope_reconcile.py and evaluator_from_workflow); and, by a mention in a scheduling list, DEF-0042, DEF-0050, DEF-0055, DEF-0056, DEF-0057, DEF-0059, DEF-0071, DEF-0087, DEF-0152 and DEF-0186. DEF-0132, DEF-0142 and DEF-0145 do not name these files and are not listed (a review found no mention). The list is from a Grep of docs/Deferred at base_commit for gitread, scope_reconcile and test_scope_reconcile, open items only; the items it finds that are done or closed are not listed.
+# Batch (point (6) (c)): the clean-up series has closed 21 of 25 as done before this task; this task closes no item (DEF-0061 closes with task B): 21 of 25 after it, 22 when task B lands.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: every path is src/** or tests/**: R2 (medium) raised by R3 (high, which cannot be evaluated until an approved architecture entity exists and so matches these paths); no other rule raises it. All five paths are GOV-003 evaluator paths. In read_set and forbidden, "forbidden" bars writing.
+# TEST DUTY: before the task commit, the run_one2 12-slice loop over the unit, integration and property suites in a scratch clone of base_commit gives OK with 3878, 279 and 239 tests (unit 2266, 519, 543, 550; integration 154, 23, 46, 56, one skip as at base; property 126, 14, 67, 32); the outputs stay in the session scratchpad (t228a_*.txt) and their Ran/OK lines go to the decision agent with the acceptance request.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-228
+contract_version: v1
+task_type: implementation
+objective: >-
+  The scope-drift caller (scope_reconcile.reconcile_scope) reads a merge commit against its first parent instead of
+  naming it uncovered (DEF-0061 L1), through one new fixed form of gitread (the diff-tree form without "--root" and two
+  object ids, the first parent and then the commit); a handler that formats an event id no longer lets an id whose text
+  conversion raises escape (P7); and the caller's three test modules gain the depth DEF-0061 names (t1: an oracle that
+  does not reuse the module's own readers, differing hashes and coverage counters; t2: the policy's eleven rules each
+  with its match list and class, and the evaluator list, read at a real commit of this repository; t5: a negative
+  control for the purity check). Route C for L2 (reading trees raw) is not in this task. gov-AIEOS stays at L1; the
+  standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0061-the-review-findings-and-limits-carried-from-task-034.md
+input_state:
+  base_commit: 4588da2cf7045348386e1c3fa1f0fe893a18c75d
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0061-the-review-findings-and-limits-carried-from-task-034.md: 83267dba50de2fb80f704db990fbef3004f3377866c6d632615aaaded21be7cc
+write_set:
+  paths:
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - tests/unit/test_scope_reconcile.py
+    - tests/property/test_scope_reconcile_properties.py
+    - tests/integration/test_scope_reconcile_log.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0061-the-review-findings-and-limits-carried-from-task-034.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - src/aieos_bootstrap/scope_drift.py
+    - tests/unit/test_gitread.py
+    - tests/unit/test_scope_reconcile.py
+    - tests/property/test_scope_reconcile_properties.py
+    - tests/integration/test_scope_reconcile_log.py
+    - tests/integration/test_gitread_repo.py
+    - tests/integration/test_base_files_repo.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the five paths of the write set, with the bytes tried in a scratch
+      clone of base_commit (sha256, lines): src/aieos_bootstrap/gitread.py
+      b0591910d72d73575173f01c0083b047883d662840a455e7bf2dfdc2acf7f12f (311);
+      src/aieos_bootstrap/scope_reconcile.py d12dee6593dedca34863ba4cb3eddfb446773ad04718a57df5e6f71053679bc2 (473);
+      tests/unit/test_scope_reconcile.py a671065499a5c1c052663c6dfdd0551645c10827b25337f1a8c30d7d8ad2336c (888);
+      tests/property/test_scope_reconcile_properties.py
+      3fe4d71bee7472f6f7e45888fd746cafb7656f913cb6394d153c9f606b125680 (212);
+      tests/integration/test_scope_reconcile_log.py 91fdc1d88fb22781767569b5898c3ddaefcf8e3e1312a475e3070111762cd90d
+      (189). No test file is added. tests/unit/test_gitread.py is not changed: it holds no form that this task makes
+      acceptable or refuses.
+  - AC1: >-
+      L1, a merge is read against its first parent (DEF-0061 L1; specification 4 section 7 item 2). A root commit (no
+      parent) is named uncovered "not one parent" with one read and no call of claims, as before. A commit with one
+      parent is read as before (the pinned gitread.DIFF_TREE form with the commit). A commit with two or more parents
+      is read once with gitread.DIFF_PARENT (DIFF_TREE without "--root") followed by its first parent and then the
+      commit, is handled as a commit whose parent is that first parent (the policy and the workflow are read at the
+      first parent, never at another parent or at the commit), and claims is given parents 1, the count of the parents
+      it is read against. A merge with no task trailer and a change outside the non-task list is a claim and appends one event; a merge
+      held by its approved contract is not detected; a records-only merge is exempt; a merge with no changed path is
+      "no changed path"; a merge whose two-id read fails is refused "git" with no event (a merge whose paths are out
+      of form is refused "git" by the code the one-parent case shares; no test names that case). The facts of a merge
+      name its first parent.
+  - AC2: >-
+      The form is pinned. gitread.form_error accepts diff-tree only in these two forms: DIFF_TREE plus one object id,
+      and DIFF_PARENT plus two object ids; it refuses DIFF_PARENT with one id or with three, the two-id form with a
+      "--" separator or with a non-id, DIFF_TREE with two ids, and every other diff-tree list it refused before. The
+      constant DIFF_PARENT is DIFF_TREE without its last element, "--root". SUBCOMMANDS is unchanged. The module
+      docstring of gitread states the new form.
+  - AC3: >-
+      NOT CARRIED (see the header). The probe of reading R1 over a real repository is not part of this task; the
+      number stays unused.
+  - AC4: >-
+      P7, and the docstring. An event whose id is not a str (a stand-in whose text conversion raises) gives a refusal
+      "append" with a finding that names the id by its type, and no conversion of the id runs inside a handler: the
+      two findings of the append step use _shown(eid). The docstring of scope_reconcile states the merge reading and
+      limit L1 as closed (step 2 and the L1 paragraph); the paragraph of limit L2 and the item of reading R1 are
+      main's text, word for word (L2 stays open and R1 stays unprobed: "Reading R1 (the implementer's, unprobed;
+      TASK-035"); the test of the docstring (test_the_docstring_states_r1_and_l2) is main's. A diff of the two files
+      against base_commit shows no hunk in the L2 paragraph or the R1 item.
+  - AC5: >-
+      Test depth (DEF-0061 t1, t2, t5), as the five test files hold it, listed by Grep from the scratch clone:
+      t1 (tests/property/test_scope_reconcile_properties.py, test_the_result_equals_claims_on_the_facts_read): the
+      expected claims are computed from an oracle's own hand-written reading of the policy and the workflow (RULES,
+      EVALUATOR, NON_TASK), which the test also compares with the module's rules_from_policy and
+      evaluator_from_workflow; the log approves the contract bytes, other bytes (a differing hash) or nothing;
+      coverage counters assert that every kind of case occurs (matched, hash differs, no value given, no
+      task.approved event, no trailer, merge, one parent, claim, exempt, not detected); merges occur in the generated
+      worlds. t2 (tests/integration/test_scope_reconcile_log.py, test_the_base_read_over_this_repositorys_history): at
+      fc5c4e5c, the policy's eleven rules are compared each with its match list and class, and the evaluator list with
+      the workflow's literal at that parent; the merge case of the integration stand-in repository
+      (test_a_claim_is_appended_once...) appends one event for a merge and names its first parent in the facts (that
+      stand-in answers the two-id form with any first id; the check that the first id is the first parent is made by
+      the unit and property stand-ins, and the unit test of the argv). t5 (tests/unit/test_scope_reconcile.py,
+      test_a_failing_purity_check_is_seen): a negative control over the purity check's own function finds each kind of
+      fault in a source that has it and finds none in a clean source. The naming tests of the three modules accept
+      TASK-228 beside TASK-034, TASK-035 (and TASK-176 in the unit module) and refuse any other task's qualified AC.
+      New test functions: five in tests/unit/test_scope_reconcile.py (class MergesAndEventIds: test_a_merge_with_a_change_outside_the_list_is_a_claim, test_a_merge_held_exempt_or_without_a_path, test_a_failed_merge_read_is_refused_git, test_the_two_id_form_is_pinned, test_an_event_id_whose_text_conversion_raises_does_not_escape) and the renamed test_a_root_is_uncovered_with_no_further_read (formerly test_a_merge_and_a_root_are_uncovered_with_no_further_read); none in the property and integration modules (their tests are changed in place).
+  - AC6: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK with 3878, 279 and 239 tests (base_commit 3873, 279, 239; five new unit
+      tests); conformance and the decision replay pass with the replay counts of base_commit (15, passed 13, failed 0,
+      not replayed 2); aieos-checks keeps 27 "conclusion" success and 25 "##[group]Run"; the step "GOV-003 base tests
+      (failing tests are reported only)" runs 4391 tests (the base tests of base_commit: 3873 + 279 + 239) and reports
+      its failures only. The base tests DO pin the old merge outcome: main's unit test
+      test_a_merge_and_a_root_are_uncovered_with_no_further_read and the merge assertion of main's integration test
+      test_a_claim_is_appended_once_and_the_others_give_no_event ("not one parent"), and main's stand-ins answer only the
+      one-id form, so those base tests are expected to be reported as failures by that step; the acceptance names each
+      failure the base-test run prints, from the run, and each must be one that pins the old merge outcome. No check, rule,
+      step or limit is removed or narrowed.
+  - AC7: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad). Any departure is brought to the decision agent.
+  - AC8: >-
+      Limits, stated at acceptance. (1) DEF-0061 stays open: limit L2 (a raw newline inside a name from a reader that
+      does not quote) and reading R1 (unprobed) go to task B (route C); the item is closed only by task B. (2) The
+      real-repository tests of the trial are not carried (see the header): the merge reading is shown by stand-in
+      repositories only (the history test over this repository's commit fc5c4e5c reads a one-parent commit); no merge
+      of this repository was read through the real git in a test, and the two-id form was never run against a real git. (3) A merge is read against its first parent only; a merge whose second
+      parent carries the change that a first-parent diff already shows is read as the diff shows it (the specification's
+      rule). (4) The form is a second diff-tree form in gitread, whose own test modules stay without a subprocess
+      allowance; nothing in the workflow changes. (5) The write set is the five caller files; base_files.py's own tree
+      walk (modelled on _blob_at) is not touched. (6) The trial's counts of tests were not used; the counts above are the
+      scratch clone's run. (7) The CI's G0 scope refuses a pushed task commit with other than one parent (aieos-checks.yml,
+      "no merge in a task"), so the merge reading does not reach task commits; it serves the reconciliation of commits
+      read by the caller. (8) The deterministic_rule step does not pin argument forms of gitread (it pins the
+      subprocess.run call shape and SUBCOMMANDS), so CI does not check the new form; the form's own test does. The form
+      does not check the order of its two ids or that the first is a parent of the second; the caller passes
+      parents[0] first, and the unit and property stand-ins check that order. (9) A merge with three or more parents is
+      read against its first parent only. (10) Not tested: a merge whose paths are out of form, and the value of
+      "parents" that claims is given for a merge (the code gives 1).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/gitread.py, src/aieos_bootstrap/scope_reconcile.py, tests/unit/test_scope_reconcile.py, tests/property/test_scope_reconcile_properties.py, tests/integration/test_scope_reconcile_log.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC3, AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
