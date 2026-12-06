@@ -15,7 +15,6 @@ import ast
 import copy
 import pathlib
 import sys
-import tempfile
 import unittest
 from unittest import mock
 
@@ -155,6 +154,34 @@ def names_of(text):
     return sorted(definitions(text))
 
 
+class StandInFile:
+    """A stand-in for a file of a tests folder: its path from the folder and its bytes; nothing is written to disk."""
+
+    def __init__(self, rel, data):
+        self.rel, self.data = rel, data
+
+    def __lt__(self, other):
+        return self.rel < other.rel
+
+    def relative_to(self, root):
+        return pathlib.PurePosixPath(self.rel)
+
+    def read_text(self, encoding):
+        return self.data.decode(encoding)
+
+
+class StandInRoot:
+    """A stand-in for the tests folder: rglob records the pattern it is given and answers the files whose name ends as
+    the pattern does after its star."""
+
+    def __init__(self, files):
+        self.files, self.patterns = files, []
+
+    def rglob(self, pattern):
+        self.patterns.append(pattern)
+        return [f for f in self.files if f.rel.endswith(pattern[1:])]
+
+
 class StateHelperCopiesTest(unittest.TestCase):
     def test_the_copies_agree(self):
         self.assertEqual(differences(tree_sources()), [])
@@ -270,19 +297,17 @@ class StateHelperCopiesTest(unittest.TestCase):
         self.assertIn('ADV_02_SHA256: the copies differ', differences(sources))
 
     def test_p_places_are_read_by_tree_sources_at_any_depth(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            for rel in ('unit/test_a.py', 'unit/sub/helper.py', 'conftest.py', 'conformance/fixtures/data.py'):
-                (root / rel).parent.mkdir(parents=True, exist_ok=True)
-                (root / rel).write_text('rc_state = 1\n', encoding='utf-8')
-            (root / 'unit' / 'notes.txt').write_text('rc_state = 1\n', encoding='utf-8')
-            with mock.patch.dict(globals(), {'TESTS': root}):
-                sources = tree_sources()
-                found = differences(sources)
-            self.assertEqual(sorted(sources), ['conformance/fixtures/data.py', 'conftest.py', 'unit/sub/helper.py',
-                                               'unit/test_a.py'])
-            for module in sources:
-                self.assertIn('rc_state: %s also defines it' % module, found)
+        names = ('unit/test_a.py', 'unit/sub/helper.py', 'conftest.py', 'conformance/fixtures/data.py')
+        root = StandInRoot([StandInFile(n, b'rc_state = 1\n') for n in names] +
+                           [StandInFile('unit/notes.txt', b'rc_state = 1\n')])
+        with mock.patch.dict(globals(), {'TESTS': root}):
+            sources = tree_sources()
+            found = differences(sources)
+        self.assertEqual(root.patterns, ['*.py'])  # the one pattern tree_sources asks for leaves notes.txt out
+        self.assertEqual(sorted(sources), ['conformance/fixtures/data.py', 'conftest.py', 'unit/sub/helper.py',
+                                           'unit/test_a.py'])
+        for module in sources:
+            self.assertIn('rc_state: %s also defines it' % module, found)
 
     def test_q_the_real_tree_reaches_every_folder_of_tests(self):
         keys = tree_sources()
@@ -292,16 +317,14 @@ class StateHelperCopiesTest(unittest.TestCase):
             self.assertTrue([k for k in keys if k.count('/') == depth], 'no file at depth %d' % depth)
 
     def test_r_a_file_that_does_not_parse_or_decode_fails_the_guard(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = pathlib.Path(tmp)
-            (root / 'helper.py').write_text('def (:\n', encoding='utf-8')
-            with mock.patch.dict(globals(), {'TESTS': root}):
-                with self.assertRaises(SyntaxError):
-                    differences(tree_sources())
-            (root / 'helper.py').write_bytes(b'x = 1\n\xff\xfe\n')
-            with mock.patch.dict(globals(), {'TESTS': root}):
-                with self.assertRaises(UnicodeDecodeError):
-                    tree_sources()
+        root = StandInRoot([StandInFile('helper.py', b'def (:\n')])
+        with mock.patch.dict(globals(), {'TESTS': root}):
+            with self.assertRaises(SyntaxError):  # from ast.parse, in definitions()
+                differences(tree_sources())
+        root = StandInRoot([StandInFile('helper.py', b'x = 1\n\xff\xfe\n')])
+        with mock.patch.dict(globals(), {'TESTS': root}):
+            with self.assertRaises(UnicodeDecodeError):  # from bytes.decode with the encoding tree_sources passes
+                tree_sources()
 
 
 if __name__ == '__main__':
