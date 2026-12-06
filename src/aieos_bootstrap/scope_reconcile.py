@@ -18,7 +18,8 @@ commit:
 3. The base read (AC3): the policy (docs/specs/risk-rules-gov-aieos.md) and the CI workflow
    (.github/workflows/aieos-checks.yml) are read at the commit's first parent, never at the commit judged, by a walk of
    Git trees, each tree read raw with the pinned "cat-file tree <id>" form (TASK-229, DEF-0061 L2) and the commit and
-   the blob with "cat-file -p <id>" (``read_base``). An entry out of form (no space, no NUL, a short id, a mode that is
+   the blob with "cat-file -p <id>", and the type of the root tree and of each walked element with "cat-file -t <id>"
+   (``read_base``). An entry out of form (no space, no NUL, a short id, a mode that is
    not octal digits, an empty name, a "/" in a name), a name listed twice in one listing (TASK-035 AC1), a missing path
    element, a type other than the one expected, a walked element whose mode does not fit its type (040000 for a tree,
    100644 or 100755 for the blob; TASK-035 AC3), a failed read or bytes that do not decode stop the run. A name of any
@@ -210,12 +211,14 @@ def _cat_tree(read, repo, oid, reason):
 
 def _type_of(read, repo, oid):
     """The type git gives the object ``oid`` (TASK-229, DEF-0061 L2): the answer of the fixed form "cat-file -t <id>"
-    without its one line feed; a read that fails or an answer of another shape stops."""
+    without its one line feed; a read that fails or an answer that does not end in exactly one line feed stops."""
     r = read(repo, ['cat-file', '-t', oid])
     why = _read_failure('cat-file -t %s' % oid, r)
     if why is not None:
         raise _Stop('base', ['base: %s' % why])
-    return r['out'][:-1] if r['out'].endswith(b'\n') else r['out']
+    if not r['out'].endswith(b'\n') or r['out'].endswith(b'\n\n'):
+        raise _Stop('base', ['base: cat-file -t %s gave an answer out of form' % oid])
+    return r['out'][:-1]
 
 
 def _listing(data, oid):
@@ -278,12 +281,17 @@ def _blob_at(read, repo, tree, path):
 def read_base(repo, parent, read=None):
     """The base read (TASK-034 AC3): a mapping with exactly the keys policy_blob, policy, workflow_blob and workflow
     (the two files' blob ids and texts at the commit ``parent``, read with the pinned forms "cat-file -p <id>" for the
-    commit and the blob, "cat-file tree <id>" for every tree and "cat-file -t <id>" for each walked element), or
+    commit and the blob, "cat-file tree <id>" for every tree and "cat-file -t <id>" for the root tree and each walked
+    element), or
     a stop. Called by reconcile_scope; any failure is raised to it, which turns it into a refusal "base"."""
     read = gitread.run if read is None else read
     parsed = gitread.parse_commit(_cat(read, repo, parent, 'base'))
     if parsed['error'] is not None or not (isinstance(parsed['tree'], str) and _COMMIT.fullmatch(parsed['tree'])):
         raise _Stop('base', ['base: the parent commit %s is out of form' % parent])
+    root = _type_of(read, repo, parsed['tree'])
+    if root != b'tree':
+        raise _Stop('base', ['base: the tree %s of the parent commit %s is an object of the type %s, not a tree'
+                             % (parsed['tree'], parent, root.decode('utf-8', 'replace'))])
     policy_blob, policy = _blob_at(read, repo, parsed['tree'], POLICY_PATH)
     workflow_blob, workflow = _blob_at(read, repo, parsed['tree'], WORKFLOW_PATH)
     return {'policy_blob': policy_blob, 'policy': policy, 'workflow_blob': workflow_blob, 'workflow': workflow}

@@ -730,7 +730,9 @@ class Hardening(unittest.TestCase):
         """TASK-229 AC2 (DEF-0061 L2, 229a F1): each walked element's type is read with "cat-file -t <id>" and must
         be the one its place needs: a final element of the mode 100644 that names a tree or a commit, and an element
         of the mode 040000 that names a commit or a blob, are refused "base" with no event; a failed or an
-        out-of-form answer of the type read is refused too; a run with the right types reads each element's type
+        out-of-form answer of the type read is refused too (an answer that does not end in exactly one line feed
+        is out of form); the root tree's type is read first and must be a tree (a parent commit whose tree line
+        names a commit is refused); a run with the right types reads the type of the root and of each element
         once."""
         def blob_id(repo, p):
             specs = sub(repo, sub(repo, tree_of(repo, p), 'docs'), 'specs')
@@ -751,7 +753,27 @@ class Hardening(unittest.TestCase):
         repo, p, c = world(['src/x.py'])
         self.assertEqual(run(repo, c)[0]['result'], 'reconciled')
         self.assertIn(['cat-file', '-t', blob_id(repo, p)], repo.reads)
-        self.assertEqual(sum(1 for r in repo.reads if r[:2] == ['cat-file', '-t']), 6)
+        self.assertEqual(sum(1 for r in repo.reads if r[:2] == ['cat-file', '-t']), 7)
+        type_reads = [r for r in repo.reads if r[:2] == ['cat-file', '-t']]
+        self.assertEqual(type_reads[0], ['cat-file', '-t', tree_of(repo, p)])
+        repo3, p3, c3 = world(['src/x.py'])
+        root3 = tree_of(repo3, p3)
+        repo3.kinds[root3] = 'commit'
+        out3 = refused_base(self, repo3, c3, 'root names a commit')
+        self.assertEqual(out3['findings'][0], 'base: the tree %s of the parent commit %s is an object of the type '
+                                              'commit, not a tree' % (root3, p3), out3)
+        # an answer without its one line feed, or with two, is out of form: with the former check this run reconciled
+        for label, edit_out in (('no line feed', lambda o: o.rstrip(b'\n')), ('two line feeds', lambda o: o + b'\n')):
+            repo4, p4, c4 = world(['src/x.py'])
+            orig4 = repo4.__call__
+
+            def no_lf(repo_, args, *rest, orig4=orig4, edit_out=edit_out):
+                r = orig4(repo_, args)
+                return dict(r, out=edit_out(r['out'])) if args[:2] == ['cat-file', '-t'] else r
+            out4, mem4 = run(no_lf, c4)
+            self.assertEqual((out4['result'], out4['reason'], mem4.calls), ('refused', 'base', []), label)
+            want4 = 'base: cat-file -t %s gave an answer out of form' % tree_of(repo4, p4)
+            self.assertEqual(out4['findings'][0], want4, label)
         for bad in ({'exit': 128, 'out': b'', 'err': b'fatal', 'error': None},
                     {'exit': 0, 'out': b'blob\nmore\n', 'err': b'', 'error': None},
                     {'exit': 0, 'out': b'', 'err': b'', 'error': None}):
