@@ -1,0 +1,212 @@
+# Task contract TASK-229 (the scope-drift caller reads each tree of its base walk as raw bytes; DEF-0061 second part (task B), closing limit L2; a clean-up task of master plan section 6 point (6) (c) (revision 17); session 3f15befe, 2026-12-06; decisions D-9141, D-9168 and the decision that approves this text; the id TASK-229 is the next free id after docs/tasks/TASK-228.yaml).
+# Base commit and every sha256 were computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# The touch list (master plan section 6 point (6) (b)): DEF-0061 is the item of this task. Other open items that name gitread.py, scope_reconcile.py, base_files.py or their test modules (Grep of docs/Deferred at base_commit, open items only), none addressed here: DEF-0030, DEF-0042, DEF-0050, DEF-0055, DEF-0056, DEF-0057, DEF-0059, DEF-0071, DEF-0087, DEF-0100, DEF-0101, DEF-0142, DEF-0152, DEF-0168 and DEF-0186.
+# DEPARTURE from the analysis (D-9169): def0061_analysis.md section 2 point (d) and D-9168 C3 (3) set "raw twins: both walks refuse the four hostile cases of TASK-081's conformance"; this task replaces that by two judged cases plus stated divergences, because points (b) and (c) make the raw walk keep a sibling named with a control character or with bytes that are not UTF-8, which base_files' own (unchanged, stricter) walk still refuses; base_files' walk also differs from _blob_at in the ways its own docstring lists (the name form of every listed name, the bounds, the refusal of symbolic links, submodules and quoted names, the blob hash check, the commit's rev-parse and cat-file -t checks, gitread.form_error first, TIMEOUT, findings in place of a raised stop), which were never "twins" (D-9170, review finding 229a F2/F3). The change of the entry type to be derived from the mode (below, point (d) of the header's list), and the check of each walked element's type by "cat-file -t" that goes with it (D-9170, finding 229a F1), are points the trial added, not among the analysis's four.
+# PRE-REGISTERED BASE-TEST FAILURES (D-9169 C1 and D-9170 C3; from the local base-test run over a clone of base_commit with the two candidate src files of this version, s178/t229cbase_*.txt; the run of the first trial, t229base_*.txt, gave the same list): 36 reported failures and no other: 32 in tests/unit/test_scope_reconcile.py (27 failures and 5 errors), 1 in tests/integration/test_scope_reconcile_log.py and 3 in tests/property/test_scope_reconcile_properties.py; the Ran totals 3878 + 279 + 239 = 4396; the FAIL and ERROR lines are in s178/t229cbase_failures.txt, sha256 4b8e96d253906e43d9885904eb6130ed2ca3dd976f40cc987814f80177d23cdb (the same as the first list's). Every one of them is a test whose stand-in repository answers only "cat-file -p" for a tree and so gets the exit code 128 of the raw form ("cat-file tree <id> exited with 128"; 12 of the 36 print that line, the others fail on what follows from the refusal). No base test of base_files or gitread is among the 36 (none reported failing); two base tests that pass on the candidate do not test what they claim there, because the raw form is refused before the point they judge: tests/unit/test_scope_reconcile.py test_each_fail_closed_case_of_the_walk_is_refused_base and tests/integration/test_base_files_repo.py test_conformance_on_hostile_listings (D-9170, finding 229a F6); this task's own versions of the tests judge those points.
+# BATCH POSITION (point (6) (c)): the clean-up series has closed 21 of 25 as done before this task; this task, with TASK-228 (its first part), closes the item DEF-0061 (item 22): 22 of 25 after the acceptance of this task and the records that close the item.
+# WHAT CHANGES FOR A REAL REPOSITORY, stated before the criteria (DEF-0061 analysis, section 2 (a) to (d), D-9168): (a) a name git would C-quote (a control character, a double quote, a backslash, a non-ASCII byte) is read raw; it still cannot equal a walked element, whose names are plain ASCII, so the outcome for a real repository does not change; (b) TASK-035 AC2's refusal (its words: "a name holding a raw control character (U+0000 to U+001F or U+007F; a tab inside the name included) is out of form and gives result "refused", reason "base", and no event") is NOT carried: with raw trees such a name is a legitimate file name, and keeping it as a never-matching entry gives today's outcome for a real repository (git printed it quoted and the module kept it); this is a flagged interaction with TASK-035 AC2 and is the one place where this task loosens a refusal of that task: the refusal was written for the text listing, where a raw control character could not be told from a line break (limit L2); (c) a name that is not UTF-8 is decoded with surrogateescape and kept: for a real repository nothing changes (git's text form quotes such a name in ASCII and the module kept it), and only a stand-in that hands raw non-UTF-8 bytes to the walk sees a change (main refused the whole listing as not UTF-8); (d) the type of an entry is derived from its raw mode (040000 tree, 160000 commit, every other mode blob), so a "tree element with a blob mode" and a "submodule mode" are now refused for their type ("is a blob, not a tree", "is a commit, not a tree") instead of for their mode; a blob element with a mode that does not fit a blob (120000, 100664) is still refused for its mode; and, because the raw form carries no type word, each walked element that passes the mode check has its object's type read with the existing form "cat-file -t <id>" and is refused "base" when it is not the type its place needs (tree for a directory, blob for the file): main refused such a listing line through the type word of the text, so a line whose mode and object disagree ("100644" naming a tree or a commit; "040000" naming a commit or a blob) is refused as before (D-9170, finding 229a F1); (e) the raw form's mode "40000" of a tree (the text form prints "040000") is read as "040000"; (f) main kept a sibling's mode of any number of octal digits; the raw reader refuses a mode that is not five or six digits (a tightening that no git output reaches). tests/integration/test_base_files_repo.py's conformance "both walks refuse on hostile listings" keeps its two judged cases (a name listed twice; a mode that does not fit the blob) and states the divergences that remain: a sibling named with a control character, with bytes that are not UTF-8 or with a space is kept by this walk and refused by base_files' own (stricter, unchanged) name form (the space one is older than this task), besides the differences base_files' docstring lists (see the departure line).
+# WHAT THE BASE TESTS WILL SAY: the step "GOV-003 base tests (failing tests are reported only)" runs the tests of base_commit against the candidate's src. Those tests' stand-in repositories answer only "cat-file -p" for a tree; the candidate asks "cat-file tree <id>", so every base test that runs reconcile_scope or read_base through such a stand-in is expected to be REPORTED as failing by that step (it reports failures only and does not fail). The list is pre-registered from a local base-test run before the task branch is pushed (shape file), and each failure must be one of those tests; a failure outside them, or a setup error, is a departure.
+# NOT CARRIED: nothing is dropped from TASK-228's contract; DEF-0061's last open point after TASK-228 is L2 (and reading R1, which stays unprobed and is no longer relied on).
+# RISK, from docs/specs/risk-rules-gov-aieos.md: every path is src/** or tests/**: R2 (medium) raised by R3 (high, which cannot be evaluated until an approved architecture entity exists and so matches these paths); no other rule raises it. All eight paths are GOV-003 evaluator paths. In read_set and forbidden, "forbidden" bars writing.
+# TEST DUTY: before the task commit, the run_one2 12-slice loop over the unit, integration and property suites in a scratch clone of base_commit with the task's files applied gives OK with 3881, 280 and 239 tests (unit 2266, 519, 543, 553; integration 154, 24, 46, 56, one skip as at base; property 126, 14, 67, 32); the outputs stay in the session scratchpad (t229c_*.txt) and their Ran/OK lines go to the decision agent with the acceptance request.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-229
+contract_version: v1
+task_type: implementation
+objective: >-
+  scope_reconcile's base walk reads each tree as raw bytes through one new fixed form of gitread, ["cat-file", "tree",
+  <id>], instead of parsing the text of "cat-file -p": an entry is "<mode> <name>" NUL and the object id in binary, so
+  no spelling of a name (a newline and a quote included) can make a second entry or change the first (DEF-0061 L2). The
+  commit and the blob are still read with "cat-file -p". Names of any bytes are kept as entries that never equal a
+  walked element; entries out of form and names listed twice stop the run; the type of an entry comes from its mode.
+  gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0061-the-review-findings-and-limits-carried-from-task-034.md
+input_state:
+  base_commit: 155776fece6e1708603d8f1a0522a96f217de3bc
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0061-the-review-findings-and-limits-carried-from-task-034.md: 4aa5a14a988d050686693d678f8357db13b636e84cc9e7605e9f091496135e67
+write_set:
+  paths:
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - tests/integration/test_base_files_repo.py
+    - tests/integration/test_gitread_repo.py
+    - tests/integration/test_scope_reconcile_log.py
+    - tests/property/test_scope_reconcile_properties.py
+    - tests/unit/test_gitread.py
+    - tests/unit/test_scope_reconcile.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0061-the-review-findings-and-limits-carried-from-task-034.md
+    - docs/tasks/TASK-228.yaml
+    - docs/runs/TASK-228-acceptance.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - src/aieos_bootstrap/base_files.py
+    - tests/unit/test_scope_reconcile.py
+    - tests/unit/test_gitread.py
+    - tests/property/test_scope_reconcile_properties.py
+    - tests/integration/test_scope_reconcile_log.py
+    - tests/integration/test_gitread_repo.py
+    - tests/integration/test_base_files_repo.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the eight paths of the write set, with the bytes tried in a scratch
+      clone of base_commit (sha256, lines): src/aieos_bootstrap/gitread.py
+      d0976e76e7896107733b9bd72b0f1e3b67314ba1c9ec1f3897d0c2d8e1987784 (313);
+      src/aieos_bootstrap/scope_reconcile.py e1a250dbc02329c907292b1ae4ac4fc0946bed837d6eaf87b892539fc03bdccc (506);
+      tests/integration/test_base_files_repo.py 2b6b9a628ed4edd7e8e52f5a973969d1637c5fcd7b84954b4bd5d0c5d1948e60 (121);
+      tests/integration/test_gitread_repo.py 1d159ad5a710dcb76d026966807f16fdab9370046a1864f4f4c0de75974889da (111);
+      tests/integration/test_scope_reconcile_log.py 42f96a1f3f3da6797378aac8bd689014a9c37120858645e40ecb43ea8abf8f20
+      (197); tests/property/test_scope_reconcile_properties.py
+      849a610930857c8d09cc93328fb4ce299c0222bb8afdc78c87d30bf8dd70fb06 (217); tests/unit/test_gitread.py
+      62c886582e7611a3dea32ded3d62893eec739794dba878b1f13139d11ff99f7e (688); tests/unit/test_scope_reconcile.py
+      d95fe20317d05c8f3506ec2f9bf79a6769b4a086ebb5febfdefc6b2a57308dbb (983). No test file is added. base_files.py is
+      not changed.
+  - AC1: >-
+      The form is pinned. gitread.form_error accepts cat-file in three forms: "-p" and "-t" with one object id as before,
+      and "tree" with one object id of 40 or 64 lowercase hexadecimal characters; it refuses "tree" with no id, with
+      HEAD or another name, with two ids, with an upper-case or short id, with a "--batch" option or a line feed; and it
+      refuses the types blob, commit and TREE and the option "--tree". SUBCOMMANDS is unchanged. The module docstring of
+      gitread states the form. Over this repository's own history, cat-file tree of a commit's root tree gives raw bytes
+      whose entries, read by scope_reconcile's parser, are the lines of cat-file -p of the same tree (mode, type, id,
+      name), the mode "40000" in the raw form being "040000" in the text (a real-git integration test).
+  - AC2: >-
+      The walk reads trees raw. scope_reconcile._cat_tree reads a tree with the one form; read_base and _blob_at use it
+      for every tree of the walk and "cat-file -p" only for the commit and the blob; a stand-in that answers "cat-file
+      -p" for a tree id is refused by the stand-in repositories of scope_reconcile's unit, property and integration tests (a
+      tree is answered in the raw form only there), so a module that read a tree as text would fail. A name of any bytes (a tab, a newline, a carriage return,
+      another control character, a double quote, a backslash, bytes that are not UTF-8, or the text of a whole listing
+      line) is kept as an entry that never equals a walked element: the run is as without it and the facts name the real
+      policy blob (limit L2). A walked element's name with double quotes around it is not that element (the element is
+      missing). Each walked element that passes the kind and mode checks has its object's type read once with "cat-file
+      -t <id>" (scope_reconcile._type_of; the existing form, so gitread is not changed for it) and is refused "base"
+      when the type is not tree for a directory or blob for the file: a final element of the mode 100644 that names a
+      tree or a commit, and an element of the mode 040000 that names a commit or a blob, are refused; a failed read of
+      the type, or an answer of another shape, is refused; the stand-ins of the three scope_reconcile test modules
+      answer "cat-file -t" from the objects they hold, and a unit test reads six types for the two files (three
+      elements each).
+  - AC3: >-
+      Fail closed. An entry with no space, no NUL, an id that runs past the end of the data, a mode that is not octal
+      digits (five or six), an empty name, or a "/" in its name is refused "base" with no event (the raw form has no
+      length field: an id that is short with more entries after it is read with the fixed width, the next entry's bytes
+      taken as the rest of the id and the parse shifted; with one entry after it, what is left is too short to be an
+      entry, so the listing is refused "base" as out of form (a unit test asserts that finding); with more entries
+      after it, the shifted parse is judged as any other listing; limit (10) of AC8); a name listed twice in one listing (TASK-035 AC1) is
+      refused "base"; a missing element, a wrong type, a walked element's mode that does not fit its type (a blob mode
+      other than 100644 or 100755 on the blob; TASK-035 AC3) and a failed read each stay refused "base", as before, with
+      the type of an entry derived from its mode (040000 tree, 160000 commit, every other mode blob): a tree element
+      with a blob mode and one with a submodule mode are refused for their type; an object whose real type (read with
+      "cat-file -t") is not the one its mode gives is refused too (AC2).
+  - AC4: >-
+      Conformance with base_files. The two cases that both walks can judge (a name listed twice; a mode 100600 on the
+      blob) are refused by both; a sibling named with a control character, with bytes that are not UTF-8 or with a
+      space is refused by base_files' own walk (its name form: no space, quote, backslash or character outside
+      printable ASCII) and kept by _blob_at (the header, point (b); the space case is older than this task and the
+      test shows it); base_files' walk differs from _blob_at besides in every item its own docstring lists (the
+      commit's rev-parse and cat-file -t checks; gitread.form_error first; the name form of every listed name; the
+      bounds; the refusal of symbolic links, submodules and quoted names; the blob hash check; TIMEOUT; findings in
+      place of a raised stop), none of which this task changes. The real-history
+      conformance (test_conformance_with_blob_at) still gives the same blob ids and texts through the raw walk.
+  - AC5: >-
+      Docstring and naming. The docstring of scope_reconcile states step 3 with the raw form, limit L2 as closed by
+      TASK-229 and reading R1 as no longer relied on (and still unprobed); read_base's docstring names the three pinned
+      forms it uses ("cat-file -p" for the commit and the blob, "cat-file tree" for every tree, "cat-file -t" for each
+      walked element); limit L1 (closed by TASK-228) and the earlier items stay; the
+      docstring test (test_the_docstring_states_r1_and_l2) states those phrases. The naming tests of the three
+      scope_reconcile test modules and of the gitread unit test accept TASK-229. New or replaced test functions:
+      test_any_name_is_kept_and_never_equals_a_walked_element (replaces test_control_characters_are_refused_and_quoted_
+      names_kept), test_a_raw_entry_out_of_form_is_refused_base,
+      test_a_walked_element_of_another_type_than_its_mode_is_refused_base and
+      test_a_short_id_inside_the_data_is_read_with_the_fixed_width (tests/unit/test_scope_reconcile.py) and
+      test_the_raw_tree_form_gives_the_entries_of_the_text_form (tests/integration/test_gitread_repo.py); the other
+      changed tests keep their names. Every added line is at most 120 characters.
+  - AC6: >-
+      CI and whole-repo rules. deterministic_rule 0 findings; static_security_analysis and lint succeed; the unit,
+      integration and property steps are OK with 3881, 280 and 239 tests (base_commit 3878, 279, 239; three new unit
+      tests net, one new integration test); conformance and the decision replay pass with the replay counts of base_commit (15,
+      passed 13, failed 0, not replayed 2); aieos-checks keeps 27 "conclusion" success and 25 "##[group]Run"; the step
+      "GOV-003 base tests (failing tests are reported only)" runs 4396 tests (3878 + 279 + 239, the tests of base_commit)
+      and reports the failures of the base tests whose stand-ins answer only the text form of a tree: exactly the 36
+      of the header (32 in tests/unit/test_scope_reconcile.py, 1 in tests/integration/test_scope_reconcile_log.py, 3 in
+      tests/property/test_scope_reconcile_properties.py; the list sha256 4b8e96d253906e43d9885904eb6130ed2ca3dd976f40cc987814f80177d23cdb),
+      each reported failure being one of those tests, and a failure outside them or a setup error a departure.
+      No check, rule, step or limit is removed or narrowed, except the one refusal named in the header (b) (and the tightening named in the header (f), which adds a refusal).
+  - AC7: >-
+      CI evidence: on the task branch and on main the lines of the aieos-checks run are those of a shape file made before
+      the push (kept in the session scratchpad), compared by a machine command. Any departure is brought to the
+      decision agent.
+  - AC8: >-
+      Limits, stated at acceptance (each "Blocks v0.1: no", with its reason and why it is not fixed in this task, in
+      the acceptance). (1) TASK-035 AC2's refusal of a name holding a raw control character is not carried (the
+      header, point (b)): a tree whose entry is named with a control character is now read as before for a real
+      repository and refused no longer for a stand-in; the one place where this task loosens a refusal of an accepted
+      task, flagged and decided here. (2) The type of an entry comes from its mode: a gitlink is "commit", a symbolic
+      link is "blob" with mode 120000; walked as the file it is refused for its mode, walked as a directory it is
+      refused as "a blob, not a tree". (3) base_files' own walk still reads trees as
+      text with "cat-file -p" and keeps its stricter name form; the two walks diverge on a control-character, non-UTF-8
+      or space sibling and in the ways base_files' docstring lists (AC4). Specification 7 asked to reuse the walk; that
+      departure is TASK-081's. (4) The form does not check that the id names a tree: git peels a commit id to its tree
+      and fails on a blob; the walk checks every element's type by "cat-file -t" before it reads it (AC2), and the
+      module passes tree ids only (a failed read is refused "base"). (5) Reading R1 stays unprobed; it is no longer relied on, so the real-repository
+      probe the first part (TASK-228) could not make is not needed. (6) The real-git test needs this repository's
+      history; a shallow clone fails it, as the other history tests. (7) The width of a raw id is taken from the
+      tree's own id (40 or 64 characters); a tree id of another length fails the commit parse before. (8) The base tests
+      are expected to report failures for the stand-ins that answer only the text form (the header); they are
+      pre-registered, not repaired. (9) DEF-0061 closes by the records of this task, after the acceptance; the closing
+      rests on the unit, property and integration tests with stand-ins and the history tests with real git. (10) The raw
+      form has no length field: an id that is short with more entries after it is read with the fixed width, so the
+      following bytes are taken as the rest of the id and the parse shifts; with one entry after it, what is left is
+      refused "base" as out of form (a unit test asserts that finding), and with more entries the shifted parse is
+      judged as any other listing; git's writers never produce such a tree, and whoever writes the tree
+      controls its content anyway. (11) The limit accepted at TASK-183 (DEF-0061 line 35) stays: scope_reconcile and
+      gitread.trailers read the last paragraph of a commit message only, so a commit with one exact task line there
+      and another id's line earlier can be reconciled; it is a limit of the trailer reader, not of the tree read. (12) The output of a read is
+      not capped in size (gitread's own docstring), which holds for the raw tree read too. (13) Two base tests pass on
+      the candidate without testing what they claim (the header's list); they are not failures and are not repaired
+      here, this task's own versions of the tests judge those points. (14) A sibling's mode is now checked: an entry
+      whose mode is not five or six octal digits is refused "base", where main kept a sibling's mode of any number of
+      digits (the tightening of the header's point (f)); no git output reaches it.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/gitread.py, src/aieos_bootstrap/scope_reconcile.py, tests/integration/test_base_files_repo.py, tests/integration/test_gitread_repo.py, tests/integration/test_scope_reconcile_log.py, tests/property/test_scope_reconcile_properties.py, tests/unit/test_gitread.py, tests/unit/test_scope_reconcile.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
