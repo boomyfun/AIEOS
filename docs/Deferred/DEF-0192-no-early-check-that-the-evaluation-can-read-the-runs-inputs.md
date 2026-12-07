@@ -1,0 +1,28 @@
+# DEF-0192: No check before a launch that the evaluation can read the run's inputs
+
+- Status: open
+- Opened: 2026-12-07 (../History/2026-12/2026-12-07-2355-m8-fourth-real-run-ended-with-no-evaluation-3f15befe.md)
+- Deferred by: decision agent (A41, A51), D-9357
+- Decision group: A
+- Blocks v0.1: no (a safeguard; the open real-run criterion is carried by master-plan.md section 7)
+- Scheduled in: M8, before a further real run is prepared
+
+## What
+Two inputs of `aieos evaluate` are first checked when the evaluation runs, after the contracts, the paid launches, the task-branch CI and the reviews:
+
+1. A traced document of a contract needs a version that the intent mapper can read from a decision-matrix row (src/aieos_bootstrap/intent_map.py: for an F row, "`path`, revision N" before "SHA-256 value"). Rows F126 to F129, written for the third and fourth runs, have the path with no "revision N", so no document they name has a readable version. The rows are not edited; a correction is a new row by its own decision.
+2. The task-branch CI must be saved as run-<id>-<attempt>.api.json, .view.json and .log (the second run record's A7; src/aieos_bootstrap/evaluation_intake.py).
+
+Wanted: before any launch of a run, the planned traced documents are mapped with the mapper's own function against the decision matrix of the base commit; and the saved CI data is read with the intake's own function when it is saved, not at the evaluation. Whether `aieos run` or the approval should itself refuse a traced document with no readable version is a question for the design of that task.
+
+## Why deferred
+Found when the fourth real run's evaluation refused (docs/runs/fourth-real-run-result.md R8 to R10).
+
+## Resume when
+Before a further real run is prepared.
+
+## Depends on
+Nothing.
+
+## Log
+- 2026-12-07: opened.
