@@ -4,7 +4,7 @@
 - Opened: 2026-10-10 (decision files D-313 and D-315)
 - Deferred by: decision agent (A41), D-313 Q4 and C5: TASK-007 takes shape (P), a pure module that returns the bytes to append and opens no file, because the CI workflow's deterministic_rule step refuses any file write in src/ and tests/ and any string in src/ that names the project-state directory ("no core writer exists yet").
 - Decision group: A for the later task's contents; B for the workflow's revision 6 (the owner's act: A61; constitution SEC-003).
-- Blocks v0.1: yes (master-plan.md :165: the stale-evidence trigger and the re-verify scheduler, carriers DEF-0030 and DEF-0058, M8; concept lines 270 and 948)
+- Blocks v0.1: yes (master-plan.md :180: the stale-evidence trigger and the re-verify scheduler, carriers DEF-0030 and DEF-0058, M8; concept lines 270 and 948)
 - Scheduled in: M8, the stale-evidence trigger and re-verify task, before the M8 exit review
 
 ## What
