@@ -115,7 +115,7 @@ RECORD_REQUIRED = ('record_id', 'fact_kind', 'source_class', 'recorder', 'subjec
 RECORD_KEYS = frozenset(RECORD_REQUIRED + (
     'evidence_type', 'dimension', 'gate', 'outcome', 'blocking_kind', 'commit', 'intent_versions', 'approval_binding',
     'decision_ref', 'models', 'basis', 'stands_for', 'refers_to', 'risk_class', 'evidence_profile', 'read_paths',
-    'session', 'acs', 'text', 'ci_run', 'ci_fetch', 'held_decision'))
+    'session', 'acs', 'text', 'ci_run', 'ci_fetch', 'held_decision', 'held_acceptance'))
 CI_RUN_KEYS = frozenset({'run_id', 'job_id', 'step'})
 CI_RUN_SOURCE = 'deterministic_tool_external_ci'
 # The audit copies of specification 2 revision 4 (TASK-029 AC7).
@@ -343,7 +343,7 @@ def check_record(record, extra_keys=frozenset(), where='record', section='6.2'):
     findings.extend(check_audit_copy(record, where))
     findings.extend(check_read_set(record, where))
     findings.extend(check_session_claim(record, where))
-    findings.extend(check_ci_run(record, where) + check_ci_fetch(record, where) + check_held_decision(record, where))
+    findings.extend(check_ci_run(record, where) + check_ci_fetch(record, where) + check_held_decision(record, where) + check_held_acceptance(record, where))
     return findings
 
 
@@ -1001,4 +1001,50 @@ def check_held_decision(record, where='record'):
         bad('held_decision is not exactly decision_id, file_sha256, model, session and line of their forms')
     elif record.get('record_id') != 'held-decision-%s-%s' % (value['decision_id'], value['file_sha256']):
         bad('record_id is not "held-decision-<decision_id>-<file_sha256>"')
+    return findings
+
+
+# The held_acceptance record of specification 2 revision 23, section 6.2 (task TASK-240; DEF-0176).
+HELD_ACCEPTANCE_KEYS = frozenset({'task_content_hash'})
+HELD_ACCEPTANCE_RECORD_KEYS = frozenset(RECORD_REQUIRED + ('approval_binding', 'decision_ref', 'commit', 'held_acceptance'))
+
+
+def check_held_acceptance(record, where='record'):
+    """The held_acceptance rule of specification 2 section 6.2 (revision 23; task TASK-240), for one record (a dict): a
+    record with the key is an authority record of source_class decision_agent about a task; its value is exactly
+    task_content_hash (64 lowercase hex digits); its approval_binding is {kind: acceptance, hash: that value}; it has a
+    commit and a decision_ref of ASCII letters, digits and "-"; its record_id is
+    held-acceptance-<task_content_hash>-<decision_ref>; and it holds no other key than record_id, fact_kind,
+    source_class, recorder, subject, approval_binding, decision_ref, commit and held_acceptance. Every finding is
+    "6.2:held_acceptance"; a record without the key gets none. The recorder is not checked to name the core, the commit
+    is not checked against the hash, and apart from its form the record is the writer's statement."""
+    if 'held_acceptance' not in record:
+        return []
+    findings = []
+
+    def bad(text):
+        findings.append(Finding('6.2:held_acceptance', '%s %s' % (where, text)))
+
+    for key in sorted((k for k in record if k not in HELD_ACCEPTANCE_RECORD_KEYS), key=repr):
+        bad('carries held_acceptance and the key %r, which that record does not hold' % (key,))
+    if record.get('fact_kind') != 'authority':
+        bad('carries held_acceptance, but its fact_kind is not authority')
+    if record.get('source_class') != 'decision_agent':
+        bad('carries held_acceptance, but its source_class is not decision_agent')
+    if not _matches(_TASK, record.get('subject')):
+        bad('carries held_acceptance, but its subject is not "TASK-" followed by digits')
+    if 'commit' not in record:
+        bad('carries held_acceptance, but no commit')
+    ref = record.get('decision_ref')
+    if not _matches(_DECISION_ID, ref):
+        bad('carries held_acceptance, but its decision_ref is not ASCII letters, digits and "-"')
+    value = record['held_acceptance']
+    if not (isinstance(value, dict) and set(value) == HELD_ACCEPTANCE_KEYS and _matches(_HASH, value['task_content_hash'])):
+        bad('held_acceptance is not exactly task_content_hash, 64 lowercase hex digits')
+        return findings
+    digest = value['task_content_hash']
+    if record.get('approval_binding') != {'kind': 'acceptance', 'hash': digest}:
+        bad('approval_binding is not {kind: acceptance, hash: the task_content_hash}')
+    if _matches(_DECISION_ID, ref) and record.get('record_id') != 'held-acceptance-%s-%s' % (digest, ref):
+        bad('record_id is not "held-acceptance-<task_content_hash>-<decision_ref>"')
     return findings
