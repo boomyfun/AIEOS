@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41, A51), D-9269 (C5)
 - Decision group: A (a checker and a run record within the self-build).
 - Blocks v0.1: no (proposed: none of the three records met or failed a requirement or a gate of the decision of TASK-233)
-- Scheduled in: before the next real run's pre-run record is approved
+- Scheduled in: v0.2 or later, or before a requirement of the profile reads a deterministic_tool_local record or an approval record, whichever comes first
 
 ## What
 The evaluation of TASK-233 (second real run, 2026-12-07) returned NEEDS_REWORK with three findings "channel: record <id> counts as agent_declared: ...", each on a record that no requirement uses:
@@ -21,10 +21,11 @@ If this is not done: every real evaluation of a launched task gives these findin
 D-9269: the findings did not change the decision; a change of the code during the run would need a revision of the run record and new task ids.
 
 ## Resume when
-A pre-run record for a further real run is drafted, or a task changes the derived-channel check or the facts it reads.
+A requirement of the profile reads a deterministic_tool_local record or an approval record, or a task changes the derived-channel check or the facts it reads.
 
 ## Depends on
 DEF-0137 (the refusals of `aieos evaluate` that the replay does not repeat); DEF-0051 (the derived channel).
 
 ## Log
 - 2026-12-07: drafted after the evaluation of TASK-233 (decision D-9269).
+- 2026-12-07 (D-9277 and the decision that approves that record): settled for the third real run by its pre-run record (docs/runs/third-real-run-pre-run-record.md, E2 to E4), with no change of code: the two forms on the manifest and the read set are named as expected, and the contract approval decision is recorded as a held decision before each evaluation. The item stays open and does not block v0.1.
