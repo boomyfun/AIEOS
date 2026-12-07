@@ -1,0 +1,112 @@
+# Task contract TASK-247 (CI workflow revision 47: the step "conformance set hash (every push)" refuses what the runner's parser refuses, and its test pins its code, DEF-0184; the first clean-up task of master plan section 6 point (6) (c), revision 18; session 3f15befe, 2026-12-08; decisions D-9498 to D-9501 and the decision that approves this text; the id TASK-247 is the next free id after docs/tasks/TASK-246.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only. The base_commit is the commit of master plan revision 18, which goes to main in the same push with the records commit of TASK-246 (rule 15 of the worker's rules book).
+# TRIAL (D-9500, D-9501), in a scratch clone of base_commit with Python 3.14.0 on Windows: the whole suite one module per run, unit 3974, integration 283, property 239, no module failing; the unchanged block of the changed step in 26 scratch repositories, 26 as expected, 0 wrong.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0184 is the item of this task. Open items whose Resume when this task meets or may meet, with why not taken: DEF-0031 (the workflow's next revision; its points are governor-spec and governing texts, outside this write set), DEF-0024 (the next task that touches a checker; its points change GOV-003 path lists), DEF-0092 (the next workflow revision; each of its points is its own change under A66), DEF-0062 (a task that touches the workflow; its points are the benchmark export), DEF-0162 (the CI workflow revision task; point (c) needs a design that keeps the code under test from writing the counts). Other open items that name the workflow or .github and are not addressed because this task changes none of their points: DEF-0030, DEF-0042, DEF-0063, DEF-0071, DEF-0095, DEF-0101, DEF-0115, DEF-0117, DEF-0121, DEF-0132, DEF-0137, DEF-0139, DEF-0148, DEF-0152, DEF-0155, DEF-0166, DEF-0167, DEF-0168, DEF-0004, DEF-0005, DEF-0189 (its Resume when is a first caller of the test-to-criteria listing; this task adds none).
+# BATCH (point (6) (c), revision 18): batch 13's rise of 6 has 0 closed items before this task; this task would close 1 (DEF-0184): 1 of 6. Batch 14's rise of 4 stays at 0.
+# CHANGE CLASS: critical_cr; .github/** is an evaluator path of GOV-003 and risk R9 (critical). Each change under .github/ is its own decision of the decision agent under DM A66, on the exact diff.
+# WHO ACCEPTS: the decision agent (A41, A51, A66), with the critical evidence profile. The change tightens one check and loosens none. That reading lapses if the diff removes or loosens a check, grants write access, uses a secret or token, changes a setting or an EVALUATOR list; then the task goes to the owner.
+task: TASK-247
+contract_version: v1
+task_type: implementation
+objective: >-
+  A push with or without a task cannot pass the set-hash step with a set file that the runner's parser calls malformed, and a change of the
+  step's code is seen by its test. Closing DEF-0184 is a records act after acceptance. gov-AIEOS stays at L1; the standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0184-the-set-hash-steps-tests-and-parser-leave-forms-unseen.md
+input_state:
+  base_commit: 8ba085343520ed9cb065067b8e198de044f3c8b0
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0184-the-set-hash-steps-tests-and-parser-leave-forms-unseen.md: d7c0f6a66aae9815fe55df71523a6bba49cec55631d44dd7b9101a3b1578fd69
+  # at base_commit: .github/workflows/aieos-checks.yml sha256 096c13903523c2ae3437de7fb263f466fe115221caeac4d7132bf8ea66170622;
+  # tests/integration/test_ci_set_hash_step.py d23c2f2b66a2ca3609fa1e1267284437aa6565fd7a1e4deea889738a5f1bfe83
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_set_hash_step.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0184-the-set-hash-steps-tests-and-parser-leave-forms-unseen.md
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_set_hash_step.py
+    - tests/conformance/set.py
+    - docs/pre-genesis/conformance-scenarios-initial.md
+    - docs/specs/conformance-files.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/conformance.py
+# RISK, from docs/specs/risk-rules-gov-aieos.md: .github/** is R9 (critical). In read_set and forbidden, "forbidden" bars writing.
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - tests/conformance/**
+  - tests/unit/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the two paths of the write set, with the bytes tried in the scratch clone:
+      .github/workflows/aieos-checks.yml 6e42f8c72296816b7061492e88afbeb6f0cf50a6b00d3a94ed968d4d6306af6e;
+      tests/integration/test_ci_set_hash_step.py 4f9442076ff22e40e6b3529da666bff1be4dd0ba5561ee17d06baaeaaf6058f1.
+  - AC1: >-
+      The step refuses, each with one ::error line and exit 1, a set file whose data holds ''', starts with a byte-order mark, holds a CR
+      byte, has a duplicate key, a number with a fraction or an exponent, NaN, Infinity or -Infinity, or is not in the canonical form; it
+      keeps every refusal it had. Its test compares every code line of the block, with its nesting, with the reviewed code, so the head
+      read, the bound-key extraction, the hex pattern, the wrapper condition and the decoding lines are pinned.
+  - AC2: >-
+      Independence. The step is inline standard-library Python (hashlib, json, os, re, subprocess); it imports nothing from src/ or tests/,
+      uses no action, network, secret, token or env value but GITHUB_SHA, and grants no permission.
+  - AC3: >-
+      Behaviour, shown by a trial of the unchanged block in scratch repositories built from the set and scenario blobs of base_commit: each
+      form of AC1 and each earlier refusal ends with 1 and one ::error line, the base blobs pass, and for each form of AC1 the runner's
+      unwrap refuses the same bytes.
+  - AC4: >-
+      Nothing loosened. No step, check, rule, pin, list or limit is removed or loosened; the header gains a "Revision 47" paragraph saying
+      that it tightens one check and loosens none, grants no write access, uses no secret or token, changes no setting and states its limits.
+  - AC5: >-
+      CI of the task branch: aieos-checks and aieos-native succeed with the step counts of base_commit (no step is added or removed); unit,
+      integration and property steps are OK with 3974, 283 and 239 tests (the trial; the base's code ran 3974, 282 and 239 in the run of
+      TASK-246's branch); "GOV-003 evaluator change: yes (2 of 2 changed paths)"; "GOV-003 base tests: 4495 run, 0 failed" (3974, 282 and
+      239 together); "SEC-003 changed paths under .github/ in the pushed commits: 1"; deterministic_rule: files 321, findings 0;
+      static_security_analysis and lint succeed; the conformance base run passes; the decision replay prints 21, passed 19, failed 0, not
+      replayed 2; the step prints its success line.
+  - AC6: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a machine
+      command. Any departure is brought to the decision agent.
+  - AC7: >-
+      Limits, stated at acceptance. (1) Only scenario_set_file_hash is compared: no row hash and no fixture hash, and no structure of the set
+      beyond what the parser's rules and that one key need. (2) The step has a copy of the parser's rules: a later change of the runner's
+      parser or of the step can make them differ, and no test compares them. (3) The step has no `if`, so the failure of an earlier step
+      skips it; the job has then failed already. (4) The test compares text only; the behaviour is shown by the trial and by CI. (5) The
+      trial ran on Windows with Python 3.14.0; Linux rests on CI. (6) A coordinated change of the scenario file and of its bound hash
+      passes this step; the frozen set's identity rests on its freeze approval (conformance-files.md section 7). (7) Data nested deeply
+      enough to reach Python's recursion limit fails the step with a traceback and no ::error line.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_set_hash_step.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
