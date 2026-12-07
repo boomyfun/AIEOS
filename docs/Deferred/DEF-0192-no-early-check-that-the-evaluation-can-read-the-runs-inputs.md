@@ -26,3 +26,4 @@ Nothing.
 
 ## Log
 - 2026-12-07: opened.
+- 2026-12-07: D-9362 approved the plan. Part 1 becomes a refusal of `aieos run --trace` (specification 7 revision 23, then a self-build task). Part 2 stays a procedure: the pre-run record of a further run orders each task branch's CI saved in the form of the second record's A7 and read with evaluation_intake.read_ci_data right after the CI read, before any review; and a run contract not made by `aieos run --trace`, if there is one, has its intent_versions mapped with intent_map.map_intent_versions on the decision matrix of its base commit before its approval.
