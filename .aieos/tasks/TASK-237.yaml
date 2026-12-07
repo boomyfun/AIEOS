@@ -1,0 +1,49 @@
+task: TASK-237
+contract_version: v1
+task_type: implementation
+objective: >-
+  Make the change that intent INT-013 states, within the write set.
+traces_to:
+  - docs/runs/fourth-real-run-change-1.md
+input_state:
+  base_commit: 729ffc0c7c9da9ccc75372c7e434a491b61ef09e
+  depends_on: []
+  intent_versions:
+    docs/runs/fourth-real-run-change-1.md: 2a87b201c182da2c33876934a0842226f24137b62c1a9e3bfe10e9a99260daf2
+write_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md
+read_set:
+  paths:
+    - docs/runs/fourth-real-run-change-1.md
+  interfaces: []
+  schemas: []
+forbidden:
+  - .aieos/**
+constitution: []
+acceptance_criteria:
+  - AC1: >-
+      The change does what intent INT-013 states, within the write set.
+  - AC2: >-
+      No other path is changed.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the write_set paths]}
+  shell: {allow: []}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: low
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 2h, retries: 1, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: lint}
+  - {gate: G3, check: constitution, args: [AC1, AC2]}
+exit_conditions:
+  success: the change is made within the write set and nothing else changed
+  escalate: [needs_out_of_scope_change, needs_owner_act]
+owner_kept_act: false
