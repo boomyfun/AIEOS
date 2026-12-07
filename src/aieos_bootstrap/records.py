@@ -115,7 +115,7 @@ RECORD_REQUIRED = ('record_id', 'fact_kind', 'source_class', 'recorder', 'subjec
 RECORD_KEYS = frozenset(RECORD_REQUIRED + (
     'evidence_type', 'dimension', 'gate', 'outcome', 'blocking_kind', 'commit', 'intent_versions', 'approval_binding',
     'decision_ref', 'models', 'basis', 'stands_for', 'refers_to', 'risk_class', 'evidence_profile', 'read_paths',
-    'session', 'acs', 'text', 'ci_run', 'ci_fetch', 'held_decision', 'held_acceptance'))
+    'session', 'acs', 'text', 'ci_run', 'ci_fetch', 'held_decision', 'held_acceptance', 'deferred_item'))
 CI_RUN_KEYS = frozenset({'run_id', 'job_id', 'step'})
 CI_RUN_SOURCE = 'deterministic_tool_external_ci'
 # The audit copies of specification 2 revision 4 (TASK-029 AC7).
@@ -344,6 +344,7 @@ def check_record(record, extra_keys=frozenset(), where='record', section='6.2'):
     findings.extend(check_read_set(record, where))
     findings.extend(check_session_claim(record, where))
     findings.extend(check_ci_run(record, where) + check_ci_fetch(record, where) + check_held_decision(record, where) + check_held_acceptance(record, where))
+    findings.extend(check_deferred_item(record, where))
     return findings
 
 
@@ -1047,4 +1048,72 @@ def check_held_acceptance(record, where='record'):
         bad('approval_binding is not {kind: acceptance, hash: the task_content_hash}')
     if _matches(_DECISION_ID, ref) and record.get('record_id') != 'held-acceptance-%s-%s' % (digest, ref):
         bad('record_id is not "held-acceptance-<task_content_hash>-<decision_ref>"')
+    return findings
+
+
+# The deferred_item record of specification 2 revision 26, section 6.2 (task TASK-245; DEF-0158).
+_ITEM = re.compile(r'DEF-[0-9]+')
+DEFERRED_ITEM_KEYS = {
+    'opened': frozenset({'action', 'title', 'why', 'resume_when', 'resolve_in', 'blocks_release', 'paths'}),
+    'accepted_limit': frozenset({'action', 'title', 'why', 'task', 'paths'}),
+    'closed': frozenset({'action', 'evidence'}),
+    'dropped': frozenset({'action', 'why'}),
+}
+# Each other value of the key: the test it passes and the words of its finding.
+_DEFERRED_VALUES = {
+    'title': (_is_str, 'a non-empty string'),
+    'why': (_is_str, 'a non-empty string'),
+    'resume_when': (_is_str, 'a non-empty string'),
+    'resolve_in': (_is_str, 'a non-empty string'),
+    'evidence': (_is_str, 'a non-empty string'),
+    'blocks_release': (lambda v: isinstance(v, bool), 'true or false'),
+    'task': (lambda v: _matches(_TASK, v), '"TASK-" followed by digits'),
+    'paths': (_is_read_paths, 'a list of distinct non-empty strings'),
+}
+
+
+def check_deferred_item(record, where='record'):
+    """The deferred_item rule of specification 2 section 6.2 (revision 26; task TASK-245), for one record (a dict): a
+    record with the key is a claim of source_class agent_declared whose subject is "DEF-" followed by digits; the value
+    is an object with an action and exactly the other keys of that action, each of its form; its record_id is
+    deferred-<subject>-opened for opened and accepted_limit and deferred-<subject>-ended for closed and dropped; a
+    closed record has a commit and no other action's record has one; and the record holds no other key than record_id,
+    fact_kind, source_class, recorder, subject, deferred_item and that commit. Every finding is "6.2:deferred_item"; a
+    record without the key gets none. Not checked here: the envelope (a task_id is refused by the rule of section 6.1; a
+    fencing token and the event type are not looked at), whether the evidence of a closed record holds, and the state of
+    the item: apart from its form the record is the writer's statement."""
+    if 'deferred_item' not in record:
+        return []
+    findings = []
+
+    def bad(text):
+        findings.append(Finding('6.2:deferred_item', '%s %s' % (where, text)))
+
+    value = record['deferred_item']
+    action = value.get('action') if isinstance(value, dict) else None
+    closed = action == 'closed'
+    allowed = RECORD_REQUIRED + ('deferred_item',) + (('commit',) if closed else ())
+    for key in sorted((k for k in record if k not in allowed), key=repr):
+        bad('carries deferred_item and the key %r, which that record does not hold' % (key,))
+    if record.get('fact_kind') != 'claim':
+        bad('carries deferred_item, but its fact_kind is not claim')
+    if record.get('source_class') != 'agent_declared':
+        bad('carries deferred_item, but its source_class is not agent_declared')
+    subject = record.get('subject')
+    if not _matches(_ITEM, subject):
+        bad('carries deferred_item, but its subject is not "DEF-" followed by digits')
+    if not _in(DEFERRED_ITEM_KEYS, action):
+        bad('deferred_item is not an object whose action is opened, accepted_limit, closed or dropped')
+        return findings
+    if set(value) != DEFERRED_ITEM_KEYS[action]:
+        bad('deferred_item does not hold exactly the keys of the action %s' % action)
+    for key in sorted(k for k in DEFERRED_ITEM_KEYS[action] if k != 'action' and k in value):
+        test, words = _DEFERRED_VALUES[key]
+        if not test(value[key]):
+            bad('deferred_item %s is not %s' % (key, words))
+    if closed and 'commit' not in record:
+        bad('closes a deferred item, but has no commit')
+    end = 'ended' if action in ('closed', 'dropped') else 'opened'
+    if _matches(_ITEM, subject) and record.get('record_id') != 'deferred-%s-%s' % (subject, end):
+        bad('record_id is not "deferred-%s-%s"' % (subject, end))
     return findings
