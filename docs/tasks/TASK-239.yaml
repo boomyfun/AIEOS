@@ -1,0 +1,132 @@
+# Task contract TASK-239 (`aieos run --trace` refuses a traced file that the decision matrix gives no version; DEF-0192's first item; specification 7 section 3, revision 23; session 3f15befe, 2026-12-07; decisions D-9362 (the plan), D-9366 to D-9368 and the decision that approves this text; the id TASK-239 is the next free id after .aieos/tasks/TASK-238.yaml).
+# base_commit is main with specification 7 revision 23 and row F130. Every sha256 is computed from files by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only.
+# THE GAP: a contract made with --trace names files whose versions the evaluation later reads from the decision matrix; when no row gives them one, the refusal comes at the end, after the launch, the CI and the reviews (the fourth real run, docs/runs/fourth-real-run-result.md).
+# METHOD (specification 7 section 3, the --trace bullet, line 31): after every traced entry is read at the head, the decision matrix is read there by the same reader and intent_map.map_intent_versions, the evaluation's mapper, is given {path: SHA-256} of all traced entries; a matrix not read, or a refusal of the mapper, stops at the step "trace" before the contract is made, with the finding "trace: <reason>: <detail>" for the mapper and the reader's findings for the matrix.
+# WRITE SET: tests/unit/test_launcher.py is in it only because its test_the_import_sets pins launcher.py's import set, which gains intent_map.
+# TRIAL (D-9367, D-9368), in a scratch clone of base_commit with Python 3.14.0 on Windows, over six test modules (unit test_cli*.py, test_launcher*.py, test_capture_submit.py, test_intent_map.py, test_evaluation_sources.py, integration test_launcher_repo.py): the base gave 322, 153, 29, 36, 129 and 6 tests with no failure; the first draft gave one failure, in a new test whose expected finding named the matrix path where the reader names the first missing folder; with that one line corrected: 327, 153, 29, 36, 129 and 6 tests, 0 failures, 0 errors.
+# WHAT THE BASE TESTS WILL SAY: the step "GOV-003 base tests (failing tests are reported only)" runs the tests of base_commit against the change; exactly seven of them are expected to fail or err, because they trace files with no decision matrix or pin the old import set: in tests/unit/test_cli_run.py, class TASK163Trace, test_both_kinds_with_a_trace, test_the_reads_and_none_without_a_trace, test_the_contract_readers_take_a_traced_contract, test_the_read_set_is_the_traced_files_in_order_for_both_kinds, test_a_traced_file_at_the_root_is_read_at_any_depth and test_the_trace_argument_refusals; in tests/unit/test_launcher.py, test_the_import_sets. Any other, or a setup error, is a departure.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: src/** and tests/**: R2 (medium) raised by R3 (high, which cannot be evaluated until an approved architecture entity exists and so matches these paths); the risk is high. No path of the write set is in EVIDENCE_DEFINING_PATHS (src/aieos_bootstrap/evaluation_policy.py; intent_map.py is in it and is not changed); all three paths are GOV-003 evaluator paths (src/aieos_bootstrap/** and tests/unit/**, workflow :618 and :622). weakens_evidence is false: no entry, scope, type, class or risk of a requirement changes, and the change only adds a refusal. owner_kept_act is false: no .github, specs, pre-genesis or .aieos path, no definition of an owner-kept, weakens-evidence or delegation input.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-239
+contract_version: v1
+task_type: implementation
+objective: >-
+  `aieos run --trace` makes no contract when the decision matrix of the base commit gives the traced files no version
+  by the evaluation's own mapper (DEF-0192's first item; specification 7 revision 23). gov-AIEOS stays at L1; the
+  standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0192-no-early-check-that-the-evaluation-can-read-the-runs-inputs.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 57872de6af6a3b3ea7293bb8b491dff42e214fb8
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0192-no-early-check-that-the-evaluation-can-read-the-runs-inputs.md: 92d27c9784649b49f9b1be444a9b4066411303658773fecad300c5c2b5e01cff
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 247740b7d54b46e7f9593f9427ef071a477b80f9565c0250231fb067784e85fe
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_cli_run.py
+    - tests/unit/test_launcher.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0192-no-early-check-that-the-evaluation-can-read-the-runs-inputs.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/evaluation_sources.py
+    - src/aieos_bootstrap/intent_map.py
+    - src/aieos_bootstrap/launcher.py
+    - tests/integration/test_launcher_repo.py
+    - tests/unit/test_cli_run.py
+    - tests/unit/test_launcher.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/records.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the three paths of the write set, to the bytes tried in the scratch
+      clone (sha256): src/aieos_bootstrap/launcher.py 30ce0a60bfb76fcd60c5ece266c2673e8073a521a5930acad4923ae556d11b54;
+      tests/unit/test_cli_run.py d060182b1d20f088b2a37fcdb85a7ba7a9df8df3ba30213c69782f0ef1bfa38c;
+      tests/unit/test_launcher.py bb1cedbc2ff779d501c8a06eaff3513b1aa7af48df849efad135d9e1dc930af0. The base bytes
+      (a89fa1ae9190..., 8bb932d76e96..., abe418c94935...) are those of base_commit. No file is added.
+  - AC1: >-
+      The refusal, as specification 7 section 3 says it (the --trace bullet, line 31). With a trace, after every entry
+      is read at the head, a decision matrix that is not read there, or a refusal of intent_map.map_intent_versions,
+      stops with the reason "trace"; the mapper's finding is "trace: <reason>: <detail>"; the matrix's is the reader's
+      findings. It comes before the contract is made: write_contract and append are not called, and the answer names no
+      path, contract hash, event id or append.
+  - AC2: >-
+      A test covers each reason the run can reach: no_row (a file no row names, and a file whose row names other bytes),
+      form (an F row in no form; and two traced files of equal bytes of which the matrix binds one only), revisions, and
+      a matrix that is not read.
+  - AC3: >-
+      The mapper is called as the evaluation calls it: on {path: SHA-256} of all traced entries and the matrix text. A
+      test shows that over the contract a traced run wrote, evaluation_sources._intent at the same commit maps the same
+      files to the versions of their rows, and that launcher's matrix path equals evaluation_sources.DM_PATH.
+  - AC4: >-
+      Nothing else changes. Without a trace the matrix is not read (the only Git read of the test is the head's); the
+      integration test TASK163TraceRepository passes unchanged; the earlier trace tests keep their assertions, given a
+      matrix, with the read count 13 now 20.
+  - AC5: >-
+      The pinned import set of launcher.py gains intent_map and nothing else, and no call named open, exec, eval,
+      compile or __import__ and no process, file or clock use is added.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; unit, integration and property steps are OK with
+      3919, 281 and 239 tests (base 3914, 281, 239); "GOV-003 evaluator change: yes (3 of 3 changed paths)";
+      "GOV-003 base tests: 4434 run, 7 failed", the seven of the header, each by name; deterministic_rule 0 findings;
+      static_security_analysis and lint succeed; the conformance base run passes; the decision replay prints the counts
+      of the main CI of base_commit (21, passed 19, failed 0, not replayed 2). No check, rule, step or limit is removed
+      or narrowed.
+  - AC7: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push,
+      compared by a machine command. Any departure is brought to the decision agent.
+  - AC8: >-
+      Records. The records commit of this task adds a Log line to DEF-0192 citing the acceptance; its Status stays open,
+      because its second item is a procedure of the next real run. The text of the Log line is stated to the decision
+      agent before the commit.
+  - AC9: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" with its reason. (1) The run reads the matrix at its head;
+      the evaluation reads it at policy_ref, so a row changed between them is not covered (the evaluation still
+      refuses). (2) Only `aieos run --trace` is checked; a contract written by hand or imported is not (DEF-0192's
+      second item names the procedure for a run). (3) A repository with no row for a file, or with no decision matrix,
+      cannot trace that file: specification 7 revision 23 says so. (4) The mapper's own stated limits hold. (5) The
+      trial ran six test modules on Python 3.14.0 on Windows; the whole suite and the CI's python are shown by the CI.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/launcher.py, tests/unit/test_cli_run.py, tests/unit/test_launcher.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 200k, wall_time: 4h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
