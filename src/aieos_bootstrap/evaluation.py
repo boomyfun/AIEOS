@@ -57,7 +57,8 @@ task in VERIFYING (after its task.submitted) or in IN_REVIEW (re-evaluation):
 9. The derived-channel check (task TASK-201; specification 2 section 10 point 11; DEF-0051), between steps 7 and 8:
    derived_facts builds the facts from the log's events and the contract's verification_plan, derived_channel judges the
    kept records (those of the log with their event envelopes, those of extra_records with none), and the governor reads a
-   lowered record as agent_declared with no ci_run; a kept record with no result of the check is lowered too. A record
+   lowered record as agent_declared with no ci_run and no held_acceptance (task TASK-241); a kept record with no result
+   of the check is lowered too. A record
    whose outcome is fail or blocking keeps its stated class, and
    a ci_fetch or held_decision record is not lowered (it is evidence of no requirement and would fail its own form). A record of
    class decision_agent or same_lineage_review that keeps its class with a decision_ref gives a finding that its standing
@@ -268,8 +269,8 @@ def _plan(contract_bytes):
 
 
 def _lowered(record):
-    """The record as the governor reads it when the check lowers it."""
-    return {k: v for k, v in dict(record, source_class='agent_declared').items() if k != 'ci_run'}
+    """The record as the governor reads it when the check lowers it: without ci_run and held_acceptance."""
+    return {k: v for k, v in dict(record, source_class='agent_declared').items() if k not in ('ci_run', 'held_acceptance')}
 
 
 def _channel(events, task_id, contract_bytes, payloads, kept):

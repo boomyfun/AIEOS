@@ -21,15 +21,17 @@ A fact is one that the core recorded or that a pinned check re-derived; the modu
 supplies the facts as plain data, as loaded from JSON. The ``facts`` mapping may hold only these keys, each a list (a key that
 is absent is an empty list): approvals ({task, contract_hash}, in the order of the log), held_decisions ({task,
 decision_id}; task TASK-203),
-acceptances, change_requests and baselines (a SHA-256 each), submitted_commits ({task, commit}), leases ({task,
-fencing_token}), events ({record_id, task_id, optional fencing_token}: the envelope of the event that added the record),
+acceptances (record ids of the held_acceptance records the log holds; task TASK-241), change_requests and baselines (a
+SHA-256 each), submitted_commits ({task, commit}), leases ({task, fencing_token}), events ({record_id, task_id, optional fencing_token}: the envelope of the event that added the record),
 ci_runs ({task, commit, gate, run_id, job_id, step, conclusion}), derivations ({record_id, commit_or_event}),
 commit_models ({commit, model}), core_records (record ids that the core itself wrote) and bound_exceptions (record ids).
 
 The rules, as this module reads them (a reading of the text of specification 2 :286-291, stated so that it can be checked):
 (A) an authority or review record is judged by its approval_binding {kind, hash} and its decision_ref: kind ``contract`` is
 resolved by the LAST approval of the record's subject task (the selection of base_inputs._approval_and_record) holding the same
-contract_hash; the kinds ``acceptance``, ``change_request`` and ``baseline`` by the hash among the matching facts; a
+contract_hash; the kinds ``change_request`` and ``baseline`` by the hash among the matching facts; the kind
+``acceptance`` only for a record of class decision_agent that itself carries held_acceptance and whose own record_id is
+among acceptances, whatever its hash (specification 2 revision 24, point 11; task TASK-241); a
 decision_ref by an entry of held_decisions of the record's subject task with that decision_id, only for a record of class
 decision_agent or same_lineage_review, never human_authority (specification 2 revision 20, point 11; task TASK-203);
 a same_lineage_review record rests on the decision it names, so one with no decision_ref is lowered whatever its
@@ -115,7 +117,7 @@ def _facts_error(facts):
         if key in _TEXT_LISTS:
             if not all(_text(x) for x in value):
                 return 'facts[%s] holds an item that is not a non-empty text' % key
-            if key in ('acceptances', 'change_requests', 'baselines') and not all(_HASH.fullmatch(x) for x in value):
+            if key in ('change_requests', 'baselines') and not all(_HASH.fullmatch(x) for x in value):
                 return 'facts[%s] holds an item that is not a SHA-256' % key
         elif key == 'events':
             for item in value:
@@ -168,8 +170,11 @@ def _authority_reasons(record, facts):
                 last = _last_approval(facts['approvals'], record.get('subject'))
                 if last is None or last['contract_hash'] != digest:
                     reasons.append('(A) no last approval of the subject task holds this contract_hash')
-            elif digest not in facts[{'acceptance': 'acceptances', 'change_request': 'change_requests',
-                                      'baseline': 'baselines'}[kind]]:
+            elif kind == 'acceptance':
+                if not ('held_acceptance' in record and record.get('source_class') == 'decision_agent'
+                        and record['record_id'] in facts['acceptances']):
+                    reasons.append('(A) no recorded acceptance: only a held_acceptance record of the log resolves, for itself')
+            elif digest not in facts['change_requests' if kind == 'change_request' else 'baselines']:
                 reasons.append('(A) no recorded %s holds this hash' % kind)
     if record.get('source_class') == 'same_lineage_review' and not has_ref:
         reasons.append('(A) a review rests on the decision it names: it has no decision_ref')

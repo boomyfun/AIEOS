@@ -56,7 +56,8 @@ class Shape(unittest.TestCase):
 
     def test_malformed_facts_refused_whole(self):
         for bad in (None, [], {'unknown': []}, {'approvals': 1}, {'approvals': [{'task': 'T'}]}, {'held_decisions': [1]},
-                    {'acceptances': ['x']}, {'events': [{'record_id': 'R'}]}, {'leases': [{'task': 'T', 'fencing_token': []}]}):
+                    {'acceptances': [1]}, {'baselines': ['x']}, {'events': [{'record_id': 'R'}]},
+                    {'leases': [{'task': 'T', 'fencing_token': []}]}):
             out = C.check_records([rec()], bad)
             self.assertEqual(out['results'], [])
             self.assertEqual([f['reason'] for f in out['findings']], ['facts'])
@@ -105,7 +106,7 @@ class RuleA(unittest.TestCase):
         self.assertEqual(one(self.authority(), fact)['standing'], 'agent_declared')
 
     def test_other_kinds_resolve_by_their_list(self):
-        for kind, key in (('acceptance', 'acceptances'), ('change_request', 'change_requests'), ('baseline', 'baselines')):
+        for kind, key in (('change_request', 'change_requests'), ('baseline', 'baselines')):
             record = rec('R1', 'decision_agent', approval_binding={'kind': kind, 'hash': H1})
             fact = {'events': [env()], key: [H1]}
             self.assertEqual(one(record, fact)['standing'], 'decision_agent', kind)
@@ -150,11 +151,32 @@ class RuleA(unittest.TestCase):
         self.assertEqual([f['reason'] for f in out['findings']], ['facts'])
 
     def test_both_binding_and_ref_must_resolve(self):
-        record = rec('R1', 'decision_agent', approval_binding={'kind': 'acceptance', 'hash': H1}, decision_ref='D-1')
-        fact = {'events': [env()], 'acceptances': [H1], 'held_decisions': HELD}
+        record = rec('R1', 'decision_agent', approval_binding={'kind': 'acceptance', 'hash': H1}, decision_ref='D-1',
+                     held_acceptance={'task_content_hash': H1})
+        fact = {'events': [env()], 'acceptances': ['R1'], 'held_decisions': HELD}
         self.assertEqual(one(record, fact)['standing'], 'decision_agent')
         fact['held_decisions'] = []
         self.assertEqual(one(record, fact)['standing'], 'agent_declared')
+
+    def test_an_acceptance_binding_resolves_only_for_its_own_held_acceptance_record(self):
+        """TASK-241 (specification 2 revision 24, point 11): the record's own id among acceptances, the key on the record
+        and the class decision_agent; the hash among the facts is not support."""
+        record = rec('R1', 'decision_agent', approval_binding={'kind': 'acceptance', 'hash': H1},
+                     held_acceptance={'task_content_hash': H1})
+        self.assertEqual(one(record, {'events': [env()], 'acceptances': ['R1']})['standing'], 'decision_agent')
+        without_key = {k: v for k, v in record.items() if k != 'held_acceptance'}
+        for bad, facts in ((record, {'events': [env()]}),
+                           (record, {'events': [env()], 'acceptances': ['R2']}),
+                           (record, {'events': [env()], 'acceptances': [H1]}),
+                           (without_key, {'events': [env()], 'acceptances': ['R1']}),
+                           (dict(record, source_class='human_authority'), {'events': [env()], 'acceptances': ['R1']})):
+            got = one(bad, facts)
+            self.assertEqual(got['standing'], 'agent_declared', (bad, facts))
+            self.assertEqual(got['reasons'], ['(A) no recorded acceptance: only a held_acceptance record of the log '
+                                              'resolves, for itself'], (bad, facts))
+        review = dict(record, source_class='same_lineage_review', decision_ref='D-1')
+        got = one(review, {'events': [env()], 'acceptances': ['R1'], 'held_decisions': HELD})
+        self.assertEqual(got['standing'], 'agent_declared')
 
     def test_nothing_to_resolve_lowers(self):
         self.assertEqual(one(rec('R1', 'human_authority'), {'events': [env()]})['standing'], 'agent_declared')

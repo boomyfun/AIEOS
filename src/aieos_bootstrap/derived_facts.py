@@ -45,11 +45,16 @@ What is taken, each only from envelopes whose task_id is the task:
   events of the task: one entry for a commit whose every submission carries the same non-empty requested_model, compensating
   false and an envelope with the key fencing_token; a commit with any submission that lacks one of these, or with two models,
   gives no entry. The model is the one the core asked the runtime for, not proof of the model used.
-- leases, acceptances, change_requests, baselines, derivations and bound_exceptions: always empty; no supplier exists.
+- acceptances (task TASK-241; specification 2 revision 24, section 10 point 11): the record_id of every record.added of the
+  task whose payload carries held_acceptance, is accepted by records.check_record, names the task as its subject and whose
+  envelope has no key fencing_token; a record with that key in its envelope is ignored with a finding. A record_id that more
+  than one event of the whole log holds as a record (the record payload types, any task, any form) gives no entry, with a
+  finding.
+- leases, change_requests, baselines, derivations and bound_exceptions: always empty; no supplier exists.
 
 Limits: rule (C) lowers every record whose envelope carries a fencing token, whether or not a lease matches; empty leases lose
-only the bound-exception path, and bound_exceptions is empty; no lease supplier is needed for the wiring. Review and delegated
-records whose support is an acceptance binding are lowered (acceptances is empty). A held decision is the statement of whoever
+only the bound-exception path, and bound_exceptions is empty; no lease supplier is needed for the wiring. An acceptance, like
+a held decision, is the statement of whoever wrote it: a writer that presents no lease token is not caught. A held decision is the statement of whoever
 wrote it: a writer that presents no lease token is not caught, so the supplier does not stop the implementer from recording a
 decision no decision agent made (specification 2 section 10 point 11). The
 answer of the reader is the service's statement, and whoever writes the log can write a ci_fetch record (specification 2 section
@@ -226,6 +231,33 @@ def _held(events, task_id, findings):
     return out
 
 
+def _acceptances(events, task_id, findings):
+    """The acceptances of the task: see the module docstring."""
+    counts = {}
+    for event in events:
+        if event['type'] in records.RECORD_PAYLOAD_TYPES:
+            rid = event['payload'].get('record_id')
+            if _text(rid):
+                counts[rid] = counts.get(rid, 0) + 1
+    out = []
+    for event in events:
+        record = event['payload']
+        if event.get('task_id') != task_id or event['type'] != 'record.added' or 'held_acceptance' not in record:
+            continue
+        rid = record.get('record_id')
+        if records.check_record(record) or record.get('subject') != task_id:
+            findings.append('held_acceptance: record %r is not a well formed record of the task; it is ignored' % rid)
+            continue
+        if 'fencing_token' in event:
+            findings.append('held_acceptance: record %r carries a fencing token; it is ignored' % rid)
+            continue
+        if counts[rid] > 1:
+            findings.append('held_acceptance: the record_id %r is held more than once in the log; it resolves nothing' % rid)
+            continue
+        out.append(rid)
+    return out
+
+
 def _commit_models(mine):
     """The commit_models of the task: see the module docstring."""
     named = {}
@@ -252,6 +284,7 @@ def _build(events, task_id, plan):
     facts['submitted_commits'] = [{'task': task_id, 'commit': v}
                                   for v in _all_or_none(mine, 'task.submitted', 'commit', _COMMIT, findings)]
     facts['held_decisions'] = _held(events, task_id, findings)
+    facts['acceptances'] = _acceptances(events, task_id, findings)
     facts['commit_models'] = _commit_models(mine)
     jobs = {}
     for event in mine:
