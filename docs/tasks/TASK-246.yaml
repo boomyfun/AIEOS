@@ -1,0 +1,115 @@
+# Task contract TASK-246 (DEF-0158: the reader of deferred items, specification 2 revision 27 section 6.2; session 3f15befe, 2026-12-08; decisions D-9471 to D-9473 (the design), D-9483 to D-9486 (revision 27 and the trial) and the decision that approves this text).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC7 and the G0 scope check concern the task commit only. The base_commit is the commit of specification 2 revision 27, which goes to main in the same push with the records commit of TASK-245 (rule 15 of the worker's rules book).
+# TRIAL (D-9483, D-9485, D-9486), in a scratch clone of the records commit of TASK-245 (065df0bf; the base_commit differs from it in specification 2 and the decision matrix only) with Python 3.14.0 on Windows, the whole suite one module per run, with both new files as AC7 pins them: unit 3974, integration 282, property 239, no module failing.
+# WHAT CHANGES: one new module with one pure function. Nothing calls it yet: no command writes or reads deferred items. No existing file changes.
+# TOUCH LIST (master plan section 6 point (6) (b)): both files of the write set are new, so no open item names them. DEF-0158, which this task serves, stays open.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: src/** and tests/**: R2 (medium) raised by R3 (high); the risk is high. The new module is not in EVIDENCE_DEFINING_PATHS and no decision, gate or evaluation imports it. Both paths are GOV-003 evaluator paths. owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-246
+contract_version: v1
+task_type: implementation
+objective: >-
+  Read the deferred items of a log, their states and their numbers, as specification 2 section 6.2 states them, so that a later command can
+  show and end them. Second code step of DEF-0158 (DM A83). gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 5031a9325bfa23da6f513c99ee52a8fb95555a8c
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: 357857f2484525798347f6e0a75480039081c2d061cccd7eeea472dbcdcce46b
+    docs/specs/spec-02-aieos-file-format.md: e02e8358da154d8e0caebfcc72401200a6346cd812c91a428a2579d07731dd6a
+    docs/specs/spec-07-cli-and-zero-friction-path.md: e00c83a5e1436a1a6b08e220ad0e8cb5d7d763770871551131e8cb7f7c44a12c
+write_set:
+  paths:
+    - src/aieos_bootstrap/deferred_items.py
+    - tests/unit/test_deferred_items.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/records.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/records.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      read_items gives for the events of a log the items with their state (open, accepted_limit, closed or dropped) and their opening
+      value, the seven numbers and a list of findings; a log without items gives none and every number 0.
+  - AC2: >-
+      The first opening of an id counts; a later opening is a finding and changes nothing, so a limit does not overrule an open item.
+  - AC3: >-
+      A drop, or a closing whose evidence holds, ends an open item; an end without an opening or before it, a later end and an end of an
+      accepted limit are findings that change nothing; a closing that does not hold ends nothing.
+  - AC4: >-
+      The evidence of a closing holds only when exactly one event of the whole log has a record of that record_id and that record has
+      outcome pass, the closing record's commit and source_class deterministic_tool_local or deterministic_tool_external_ci.
+  - AC5: >-
+      A record with the key whose event is not record.added, has a key fencing_token, or that the record checker refuses is a finding and
+      changes nothing; an event whose event_id an earlier one has is passed over.
+  - AC6: >-
+      The numbers are: items opened, closed, dropped, accepted limits, open, open and blocking, and blocking items dropped.
+  - AC7: >-
+      Scope and bytes. The task commit adds the two files of the write set and changes no other, with the bytes tried in the scratch clone:
+      deferred_items.py a8208e5d70816698e53eb80ca9aab78bae0511fb30c0bec6636600f68e9f07d3, test_deferred_items.py
+      e7bca14698ff4320ad14dc47a79f3c5819c41db3c017669972df9da6231ee005; no line is over 120 characters.
+  - AC8: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; unit, integration and property steps are OK with 3974, 282 and 239
+      tests (base 3964, 282, 239); "GOV-003 evaluator change: yes (2 of 2 changed paths)"; "GOV-003 base tests: 4485 run, 0 failed";
+      deterministic_rule and OPS-003: files 321, findings 0; static_security_analysis and lint succeed; the conformance base run passes;
+      the decision replay prints 21, passed 19, failed 0, not replayed 2.
+  - AC9: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a
+      machine command. Any departure is brought to the decision agent.
+  - AC10: >-
+      Records. The records commit of this task adds a Log line to DEF-0158: what is built and what is not. Its text is stated to the
+      decision agent before the commit.
+  - AC11: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" with its reason. (1) No command calls the function. (2) A record's class is its
+      writer's statement and whether the evidence concerns the item is not looked at. (3) The function reads the events given to it; it does
+      not check the log's own form, which its caller does. (4) The state of an item can change when a later record repeats the id of its
+      evidence; it is then shown open with a finding. (5) The trial ran on Python 3.14.0; the CI runs on its own.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/deferred_items.py, tests/unit/test_deferred_items.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 200k, wall_time: 4h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7]}
+  - {gate: G3, check: constitution, args: [AC8, AC9, AC10, AC11, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
