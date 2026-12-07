@@ -1,6 +1,6 @@
 # DEF-0191: the real-record replay test fails once the log holds a decision.acceptance line
 
-- Status: open
+- Status: done
 - Opened: 2026-12-07 (../History/2026-12/2026-12-07-2300-m8-third-real-run-stopped-3f15befe.md)
 - Deferred by: decision agent D-9300.
 - Decision group: A (a test of the self-build).
@@ -23,3 +23,4 @@ Nothing.
 
 ## Log
 - 2026-12-07: opened.
+- 2026-12-07 (session 3f15befe; TASK-236, accepted at D-9317, commit 6a4bbd8e3fb5fbde92757114f2dd2570c96a3e12, docs/runs/TASK-236-acceptance.md; task branch CI runs 47759520488 and 47759520458 success): done. The test gives the replay entry the governor pin and asserts the acceptance record is replayed; exit 0 over the whole log is still required, so nothing is loosened.
