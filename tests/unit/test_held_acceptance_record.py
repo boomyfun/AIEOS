@@ -7,6 +7,7 @@ import hashlib
 import json
 import unittest
 
+from aieos_bootstrap import evaluation
 from aieos_bootstrap import governor
 from aieos_bootstrap import held_acceptance_record as H
 from aieos_bootstrap import records
@@ -170,6 +171,36 @@ class Refusals(unittest.TestCase):
                       good() + [approved()],
                       good() + [added(violation)]):
             self.check('state', items=items)
+
+    def test_a_violation_detected_after_the_decision(self):
+        """TASK-244 AC1: a violation.detected event of the task after the decision refuses it as the state."""
+        detected = {'record_id': 'v2', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                    'recorder': 'made up', 'subject': TASK, 'outcome': 'blocking', 'blocking_kind': 'violation'}
+        answer = self.check('state', items=good() + [('violation.detected', detected, {})])
+        self.assertIn('violation.detected', answer['findings'][0])
+
+    def test_a_decision_without_or_with_a_malformed_hash_or_commit(self):
+        """TASK-244 AC2: a decision with no content hash or no commit is refused as the state; a malformed one is
+        refused by the record checker as the log."""
+        for key in ('task_content_hash', 'evaluated_commit'):
+            without = {k: v for k, v in decision_record().items() if k != key}
+            self.check('state', items=[approved(), submitted(), decided(without), added(held())])
+            for bad in ('x', 'A' * 64, None):
+                self.check('log', items=[approved(), submitted(), decided(dict(decision_record(), **{key: bad})),
+                                         added(held())])
+
+    def test_a_task_event_the_evaluation_would_not_pass(self):
+        """TASK-244 AC4: a task.* event other than task.submitted after the last approval, before the decision, is
+        refused as the state, as the evaluation refuses the same log."""
+        blocked = ('task.blocked', {'reason': 'made up', 'blocked_by': ['x']}, {})
+        unblocked = ('task.unblocked', {'reason': 'made up'}, {})
+        for items in ([approved(), submitted(), blocked, decided(), added(held())],
+                      [approved(), blocked, unblocked, submitted(), decided(), added(held())]):
+            answer = self.check('state', items=items)
+            self.assertIn('task.blocked', answer['findings'][0])
+            with self.assertRaises(evaluation._Stop) as stopped:
+                evaluation._task_events(lambda root: log_of(items), ROOT, TASK)
+            self.assertEqual(stopped.exception.reason, 'state')
 
     def test_the_head_and_the_contract(self):
         """AC4: a head not read, a contract not read or out of form, or another hash than the approved one."""

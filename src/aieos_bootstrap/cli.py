@@ -14,8 +14,9 @@ answers repeated.
 
 accept (task TASK-242; DEF-0176; specification 7 revision 24 section 3): argv is accept, the task, --root, --by (a
 decision id of ASCII letters, digits and "-"), each once, and --json; any other flag, --fencing-token and --class among
-them, is a usage error (exit 2). It records the decision agent's acceptance of a task in IN_REVIEW and offers no class for
-a person's. It refuses (exit 1) inside a runtime; else it calls held_acceptance_record.record once with the clock's time,
+them, is a usage error (exit 2). It records, on the caller's word, an acceptance by the decision agent of a
+task in IN_REVIEW (the log cannot show that the named decision accepted it) and offers no class for a person's.
+It refuses (exit 1) inside a runtime; else it calls held_acceptance_record.record once with the clock's time,
 whose refusals it prints. Exit 0 says the record was written, not that the task was accepted: an evaluation decides that.
 An exception raised after the writer's line was written gives exit 1 although the record may be in the log; a retry then
 answers repeated.
@@ -34,7 +35,8 @@ What it does:
   --trace <path> (any number of times, task TASK-163) and
   --owner-kept-act false (optional, once, only with --class decision_agent: the caller's statement that the task's
   contract ends owner_kept_act: false); evaluate also takes --repo <path> (required, once) and
-  --reviews <path> (optional, once; task TASK-166).
+  --reviews <path> (optional, once; task TASK-166); accept takes its task as argv[1] and also takes
+  --by <decision id> (required, once) and no --class (task TASK-244).
   Anything else gives exit 2 and USAGE, with neither the clock nor a command's callee called.
 - tasks calls the clock once, then execution.list_tasks(root, now) once, looked up at each call. A list gives exit 0
   and one line "<task> <state> <contract_hash> lease=<lease>" per item (or "no task may be taken"), or under --json
@@ -220,7 +222,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  run <task>     record an intent and make and record its task\n'
          '  evaluate <task> evaluate a submitted task, its CI data given on standard input\n'
          '  decision record <task> hold one decision of the decision agent for a task (it accepts no fencing token)\n'
-         '  accept <task>  record the decision agent\'s acceptance of a task in IN_REVIEW (it accepts no fencing token)\n'
+         '  accept <task>  record on your word a decision agent acceptance (IN_REVIEW; no fencing token)\n'
          '  --root <path>  the project root (required)\n'
          '  --repo <path>  the Git repository (evaluate only; required)\n'
          '  --reviews <path> the reviews file (evaluate only; at most once)\n'
@@ -299,8 +301,9 @@ def _session_in_form(session):
 def _parse(argv):
     """(command, session or task, root, as_json, source_class, who, note, write, owner_kept_act, trace, reviews)
     for a well-formed
-    argv, else None (a usage error); source_class, who and note are None except for approve, edit and reject, and for
-    run, whose --class is source_class, whose --by is who and whose intent is in the note's place; write is run's
+    argv, else None (a usage error); source_class, who and note are None except for approve, edit and reject, for
+    accept (whose --by is who) and for run, whose --class is source_class, whose --by is who and whose intent is
+    in the note's place; write is run's
     --write paths, a tuple, () for every other command; owner_kept_act is None, or the text false when run was given
     --owner-kept-act false (once, with --class decision_agent only; it is kept out of the required flags); for
     evaluate, --repo is in the note's place; trace is run's --trace paths, a tuple, () for every other command;

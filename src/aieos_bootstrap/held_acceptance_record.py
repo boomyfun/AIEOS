@@ -3,15 +3,17 @@ specification 2 revision 24, section 6.2 and section 10 point 11). It imports th
 package's base_inputs, derived_facts, gitread, launcher, records and writer only; it reads no clock and no environment and
 makes no network call; its only processes are the Git reads of the head and of the contract.
 
-``record(root, task_id, decision_id, now, read=None, read_log=None, append=None, contract_at=None)`` records that the
-decision agent accepted a task that is in IN_REVIEW: it appends one record.added event whose payload is the held_acceptance
-record of specification 2 section 6.2. It returns a mapping with exactly the keys of RESULT_KEYS: result ``done`` or
-``refused``; reason (None, or head, contract, log, state, owner_kept_act, decision, repeated, form or append); findings
-(texts); record_id; event_id.
+``record(root, task_id, decision_id, now, read=None, read_log=None, append=None, contract_at=None)`` records, on the
+caller's word, an acceptance by the decision agent of a task that is in IN_REVIEW: it appends one record.added
+event whose payload is the held_acceptance record of specification 2 section 6.2. It returns a mapping with
+exactly the keys of RESULT_KEYS: result ``done`` or ``refused``; reason (None, or head, contract, log, state,
+owner_kept_act, decision, repeated, form or append); findings (texts); record_id; event_id.
 
-The task's state is read from the log as the evaluation reads it: the events of the task after its last task.approved. The
-last decision.acceptance there must follow the last task.submitted, hold a decision and give next_task_state IN_REVIEW, and
-no later task.* event, violation.detected or record.added with outcome blocking of the task may follow it. The content hash
+The task's state is read from the log by this module's own code, over the events of the task after its last
+task.approved. It refuses wherever the evaluation's reading of the state refuses, a task.* event other than
+task.submitted among those events included, and refuses more: the last decision.acceptance there must follow
+the last task.submitted, hold a decision and itself give next_task_state IN_REVIEW, and no violation.detected
+or record.added with outcome blocking of the task may follow it. The content hash
 and the commit of the record are that decision's task_content_hash and evaluated_commit. The contract is read at HEAD and its
 SHA-256 must be the contract_hash of that task.approved; its owner_kept_act must be false. decision_id must resolve for the
 task as the supplier of held decisions resolves it. A record id that a record of the log already holds is refused. It appends
@@ -73,6 +75,9 @@ def _state(events, task_id):
     if not approved:
         raise _Stop('state', ['state: the log holds no task.approved of %s' % task_id])
     after = mine[approved[-1] + 1:]
+    for e in after:
+        if e['type'].startswith('task.') and e['type'] != 'task.submitted':
+            raise _Stop('state', ['state: a %s of %s follows its last approval' % (e['type'], task_id)])
     submitted = [i for i, e in enumerate(after) if e['type'] == 'task.submitted']
     decided = [i for i, e in enumerate(after) if e['type'] == 'decision.acceptance']
     if not submitted or not decided or decided[-1] < submitted[-1]:

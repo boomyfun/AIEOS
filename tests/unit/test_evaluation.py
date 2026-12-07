@@ -18,6 +18,8 @@ from aieos_bootstrap import evaluation
 from aieos_bootstrap import eventlog
 from aieos_bootstrap import gitread
 from aieos_bootstrap import governor
+from aieos_bootstrap import held_acceptance_record
+from aieos_bootstrap import held_decision_record
 from aieos_bootstrap import writer
 
 
@@ -952,6 +954,47 @@ class TASK128OwnerKeptBinding(unittest.TestCase):
         self.assertIn('the other values fields stay caller data', doc)
         self.assertIn('owner_kept_act: false', doc)
         self.assertIn('reads lines, not YAML', doc)
+
+
+class AcceptanceHash(unittest.TestCase):
+    def test_the_recorded_acceptance_carries_the_hash_the_next_evaluation_computes(self):
+        """TASK-244 AC3 (DEF-0176): a held decision and an acceptance recorded over the log, then the evaluation run
+        again: the content hash of the acceptance equals the one the evaluation gives the governor, and the acceptance
+        reaches the governor with its class."""
+        log = base_log()
+        self.assertEqual(run(log)[0]['result'], 'evaluated')
+        computed = log.appends[0][2]
+        review = dict(computed, record_id='rev-244', next_task_state='IN_REVIEW', decision='NEEDS_REVIEW')
+        log.add('decision.acceptance', review, 'dec-review-244')
+
+        def guarded(root, kind, payload, event_id, now, recorder, task_id=None, expected_log_sha256=None):
+            self.assertEqual(expected_log_sha256, hashlib.sha256(log.log).hexdigest())
+            return writer.WriteResult(log.append(root, kind, payload, event_id, now, recorder, task_id=task_id))
+
+        held = held_decision_record.record(FS_ROOT, TASK, 'D-244', b'made up', 'm', 's', 1, NOW, log.read_log,
+                                           guarded)
+        self.assertEqual(held['result'], 'done', held)
+        got = held_acceptance_record.record(
+            FS_ROOT, TASK, 'D-244', NOW, read=lambda *a: ok(b'd' * 40 + b'\n'), read_log=log.read_log,
+            append=guarded, contract_at=lambda *a: (({'owner_kept_act': 'false'}, CHASH), None))
+        self.assertEqual(got['result'], 'done', got)
+        seen = []
+        real = governor.evaluate
+
+        def spy(request, inputs, recs):
+            seen.append((request, recs))
+            return real(request, inputs, recs)
+
+        with mock.patch.object(governor, 'evaluate', spy):
+            again = run(log)[0]
+        self.assertEqual(again['result'], 'evaluated', again['findings'])
+        (request, recs), = seen
+        mine = [r for r in recs if r['record_id'] == got['record_id']]
+        self.assertEqual([(r['source_class'], r['approval_binding']) for r in mine],
+                         [('decision_agent', {'kind': 'acceptance', 'hash': request['task_content_hash']})])
+        self.assertEqual(request['task_content_hash'],
+                         hashlib.sha256(CONTRACT + b'\n' + cid(3).encode('ascii')).hexdigest())
+        self.assertEqual(request['task_state'], 'IN_REVIEW')
 
 
 if __name__ == '__main__':
