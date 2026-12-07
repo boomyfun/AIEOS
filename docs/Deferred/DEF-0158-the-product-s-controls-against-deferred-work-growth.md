@@ -36,3 +36,4 @@ DM A83; master plan section 6 point (6) (revision 10); TASK-164.
 ## Log
 
 - 2026-11-27: opened (session 228f426b; D-7443, D-7444).
+- 2026-12-08 (session 3f15befe; decided by: decision agent (A41, A51), D-9471 to D-9475): taken up (its Resume when had passed). Specification 2 and specification 7 revision 26 (DM F136, F137) describe step 1: the record key `deferred_item`, the command `aieos defer` and the numbers in `aieos status`; nothing is built. Next: the record checker's task. The entry into a Work Order and the limit on the rise of open items stay to be specified. Status unchanged.
