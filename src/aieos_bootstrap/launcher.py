@@ -278,7 +278,11 @@ a write path is under .github/, is the measurement protocol or is under docs/pre
 the keyword trace (task TASK-163; specification 7 section 3) is written into the contract's traces_to, and into its
 input_state.intent_versions with the SHA-256 of the UTF-8 text that base_files.read_file gives at the head read: step
 "trace", after the intent's checks and before the contract is made; a file not read there refuses with reason "trace"
-and nothing is written or appended. With no trace the contract is made as before. Step argument takes at most 100
+and nothing is written or appended. At the same step (task TASK-239; DEF-0192) the decision matrix is read at that head
+and intent_map.map_intent_versions, which the evaluation uses, is given the traced files with those SHA-256 values and
+that text: a matrix not read or a refusal of the mapper refuses with reason "trace" in the same way, so no contract is
+made that names a file the matrix gives no version. With no trace the contract is made as before. Step argument takes
+at most 100
 distinct entries of a write path's form whose first character is an ASCII letter, digit or "_", without "#", not an
 ADR id and not beginning "owner_kept_act" in any letter case. It writes the contract through writer.write_contract before any
 append, then appends the intent's claim and task.drafted through writer.append_event; the claim names who stated the
@@ -308,6 +312,7 @@ from aieos_bootstrap import eventlog
 from aieos_bootstrap import execution
 from aieos_bootstrap import gitread
 from aieos_bootstrap import handoff_file
+from aieos_bootstrap import intent_map
 from aieos_bootstrap import read_set_record
 from aieos_bootstrap import records
 from aieos_bootstrap import resume_check
@@ -1913,6 +1918,7 @@ RUN_RECORDER = 'aieos cli run'
 RUN_INTENT_MAX = 2000
 RUN_WRITE_MAX = 50
 RUN_TRACE_MAX = 100
+RUN_TRACE_MATRIX = 'docs/pre-genesis/decision-matrix.md'
 _RUN_CALLEES = ('read', 'read_log', 'read_base', 'write_contract', 'append')
 _RUN_PATH = re.compile(r'[A-Za-z0-9_./-]+')
 _RUN_TRACE_FIRST = re.compile(r'[A-Za-z0-9_]')
@@ -2055,16 +2061,28 @@ def _run_trace_findings(trace):
             % RUN_TRACE_MAX]
 
 
+def _run_trace_text(read, root, head, path):
+    """The text of one file at head, or a stop with reason "trace"."""
+    value, found = base_files.read_file(root, head, path, read)
+    if value is None:
+        raise _import_stop('trace', ['trace: %s was not read at the base' % path] + ['trace: %s' % f for f in found])
+    return value['text']
+
+
 def _run_trace_versions(read, root, head, trace):
     """Step "trace" (task TASK-163): ((entry, the SHA-256 of its text at head), ...) in the order given, or a stop
-    with reason "trace" at the first entry that is not read."""
+    with reason "trace" at the first entry that is not read. Since task TASK-239 (specification 7 section 3, revision 23;
+    DEF-0192), after every entry is read, also a stop with reason "trace" when the decision matrix is not read at head,
+    or when the mapper of intent versions that the evaluation uses, given these paths with their SHA-256 values and that
+    text, refuses; its finding names the mapper's reason and detail."""
     versions = []
     for path in trace:
-        value, found = base_files.read_file(root, head, path, read)
-        if value is None:
-            raise _import_stop('trace', ['trace: %s was not read at the base' % path]
-                               + ['trace: %s' % f for f in found])
-        versions.append((path, hashlib.sha256(value['text'].encode('utf-8')).hexdigest()))
+        text = _run_trace_text(read, root, head, path)
+        versions.append((path, hashlib.sha256(text.encode('utf-8')).hexdigest()))
+    answer = intent_map.map_intent_versions(dict(versions), _run_trace_text(read, root, head, RUN_TRACE_MATRIX))
+    if answer['value'] is None:
+        finding = answer['findings'][0]
+        raise _import_stop('trace', ['trace: %s: %s' % (finding['reason'], finding['detail'])])
     return tuple(versions)
 
 
@@ -2231,7 +2249,8 @@ def run_task(root, task_id, intent, source_class, who, write, clock, read=None, 
     lowercase hex); log (read_log, then records.check_log); exists (any event of the task in the log); the class at the
     base (never a refusal); the intent's id and claim; intent (a dry run of eventlog.append: a claim that would answer
     "conflict" is refused before anything is written, TASK-104); the kind; trace (only with a trace, TASK-163: each
-    entry read at the head); the kind's template; write (write_contract,
+    entry read at the head; then, TASK-239, the decision matrix at the head must give each of them a version); the kind's
+    template; write (write_contract,
     before any append, whose "exists" and "layout" pass through); append (the intent's claim with its record's
     recorder, then task.drafted with RUN_RECORDER, no fencing token). A refusal carries the reason of the step that
     refuses, "exists" and "intent" among them (these two are refusal reasons only); the class at the base, the intent's

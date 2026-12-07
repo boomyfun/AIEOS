@@ -19,8 +19,8 @@ import unittest
 from collections import OrderedDict
 from unittest import mock
 
-from aieos_bootstrap import (ac_coverage, base_files, base_inputs, cli, eventlog, gitread, launcher, records,
-                             resume_check, scope_drift, scope_reconcile, task_contract, writer)
+from aieos_bootstrap import (ac_coverage, base_files, base_inputs, cli, evaluation_sources, eventlog, gitread, launcher,
+                             records, resume_check, scope_drift, scope_reconcile, task_contract, writer)
 
 REAL_APPEND_EVENT = writer.append_event
 APPEND_SIGNATURE = inspect.signature(REAL_APPEND_EVENT)
@@ -1345,6 +1345,23 @@ class GitStore:
         return {'exit': 0, 'out': out, 'err': b'', 'error': None}
 
 
+MATRIX = 'docs/pre-genesis/decision-matrix.md'
+
+
+def row(path, data, revision=1):
+    """A decision-matrix row that binds the SHA-256 of data to path in the mapper's form (a)."""
+    return '| A%d | `%s` revision %d (%s) |\n' % (revision, path, revision, hashlib.sha256(data).hexdigest())
+
+
+def traced_store(files=FILES, matrix=None):
+    """GitStore of files and a decision matrix, which by default gives each of them revision 1."""
+    if matrix is None:
+        matrix = ''.join(row(path, data) for path, data in files.items())
+    held = dict(files)
+    held[MATRIX] = matrix.encode('utf-8')
+    return GitStore(held)
+
+
 def traced_run(world, store, trace=TRACED, write=('docs/a.md',), clock=None):
     kw = world.kw()
     kw['read'] = store.read
@@ -1365,32 +1382,34 @@ class TASK163Trace(unittest.TestCase):
         in traces_to and in intent_versions with the SHA-256 of their bytes, nothing else differing."""
         for write, expected in ((('docs/a.md',), expected_single()), ((), expected_drafting())):
             w = World()
-            out = traced_run(w, GitStore(FILES), write=write)
+            out = traced_run(w, traced_store(), write=write)
             self.assertEqual((out['result'], out['findings']), ('done', []), write)
             self.assertEqual(written(w)[0][3], with_trace(expected), write)
             self.assertEqual(out['contract_hash'], digest(with_trace(expected)))
 
     def test_the_reads_and_none_without_a_trace(self):
-        """TASK-098 AC2 as TASK-163 AC4 adds to it: each entry is read at the head in the order given, after the other
-        steps' reads; without a trace the only Git read is the head's."""
-        store = GitStore(FILES)
+        """TASK-098 AC2 as TASK-163 AC4 and TASK-239 AC1 add to it: each entry is read at the head in the order given,
+        after the other steps' reads, then the decision matrix; without a trace the only Git read is the head's."""
+        store = traced_store()
         self.assertEqual(traced_run(World(), store, trace=())['result'], 'done')
         self.assertEqual(store.calls, [tuple(launcher.HEAD_ARGS)])
-        store = GitStore(FILES)
+        store = traced_store()
         w = World()
         self.assertEqual(traced_run(w, store, trace=('src/u.py', 'docs/t.md'))['result'], 'done')
         self.assertEqual(w.names(), ['read_log', 'read_base', 'write_contract', 'append', 'append'])
         commit = [('rev-parse', '--verify', '--end-of-options', HEAD), ('cat-file', '-t', HEAD),
                   ('cat-file', '-p', HEAD)]
-        self.assertEqual(len(store.calls), 13)
-        self.assertEqual([store.calls[1:4], store.calls[7:10]], [commit, commit])
+        self.assertEqual(len(store.calls), 20)
+        self.assertEqual([store.calls[1:4], store.calls[7:10], store.calls[13:16]], [commit, commit, commit])
         self.assertEqual([store.objects[store.calls[6][2]], store.objects[store.calls[12][2]]], [b'two\n', b'one\n'])
+        self.assertEqual(store.objects[store.calls[19][2]],
+                         ''.join(row(path, data) for path, data in FILES.items()).encode('utf-8'))
 
     def test_the_contract_readers_take_a_traced_contract(self):
         """TASK-098 AC1 as TASK-163 AC5 adds to it: base_inputs.contract_at gives the traced files and versions, and
         task_contract.read_contract reads the contract."""
         w = World()
-        traced_run(w, GitStore(FILES))
+        traced_run(w, traced_store())
         text = written(w)[0][3]
         store = GitStore({'docs/tasks/%s.yaml' % TASK: text.encode('utf-8')})
         answer, found = base_inputs.contract_at(REPO_DIR, HEAD, TASK, read=store.read)
@@ -1408,7 +1427,7 @@ class TASK163Trace(unittest.TestCase):
         for write in (('docs/a.md',), ()):
             for trace, expected in ((('src/u.py', 'docs/t.md'), ['src/u.py', 'docs/t.md']), ((), [])):
                 w = World()
-                out = traced_run(w, GitStore(FILES), trace=trace, write=write)
+                out = traced_run(w, traced_store(), trace=trace, write=write)
                 self.assertEqual(out['result'], 'done', (write, trace, out['findings']))
                 text = written(w)[0][3]
                 self.assertNotIn('**"', text, (write, trace))
@@ -1424,7 +1443,7 @@ class TASK163Trace(unittest.TestCase):
         """TASK-098 AC1 as TASK-208 AC7 adds to it: a traced file without "/" enters the read set as written, and the
         pattern rule reads it as a file of that name at any depth (specification 3 section 3)."""
         w = World()
-        out = traced_run(w, GitStore({'t.md': b'one\n'}), trace=['t.md'])
+        out = traced_run(w, traced_store({'t.md': b'one\n'}), trace=['t.md'])
         self.assertEqual(out['result'], 'done', out['findings'])
         self.assertIn('read_set:\n  paths:\n    - t.md\n', written(w)[0][3])
         self.assertTrue(resume_check.matches('t.md', 't.md'))
@@ -1446,7 +1465,7 @@ class TASK163Trace(unittest.TestCase):
                              ('refused', 'argument', [TRACE_FINDING]), trace)
             self.assertEqual((w.calls, store.calls, clock.calls), ([], [], 0), trace)
         for entry in ('_a', 'ADR-1.md', 'docs/.hidden', 'a/ADR-1'):
-            out = traced_run(World(), GitStore({entry: b'one\n'}), trace=[entry])
+            out = traced_run(World(), traced_store({entry: b'one\n'}), trace=[entry])
             self.assertEqual(out['result'], 'done', (entry, out['findings']))
         self.assertEqual(launcher.RUN_TRACE_MAX, 100)
         out = traced_run(World(), GitStore(FILES), trace=['f%d' % i for i in range(100)])
@@ -1489,6 +1508,59 @@ class TASK163Trace(unittest.TestCase):
             out = traced_run(w, GitStore(FILES))
         self.refused_at_trace(w, out)
         self.assertEqual(out['findings'], ['trace: a step raised ValueError'])
+
+    def matrix_refusal(self, matrix, findings, files=FILES, trace=TRACED):
+        w = World()
+        store = traced_store(files, matrix) if matrix is not None else GitStore(files)
+        out = traced_run(w, store, trace=trace)
+        self.refused_at_trace(w, out)
+        self.assertEqual(out['findings'], findings)
+
+    def test_a_file_no_row_names_refuses(self):
+        """TASK-098 AC2 as TASK-239 AC1 and AC2 add to it: a traced file whose bytes no row of the decision matrix at
+        the head names refuses at "trace" with the mapper's reason no_row, nothing written or appended; the mapper
+        answers for all or none, so one such file refuses the run."""
+        self.matrix_refusal(row('docs/t.md', b'one\n'),
+                            ['trace: no_row: no decision-matrix row names the SHA-256 of src/u.py'])
+        self.matrix_refusal(row('docs/t.md', b'old\n') + row('src/u.py', b'two\n'),
+                            ['trace: no_row: no decision-matrix row names the SHA-256 of docs/t.md'])
+
+    def test_a_row_in_no_form_refuses(self):
+        """TASK-098 AC2 as TASK-239 AC1 and AC2 add to it: a row that names the bytes and binds them in no form the
+        mapper reads refuses with the reason form; so do two traced files of the same bytes of which the matrix binds
+        one only."""
+        self.matrix_refusal('| F128 | `docs/t.md` SHA-256 %s |\n' % SHA_ONE + row('src/u.py', b'two\n'),
+                            ['trace: form: row F128 at line 1 binds the SHA-256 in no form'])
+        self.matrix_refusal(row('docs/t.md', b'one\n'),
+                            ['trace: form: row A1 at line 1 binds the SHA-256 in no form'],
+                            {'docs/t.md': b'one\n', 'src/v.py': b'one\n'}, ('src/v.py', 'docs/t.md'))
+
+    def test_two_revisions_refuse(self):
+        """TASK-098 AC2 as TASK-239 AC1 and AC2 add to it: rows that bind the same bytes with different revisions
+        refuse with the reason revisions."""
+        self.matrix_refusal(row('docs/t.md', b'one\n') + row('docs/t.md', b'one\n', 2) + row('src/u.py', b'two\n'),
+                            ['trace: revisions: the SHA-256 of docs/t.md is named with 2 revisions'])
+
+    def test_a_matrix_that_is_not_read_refuses(self):
+        """TASK-098 AC2 as TASK-239 AC1 and AC2 add to it: with no decision matrix at the head a traced run refuses at
+        "trace" with the reader's findings, nothing written or appended."""
+        self.matrix_refusal(None, ['trace: %s was not read at the base' % MATRIX, 'trace: docs/pre-genesis is missing'])
+
+    def test_the_evaluation_takes_what_the_run_passed(self):
+        """TASK-098 AC1 as TASK-239 AC3 adds to it: the matrix path is the evaluation's; the intent source of the
+        evaluation, over the contract a traced run wrote at the same commit, maps the same files to the versions of
+        their rows."""
+        self.assertEqual(launcher.RUN_TRACE_MATRIX, evaluation_sources.DM_PATH)
+        self.assertEqual(MATRIX, evaluation_sources.DM_PATH)
+        matrix = row('docs/t.md', b'one\n', 3) + row('src/u.py', b'two\n', 4)
+        w = World()
+        self.assertEqual(traced_run(w, traced_store(FILES, matrix))['result'], 'done')
+        files = dict(FILES)
+        files['docs/tasks/%s.yaml' % TASK] = written(w)[0][3].encode('utf-8')
+        store = traced_store(files, matrix)
+        versions, note = evaluation_sources._intent(REPO_DIR, HEAD, HEAD, TASK, store.read, [])
+        self.assertEqual(versions, {'docs/t.md': 'v3', 'src/u.py': 'v4'})
+        self.assertEqual(note['state'], 'mapped')
 
     def test_the_flag(self):
         """TASK-098 AC4 as TASK-163 AC2 adds to it: --trace, any number of times, passes the keyword trace in the order
