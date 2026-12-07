@@ -1,0 +1,112 @@
+# Task contract TASK-240 (DEF-0176: the record checker accepts the key held_acceptance, not wired; specification 2 revision 23, section 6.2; session 3f15befe, 2026-12-07; decisions D-9385 to D-9387 (the design), D-9393 (the trial) and the decision that approves this text; the id TASK-240 is the next free id after docs/tasks/TASK-239.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC1 and the G0 scope check concern the task commit only.
+# TRIAL (D-9393), in a scratch clone of base_commit with Python 3.14.0 on Windows, over seven test modules (unit test_records*.py, test_derived*.py, test_evaluation*.py, test_governor*.py, test_launcher*.py, test_cli*.py, property test_records*.py): the base gave 134, 82, 433, 79, 153, 327 and 19 tests; the change gave 144, 82, 433, 79, 153, 327 and 19; no failure and no error in either.
+# TOUCH LIST (master plan section 6 point (6) (b)): the open items that name a file of the write set at base_commit (a Grep of docs/Deferred): DEF-0024, DEF-0056, DEF-0063, DEF-0071, DEF-0100, DEF-0133, DEF-0142, DEF-0173. None is addressed by this task: none concerns the record key it adds. DEF-0176, which this task serves, stays open.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: src/** and tests/**: R2 (medium) raised by R3 (high); the risk is high. src/aieos_bootstrap/records.py is in EVIDENCE_DEFINING_PATHS, so the evaluation's own derivation would answer that the change weakens evidence; the change adds a key that is refused unless strictly formed and loosens no evidence rule, as TASK-198 and TASK-202 did for ci_fetch and held_decision. Both paths are GOV-003 evaluator paths. owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-240
+contract_version: v1
+task_type: implementation
+objective: >-
+  The bootstrap record checker (src/aieos_bootstrap/records.py) accepts the key held_acceptance of specification 2 section 6.2 (revision
+  23) with its form, and refuses every other form, so that a later command can write the record without the log failing its check. Nothing
+  writes or reads the key yet; derived_facts still supplies no acceptance, so no record counts by it. gov-AIEOS stays at L1; the standing
+  stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0176-no-writer-of-acceptance-approvals-no-task-leaves-in-review-through-the-core.md
+  - docs/specs/spec-02-aieos-file-format.md
+input_state:
+  base_commit: 4d7726c1b7652542b880c35cdd5877090a29c374
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0176-no-writer-of-acceptance-approvals-no-task-leaves-in-review-through-the-core.md: 8a4bd3a56dc4e19f3e66e2080a0b7dc4ced09f9df80230e74dd53fc199fe82de
+    docs/specs/spec-02-aieos-file-format.md: 74bc0a59791abd68772083fc17bc4013f400102c1dc649b232a87a3499466ba8
+write_set:
+  paths:
+    - src/aieos_bootstrap/records.py
+    - tests/unit/test_records_held_acceptance.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0176-no-writer-of-acceptance-approvals-no-task-leaves-in-review-through-the-core.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/records.py
+    - tests/unit/test_records_held_decision.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/pre-genesis/**
+  - docs/specs/**
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/governor.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      Scope and bytes. The task commit changes src/aieos_bootstrap/records.py and adds tests/unit/test_records_held_acceptance.py, to the
+      bytes tried in the scratch clone: records.py d2251b04200d796a84ccf35a2a7feaabcc22904725d00e510ce8990fdc902483 (base
+      b3a12c049637...), the test c08d7107fdb0e3e8a674c6b85ed0b6f5b66803b5ac0d94d3a40884d97677a2de.
+  - AC2: >-
+      The key. RECORD_KEYS gains held_acceptance and check_record calls check_held_acceptance; only those two lines of records.py change
+      above the new section at its end. A record without the key gets no new finding.
+  - AC3: >-
+      The record's fields. With the key: fact_kind authority, source_class decision_agent and no other, a subject TASK- followed by
+      digits, a commit, and no other key than record_id, fact_kind, source_class, recorder, subject, approval_binding, decision_ref,
+      commit and held_acceptance; otherwise the finding 6.2:held_acceptance.
+  - AC4: >-
+      The value, the binding and the decision. The value is exactly {task_content_hash} of 64 lowercase hex digits; approval_binding is
+      exactly {kind: acceptance, hash: that value}; decision_ref is one or more ASCII letters, digits and "-". The check never raises.
+  - AC5: >-
+      The record_id is held-acceptance-<task_content_hash>-<decision_ref>. records.py imports nothing new.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; unit, integration and property steps are OK with 3929, 281 and 239
+      tests (base 3919, 281, 239); "GOV-003 evaluator change: yes (2 of 2 changed paths)"; "GOV-003 base tests: 4439 run, 0 failed";
+      deterministic_rule and OPS-003: files 313, findings 0; static_security_analysis and lint succeed; the conformance base run passes;
+      the decision replay prints 21, passed 19, failed 0, not replayed 2.
+  - AC7: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a
+      machine command. Any departure is brought to the decision agent.
+  - AC8: >-
+      Records. The records commit of this task adds a Log line to DEF-0176, which stays open. Its text is stated to the decision agent
+      before the commit.
+  - AC9: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" with its reason. (1) Not wired: no module writes or reads the key. (2) The
+      recorder is not checked to name the core. (3) The commit is not checked against the hash. (4) The evaluation lowers such a record
+      today (no supplier of acceptances) by changing its source_class and keeping the key, so the lowered copy no longer passes this check
+      and the governor lists it as not used; no decision changes, and the task that adds the supplier must drop the key from a lowered
+      copy, as it drops ci_run. (5) A well-formed record.added with the key, refused before as an unknown field, is now accepted from
+      any writer of the log. (6) The module docstring of records.py is not extended, so that no line above the new section moves. (7) The
+      line of check_record that calls the checks is over 120 characters. (8) The trial ran seven modules on Python 3.14.0; the CI runs
+      the whole suite.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/records.py, tests/unit/test_records_held_acceptance.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 200k, wall_time: 4h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
