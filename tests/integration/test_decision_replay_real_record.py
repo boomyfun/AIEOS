@@ -5,19 +5,24 @@ SHA-256 must be the pinned one. The command-line entry is run over the same repo
 which is a stand-in that prints nothing: a CI checkout may hold untracked files that earlier steps made, which the entry's own tree
 check would count, and that check has its own unit tests. No test writes a file or starts a process of its own; Git runs only through
 gitread. The record needs the repository's history: a shallow clone fails this test, as it should. The whole-repository assertion of the
-entry (exit 0) holds only while every decision record of the tree can be replayed: a later decision.acceptance line in the tracked log, or a
-decision.execution record written under another engine than the pinned one, makes it fail by design until its replay or its pin exists."""
+entry (exit 0) holds only while every decision record of the tree can be replayed. Task TASK-236 (DEF-0191): the entry is given the
+governor pin, as the CI's replay step gives it, so a decision.acceptance record is replayed too (line 113, of TASK-233); its evaluated
+commit is on the branch task/TASK-233, which the checkout must hold. A decision.execution record written under another engine than the
+pinned one, or a decision.acceptance record of another governor than the pinned one, makes the assertion fail by design until its pin
+here is changed or its replay exists."""
 
 import hashlib
 import pathlib
 import unittest
 
-from aieos_bootstrap import base_files, decision_replay, gitread, resume_check
+from aieos_bootstrap import base_files, decision_replay, gitread, governor, resume_check
 
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 PIN = 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
+GOVERNOR_PIN = 'e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e'
 LOG_PATH = '.aieos/events.jsonl'
 RECORD_LINE = 13
+ACCEPTANCE_LINE = 113
 
 
 def head_of_repo():
@@ -41,6 +46,11 @@ class RealRecordTests(unittest.TestCase):
         data = pathlib.Path(resume_check.__file__).read_bytes().replace(b'\r\n', b'\n')
         self.assertEqual(hashlib.sha256(data).hexdigest(), PIN)
 
+    def test_the_governor_file_that_runs_is_the_pinned_one(self):
+        """TASK-236 AC1: the governor pin this file gives the entry is that of the governor file that runs."""
+        data = pathlib.Path(governor.__file__).read_bytes().replace(b'\r\n', b'\n')
+        self.assertEqual(hashlib.sha256(data).hexdigest(), GOVERNOR_PIN)
+
     def test_line_13_is_replayed_with_the_checked_trees_engine(self):
         ok, found = decision_replay.replay_execution(ROOT, real_log(), RECORD_LINE - 1, [PIN], engine=resume_check)
         self.assertEqual((ok, found), (True, []))
@@ -54,14 +64,16 @@ class RealRecordTests(unittest.TestCase):
         self.assertFalse(ok)
 
     def test_the_entry_prints_replayed_for_the_record(self):
+        """TASK-236 AC2: with both pins the entry replays every record of the log, the acceptance record included."""
         def read(repo, args, timeout=30):
             if args[0] == 'status':
                 return {'exit': 0, 'out': b'', 'err': b'', 'error': None}
             return gitread.run(repo, args, timeout)
         lines = []
-        rc = decision_replay.main([ROOT, PIN], read=read, out=lines.append)
+        rc = decision_replay.main([ROOT, '--governor-pin', GOVERNOR_PIN, PIN], read=read, out=lines.append)
         self.assertEqual(rc, 0, lines)
-        self.assertTrue(any(l.startswith('REPLAYED ') and l.endswith(':13 ok') for l in lines), lines)
+        self.assertTrue(any(l.startswith('REPLAYED ') and l.endswith(':%d ok' % RECORD_LINE) for l in lines), lines)
+        self.assertTrue(any(l.startswith('REPLAYED ') and l.endswith(':%d ok' % ACCEPTANCE_LINE) for l in lines), lines)
         self.assertTrue(lines[-1].startswith('replay: event logs'), lines)
 
     def test_the_entry_with_no_pin_fails_the_record(self):
