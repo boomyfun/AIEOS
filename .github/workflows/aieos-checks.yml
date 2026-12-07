@@ -260,6 +260,14 @@
 # the measurements folder, so a change to them is also reported as an evaluator change and judged by the base version. OWNER_PATHS is
 # unchanged, so the owner-kept routing of the measurement files stays. It adds and removes no check, grants no write access, uses no
 # secret or token and changes no setting.
+# Revision 47 (TASK-247; DEF-0184; decisions D-9498, D-9499 and the decision that approves this exact diff; the
+# decision agent's own decision under DM A66) TIGHTENS one check and loosens none: the step "conformance set hash
+# (every push)" now also refuses what the runner's parser of a set file refuses (conformance.py): ''' inside the data,
+# a byte-order mark, a CR byte, a duplicate key, a number with a fraction or an exponent, the constants NaN, Infinity
+# and -Infinity, and a text that is not in the canonical form. It uses its own copy of those rules and imports nothing
+# from src/. It grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are
+# unchanged. Limits: it still compares one hash only (no row and no fixture hash) and checks no structure of the set;
+# its copy can come to differ from the runner's parser by a later change of either.
 name: aieos-checks
 
 on:
@@ -768,9 +776,11 @@ jobs:
         working-directory: work
         shell: python3 {0}
         run: |
-          # AIEOS CI: DEF-0169 (revision 45). Standard library only. On every push: the scenario file at the pushed commit must have
-          # the SHA-256 that tests/conformance/set.py at the same commit binds as scenario_set_file_hash (conformance-files.md
-          # section 3). Both are read as bytes from Git's object store; nothing from src/ or tests/ is imported or run.
+          # AIEOS CI: DEF-0169 (revision 45), DEF-0184 (revision 47). Standard library only. On every push: the
+          # scenario file at the pushed commit must have the SHA-256 that tests/conformance/set.py at the same commit
+          # binds as scenario_set_file_hash (conformance-files.md section 3). Both are read as bytes from Git's object
+          # store; nothing from src/ or tests/ is imported or run. The set file is read by a copy of the rules of the
+          # runner's parser (conformance.py: unwrap, canon).
           import hashlib
           import json
           import os
@@ -781,6 +791,7 @@ jobs:
           SET = 'tests/conformance/set.py'
           FIRST = b"DATA = r'''"
           LAST = b"'''\n"
+          BOM = b'\xef\xbb\xbf'
 
 
           def fail(why):
@@ -795,16 +806,63 @@ jobs:
               return done.stdout
 
 
+          def pairs(items):
+              out = dict(items)
+              if len(out) != len(items):
+                  fail('%s holds a duplicate key' % SET)
+              return out
+
+
+          def not_integer(text):
+              fail('%s holds a number that is not an integer: %s' % (SET, text))
+
+
+          def canon(value, indent=0):
+              pad = ' ' * (indent + 2)
+              if isinstance(value, dict):
+                  if not value:
+                      return '{}'
+                  items = (pad + canon(k) + ': ' + canon(value[k], indent + 2) for k in sorted(value))
+                  return '{\n' + ',\n'.join(items) + '\n' + ' ' * indent + '}'
+              if isinstance(value, list):
+                  if not value:
+                      return '[]'
+                  return '[\n' + ',\n'.join(pad + canon(x, indent + 2) for x in value) + '\n' + ' ' * indent + ']'
+              if isinstance(value, bool):
+                  return 'true' if value else 'false'
+              if value is None:
+                  return 'null'
+              if isinstance(value, int):
+                  return str(value)
+              out = []
+              for ch in value:
+                  if ch in '"\\':
+                      out.append('\\' + ch)
+                  elif ord(ch) < 0x20:
+                      out.append('\\u%04x' % ord(ch))
+                  else:
+                      out.append(ch)
+              return '"' + ''.join(out) + '"'
+
+
           head = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
           if not head or head != os.environ.get('GITHUB_SHA'):
               fail('the checkout is not the pushed commit')
           data = blob(head, SET)
           if not (len(data) >= len(FIRST) + len(LAST) and data.startswith(FIRST) and data.endswith(LAST)):
               fail('%s is not in the wrapped form' % SET)
+          text = data[len(FIRST):-len(LAST)]
+          if b"'''" in text:
+              fail("%s holds ''' inside its data" % SET)
+          if text.startswith(BOM) or b'\r' in text:
+              fail('%s holds a byte-order mark or a CR byte' % SET)
           try:
-              value = json.loads(data[len(FIRST):-len(LAST)].decode('utf-8'))
+              decoded = text.decode('utf-8')
+              value = json.loads(decoded, object_pairs_hook=pairs, parse_float=not_integer, parse_constant=not_integer)
           except ValueError:
               fail('%s does not hold UTF-8 JSON' % SET)
+          if canon(value) + '\n' != decoded:
+              fail('%s is not in the canonical form' % SET)
           bound = value.get('scenario_set_file_hash') if isinstance(value, dict) else None
           if not (isinstance(bound, str) and re.fullmatch('[0-9a-f]{64}', bound)):
               fail('%s holds no scenario_set_file_hash of 64 lowercase hex digits' % SET)
