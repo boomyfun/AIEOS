@@ -28,3 +28,4 @@ DEF-0132; A99; the Genesis amendment version 6 (draft); specification 4 lines 94
 
 ## Log
 - 2026-12-08: opened, in the records commit of TASK-256.
+- 2026-12-08 (session 3f15befe; decided by: decision agent (A41, A51), D-9650): A102 ratified the Genesis amendment version 7; the docstring wording points of this item are unchanged and still open; the draft notes in the docstring that call the amendments drafts become out of date by the ratification (they say "drafts when this reading was written"), which the next change of autonomy.py corrects. Status and Blocks v0.1 are unchanged.
