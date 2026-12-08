@@ -1,0 +1,30 @@
+# DEF-0197: The wording of the docstring of autonomy.py (Reading R1 and the header) says more or less than the code does after TASK-256, and a line in __init__.py says the function has no caller
+
+- Status: open
+- Opened: 2026-12-08 (decision D-9627 Part B and D-9630)
+- Deferred by: decision agent (A41, A51), D-9627 and D-9630
+- Decision group: A (a wording change in a docstring and a comment; no behaviour changes)
+- Blocks v0.1: no (proposed by the decision that approves this item: the wording does not change what the function does, and the draft status of the Genesis texts is stated in the commit message and the acceptance)
+- Scheduled in: none; it joins the next change of src/aieos_bootstrap/autonomy.py or of src/aieos_bootstrap/__init__.py
+
+## What
+Five wording points that the two reviews of TASK-256 left, and one stale line:
+- the module header of autonomy.py still cites "specification 4 section 9", whose lines 94 and 114 still name C13, and the removed sentence "stricter than specification 4 section 9" was the only place saying how the function differs from it;
+- the draft note in Reading R1 names INV-011 revision 5 and assurance-model.md section 6 revision 6 but not governor-spec.md revision 7, and "drafts when this reading was written" does not say that the texts are not in force now;
+- Reading R1 says the owner "removed it from L2 and from auto-accept" although the code has no L2 check of its own;
+- two test docstrings say "any value" for 11 and 5 sample values;
+- src/aieos_bootstrap/__init__.py:86 says "it has no caller" although governor.py calls the function (stale before TASK-256).
+
+If this is not done: a reader of the docstring may think the function agrees with specification 4 on C13, or that the Genesis texts are in force; the behaviour is right.
+
+## Why deferred
+The bytes of TASK-256 are pinned by its contract (AC6); a wording fix needs its own trial and contract, and nothing depends on it.
+
+## Resume when
+At the next change of autonomy.py, or when the owner ratifies the Genesis amendment version 6 (then the draft note becomes a fact), or when the specification 4 lines 94 and 114 are changed.
+
+## Depends on
+DEF-0132; A99; the Genesis amendment version 6 (draft); specification 4 lines 94 and 114.
+
+## Log
+- 2026-12-08: opened, in the records commit of TASK-256.
