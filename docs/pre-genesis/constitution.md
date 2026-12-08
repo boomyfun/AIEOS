@@ -6,7 +6,7 @@
 > Revision 3 carries the owner's answers of 2026-10-07 (A54) into INV-011, section 4 and section 5 point 3 (working record DEF-0021).
 > Revision 4 changes SEC-003 only: it carries the owner's widening of 2026-10-10 (A66) as one Genesis amendment (`genesis-model.md` §5), ratified with the owner's yes on its exact text (decision files D-317 and D-321).
 > Revision 5 changes INV-011 and section 5 point 3 only: it carries the owner's answer of 2026-12-08 (A99) as part of one Genesis amendment (`genesis-model.md` §5), which takes effect only with the owner's yes on its exact text.
-> Revision 6 changes INV-011 and section 5 point 3 only: it carries the owner's answers of 2026-12-08 (DM rows A98 and A100: L2 may cover all four risk classes, and the decision agent approves a raise of a high or critical class by its own decision, stated with the risk, the owner told afterwards, A98 (2)) as part of one Genesis amendment (`genesis-model.md` §5), which takes effect only with the owner's yes on its exact text.
+> Revision 6 changes INV-011, section 5 point 3 and this header only: it carries the owner's answers of 2026-12-08 (DM rows A98 and A100: L2 may cover all four risk classes, and the decision agent approves a raise of a high or critical class by its own decision, stated with the risk, the owner told afterwards, A98 (2)) as part of one Genesis amendment (`genesis-model.md` §5), which takes effect only with the owner's yes on its exact text.
 > Effect: every enforcement named here is a **target**; until that enforcement is measured, its effect is **advisory** (DM label rule "Anything unmeasured defaults to advisory"; A31). For gov-AIEOS, A29 stays a target, unmet by design (A51 item (7)).
 
 ## 1. What this is
@@ -153,7 +153,7 @@ Each article has the fields of concept §6.1: `id`, `category` (architecture, co
 
 1. The `governance` category, a Claude addition to the concept's four.
 2. The paths of every `scope`, once the layout is settled (B7, proposed; CR-001 E4).
-3. Partly closed in revision 3: the decision agent approves raising a class of gov-AIEOS of any risk level to L2 with metrics and a change request (A54 point 2 as widened by DM rows A98 and A100, as marked for Genesis version 7; for a high or critical class its own decision, stated with the risk, the owner told afterwards, A98 (2); INV-011); the auto-accept policy, "sufficient assurance", any wider bound and whether L2 may be used while P-CRED is not PASS stay the owner's (assurance-model.md §10 point 2, proposed).
+3. Partly closed in revision 3: the decision agent approves raising a class of gov-AIEOS of any risk level to L2 with metrics and a change request (A54 point 2 as widened by DM rows A98 and A100, as marked for Genesis version 7; for a high or critical class its own decision, stated with the risk, the owner told afterwards, A98 (2); INV-011); the auto-accept policy (except the allow-list of product code that DM row A100 (2) gives to the decision agent, each addition or removal its own decision, the owner told afterwards), "sufficient assurance", any wider bound and whether L2 may be used while P-CRED is not PASS stay the owner's (assurance-model.md §10 point 2, proposed).
 
 ## 6. Not covered
 
