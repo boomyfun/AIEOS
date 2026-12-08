@@ -1,0 +1,156 @@
+# Task contract TASK-257 (DEF-0196: the high and critical classes are no reason of refusal in auto-accept; session 3f15befe, 2026-12-09; decisions D-9657, D-9660, D-9664, D-9665, D-9666, D-9667 and the decision that approves this text; the id TASK-257 is the next free id after docs/tasks/TASK-256.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC8 and the G0 scope check concern the task commit only. The base_commit is the records commit of the ratification of Genesis version 9 (DM row F143 and the marker in A35), which is on main.
+# OWNER'S WORDS: the owner's single message of 2026-12-08 (session 3f15befe, transcript :159571, enqueue :159569, origin human), verbatim: "1 có, 2 có, 3 có", answering the three questions as sent at :159566 (DM row A102). Question 2 asked whether the Genesis amendment, version 7, is ratified: it writes into the bound texts that the machine may auto-accept the high and critical classes too, and that the product software still refuses them until a separate software task (DEF-0196). Question 3 asked for reading (a): in every AIEOS project the high and critical classes are within the L2 bound by default, each project's owner may narrow it. CR-003 entry Đ1 reads concept line 622 as L2 for a class of any risk level. This task carries out the software half of those answers, and nothing else: it removes the reason "risk above medium" from autonomy.auto_accept_allowed. Every other reason keeps its condition and its place in the order.
+# THE TEXTS: Genesis version 9 (docs/genesis/genesis-charter-v9.md, SHA-256 fe524e465d5107b0ae5eb1e4d091479ccbeb5c8bb0bb5e2b65aa2398a89385d8) is ratified by the decision agent in the owner's place (DM row F143; D-9660), on the owner's yes to question 3. Version 7 (CR-003, constitution revision 6, assurance model revision 7) is ratified by the owner (A102). The task does not wait for anything else.
+# WHAT THIS IS NOT: it raises no class, sets no threshold, allows no path outside the open folders and auto-accepts nothing; gov-AIEOS stays at L1. The thresholds per class, the allow-list of product code and each raise of a class are the decision agent's own decisions, each told to the owner afterwards (A98 (2), A100 (2)); they are later steps. What the owner keeps (A54 point 2, A51 item (4)) stays kept. A class still needs its own entry in the levels and its own allowance for the function to allow it.
+# TRIAL (D-9664 to D-9667), in a scratch clone of base_commit with Python 3.14.0 on Windows, the four files of the write set edited by a pinned script (edit_t257b.py, SHA-256 c120a8dea6bbe3bcf7e7ae12c189c6c103757812041f9d1caf7bf3a49448a86a) and committed in the scratch clone only (commit 9d35d38fb73a3cf2a7c4e827feebb00ca2549087, tree f2b1efd0f0f9433097cd3ec3e259b89f2632484d): the whole suite one module per run, unit 4018 (123 modules), integration 287 (50), property 243 (51), no module failing; the CI's deterministic_rule and OPS-003 steps, cut from the workflow text: files 330, findings 0 each (changed paths 4); no added line over 120 characters; bandit 1.9.4 and pyflakes 4.0.3 with the workflow's options, the pinned script (sha256 90fee461e0ad13d57d3a277a7e67c588837c654d1b9f03c93263a2873ecfdb50): no finding, "DONE analysers 0 0". A first trial found one added line over 120 characters (a docstring of test_reasons_in_order); the script was corrected and the whole trial rerun in a new folder (D-9665). The CI step "GOV-003 base tests" reproduced in a new scratch folder (the base's tests extracted over a worktree of the trial commit; the same unittest discovery through s178/run_one2.py because the command guard refuses the module form; D-9667): "GOV-003 base tests: 4547 run, 5 failed, tests from fae7853872ec39d96bac6d03be5c38ac6d52cd0d, src from 9d35d38fb73a3cf2a7c4e827feebb00ca2549087" (unit 4017, integration 287, property 243 run); the five failing tests are the ones named in AC7, each a test whose expectation AC3 or AC4 changes.
+# WHAT CHANGES: one clause of one function (and the module docstring that states it), and the tests that name it; the governor, the workflow and the pin do not change.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0196 and DEF-0132 are served; no open item names these files except those two logs. DEF-0132 step 3, DEF-0194, DEF-0195 stay open.
+# SIZE (rule 15): outside tests, autonomy.py changes 7 added and 7 removed lines; tests 24 added and 10 removed lines in three files (the trial diff, numstat 7/7, 4/3, 12/5, 8/2); four files in all.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: src/** and tests/**: R2 (medium) raised by R3 (high); the risk is high. src/aieos_bootstrap/autonomy.py is in the governor's floor, so a change of it is never accepted automatically (assurance-model.md section 6 first point; autonomy.py's own docstring); all four paths are GOV-003 evaluator paths. owner_kept_act is true: this change does not itself decide what A54 point 2 keeps with the owner, but true is the fail-closed value and it matches TASK-256 (D-9621; D-9664).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; the acceptance rests on the owner's answers to questions 2 and 3 (A102, transcript :159571) and CR-003 entry Đ1, in the decision agent's own record, and is limited to the removal of the reason "risk above medium". It is never a governor result and never the owner's acceptance.
+task: TASK-257
+contract_version: v1
+task_type: implementation
+objective: >-
+  The function autonomy.auto_accept_allowed stops giving the reason "risk above medium": the high and critical classes are within the L2 bound, as
+  the owner decided on 2026-12-08 (DM row A102, questions 2 and 3; CR-003 entry Đ1); every other reason keeps its condition and its place in the
+  order. The module docstring and the tests that name the reason change with it. gov-AIEOS stays at L1 and nothing is auto-accepted by this change.
+traces_to:
+  - docs/pre-genesis/decision-matrix.md
+  - docs/Deferred/DEF-0196-the-concept-limits-l2-to-medium-risk-and-the-function-refuses-high-and-critical.md
+  - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+  - docs/pre-genesis/assurance-model.md
+  - docs/pre-genesis/CR-003-concept-errata.md
+input_state:
+  base_commit: fae7853872ec39d96bac6d03be5c38ac6d52cd0d
+  depends_on: []
+  intent_versions:
+    docs/pre-genesis/decision-matrix.md: 3f9f36e3d0bad3e5c84bd5d04d77cf569637125e8a1dffd3d4710f816be74fe1
+    docs/Deferred/DEF-0196-the-concept-limits-l2-to-medium-risk-and-the-function-refuses-high-and-critical.md: 17afdf1c4d64e3d0353403aa0153ffb3ddd4f7c161b4c82c87b254b0aea975c8
+    docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md: d9ff89a87b8d400cf58178186cba1490d6ed526d5f1548e65f9c536b83a36766
+    docs/pre-genesis/assurance-model.md: 30d7cf65d27695fae182a1e9c7d9de508552c70f0509c537e9a41da8f02a8ec4
+    docs/pre-genesis/CR-003-concept-errata.md: f88bac23e4f88c4771e21abc8d7c49b12ba1f25ac29a53efe4faaedcab946969
+write_set:
+  paths:
+    - src/aieos_bootstrap/autonomy.py
+    - tests/property/test_autonomy_properties.py
+    - tests/unit/test_autonomy.py
+    - tests/unit/test_governor.py
+read_set:
+  paths:
+    - docs/pre-genesis/decision-matrix.md
+    - docs/Deferred/DEF-0196-the-concept-limits-l2-to-medium-risk-and-the-function-refuses-high-and-critical.md
+    - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+    - docs/pre-genesis/assurance-model.md
+    - docs/pre-genesis/CR-003-concept-errata.md
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/governor-spec.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - src/aieos_bootstrap/governor.py
+    - tests/unit/test_intent_map.py
+  interfaces: []
+  schemas: []
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/records.py
+  - tests/unit/test_intent_map.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      src/aieos_bootstrap/autonomy.py: the branch `elif cls in ('high', 'critical'): reasons.append('risk above medium')` is removed and nothing else of
+      the function changes; the reasons "risk", "level", "L1", "policy", "P-CRED" and "touches policy" keep their conditions and their order. The
+      module docstring: the item "risk above medium" is gone and the next three are renumbered 4 to 6 ("policy", "P-CRED", "touches policy"); its
+      Reading R1 gains one sentence that the risk class is no reason once the level is "L2" (CR-003 entry Đ1, DM row A102 questions 2 and 3, task
+      TASK-257) and that a class needs its own entry in levels and its own allowance, keeping the sentences that the docstring test needs
+      ("Reading R1", "only the owner may loosen it").
+  - AC2: >-
+      Equivalence, stated as tests: for the classes high and critical, with level "L2", the allowance and a passing P-CRED, the result is allowed True
+      with level "L2" and no reason; without the allowance the only reason is "policy"; without a level for the class the reasons are "level" and
+      "L1". The unit test test_high_and_critical_at_l2_are_not_refused states it; the property test test_allowed_only_when_every_condition_holds
+      (3000 generated inputs, an oracle written apart from the module that now takes any of the four classes) and
+      test_a_failing_condition_never_allows state it over generated inputs; test_high_and_critical_are_no_reason_of_the_derived_input in the
+      governor tests states that the governor's derived autonomy input of a product policy is True for a high and for a critical class.
+  - AC3: >-
+      The changed tests, each named with its old and its new expectation. tests/unit/test_autonomy.py: test_risk_above_medium_at_l2 (old: level "L2"
+      with risk high or critical expects reasons ["risk above medium"]) is replaced by test_high_and_critical_at_l2_are_not_refused (new: allowed True,
+      then ["policy"] without the allowance, then ["level", "L1"] without a level for the class); test_reasons_in_order (old second list
+      ["risk above medium", "policy", "P-CRED", "touches policy"]; new ["policy", "P-CRED", "touches policy"]; its docstring names TASK-257).
+      tests/property/test_autonomy_properties.py: the oracle takes risk in autonomy.CLASSES (old: low and medium only); the failing-condition
+      generator's case 2 draws only None or "Low" (old: also high and critical). tests/unit/test_governor.py: the case 'risk above medium' of
+      test_each_autonomy_reason_alone_blocks_the_derived_input is removed (AC4) and the new test of AC2 is added; nothing else of that module changes.
+  - AC4: >-
+      Removals of evidence, stated: the unit test test_risk_above_medium_at_l2 and its expectation of the reason "risk above medium" (replaced by the
+      unit test of AC2), the high and critical draws of the failing-condition generator (the property oracle now allows them, and
+      test_allowed_only_when_every_condition_holds covers them), and the case 'risk above medium': product(...) expecting the derived autonomy input
+      False in test_governor.py (replaced by the governor test of AC2, which expects True). No other test is removed.
+  - AC5: >-
+      The governor is unchanged: src/aieos_bootstrap/governor.py is not in the write set and its sha256 stays e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e,
+      equal to the CI workflow's pin AIEOS_PINNED_GOVERNOR (the value of AIEOS_PINNED_GOVERNOR_PREVIOUS stays empty); the workflow is not changed.
+      tests/unit/test_intent_map.py is untouched.
+  - AC6: >-
+      Scope and bytes. The task commit changes exactly the four files of the write set, with the bytes tried in the scratch clone: autonomy.py
+      5904fc99cc5a5d2aef9ab16fbdc39a280e0a2ccb69671d1492965f274b49709c, test_autonomy.py 7b5ab138700ca53b87fb1fa3092b7f8e6f2d511120ee32e0c0036785c7dd37fd,
+      test_autonomy_properties.py d3cb8f7bbc3eb5cbca22337907b8a60f82ec3b6ac9b9b11677df6ea42403b252, test_governor.py
+      2499d0c578b16e4622bf3d30bc93e70cc4c6db258db006b583df1bcf3bfb064a; no added line is over 120 characters; the module still imports nothing; the
+      test files import no other test module.
+  - AC7: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; unit, integration and property steps are OK with 4018, 287 and 243 tests;
+      "GOV-003 evaluator change: yes (4 of 4 changed paths)"; "GOV-003 base tests: 4547 run, 5 failed" (reported only: the step does not fail on
+      failing tests; the five failing lines are test_a_failing_condition_never_allows and test_allowed_only_when_every_condition_holds of
+      tests/property/test_autonomy_properties.py, test_reasons_in_order and test_risk_above_medium_at_l2 of tests/unit/test_autonomy.py and
+      test_each_autonomy_reason_alone_blocks_the_derived_input of tests/unit/test_governor.py; each is a test of the three changed test modules run
+      as at base_commit whose expectation AC3 or AC4 changes; any other failing line is a departure brought to the decision agent);
+      deterministic_rule and OPS-003: files 330, findings 0;
+      static_security_analysis and lint succeed; the conformance base run passes; the decision replay prints 21, passed 19, failed 0, not replayed 2;
+      the real-git step prints "real git file modes: 5 cases as expected"; the governor pin check passes with governor.py unchanged.
+  - AC8: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a machine
+      command. Any departure is brought to the decision agent.
+  - AC9: >-
+      Records. The records commit adds a Log line to DEF-0196 and one to DEF-0132: what is built and what is not. Their text is stated to the decision
+      agent before the commit.
+  - AC10: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" with its reason. (1) Specification 4 still says, in its line 94, that L2 is
+      "Auto-accept task ≤ medium risk khi đủ assurance" and that "`auto_accept` cannot be expressed while C13 is not PASS", and its open point (o6)
+      at line 114 names C13; it is a
+      delegated text and is changed by its own decision, as a separate change-set after this task lands and before any threshold or raise. (2) As built,
+      only a task that changes the narrative record folders alone can be auto-accepted (governor-spec.md section 3.2, the open list; DEF-0194,
+      DEF-0195); this task widens nothing, and it sets no threshold: the thresholds per class, the allow-list of product code and each raise of a
+      class are the decision agent's own decisions, each told to the owner afterwards. (3) The policy chain (DEF-0132 step 3) is not built.
+      (4) The trial ran on Windows with Python 3.14.0; the CI runs on its own. (5) Given this contract (owner_kept_act true), the governor counts
+      neither a delegated acceptance nor a decision agent review for a human entry, and the held acceptance record refuses one; the acceptance stands
+      on the owner's answers of A102 (questions 2 and 3) and CR-003 entry Đ1 in the decision record of the decision agent, not on a governor result.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/autonomy.py, tests/property/test_autonomy_properties.py, tests/unit/test_autonomy.py, tests/unit/test_governor.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 200k, wall_time: 4h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: true
