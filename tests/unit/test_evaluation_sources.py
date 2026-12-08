@@ -57,6 +57,18 @@ def failed(code=128):
     return {'exit': code, 'out': b'', 'err': b'fatal', 'error': None}
 
 
+def _raw_tree(listing):
+    """The raw bytes of a tree, from the text listing that this module's stand-in holds (task TASK-249: evaluation reads
+    a tree with "cat-file tree")."""
+    out = b''
+    for line in listing.split(b'\n'):
+        if line:
+            head, name = line.split(b'\t', 1)
+            mode, _, ident = head.split(b' ')
+            out += mode.lstrip(b'0') + b' ' + name + b'\0' + bytes.fromhex(ident.decode('ascii'))
+    return out
+
+
 class Git:
     """A stand-in for gitread.run over objects held in memory: ids are Git's own hashes of the objects."""
 
@@ -111,6 +123,8 @@ class Git:
             return ok((self.objects[oid][0] + '\n').encode('ascii'))
         if args[:2] == ['cat-file', '-p'] and oid in self.objects:
             return ok(self.objects[oid][1])
+        if args[:2] == ['cat-file', 'tree'] and oid in self.objects:
+            return ok(_raw_tree(self.objects[oid][1]))
         if args[0] == 'diff-tree' and oid in self.diffs:
             return ok(self.diffs[oid])
         return failed()

@@ -23,13 +23,13 @@ task in VERIFYING (after its task.submitted) or in IN_REVIEW (re-evaluation):
    commit whose trailers give no finding and name no task or another task, or after a commit with no parent.
 5. The changed paths (AC5): the union of the paths each task commit changes against its first parent, read with the
    pinned diff-tree form and parsed by gitread.parse_paths. Since task TASK-192 (DEF-0164) each path is also checked
-   against the trees of the commit and of its first parent, read through the same ``read`` with the one form "cat-file
-   -p <id>" (no other form, no change to gitread.py, the workflow or the governor): the path must be found, by exact
-   name, on at least one side, and on each side where it is found be a regular file, mode 100644 or 100755. A symlink
-   (120000), a gitlink (160000), a folder (040000), a component that is not a folder, a path found on neither side, a
-   tree line that is out of form (including a quoted or repeated name) and a tree that cannot be read or is not UTF-8
+   against the trees of the commit and of its first parent, read through the same ``read``: a commit with "cat-file -p
+   <id>" and, since DEF-0166, a tree with the raw form "cat-file tree <id>", so no name is quoted: the path must be
+   found, by exact name, on at least one side, and on each side where it is found be a regular file, mode 100644 or
+   100755. A symlink (120000), a gitlink (160000), a folder (040000), a component that is not a folder, a path found on
+   neither side, a tree entry that is out of form or a name listed twice and a tree that cannot be read
    refuse with reason "git" (the finding of a non-regular entry names the commit, the path, the side and the mode; the
-   others name the commit and the path, or the tree and the line); a commit with two parents refuses with "merge" as
+   others name the commit and the path, or the tree); a commit with two parents refuses with "merge" as
    before (checked per commit as the loop reaches it). Each object id is read once per call (the commits the walk of AC4 read are
    passed on, not read again), and more than MAX_OBJECT_READS (512) objects refuse with reason "bound".
 6. The inputs (AC6): values["changed_paths"] must be a list equal to that union; governor.derive_inputs is given a copy
@@ -109,11 +109,9 @@ Limits (AC13):
   approver. This repository's contracts write input_state.intent_versions as path
   to SHA-256, not specification 2's version form, so the caller maps them (decision D-634 E1).
 - The mode check (task TASK-192) is a full refusal: it does not decide which folders are open, so a symlink or a gitlink
-  anywhere in a task commit refuses the evaluation. Known limit: git prints a name with unusual bytes (a non-ASCII name
-  while core.quotePath is on, a tab, a quote, a backslash) in C quotes in a tree listing, so the name is not matched and
-  a tree that holds such a name is refused (reason "git") as a whole, because every line of every tree that the lookup
-  reads is parsed: so a task is refused when a tree on its path to a changed path (the root tree always) holds such a
-  name, even if the task does not change that name. The check reads trees, not blobs, so it does not look at a file's
+  anywhere in a task commit refuses the evaluation. A tree is read as its raw bytes (DEF-0166), so a name of any bytes
+  is an entry; a name that is not UTF-8 is decoded with surrogateescape and equals no listed path. The type of an entry
+  is taken from its mode. The check reads trees, not blobs, so it does not look at a file's
   content. The cap of 512 counts the commits that the walk read (they are handed on, not read again) and the trees read;
   a task whose commits and trees together exceed it is refused with "bound". Only the modes 100644 and 100755 count
   as regular (a legacy mode such as 100664 is refused).
@@ -197,7 +195,7 @@ DIFF_FORM = ['diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames',
              '--root']
 REGULAR_MODES = ('100644', '100755')  # TASK-192: the only modes a changed path may have, on each side where it is present
 MAX_OBJECT_READS = 512  # TASK-192: the most objects (commits and trees) one _changed_paths call reads, reason "bound"
-_TREE_LINE = re.compile(r'([0-7]{6}) (blob|tree|commit) ([0-9a-f]{40}|[0-9a-f]{64})\t(.+)')
+_RAW_MODE = re.compile(rb'[0-7]{5,6}')  # DEF-0166: the mode of an entry of a tree's raw bytes
 
 
 class _Stop(Exception):
@@ -419,22 +417,23 @@ def _task_commits(read, repo, task_id, commit, max_commits):
 
 
 class _Objects:
-    """TASK-192 (DEF-0164): the object reads of one _changed_paths call, by the existing "cat-file -p" form only (through
-    the seam ``read``): each object id is read once, and no more than MAX_OBJECT_READS objects are read (reason "bound")."""
+    """TASK-192 (DEF-0164): the object reads of one _changed_paths call through the seam ``read``, a commit with "cat-file
+    -p" and a tree with "cat-file tree" (DEF-0166): each object id is read once, and no more than MAX_OBJECT_READS objects
+    are read (reason "bound")."""
 
     def __init__(self, read, repo, known=None):
         self.read = read
         self.repo = repo
         self.cache = dict(known or {})
 
-    def get(self, oid, what):
+    def get(self, oid, what, form='-p'):
         if oid in self.cache:
             return self.cache[oid]
         if len(self.cache) >= MAX_OBJECT_READS:
             raise _Stop('bound', ['bound: more than %d objects are read to check the file modes of the changed paths'
                                   % MAX_OBJECT_READS])
-        r = self.read(self.repo, ['cat-file', '-p', oid])
-        why = _read_failure('cat-file -p %s (%s)' % (oid, what), r)
+        r = self.read(self.repo, ['cat-file', form, oid])
+        why = _read_failure('cat-file %s %s (%s)' % (form, oid, what), r)
         if why is not None:
             raise _Stop('git', [why])
         self.cache[oid] = r['out']
@@ -447,22 +446,31 @@ class _Objects:
         return parsed
 
     def tree(self, oid):
-        """The entries of a tree object, {name: (mode, type, id)}, from the text form of "cat-file -p"."""
-        data = self.get(oid, 'tree')
-        try:
-            text = data.decode('utf-8')
-        except (UnicodeDecodeError, AttributeError):
-            raise _Stop('git', ['git: tree %s is not UTF-8' % oid])
-        lines = text.split('\n')
-        if lines[-1] == '':
-            lines.pop()
+        """The entries {name: (mode, type, id)} of a tree's raw bytes (DEF-0166): "<mode> <name>" NUL and the object's id
+        in binary (half as many bytes as the tree's own hexadecimal id has characters). The mode "40000" is read as
+        "040000"; the type is tree for it, commit for "160000" and blob for every other mode; a name is decoded as UTF-8
+        with surrogateescape. An entry out of form (no space, no NUL, a short id, a mode that is not octal digits, an empty
+        name, a "/" in a name) and a name listed twice stop."""
+        data = self.get(oid, 'tree', 'tree')
+        width = len(oid) // 2
         entries = {}
-        for line in lines:
-            m = _TREE_LINE.fullmatch(line)
-            if m is None or m.group(4).startswith('"') or m.group(4) in entries:
-                raise _Stop('git', ['git: a line of tree %s is out of form (a quoted or repeated name, or not "<mode> <type> '
-                                    '<id><TAB><name>"): %r' % (oid, line[:80])])
-            entries[m.group(4)] = (m.group(1), m.group(2), m.group(3))
+        pos = 0
+        while pos < len(data):
+            space = data.find(b' ', pos)
+            nul = data.find(b'\0', space + 1) if space >= 0 else -1
+            end = nul + 1 + width
+            if space < 0 or nul < 0 or end > len(data) or _RAW_MODE.fullmatch(data[pos:space]) is None:
+                raise _Stop('git', ['git: an entry of tree %s is out of form' % oid])
+            raw = data[space + 1:nul]
+            if raw == b'' or b'/' in raw:
+                raise _Stop('git', ['git: an entry of tree %s is out of form' % oid])
+            name = raw.decode('utf-8', 'surrogateescape')
+            if name in entries:
+                raise _Stop('git', ['git: tree %s names an entry twice' % oid])
+            mode = data[pos:space].decode('ascii').rjust(6, '0')
+            kind = 'tree' if mode == '040000' else 'commit' if mode == '160000' else 'blob'
+            entries[name] = (mode, kind, data[nul + 1:end].hex())
+            pos = end
         return entries
 
 
