@@ -26,9 +26,9 @@ no reason is added):
 3. "L1": the level is "L1" (at L1 acceptance ends at NEEDS_REVIEW).
 4. "risk above medium": the level is "L2" and risk is high or critical (concept line 622).
 5. "policy": unless risk is one of the four classes, allowance is a dict, and its value for that class is True itself.
-6. "C13": unless status is a dict whose value for "C13" is a str equal to "PASS"; a missing value counts as not PASS.
-7. "P-CRED": likewise for "P-CRED".
-8. "touches policy": unless touches is False itself (a change to the policy, the risk rules, the default profiles,
+6. "P-CRED": unless status is a dict whose value for "P-CRED" is a str equal to "PASS"; a missing value counts as not
+   PASS.
+7. "touches policy": unless touches is False itself (a change to the policy, the risk rules, the default profiles,
    the level assignments or the acceptance verifier is never auto-accepted).
 
 Checks are by type and identity, never by truthiness: 1 or "true" is not True, 0 or None is not False, "pass" is not
@@ -39,9 +39,10 @@ The L2 entry check is a check of form only: whether the change request is approv
 are the caller's and the approver's. Any bound above L2 is not expressible: a level other than "L1" or "L2" fails
 closed.
 
-Reading R1 (the implementer's): the function fails closed when P-CRED is not exactly "PASS", as it does for C13.
-This is stricter than specification 4 section 9, which names only C13; whether L2 may be used while P-CRED or C13 is
-not PASS is the owner's (master-plan.md section 9 item 5), and only the owner may loosen it.
+Reading R1 (the implementer's): the function fails closed when P-CRED is not exactly "PASS". C13 is no condition: the
+owner removed it from L2 and from auto-accept on 2026-12-08 (DM row A99; INV-011 revision 5 and assurance-model.md
+section 6 revision 6, drafts when this reading was written). Whether L2 may be used while P-CRED is not PASS is the
+owner's (master-plan.md section 9 item 5), and only the owner may loosen it.
 """
 
 CLASSES = ('low', 'medium', 'high', 'critical')
@@ -119,8 +120,6 @@ def auto_accept_allowed(levels, allowance, risk, status, touches):
         reasons.append('risk above medium')
     if not (cls is not None and _is_dict(allowance) and _get(allowance, cls) is True):
         reasons.append('policy')
-    if not _passes(status, 'C13'):
-        reasons.append('C13')
     if not _passes(status, 'P-CRED'):
         reasons.append('P-CRED')
     if touches is not False:

@@ -34,9 +34,9 @@ def gen(rng):
 
 
 def oracle(levels, allowance, risk, status, touches):
-    """Every condition of TASK-036 AC2 for allowed True, written apart from the module."""
+    """Every condition of TASK-036 AC2 for allowed True, written apart from the module; "C13" is none (TASK-256)."""
     return (type(risk) is str and risk in ('low', 'medium') and levels.get(risk) == L2
-            and allowance.get(risk) is True and type(status.get('C13')) is str and status.get('C13') == 'PASS'
+            and allowance.get(risk) is True
             and type(status.get('P-CRED')) is str and status.get('P-CRED') == 'PASS' and touches is False)
 
 
@@ -73,10 +73,22 @@ class Properties(unittest.TestCase):
                 if type(args[2]) is str:
                     args[1][args[2]] = True
             elif k == 3:
-                args[3][rng.choice(['C13', 'P-CRED'])] = rng.choice(STATUS[1:])
+                args[3]['P-CRED'] = rng.choice(STATUS[1:])
             else:
                 args[4] = rng.choice(TOUCH[1:])
             self.assertFalse(autonomy.auto_accept_allowed(*args)['allowed'], args)
+
+    def test_c13_changes_nothing(self):
+        """TASK-036 AC8 and TASK-036 AC2, changed by TASK-256 (DM row A99): over generated inputs, replacing the
+        value of "C13" in status by any value, or removing it, gives the same result."""
+        rng = random.Random(SEED + 3)
+        for _ in range(N):
+            levels, allowance, risk, status, touches = gen(rng)
+            base = autonomy.auto_accept_allowed(levels, allowance, risk, status, touches)
+            changed = dict(status, C13=rng.choice(STATUS))
+            self.assertEqual(autonomy.auto_accept_allowed(levels, allowance, risk, changed, touches), base)
+            without = {k: v for k, v in status.items() if k != 'C13'}
+            self.assertEqual(autonomy.auto_accept_allowed(levels, allowance, risk, without, touches), base)
 
     def test_deterministic_and_inputs_unchanged(self):
         """TASK-036 AC8 and TASK-036 AC1: equal inputs give equal results, the inputs are left unchanged, and each
@@ -107,7 +119,7 @@ class Naming(unittest.TestCase):
                     doc = fn.__doc__ or ''
                     self.assertIn('TASK-036 AC', doc, name)
                     self.assertEqual([t for t in re.findall(r'TASK-(\d+) AC', doc) if t != '036'], [], name)
-        self.assertEqual(seen, 4)
+        self.assertEqual(seen, 5)
 
 
 if __name__ == '__main__':

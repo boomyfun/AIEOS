@@ -87,7 +87,6 @@ class Positive(unittest.TestCase):
             (dict(levels={'low': L1}), ['L1']),
             (dict(levels={}), ['level', 'L1']),
             (dict(allowance={'low': False}), ['policy']),
-            (dict(status={'C13': 'FAIL', 'P-CRED': 'PASS'}), ['C13']),
             (dict(status={'C13': 'PASS', 'P-CRED': 'FAIL'}), ['P-CRED']),
             (dict(touches=True), ['touches policy']),
         ]
@@ -137,24 +136,39 @@ class Rule(unittest.TestCase):
             self.assertEqual(call(allowance=allowance)['reasons'], ['policy'], allowance)
 
     def test_status_reasons(self):
-        """TASK-036 AC2: "C13" and "P-CRED" unless status holds the str "PASS" for each; a missing value counts as not
-        PASS (reading R1 for P-CRED)."""
-        self.assertEqual(call(status={})['reasons'], ['C13', 'P-CRED'])
+        """TASK-036 AC2, changed by TASK-256 (DM row A99): "P-CRED" unless status holds the str "PASS" for it; a missing
+        value counts as not PASS (reading R1); a value for "C13" changes nothing."""
+        self.assertEqual(call(status={})['reasons'], ['P-CRED'])
         self.assertEqual(call(status={'C13': 'PASS'})['reasons'], ['P-CRED'])
-        self.assertEqual(call(status={'P-CRED': 'PASS'})['reasons'], ['C13'])
-        self.assertEqual(call(status=None)['reasons'], ['C13', 'P-CRED'])
+        self.assertEqual(call(status={'P-CRED': 'PASS'})['reasons'], [])
+        self.assertEqual(call(status=None)['reasons'], ['P-CRED'])
         self.assertEqual(call()['reasons'], [])
         self.assertEqual(autonomy.auto_accept_allowed({'low': L2}, {'low': True}, 'low', None, False)['reasons'],
-                         ['C13', 'P-CRED'])
+                         ['P-CRED'])
+
+    def test_c13_is_no_condition(self):
+        """TASK-036 AC2, changed by TASK-256 (DM row A99): whatever "C13" holds in status, or nothing, the result is the
+        result with "C13" at "PASS"; "C13" is never a reason."""
+        def case(c13, p, risk):
+            return call(risk=risk, status={'C13': c13, 'P-CRED': p}, levels={risk: L2}, allowance={risk: True})
+
+        for c13 in ('PASS', 'FAIL', 'pass', ' PASS', '', None, True, 1, ['PASS'], b'PASS', Hostile('PASS')):
+            for p in ('PASS', 'FAIL', None):
+                for risk in ('low', 'medium', 'high', 'critical', None):
+                    got = case(c13, p, risk)
+                    self.assertEqual(got, case('PASS', p, risk), (c13, p, risk))
+                    self.assertNotIn('C13', got['reasons'])
+        without = {'P-CRED': 'PASS'}
+        self.assertEqual(call(status=without), call(status={'C13': 'PASS', 'P-CRED': 'PASS'}))
 
     def test_reasons_in_order(self):
-        """TASK-036 AC2: every reason at once, in the fixed order."""
+        """TASK-036 AC2, changed by TASK-256 (DM row A99): every reason at once, in the fixed order."""
         r = autonomy.auto_accept_allowed([], [], 'high', [], None)
-        self.assertEqual(r['reasons'], ['level', 'L1', 'policy', 'C13', 'P-CRED', 'touches policy'])
+        self.assertEqual(r['reasons'], ['level', 'L1', 'policy', 'P-CRED', 'touches policy'])
         r = autonomy.auto_accept_allowed({'high': L2}, {}, 'high', {}, 0)
-        self.assertEqual(r['reasons'], ['risk above medium', 'policy', 'C13', 'P-CRED', 'touches policy'])
+        self.assertEqual(r['reasons'], ['risk above medium', 'policy', 'P-CRED', 'touches policy'])
         r = autonomy.auto_accept_allowed(None, None, 7, None, None)
-        self.assertEqual(r['reasons'], ['risk', 'L1', 'policy', 'C13', 'P-CRED', 'touches policy'])
+        self.assertEqual(r['reasons'], ['risk', 'L1', 'policy', 'P-CRED', 'touches policy'])
 
 
 class Strict(unittest.TestCase):
@@ -164,9 +178,10 @@ class Strict(unittest.TestCase):
             self.assertEqual(call(allowance={'low': v})['reasons'], ['policy'], v)
 
     def test_status_must_be_the_str_pass(self):
-        """TASK-036 AC3: "pass", " PASS", "PASS " and non-str values fail."""
+        """TASK-036 AC3, changed by TASK-256 (DM row A99): for "P-CRED", "pass", " PASS", "PASS " and non-str values
+        fail."""
         for v in ('pass', ' PASS', 'PASS ', True, 1, None, ['PASS'], b'PASS'):
-            self.assertEqual(call(status={'C13': v, 'P-CRED': 'PASS'})['reasons'], ['C13'], v)
+            self.assertEqual(call(status={'C13': 'PASS', 'P-CRED': v})['reasons'], ['P-CRED'], v)
 
     def test_touches_must_be_false_itself(self):
         """TASK-036 AC3: touches 0, None, "False", "" and [] fail."""
@@ -187,7 +202,7 @@ class Strict(unittest.TestCase):
 
         self.assertEqual(call(levels=D({'low': L2}))['reasons'], ['level', 'L1'])
         self.assertEqual(call(allowance=D({'low': True}))['reasons'], ['policy'])
-        self.assertEqual(call(status=D(PASS))['reasons'], ['C13', 'P-CRED'])
+        self.assertEqual(call(status=D(PASS))['reasons'], ['P-CRED'])
         self.assertEqual(call(levels={'low': D(L2)})['reasons'], ['level', 'L1'])
         h = Hostile('low')
         self.assertIn('risk', call(risk=h)['reasons'])
@@ -195,7 +210,7 @@ class Strict(unittest.TestCase):
                          ['level', 'L1'])
         self.assertEqual(call(levels={'low': {'level': 'L2', 'change_request': Hostile('c'), 'metrics': 'm'}})['reasons'],
                          ['level', 'L1'])
-        self.assertEqual(call(status={'C13': Hostile('PASS'), 'P-CRED': 'PASS'})['reasons'], ['C13'])
+        self.assertEqual(call(status={'C13': 'PASS', 'P-CRED': Hostile('PASS')})['reasons'], ['P-CRED'])
 
 
 class NeverRaises(unittest.TestCase):
@@ -209,7 +224,7 @@ class NeverRaises(unittest.TestCase):
             cases = (((v, {'low': True}, 'low', PASS, False), ['level', 'L1']),
                      (({'low': L2}, v, 'low', PASS, False), ['policy']),
                      (({'low': L2}, {'low': True}, v, PASS, False), ['risk', 'L1', 'policy']),
-                     (({'low': L2}, {'low': True}, 'low', v, False), ['C13', 'P-CRED']),
+                     (({'low': L2}, {'low': True}, 'low', v, False), ['P-CRED']),
                      (({'low': L2}, {'low': True}, 'low', PASS, v), [] if v is False else ['touches policy']))
             for args, want in cases:
                 r = autonomy.auto_accept_allowed(*args)
@@ -221,17 +236,17 @@ class NeverRaises(unittest.TestCase):
         """TASK-036 AC4: dicts whose keys are not str, or are str subclasses that raise, are read without hashing."""
         self.assertEqual(call(levels={1: L2, (2,): L2, HostileKey('low'): L2})['reasons'], ['level', 'L1'])
         self.assertEqual(call(allowance={HostileKey('low'): True, 3: True})['reasons'], ['policy'])
-        self.assertEqual(call(status={HostileKey('C13'): 'PASS', 'P-CRED': 'PASS'})['reasons'], ['C13'])
+        self.assertEqual(call(status={'C13': 'PASS', HostileKey('P-CRED'): 'PASS'})['reasons'], ['P-CRED'])
 
 
 class SelfBuildFacts(unittest.TestCase):
     def test_present_facts_give_false_for_every_class(self):
-        """TASK-036 AC7 and TASK-036 AC6: the self-build's present facts (no level table, an empty allowance, C13 and
-        P-CRED not PASS, touches False) give allowed False for every class, with reasons "level", "L1", "policy",
-        "C13" and "P-CRED"."""
+        """TASK-036 AC7 and TASK-036 AC6, changed by TASK-256 (DM row A99): the self-build's present facts (no level
+        table, an empty allowance, P-CRED not PASS, touches False) give allowed False for every class, with reasons
+        "level", "L1", "policy" and "P-CRED"."""
         for risk in autonomy.CLASSES:
             r = autonomy.auto_accept_allowed({}, {}, risk, {}, False)
-            self.assertEqual(r, {'allowed': False, 'level': 'L1', 'reasons': ['level', 'L1', 'policy', 'C13', 'P-CRED']})
+            self.assertEqual(r, {'allowed': False, 'level': 'L1', 'reasons': ['level', 'L1', 'policy', 'P-CRED']})
 
 
 class Scans(unittest.TestCase):

@@ -650,7 +650,6 @@ class R10AutonomyRow4(unittest.TestCase):
             'no level': product(levels={}),
             'level L1': product(levels={'medium': {'level': 'L1'}}),
             'no allowance': product(auto_accept={'medium': False}),
-            'C13': product(status=dict(PASSED, C13='FAIL')),
             'P-CRED': product(status=dict(PASSED, **{'P-CRED': 'pass'})),
             'CI class not verified': product(status={'C13': 'PASS', 'P-CRED': 'PASS'}),
             'CI class not PASS': product(status=dict(PASSED, CI_CLASS_VERIFIED='FAIL')),
@@ -661,6 +660,16 @@ class R10AutonomyRow4(unittest.TestCase):
         }
         for name, values in cases.items():
             self.assertIs(governor.derive_inputs(values)['autonomy_allowed'], False, name)
+
+    def test_c13_is_no_condition_of_the_derived_input(self):
+        """TASK-256, DM row A99: a status C13 of FAIL, of another value or of none does not change the derived
+        autonomy input of the product policy."""
+        for c13 in ('FAIL', 'pass', None):
+            status = dict(PASSED, C13=c13)
+            self.assertIs(governor.derive_inputs(product(status=status))['autonomy_allowed'], True, c13)
+        status = dict(PASSED)
+        del status['C13']
+        self.assertIs(governor.derive_inputs(product(status=status))['autonomy_allowed'], True)
 
     def test_only_a_narrative_record_stays_non_touching(self):
         """TASK-190, DEF-0132 step 2: a change touches unless every path is a strictly formed file below one of the four
