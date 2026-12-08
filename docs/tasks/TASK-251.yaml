@@ -1,0 +1,109 @@
+# Task contract TASK-251 (CI workflow revision 48: a step that runs the file-mode check over a repository that git holds, DEF-0166 point 3; the second of the two clean-up tasks of DEF-0166; session 3f15befe, 2026-12-08; decisions D-9543 to D-9548 and the decision that approves this text; the id TASK-251 is the next free id after docs/tasks/TASK-250.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC0 and the G0 scope check concern the task commit only. The base_commit is the records commit of TASK-250, which goes to main in the same push (rule 15 of the worker's rules book).
+# TRIAL (D-9548), in scratch clones of base_commit with Python 3.14.0 and git 2.52.0 on Windows: the new step's unchanged block printed "real git file modes: 5 cases as expected" and ended 0; the whole suite one module per run, unit 3987, integration 287, property 239, no module failing; the base's tests over the changed workflow alone (lesson L-0061): unit 3987, integration 283, property 239, no module failing.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0166 is the item of this task. Open items that name the workflow or .github and are not addressed because this task changes none of their points: DEF-0004, DEF-0005, DEF-0024, DEF-0030, DEF-0031, DEF-0042, DEF-0062, DEF-0063, DEF-0092, DEF-0095, DEF-0101, DEF-0115, DEF-0117, DEF-0121, DEF-0132, DEF-0137, DEF-0139, DEF-0148, DEF-0152, DEF-0155, DEF-0162, DEF-0167, DEF-0168, DEF-0189.
+# BATCH (point (6) (c), revision 18): with this task DEF-0166 can be closed; batch 13's rise would go from 1 to 2 of 6. Batch 14's rise of 4 stays at 0.
+# CHANGE CLASS: critical_cr; .github/** is an evaluator path of GOV-003 and risk R9 (critical). Each change under .github/ is its own decision of the decision agent under DM A66, on the exact diff.
+# WHO ACCEPTS: the decision agent (A41, A51, A66), with the critical evidence profile. The change adds one check and loosens none. That reading lapses if the diff removes or loosens a check, grants write access, uses a secret or token, changes a setting or an EVALUATOR list; then the task goes to the owner.
+task: TASK-251
+contract_version: v1
+task_type: implementation
+objective: >-
+  Every push runs the file-mode check of the changed paths over a repository that git itself holds, with names that git quotes, a symlink, a
+  gitlink and folder entries that name a commit and a tag. Closing DEF-0166 is a records act after acceptance. gov-AIEOS stays at L1; the
+  standing stays advisory (A31).
+traces_to:
+  - docs/Deferred/DEF-0166-the-points-left-after-task-192-two-review-nits-and-no-ci-test-reads-real-git-tree-output.md
+input_state:
+  base_commit: 45b7c09c4fd619bc7242b8e784365f08e42679ba
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0166-the-points-left-after-task-192-two-review-nits-and-no-ci-test-reads-real-git-tree-output.md: b9926c8a6b29f8fbd7a5adc81e1be725a95f84bad549d77daa94024c24f584d3
+  # at base_commit: .github/workflows/aieos-checks.yml sha256 6e42f8c72296816b7061492e88afbeb6f0cf50a6b00d3a94ed968d4d6306af6e;
+  # tests/integration/test_ci_real_git_step.py is absent
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_real_git_step.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0166-the-points-left-after-task-192-two-review-nits-and-no-ci-test-reads-real-git-tree-output.md
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_set_hash_step.py
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/gitread.py
+# RISK, from docs/specs/risk-rules-gov-aieos.md: .github/** is R9 (critical). In read_set and forbidden, "forbidden" bars writing.
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - tests/conformance/**
+  - tests/unit/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC0: >-
+      Scope and bytes. The task commit changes only the two paths of the write set, with the bytes tried in the scratch clone:
+      .github/workflows/aieos-checks.yml 0c2a3c5cfe50156407b461b8dd87b0de39fa24b67b91c94b0a10dad207834ab9;
+      tests/integration/test_ci_real_git_step.py 0fb311eb3b6f268f0a0485aedffbe33128f6a594b6bd1c075b2aea32efd24934.
+  - AC1: >-
+      The step "real git file modes (every push)" stands once, directly after "INV-010 replay" and before "G0 scope (V0)", with no condition and
+      no ignored failure, so it runs on every push after the step that compares the evaluator lists.
+  - AC2: >-
+      The step makes a repository in a temporary folder from objects written with "git hash-object --literally", writes nothing in the
+      checkout, and calls evaluation._changed_paths of the checkout with gitread.run. Its test compares every code line of the block.
+  - AC3: >-
+      Five cases, each of which fails the step when its answer differs: names that git quotes and a folder, beside a name that is not UTF-8,
+      are listed; a symlink and a gitlink are refused with the sentence that names the path, the commit and the mode; a folder entry that
+      names a commit, and one that names a tag, are refused with the sentence that names that object and its type, after the step has
+      shown that git itself gives a tree for a commit id.
+  - AC4: >-
+      Nothing loosened. No step, check, rule, pin, list or limit is removed or loosened; the header gains a "Revision 48" paragraph; no write
+      access is granted, no secret or token used, no setting changed.
+  - AC5: >-
+      CI of the task branch: aieos-checks and aieos-native succeed, aieos-checks with one step more than at base_commit; unit, integration and
+      property steps are OK with 3987, 287 and 239 tests; the new step prints "real git file modes: 5 cases as expected"; "GOV-003 evaluator
+      change: yes (2 of 2 changed paths)"; "GOV-003 base tests: 4509 run, 0 failed"; "SEC-003 changed paths under .github/ in the pushed
+      commits: 1"; deterministic_rule and OPS-003: files 322, findings 0; static_security_analysis and lint succeed; the conformance base run
+      passes; the decision replay prints 21, passed 19, failed 0, not replayed 2.
+  - AC6: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a machine
+      command. Any departure is brought to the decision agent.
+  - AC7: >-
+      Records. After acceptance DEF-0166 gets a Log line and the status done; its text is stated to the decision agent before the commit.
+  - AC8: >-
+      Limits, stated at acceptance. (1) The step calls one private function, not a whole evaluation: the walk of the task commits is not run
+      over the made repository. (2) The code under test runs in the step's own process, so a commit could make it print the success line, as it
+      could change a test. (3) It shows the git of the runner image only. (4) A commit whose tree line names a commit is not tried against git.
+      (5) No SHA-256 repository is made. (6) The test file compares text only. (7) The failure of an earlier step skips the step; the job has
+      then failed already. (8) The trial ran on Windows; Linux rests on CI.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_real_git_step.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC0, AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
