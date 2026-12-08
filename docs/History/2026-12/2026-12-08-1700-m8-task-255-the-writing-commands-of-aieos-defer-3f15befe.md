@@ -1,0 +1,9 @@
+# Session 2026-12-08, stretch D-9586 to D-9594 (UTC+7): M8, the writing commands of aieos defer
+
+> - **Status:** working record, non-authoritative; written by Claude from the decision files and its own session, before the records commit that carries it; a claim, not evidence. Owner decisions are in `docs/pre-genesis/decision-matrix.md` (DM). Every D- decision below is decided by: decision agent (A41, A51), delegated, not an owner decision.
+
+- TASK-255, DEF-0158's fifth code step: one module gives the four writing commands of `aieos defer` (open, limit, drop, close) as a function from a command line to an exit code and its text, over the recorder. It is not wired into cli.py: adding a command to COMMANDS changes tests that the base pins (D-9586). Tried, contracted, built, reviewed twice, accepted and landed on main with its CI clean (D-9586 to D-9594). Full account: `docs/runs/TASK-255-acceptance.md`.
+- The trial ran, for the first time in the task, the workflow's rule steps cut from the workflow text and the pinned analysers, as lesson L-0056 asks (D-9587).
+- Departures: the analysers' output was shown through "tail" (decided as a departure that stands, D-9588); the redirect of one released command was recorded as an L-0030 occurrence at the previous records.
+- The owner asked, during the task, to stop after the current task and wait for his questions and requests; the session stopped at the records of this task.
+- Next: the wiring of `defer` into cli.py with `list` and the specification 7 revision (a later product task), then a clean-up task (DEF-0056, DEF-0090, DEF-0162 point (c), DEF-0168 or DEF-0187). Batch 13's rise is 3 of 6; batch 14's 0 of 4. A fifth real run is its own request, not before 2026-12-11 (D-9357); the sign-in of launched sessions ends between 2026-12-11 and 2026-12-14 and its renewal is the owner's act.
