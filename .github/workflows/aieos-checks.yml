@@ -268,6 +268,14 @@
 # from src/. It grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are
 # unchanged. Limits: it still compares one hash only (no row and no fixture hash) and checks no structure of the set;
 # its copy can come to differ from the runner's parser by a later change of either.
+# Revision 48 (TASK-251; DEF-0166 point 3; the decision that approves this exact diff; the decision agent's
+# own decision under DM A66) TIGHTENS and loosens nothing: one new step "real git file modes (every push)", after the
+# replay step and before the G0 scope step, runs the checkout's file-mode check over a repository that git holds, with
+# names that git quotes, a symlink, a gitlink and folder entries that name a commit and a tag. It runs on every push,
+# with no task or trailer condition; it has no `if`, so the failure of an earlier step skips it. It runs code of the
+# pushed commit, after the evaluator lists step. It grants no write access, uses no secret or token, changes no setting
+# and writes nothing in the checkout; the EVALUATOR lists are unchanged. Limits: it calls one private function, not a
+# whole evaluation; the code under test runs in the step's own process; it shows the git of the runner image only.
 name: aieos-checks
 
 on:
@@ -910,6 +918,103 @@ jobs:
 
           if __name__ == '__main__':
               sys.exit(main())
+
+      - name: real git file modes (every push)
+        working-directory: work
+        shell: python3 {0}
+        run: |
+          # AIEOS CI: DEF-0166 point 3 (revision 48). On every push: the checkout's own file-mode check of the changed
+          # paths (aieos_bootstrap.evaluation._changed_paths with gitread.run), run over a repository that git itself
+          # holds: it is made in a temporary folder from objects written with "git hash-object --literally", with no
+          # work tree file. Nothing is written in the checkout.
+          import os
+          import subprocess
+          import sys
+          import tempfile
+
+          sys.dont_write_bytecode = True
+          sys.path.insert(0, os.path.join(os.getcwd(), 'src'))
+
+          from aieos_bootstrap import evaluation
+          from aieos_bootstrap import gitread
+
+          ENV = dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
+          WHO = b'author A <a> 1700000000 +0000\ncommitter A <a> 1700000000 +0000\n\nstep\n'
+          FOLDER = b'40000'
+          NOT_REGULAR = "the path %r of commit %s is not a regular file on the new side (mode %s)"
+          NOT_A_TREE = "object %s is read as a tree but its type is %r"
+          passed = []
+
+
+          def fail(why):
+              print('::error::real git file modes: ' + why)
+              raise SystemExit(1)
+
+
+          def git(repo, args, data=b''):
+              done = subprocess.run(['git', '-C', repo] + args, input=data, capture_output=True, env=ENV)
+              if done.returncode != 0:
+                  fail('git %s ended with %d' % (args[0], done.returncode))
+              return done.stdout
+
+
+          def put(repo, kind, data):
+              out = git(repo, ['hash-object', '-w', '--literally', '-t', kind, '--stdin'], data)
+              return out.decode('ascii').strip()
+
+
+          def tree(repo, entries):
+              ordered = sorted(entries, key=lambda e: e[1] + (b'/' if e[0] == FOLDER else b''))
+              data = b''.join(mode + b' ' + name + b'\0' + bytes.fromhex(ident) for mode, name, ident in ordered)
+              return put(repo, 'tree', data)
+
+
+          def commit(repo, root, parent=None):
+              head = b'tree ' + root.encode('ascii') + b'\n'
+              if parent is not None:
+                  head += b'parent ' + parent.encode('ascii') + b'\n'
+              return put(repo, 'commit', head + WHO)
+
+
+          def check(repo, case, head, want_paths=None, want_words=None):
+              try:
+                  got = evaluation._changed_paths(gitread.run, repo, [head])
+              except evaluation._Stop as stop:
+                  text = ' '.join(stop.findings)
+                  if want_words is None or stop.reason != 'git' or want_words not in text:
+                      fail('%s: refused (%s): %s' % (case, stop.reason, text))
+              else:
+                  if got != want_paths:
+                      fail('%s: listed %r' % (case, got))
+              passed.append(case)
+
+
+          with tempfile.TemporaryDirectory() as repo:
+              git(repo, ['init', '-q'])
+              blob = put(repo, 'blob', b'x\n')
+              odd = (b'100644', b'\xff\xfe', blob)
+              base = commit(repo, tree(repo, [odd]))
+              inner = tree(repo, [(b'100644', b'f', blob)])
+              names = ['a b', 'back\\slash', 'café', 'quo"te', 'tab\tname']
+              plain = [(b'100644', name.encode('utf-8'), blob) for name in names] + [(FOLDER, b'dir', inner), odd]
+              check(repo, 'names that git quotes, and a folder', commit(repo, tree(repo, plain), base),
+                    want_paths=sorted(names + ['dir/f']))
+              link = commit(repo, tree(repo, [(b'120000', b'link', blob), odd]), base)
+              check(repo, 'a symlink', link, want_words=NOT_REGULAR % ('link', link, '120000'))
+              sub = commit(repo, tree(repo, [(b'160000', b'sub', base), odd]), base)
+              check(repo, 'a gitlink', sub, want_words=NOT_REGULAR % ('sub', sub, '160000'))
+              other = commit(repo, inner)
+              if git(repo, ['cat-file', 'tree', other]) != git(repo, ['cat-file', 'tree', inner]):
+                  fail('git no longer follows a commit id when it is asked for a tree')
+              named = commit(repo, tree(repo, [(FOLDER, b'dir', other), odd]), base)
+              check(repo, 'a folder entry that names a commit', named, want_words=NOT_A_TREE % (other, b'commit\n'))
+              about = b'\ntype commit\ntag t\ntagger A <a> 1700000000 +0000\n\nt\n'
+              tag = put(repo, 'tag', b'object ' + other.encode('ascii') + about)
+              tagged = commit(repo, tree(repo, [(FOLDER, b'dir', tag), odd]), base)
+              check(repo, 'a folder entry that names a tag', tagged, want_words=NOT_A_TREE % (tag, b'tag\n'))
+          if len(passed) != 5:
+              fail('%d cases ran, not 5' % len(passed))
+          print('real git file modes: 5 cases as expected')
 
       - name: G0 scope (V0)
         if: ${{ !cancelled() }}
