@@ -23,3 +23,4 @@ A54 point 2; A98; A99; DEF-0194.
 
 ## Log
 - 2026-12-08: opened, in the records commit that follows the L2 records chain (A97 to A99).
+- 2026-12-08 (session 3f15befe; decided by: decision agent (A41, A51), D-9611 and D-9613): A100 (2): the owner gave the list to the decision agent (an allow-list, fail closed); the decision group of this item is now A for the list and B for any other part of the detailed rule. Until the mechanism exists (DEF-0194) the rule as built stays. Its Resume-when is met by this answer; the item stays open until the allow-list design task (D-9611 C5 (5)); Status and Blocks are unchanged.

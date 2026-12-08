@@ -23,3 +23,4 @@ DEF-0132 (steps 2 and 3); DEF-0195; A54 point 2; A99.
 
 ## Log
 - 2026-12-08: opened, in the records commit that follows the L2 records chain (A97 to A99).
+- 2026-12-08 (session 3f15befe; decided by: decision agent (A41, A51), D-9611 and D-9613): A100 (2): the owner gave the decision agent the list of product-code parts that may be auto-accepted, for gov-AIEOS (an allow-list: nothing of the checking machinery on it; an unlisted part never auto-accepted). This item now carries the product mechanism that reads such a list (DEF-0132 step 3, the policy chain), a task not yet contracted. Status, Blocks and Resume-when are unchanged.

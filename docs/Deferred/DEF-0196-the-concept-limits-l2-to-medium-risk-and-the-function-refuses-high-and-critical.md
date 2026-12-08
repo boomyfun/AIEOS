@@ -23,3 +23,4 @@ A22; A98; DEF-0132; DEF-0195.
 
 ## Log
 - 2026-12-08: opened, in the records commit that follows the L2 records chain (A97 to A99).
+- 2026-12-08 (session 3f15befe; decided by: decision agent (A41, A51), D-9611 and D-9613): A100 (1): the owner said yes to a concept correction (an errata entry; the concept stays byte-identical) so that L2 may cover high and critical; it goes to him as an exact text in a later message (a Genesis-bound change takes effect with his yes on its exact text). Status, Blocks and Resume-when are unchanged.
