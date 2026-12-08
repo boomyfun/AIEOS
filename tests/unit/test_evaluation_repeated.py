@@ -26,8 +26,21 @@ from aieos_bootstrap import writer
 # TASK-192: trees for the read stand-in of this module (a test module may import only the standard library and the own
 # packages, so each module holds its own copy of this helper, as the stand-ins themselves are copied). snapshots(commits) takes
 # a list of (commit id, parent id or None, paths the commit changes) and gives ({commit id: tree id}, {tree id: the bytes
-# "cat-file -p" prints}): each commit's tree holds its own paths and its parent's, every path a regular file (mode 100644), each
+# of its text listing}): each commit's tree holds its own paths and its parent's, every path a regular file
+# (mode 100644), each
 # folder a tree object with an id derived from its content; ``modes`` maps a path to another mode text ('120000', '160000').
+def _raw_tree(listing):
+    """The raw bytes of a tree, from the text listing that this module's stand-in holds (task TASK-250: evaluation reads
+    a tree with "cat-file -t" and "cat-file tree")."""
+    out = b''
+    for line in listing.split(b'\n'):
+        if line:
+            head, name = line.split(b'\t', 1)
+            mode, _, ident = head.split(b' ')
+            out += mode.lstrip(b'0') + b' ' + name + b'\0' + bytes.fromhex(ident.decode('ascii'))
+    return out
+
+
 def _tree_oid(text):
     return hashlib.sha1(text.encode('utf-8'), usedforsecurity=False).hexdigest()
 
@@ -128,9 +141,12 @@ class Repo:
         bound(gitread.run, args, kwargs)
         cmd = args[1]
         if cmd[0] == 'cat-file' and cmd[-1] in self.objects:
-            return ok(self.objects[cmd[-1]])
+            held = self.objects[cmd[-1]]
+            return ok(b'tree\n' if cmd[1] == '-t' else _raw_tree(held) if cmd[1] == 'tree' else held)
         parents, message, paths = self.table[cmd[-1]]
         if cmd[0] == 'cat-file':
+            if cmd[1] == '-t':
+                return ok(b'commit\n')
             return ok(commit_bytes(parents, message).replace(('tree %s\n' % TREE).encode(),
                                                              ('tree %s\n' % self.trees[cmd[-1]]).encode(), 1))
         return ok(b''.join(p.encode('utf-8') + b'\0' for p in paths))

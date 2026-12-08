@@ -19,8 +19,21 @@ from aieos_bootstrap import (base_files, base_inputs, evaluate_command, evaluati
 # TASK-192: trees for the read stand-in of this module (a test module may import only the standard library and the own
 # packages, so each module holds its own copy of this helper, as the stand-ins themselves are copied). snapshots(commits) takes
 # a list of (commit id, parent id or None, paths the commit changes) and gives ({commit id: tree id}, {tree id: the bytes
-# "cat-file -p" prints}): each commit's tree holds its own paths and its parent's, every path a regular file (mode 100644), each
+# of its text listing}): each commit's tree holds its own paths and its parent's, every path a regular file
+# (mode 100644), each
 # folder a tree object with an id derived from its content; ``modes`` maps a path to another mode text ('120000', '160000').
+def _raw_tree(listing):
+    """The raw bytes of a tree, from the text listing that this module's stand-in holds (task TASK-250: evaluation reads
+    a tree with "cat-file -t" and "cat-file tree")."""
+    out = b''
+    for line in listing.split(b'\n'):
+        if line:
+            head, name = line.split(b'\t', 1)
+            mode, _, ident = head.split(b' ')
+            out += mode.lstrip(b'0') + b' ' + name + b'\0' + bytes.fromhex(ident.decode('ascii'))
+    return out
+
+
 def _tree_oid(text):
     return hashlib.sha1(text.encode('utf-8'), usedforsecurity=False).hexdigest()
 
@@ -1162,12 +1175,15 @@ class EvaluateCommandChainFiles(unittest.TestCase):
 
         def read(repo, args, *rest):
             if args[0] == 'cat-file' and args[-1] in objects:
-                return {'exit': 0, 'out': objects[args[-1]], 'err': b'', 'error': None}
+                held = objects[args[-1]]
+                out = b'tree\n' if args[1] == '-t' else _raw_tree(held) if args[1] == 'tree' else held
+                return {'exit': 0, 'out': out, 'err': b'', 'error': None}
             parents, text, paths = commits[args[-1]]
             if args[0] == 'cat-file':
                 head = 'tree %s\n' % trees[args[-1]] + ''.join('parent %s\n' % p for p in parents)
                 head += 'author T <t> 1700000000 +0000\ncommitter T <t> 1700000000 +0000\n\n'
-                return {'exit': 0, 'out': (head + text).encode('utf-8'), 'err': b'', 'error': None}
+                out = b'commit\n' if args[1] == '-t' else (head + text).encode('utf-8')
+                return {'exit': 0, 'out': out, 'err': b'', 'error': None}
             if fail_diff:
                 return {'exit': 1, 'out': b'', 'err': b'', 'error': None}
             return {'exit': 0, 'out': b''.join(p.encode('utf-8') + b'\0' for p in paths), 'err': b'', 'error': None}
