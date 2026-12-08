@@ -1,0 +1,141 @@
+# Task contract TASK-256 (DEF-0132: C13 is no condition of auto-accept; session 3f15befe, 2026-12-08; decisions D-9603, D-9611, D-9614, D-9619, D-9620 and the decision that approves this text; the id TASK-256 is the next free id after docs/tasks/TASK-255.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC8 and the G0 scope check concern the task commit only. The base_commit is the records commit of the owner's words on the product default (DM row A101); it goes to main in the same push as the commits before it (rule 15 of the worker's rules book).
+# OWNER'S WORDS: DM row A99, the owner's message at transcript :152842 (session 3f15befe, 2026-12-08T11:37:55.486Z, origin human), verbatim: "đồng ý, bỏ C13 và sản phẩm cũng phải bỏ C13". This task carries out the product half of that answer, and nothing else: it removes the reason "C13" from autonomy.auto_accept_allowed. P-CRED stays a condition (A99 (1)).
+# THE TEXTS: INV-011 revision 5 and assurance-model.md section 6 revision 6 (Genesis amendment, version 6: draft, not ratified; on main since commit b99275b6) say that C13 is no condition of L2 or of auto-accept. The task does not wait for the owner's ratification of that draft (D-9611 option (c); D-9614 E7). The text in force before that draft (governor-spec.md section 3.2, the owner-kept act row, line 43 of revision 6; the committed draft, revision 7, names P-CRED only at the same line) keeps with the owner "whether L2 may be used while P-CRED or C13 is not PASS"; the owner's own approval of exactly this change is A99. So the contract sets owner_kept_act to true and the acceptance is the decision agent's under A51 resting on A99, covering only the removal of the reason "C13" (nothing else may ride along, CR-002 part 4 limit 8).
+# TRIAL (D-9620), in a scratch clone of base_commit with Python 3.14.0 on Windows, the four files of the write set edited and committed in the scratch clone only (commit 3cc985db66c101b568d753a29da5d48ac681da2d, tree e076e1aaed5ffd403c333d24099e468e13341180): the whole suite one module per run, unit 4017 (123 modules), integration 287 (50), property 243 (51), no module failing; the CI's deterministic_rule and OPS-003 steps, cut from the workflow text: files 330, findings 0 each (changed paths 4); bandit 1.9.4 and pyflakes 4.0.3 with the workflow's options, the pinned script (sha256 90fee461e0ad13d57d3a277a7e67c588837c654d1b9f03c93263a2873ecfdb50): no finding, "DONE analysers 0 0". The CI step "GOV-003 base tests" reproduced in a new scratch folder (the base's tests extracted over a worktree of the trial commit; D-9622 and D-9623; the same unittest discovery through s178/run_one2.py because the command guard refuses the module form): "GOV-003 base tests: 4544 run, 11 failed, tests from de04c1755e517ce0558906198cf5abddcd2a78ba, src from 3cc985db66c101b568d753a29da5d48ac681da2d" (unit 4015, integration 287, property 242 run); the eleven failing tests are the ones named in AC7, each a test whose expectation AC3 or AC4 changes. The base's own tests are 4544 (unit 4015, integration 287, property 242); the change adds 2 unit tests and 1 property test and changes expectations of the existing ones as AC3 lists.
+# WHAT CHANGES: one clause of one function (and the module docstring that states it), and the tests that name it; the governor, the workflow and the pin do not change.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0132 (the autonomy feature) is served; no open item names these files except DEF-0132's log. DEF-0132 step 3 and DEF-0194, DEF-0195, DEF-0196 stay open.
+# BATCH (point (6) (c), revision 18): the product task between the clean-up tasks and the next; it follows the owner's answer, not the batch rule.
+# SIZE (rule 15): outside tests, autonomy.py changes 7 added and 8 removed lines; tests 62 added and 26 removed lines in three files; four files in all.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: src/** and tests/**: R2 (medium) raised by R3 (high); the risk is high. src/aieos_bootstrap/autonomy.py is in the governor's floor, so a change of it is never accepted automatically (assurance-model.md section 6 first point; autonomy.py's own docstring); all four paths are GOV-003 evaluator paths. owner_kept_act is true, as stated above.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; the acceptance rests on A99 and is limited to the removal of the reason "C13".
+task: TASK-256
+contract_version: v1
+task_type: implementation
+objective: >-
+  The function autonomy.auto_accept_allowed stops giving the reason "C13": the status of the combined check C13 is no condition of auto-accept, as the
+  owner decided on 2026-12-08 (DM row A99); every other reason keeps its condition and its place in the order, and P-CRED stays a condition. The
+  module docstring and the tests that name the reason change with it. gov-AIEOS stays at L1 and nothing is auto-accepted by this change.
+traces_to:
+  - docs/pre-genesis/decision-matrix.md
+  - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+  - docs/pre-genesis/assurance-model.md
+input_state:
+  base_commit: de04c1755e517ce0558906198cf5abddcd2a78ba
+  depends_on: []
+  intent_versions:
+    docs/pre-genesis/decision-matrix.md: 994cbe239fe0233bc4c1e582c65448867386c2a1fd222099a9a6790e0f0c59aa
+    docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md: 4e8db5707f221f67badf29e2250f2eb335c6523a3d4a09101a3ff20226f7c7cc
+    docs/pre-genesis/assurance-model.md: 094ce5b5d136ec9963bbb58f4d35ce316261b13943a5480b152ff122abb0fd1e
+write_set:
+  paths:
+    - src/aieos_bootstrap/autonomy.py
+    - tests/property/test_autonomy_properties.py
+    - tests/unit/test_autonomy.py
+    - tests/unit/test_governor.py
+read_set:
+  paths:
+    - docs/pre-genesis/decision-matrix.md
+    - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+    - docs/pre-genesis/assurance-model.md
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/governor-spec.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - src/aieos_bootstrap/governor.py
+    - tests/unit/test_intent_map.py
+  interfaces: []
+  schemas: []
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/records.py
+  - tests/unit/test_intent_map.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      src/aieos_bootstrap/autonomy.py: the clause `if not _passes(status, 'C13'): reasons.append('C13')` is removed and nothing else of the function
+      changes; the reasons "risk", "level", "L1", "risk above medium", "policy", "P-CRED" and "touches policy" keep their conditions and their order. The
+      module docstring: its items 6 and 7 are "P-CRED" and "touches policy" (the item "C13" is gone and the next two are renumbered), and its Reading R1
+      says that C13 is no condition (DM row A99) and that P-CRED stays, keeping the sentences that the docstring test needs ("Reading R1", "only the owner
+      may loosen it"). Lines 11 to 13 of the docstring (the statuses only from pinned values) name no C13 and do not change.
+  - AC2: >-
+      Equivalence, stated as tests: for every input of the function, the result with any value of "C13" in status, or none, equals the result with "C13"
+      at "PASS", and "C13" is never a reason. The unit test test_c13_is_no_condition (autonomy tests; 11 values of C13 by 3 of P-CRED by 5 risks) and the
+      property test test_c13_changes_nothing (3000 generated inputs, replacing or removing the value) state it; test_c13_is_no_condition_of_the_derived_input
+      in the governor tests states that the governor's derived autonomy input of a product policy is True for C13 "FAIL", "pass", None and a missing key.
+  - AC3: >-
+      The changed tests, each named with its old and its new expectation. tests/unit/test_autonomy.py: test_each_condition_alone_fails (the case with
+      status C13 "FAIL" expecting ["C13"] is removed; the P-CRED case stays); test_status_reasons (old: ["C13","P-CRED"] for an empty status or None,
+      ["P-CRED"] for C13 alone, ["C13"] for P-CRED alone; new: ["P-CRED"], ["P-CRED"], [] and ["P-CRED"]); test_reasons_in_order (old lists with "C13"
+      between "policy" and "P-CRED"; new: the same lists without it); test_status_must_be_the_str_pass (old: a non-"PASS" value of C13 expects ["C13"]; new:
+      the same values for P-CRED expect ["P-CRED"]); test_subclasses_are_not_dict_or_str (old: a dict subclass status expects ["C13","P-CRED"], a Hostile
+      "PASS" for C13 expects ["C13"]; new: ["P-CRED"] and a Hostile "PASS" for P-CRED expects ["P-CRED"]); test_odd_values_for_every_parameter (old: an odd
+      status expects ["C13","P-CRED"]; new: ["P-CRED"]); test_dict_with_non_str_keys (old: a HostileKey "C13" expects ["C13"]; new: a HostileKey "P-CRED"
+      expects ["P-CRED"]); test_present_facts_give_false_for_every_class (old reasons "level","L1","policy","C13","P-CRED"; new without "C13").
+      tests/property/test_autonomy_properties.py: the oracle drops the C13 condition; the failing-condition generator changes P-CRED only; the Naming
+      test's count of tests is 5 (old 4). tests/unit/test_governor.py: the case 'C13' of test_each_autonomy_reason_alone_blocks_the_derived_input is
+      removed (AC4); nothing else of that module changes.
+  - AC4: >-
+      Removals of evidence, stated: the case status C13 "FAIL" expecting the reason "C13" in test_each_condition_alone_fails (replaced by the unit test of
+      AC2), and the case 'C13': product(status=dict(PASSED, C13='FAIL')) expecting the derived autonomy input False in test_governor.py (replaced by the
+      governor test of AC2, which expects True). No other test is removed.
+  - AC5: >-
+      The governor is unchanged: src/aieos_bootstrap/governor.py is not in the write set and its sha256 stays e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e,
+      equal to the CI workflow's pin AIEOS_PINNED_GOVERNOR (the value of AIEOS_PINNED_GOVERNOR_PREVIOUS stays empty); the workflow is not changed.
+      tests/unit/test_intent_map.py is untouched: its one hit of "C13" (line 29) is the text of a decision-matrix row copied as a literal, not a condition
+      of the function.
+  - AC6: >-
+      Scope and bytes. The task commit changes exactly the four files of the write set, with the bytes tried in the scratch clone: autonomy.py
+      bd2fce853e31afdd99a6cb5aef1dc25576f9c101a0ccd17e65c4e50f14b9cbcf, test_autonomy.py f353e18b76707f152d20b96045ca0bb8b3325a2e8fab574c4d9e067c49aa2fba,
+      test_autonomy_properties.py f9193283f9c993f0dd6783ff61390307a8327e0e68d9c2739d0bc9fd3b75bd02, test_governor.py
+      a51e95105ab21176497a8ca31f02c94adacff69b17685cdbce337b5d5b969a80; no added line is over 120 characters; the module still imports nothing; the
+      test files import no other test module.
+  - AC7: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; unit, integration and property steps are OK with 4017, 287 and 243 tests;
+      "GOV-003 evaluator change: yes (4 of 4 changed paths)"; "GOV-003 base tests: 4544 run, 11 failed" (reported only: the step does not fail on failing tests; the eleven failing lines are test_a_failing_condition_never_allows and test_allowed_only_when_every_condition_holds of tests/property/test_autonomy_properties.py, test_dict_with_non_str_keys, test_odd_values_for_every_parameter, test_each_condition_alone_fails, test_reasons_in_order, test_status_reasons, test_present_facts_give_false_for_every_class, test_status_must_be_the_str_pass and test_subclasses_are_not_dict_or_str of tests/unit/test_autonomy.py, and test_each_autonomy_reason_alone_blocks_the_derived_input of tests/unit/test_governor.py; each is a test of the three changed modules run as at base_commit whose expectation AC3 or AC4 changes; any other failing line is a departure brought to the decision agent); deterministic_rule and OPS-003: files 330,
+      findings 0; static_security_analysis and lint succeed; the conformance base run passes; the decision replay prints 21, passed 19, failed 0, not
+      replayed 2; the real-git step prints "real git file modes: 5 cases as expected"; the governor pin check passes with governor.py unchanged.
+  - AC8: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a machine
+      command. Any departure is brought to the decision agent.
+  - AC9: >-
+      Records. The records commit adds a Log line to DEF-0132: what is built and what is not. Its text is stated to the decision agent before the commit.
+  - AC10: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" with its reason. (1) The Genesis amendment that the docstring cites (INV-011 revision 5,
+      assurance-model.md section 6 revision 6, governor-spec.md revision 7) is a draft until the owner ratifies it, and the docstring says so;
+      specification 4 still names C13 in its lines 94 and 114 (the first bound of section 9, "auto_accept cannot be expressed while C13 is not PASS", and the open point (o6), "L2 for gov-AIEOS stays the owner's while P-CRED or C13 is not PASS"), unchanged by version 6 (a delegated text, changed by its own decision). (2) As built, only a task that changes the narrative
+      record folders alone can be auto-accepted (governor-spec.md section 3.2, the open list; DEF-0194, DEF-0195); this task widens nothing. (3) The high
+      and critical classes are still refused at L2 by reason "risk above medium" (concept line 622; DEF-0196, the owner's question). (4) The policy chain
+      (DEF-0132 step 3) is not built. (5) The trial ran on Windows with Python 3.14.0; the CI runs on its own. (6) Given this contract (owner_kept_act true), the governor counts neither a delegated acceptance nor a decision agent review for a human entry (governor.py, the approvals and the candidate rule), and the held acceptance record refuses one; the acceptance stands on DM row A99 in the decision record of the decision agent, not on a governor result.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/autonomy.py, tests/property/test_autonomy_properties.py, tests/unit/test_autonomy.py, tests/unit/test_governor.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 200k, wall_time: 4h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: true
