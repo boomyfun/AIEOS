@@ -1,0 +1,118 @@
+# Task contract TASK-248 (DEF-0158: which record can close a deferred item, specification 2 revision 28 section 6.2; session 3f15befe, 2026-12-08; decisions D-9510 to D-9513 and the decision that approves this text; the id TASK-248 is the next free id after docs/tasks/TASK-247.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC7 and the G0 scope check concern the task commit only. The base_commit is the commit of specification 2 revision 28, which goes to main in the same push with the records commit of TASK-247 (rule 15 of the worker's rules book).
+# TRIAL (D-9510, D-9512), in a scratch clone of the records commit of TASK-247 (fd3e408c; the base_commit differs from it in specification 2 and the decision matrix only) with Python 3.14.0 on Windows: the whole suite one module per run, unit 3980, integration 283, property 239, no module failing; the base's own test file of the module run against the changed module, 10 tests, OK (lesson L-0061).
+# WHAT CHANGES: the one pure function of src/aieos_bootstrap/deferred_items.py reads the evidence of a closing more narrowly and no longer raises on ids and types that are not strings. Nothing calls it yet. Six tests are added.
+# OWED FROM TASK-246 (D-9492; docs/runs/TASK-246-acceptance.md limits 3, 6 and 9), and how each is met: guards for ids that are not strings (AC4: event_id, type, record_id; the subject and the evidence id of an item record are refused by the record checker, at the base_commit src/aieos_bootstrap/records.py:1103 (with :1055, _ITEM) for the subject and :1068 (_is_str) for the evidence, and the function reads them only after the checker finds nothing); a test of the event-type filter on evidence (AC1); the docstring (AC6). The commit message says what the code does and no more.
+# TOUCH LIST (master plan section 6 point (6) (b)): no open item names either file of the write set. DEF-0158, which this task serves, stays open.
+# BATCH (point (6) (c), revision 18): the one product task accepted between the clean-up task TASK-247 and the next clean-up task.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: src/** and tests/**: R2 (medium) raised by R3 (high); the risk is high. The module is not in EVIDENCE_DEFINING_PATHS and no decision, gate or evaluation imports it. Both paths are GOV-003 evaluator paths. owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-248
+contract_version: v1
+task_type: implementation
+objective: >-
+  A closing of a deferred item holds only on a checked record of a deterministic tool added by record.added, and the reader raises on no
+  id or type of another kind. Third code step of DEF-0158 (DM A83). gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 58e9062b8add2188076a0363dcd3ba16545b7ecd
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: 424cf941665b82626ad4e5488c1009c1b83d6165032f262c252078d13df67366
+    docs/specs/spec-02-aieos-file-format.md: b256cf06cf3d31a79cd9ffa5b0a84c82bec806ccb7b1be7111a535bf30070c30
+    docs/specs/spec-07-cli-and-zero-friction-path.md: e00c83a5e1436a1a6b08e220ad0e8cb5d7d763770871551131e8cb7f7c44a12c
+write_set:
+  paths:
+    - src/aieos_bootstrap/deferred_items.py
+    - tests/unit/test_deferred_items.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/runs/TASK-246-acceptance.md
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/deferred_items.py
+    - tests/unit/test_deferred_items.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/records.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      A pass record whose event is violation.detected, decision.acceptance or decision.execution closes nothing.
+  - AC2: >-
+      A record in which the record checker finds something closes nothing, whatever its outcome, commit and class.
+  - AC3: >-
+      A checked pass record of a deterministic class at the closing commit closes also when its event has a fencing token.
+  - AC4: >-
+      An event whose event_id is missing or not a string is read; one whose string event_id an earlier one has is passed over; a type that
+      is not a string and a record_id that is not a string raise nothing, and such a record_id names no evidence.
+  - AC5: >-
+      Every other behaviour of the function is unchanged: the base's own ten tests of the module pass against the changed module.
+  - AC6: >-
+      The docstring says what the code does, including each point of TASK-246's limit 9, and that the class is the writer's statement and
+      whether the evidence concerns the item is not looked at.
+  - AC7: >-
+      Scope and bytes. The task commit changes the two files of the write set and no other, with the bytes tried in the scratch clone:
+      deferred_items.py e8e97b954acd5165aa7dcd605c101dd49a40b82fee461cb6732decd5909d21ec, test_deferred_items.py
+      12e2fa77bc2d81e41e25439ecebdc18e8133438307d7c0061b80c92e7e984b78; no line is over 120 characters.
+  - AC8: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; unit, integration and property steps are OK with 3980, 283 and 239
+      tests (base 3974, 283, 239); "GOV-003 evaluator change: yes (2 of 2 changed paths)"; "GOV-003 base tests: 4496 run, 0 failed";
+      deterministic_rule and OPS-003: files 321, findings 0; static_security_analysis and lint succeed; the conformance base run passes;
+      the decision replay prints 21, passed 19, failed 0, not replayed 2.
+  - AC9: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a
+      machine command. Any departure is brought to the decision agent.
+  - AC10: >-
+      Records. The records commit of this task adds a Log line to DEF-0158: what is built and what is not. Its text is stated to the
+      decision agent before the commit.
+  - AC11: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" with its reason. (1) No command calls the function. (2) A record's class is its
+      writer's statement and whether the evidence concerns the item is not looked at. (3) The function does not check the log's own form:
+      on a log that section 6.1 refuses its answer follows AC4 and is not a statement that the log is good; an event that is not a mapping
+      still raises. (4) A task's own fenced tool record can close an item. (5) A record_id that is not a string does not count among the
+      records of an id. (6) The trial ran on Python 3.14.0; the CI runs on its own.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/deferred_items.py, tests/unit/test_deferred_items.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 200k, wall_time: 4h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7]}
+  - {gate: G3, check: constitution, args: [AC8, AC9, AC10, AC11, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
