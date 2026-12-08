@@ -1,6 +1,6 @@
 # DEF-0184: the set-hash step's text tests and its own reading of the set file leave forms unseen
 
-- Status: open
+- Status: done
 - Opened: 2026-12-06 (session 3f15befe; TASK-222; the first decision-agent review of TASK-222, D-9046)
 - Deferred by: decision agent (A41, A51), D-9046 and the decision that accepts TASK-222
 - Decision group: A (the CI workflow and its integration test within the self-build; a change of the step is under A66)
@@ -25,3 +25,4 @@ TASK-222; DEF-0169.
 
 ## Log
 - 2026-12-06: opened (session 3f15befe; D-9046), in the records commit of TASK-222.
+- 2026-12-08 (session 3f15befe; TASK-247, commit 78d3031d3376cace9db953ff6ffacdf8f16fb6cb, docs/runs/TASK-247-acceptance.md; decided by: decision agent (A41, A51, A66), D-9504 and D-9507): closed, done. The step "conformance set hash (every push)" (revision 47) refuses what the runner's parser refuses: ''' inside the data, a byte-order mark, a CR byte, a duplicate key, a number with a fraction or an exponent, NaN, Infinity, -Infinity and a non-canonical form; its test compares every code line of the step, with its nesting. Its limits are in the acceptance. Counts 1 of 6 toward batch 13's rise (master plan revision 18).
