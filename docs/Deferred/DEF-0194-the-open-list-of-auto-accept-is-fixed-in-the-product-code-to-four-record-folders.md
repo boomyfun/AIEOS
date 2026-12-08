@@ -1,0 +1,25 @@
+# DEF-0194: The open list of auto-accept is fixed in the product code to four record folders, so no product project can auto-accept anything else
+
+- Status: open
+- Opened: 2026-12-08 (decision D-9603 C4 and D-9609)
+- Deferred by: decision agent (A41, A51), D-9603 and D-9609
+- Decision group: A for letting each project's approved policy supply the list; B for any widening of the list itself (the detailed auto-accept rule, which A54 point 2 keeps with the owner)
+- Blocks v0.1: yes (proposed by the decision that approves this item: DEF-0132 is in the v0.1 list as "autonomy L1-L2", and as built L2 reaches no project path except four record folders)
+- Scheduled in: none; with the owner's answer on the exact list (DEF-0195)
+
+## What
+The governor's row 4 takes an inverted open list: a task is eligible for auto-accept only if every changed path is a file under docs/Deferred, docs/History, docs/Lessons or docs/Progress (governor.py :61-69 and :690-694, DEF-0132 log of 2026-12-02). The list is a constant in the product code, the four record folders of gov-AIEOS. So, as built, no product project can auto-accept a change of any other path, whatever its own policy says; and in gov-AIEOS only a record-only task can ever be auto-accepted. Under A99 C13 is no condition of L2; this list is what is left of the rule that a task that changes the evaluator is never auto-accepted, and it is wider than the sets the owner was shown (A99 point (3)).
+
+If this is not done: L2 exists in the function and the governor, but reaches nothing beyond four record folders.
+
+## Why deferred
+A wider list is the detailed auto-accept rule (A54 point 2), which the owner keeps; the owner's exact list is DEF-0195. A product change that reads the list from a project's approved policy is a task of its own (DEF-0132 step 3, the policy chain).
+
+## Resume when
+After the owner's answer on the exact list (DEF-0195), or when the policy chain (DEF-0132 step 3) is contracted.
+
+## Depends on
+DEF-0132 (steps 2 and 3); DEF-0195; A54 point 2; A99.
+
+## Log
+- 2026-12-08: opened, in the records commit that follows the L2 records chain (A97 to A99).

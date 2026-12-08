@@ -1,0 +1,25 @@
+# DEF-0195: What counts as an evaluator change for auto-accept is not yet the owner's list: the rule as built is wider than the sets he was shown
+
+- Status: open
+- Opened: 2026-12-08 (decision D-9603 C4 and D-9609)
+- Deferred by: decision agent (A41, A51), D-9603 and D-9609
+- Decision group: B (the detailed auto-accept rule and any bound beyond it are the owner's, A54 point 2; his answer is one plain question)
+- Blocks v0.1: no (proposed by the decision that approves this item: the rule as built is the fail-closed reading A99 point (3) keeps, and L2 works under it for record-only tasks; the product side of the fixed list is DEF-0194)
+- Scheduled in: none; the question goes to the owner in the single message of D-9607 C5 (4)
+
+## What
+The owner agreed to keep the rule that a task that changes the evaluator is never auto-accepted (A99). The texts he was shown, Claude's wording in session 3f15befe-7f30-47aa-ba55-0ddcddbd8ac0, named narrower sets: "EVIDENCE_DEFINING_PATHS, `.github/` hay bộ điều tốc" (:151691) and "CI, luật phân loại, chính sách, hiến chương và bảng quyết định" (:152837). As built, the rule is wider: every path outside docs/Deferred, docs/History, docs/Lessons and docs/Progress counts as touching, tests and src included (governor.py :61-69, :690-694), so only record-only tasks can be auto-accepted. The owner's own list is not yet recorded. Whether the code of the product (src and tests that are not the evaluator) may be auto-accepted, and which paths are the evaluator, is his decision.
+
+If this is not done: the machine can auto-accept only record-only tasks, whatever classes are opened (A98).
+
+## Why deferred
+It is the owner's question, to be asked once, in plain words, with the other questions of D-9607 C5 (4).
+
+## Resume when
+When the owner answers the single message of D-9607 C5 (4).
+
+## Depends on
+A54 point 2; A98; A99; DEF-0194.
+
+## Log
+- 2026-12-08: opened, in the records commit that follows the L2 records chain (A97 to A99).
