@@ -32,3 +32,4 @@ TASK-191; TASK-190; DEF-0132 (step 3 or any later change of the autonomy input).
 
 ## Log
 - 2026-12-02: opened, in the records commit of TASK-191 (decisions D-8269 C7, D-8274 C5, D-8276, D-8279 R4).
+- 2026-12-09 (session 3f15befe; TASK-257, docs/runs/TASK-257-acceptance.md; decided by: decision agent (A41, A51), D-9673 and D-9675): TASK-257 changed src/aieos_bootstrap/autonomy.py and tests/unit/test_autonomy.py and does not serve or close this item (its contract said by mistake that no open item named these files: the erratum is in the acceptance); the points of this item remain. Status unchanged.
