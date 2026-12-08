@@ -1,0 +1,129 @@
+# Task contract TASK-255 (DEF-0158: the writing commands of `aieos defer` as one new module, not wired into cli.py; session 3f15befe, 2026-12-08; decisions D-9586, D-9587 and the decision that approves this text; the id TASK-255 is the next free id after docs/tasks/TASK-254.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC6 and the G0 scope check concern the task commit only. The base_commit is the records commit of TASK-254, which goes to main in the same push (rule 15 of the worker's rules book).
+# TRIAL (D-9587), in a scratch clone of base_commit with Python 3.14.0 on Windows: the whole suite one module per run, unit 4015, integration 287, property 242, no module failing; the CI's deterministic_rule and OPS-003 steps, cut from the workflow text: files 330, findings 0 each; bandit 1.9.4 and pyflakes 4.0.3 with the workflow's options: no finding. No existing file changes, so the base's tests are those of base_commit (4535 tests).
+# WHAT CHANGES: one new module with one function, from a command line to an exit code and its output, over the recorder of deferred items; nothing calls it yet and cli.py is not changed (D-9586: adding a command to COMMANDS changes tests that the base pins).
+# TOUCH LIST (master plan section 6 point (6) (b)): the three files are new; no open item names them. DEF-0158, which this task serves, stays open.
+# BATCH (point (6) (c), revision 18): the one product task between the clean-up tasks TASK-254 and the next.
+# SIZE (rule 15): outside tests one new file of 150 lines.
+# RISK, from docs/specs/risk-rules-gov-aieos.md: src/** and tests/**: R2 (medium) raised by R3 (high); the risk is high. The module is not in EVIDENCE_DEFINING_PATHS and no decision, gate or evaluation imports it. All three paths are GOV-003 evaluator paths. owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile.
+task: TASK-255
+contract_version: v1
+task_type: implementation
+objective: >-
+  A module gives the four writing commands of deferred items, open, limit, drop and close, as one function from a command line to an exit code
+  and its output, over the recorder of deferred items. Fifth code step of DEF-0158 (DM A83); the entry of the CLI, list and the status numbers
+  are later steps. gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 804cf3e0eeb47f31fe8b808e5817b256317e3511
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: 4abff57fdd2c9f1f2fe1a41c15c66e79194751a2ff23a999c8d55ce26800233f
+    docs/specs/spec-07-cli-and-zero-friction-path.md: e00c83a5e1436a1a6b08e220ad0e8cb5d7d763770871551131e8cb7f7c44a12c
+write_set:
+  paths:
+    - src/aieos_bootstrap/defer_command.py
+    - tests/property/test_defer_command_properties.py
+    - tests/unit/test_defer_command.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/deferred_item_record.py
+    - src/aieos_bootstrap/deferred_items.py
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/records.py
+  interfaces: []
+  schemas: []
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      defer_command.run(argv, environ, clock, record=None) takes a command line that starts with open, limit, drop or close and gives, for each,
+      the spelling of specification 7 section 3 fixed here: open <item> --root <path> --title T --why W --resume-when R --resolve-in S
+      --blocks-release true|false [--path P]... [--json]; limit <item> --root <path> --title T --why W --task TASK-<digits> [--path P]...
+      [--json]; drop <item> --root <path> --why W [--json]; close <item> --root <path> --commit <sha> --evidence <record id> [--json]; the item
+      is DEF- and digits. It reads the clock once and calls deferred_item_record.record once with the value of the key deferred_item (and the
+      commit, for close only); a recorded answer gives exit 0 and the record id as text or as one JSON line, a refused answer exit 1 with its
+      reason and findings.
+  - AC2: >-
+      A command line of a wrong form (a missing, repeated or unknown flag, an empty value, a value that starts with "--", an item or a task out
+      of form, a --blocks-release other than true or false, a flag of another sub-command, an argv that is not a list of strings) gives exit 2
+      and the usage text, the clock and the recorder not called. With a name of AIEOS_SESSION_ID, AIEOS_ROOT or AIEOS_BASE in the environment,
+      an empty value counting, a well-formed command line gives exit 1 and one finding, the clock and the recorder not called. An answer out of
+      the recorder's form, a recorder that raises and a clock that raises give exit 1 and one finding; run never raises an Exception.
+  - AC3: >-
+      Over the real recorder with a log in memory, an opening, an accepted limit, a drop and a closing with evidence that holds leave the items
+      in the states the reader gives; a second opening of the same item is refused as "repeated"; a closing whose evidence is not in the log is
+      refused as "state".
+  - AC4: >-
+      A property test over seeded random command lines: run never raises; the exit code is 0, 1 or 2; exit 2 reaches no clock and no recorder
+      and gives the usage text; the recorder is called at most once; a well-formed command line reaches it exactly once.
+  - AC5: >-
+      Scope and bytes. The task commit adds the three files of the write set and changes no other, with the bytes tried in the scratch clone:
+      defer_command.py 61060e869e7da6b0d957c179dac308439145b2db5e4b949b89b650dad17b066c,
+      test_defer_command.py ba27a078c8c098ed15dfd123090d819f81fb568ac8a890aefbdd283d07b81e5f,
+      test_defer_command_properties.py 5e3b84042e55e08402119bacc2c05b6a3ce11766d21d8adc27bb397b73595448; no line is over 120 characters;
+      the module has no __main__ and imports only json, re and deferred_item_record; neither test file imports another test module.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; unit, integration and property steps are OK with 4015, 287 and 242 tests;
+      "GOV-003 evaluator change: yes (3 of 3 changed paths)"; "GOV-003 base tests: 4535 run, 0 failed"; deterministic_rule and OPS-003: files
+      330, findings 0; static_security_analysis and lint succeed; the conformance base run passes; the decision replay prints 21, passed 19,
+      failed 0, not replayed 2; the real-git step prints "real git file modes: 5 cases as expected".
+  - AC7: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a machine
+      command. Any departure is brought to the decision agent.
+  - AC8: >-
+      Records. The records commit adds a Log line to DEF-0158: what is built and what is not. Its text is stated to the decision agent before
+      the commit.
+  - AC9: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" with its reason. (1) No command line calls the module: the entry of the CLI, `list`,
+      the status numbers, the Work Order touch and the flow limit are later steps, and specification 7's next revision is to say how an item
+      whose record_id was taken outside the recorder is ended (limit (7) of TASK-252). (2) The arguments are the caller's statement; the
+      module checks their form only and the recorder checks the record. (3) The answer's form is checked, not its truth. (4) A read_log or an
+      append that raises inside the recorder is not caught by the recorder and is caught here as one finding. (5) --path is a list of
+      distinct values by the record checker's rule, which the recorder reports. (6) The trial ran on Windows with Python 3.14.0; the CI runs
+      on its own. (7) The runtime variables are copied from cli.py, not shared.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/defer_command.py, tests/property/test_defer_command_properties.py, tests/unit/test_defer_command.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 200k, wall_time: 4h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
