@@ -123,11 +123,17 @@ class Rule(unittest.TestCase):
         """TASK-036 AC2: an entry exactly {"level": "L1"} gives level "L1" and the reason "L1" only."""
         self.assertEqual(call(levels={'low': L1}), {'allowed': False, 'level': 'L1', 'reasons': ['L1']})
 
-    def test_risk_above_medium_at_l2(self):
-        """TASK-036 AC2: level "L2" with risk high or critical adds "risk above medium" (concept line 622)."""
+    def test_high_and_critical_at_l2_are_not_refused(self):
+        """TASK-036 AC2, changed by TASK-257 (DEF-0196; CR-003 entry Đ1; DM row A102): level "L2" with risk high or
+        critical adds no reason for the class; with the allowance and a passing P-CRED the result is allowed, and a
+        missing allowance or level for the class still fails."""
         for risk in ('high', 'critical'):
             r = call(levels={risk: L2}, allowance={risk: True}, risk=risk)
-            self.assertEqual(r, {'allowed': False, 'level': 'L2', 'reasons': ['risk above medium']})
+            self.assertEqual(r, {'allowed': True, 'level': 'L2', 'reasons': []})
+            r = call(levels={risk: L2}, allowance={}, risk=risk)
+            self.assertEqual(r, {'allowed': False, 'level': 'L2', 'reasons': ['policy']})
+            r = call(levels={'low': L2}, allowance={risk: True}, risk=risk)
+            self.assertEqual(r, {'allowed': False, 'level': 'L1', 'reasons': ['level', 'L1']})
 
     def test_policy_reason(self):
         """TASK-036 AC2: "policy" unless allowance is a dict whose value for the class is True; a missing value and
@@ -162,11 +168,12 @@ class Rule(unittest.TestCase):
         self.assertEqual(call(status=without), call(status={'C13': 'PASS', 'P-CRED': 'PASS'}))
 
     def test_reasons_in_order(self):
-        """TASK-036 AC2, changed by TASK-256 (DM row A99): every reason at once, in the fixed order."""
+        """TASK-036 AC2, changed by TASK-256 (DM row A99) and TASK-257 (DEF-0196): every reason at once, in the fixed
+        order."""
         r = autonomy.auto_accept_allowed([], [], 'high', [], None)
         self.assertEqual(r['reasons'], ['level', 'L1', 'policy', 'P-CRED', 'touches policy'])
         r = autonomy.auto_accept_allowed({'high': L2}, {}, 'high', {}, 0)
-        self.assertEqual(r['reasons'], ['risk above medium', 'policy', 'P-CRED', 'touches policy'])
+        self.assertEqual(r['reasons'], ['policy', 'P-CRED', 'touches policy'])
         r = autonomy.auto_accept_allowed(None, None, 7, None, None)
         self.assertEqual(r['reasons'], ['risk', 'L1', 'policy', 'P-CRED', 'touches policy'])
 

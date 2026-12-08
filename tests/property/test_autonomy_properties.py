@@ -34,8 +34,9 @@ def gen(rng):
 
 
 def oracle(levels, allowance, risk, status, touches):
-    """Every condition of TASK-036 AC2 for allowed True, written apart from the module; "C13" is none (TASK-256)."""
-    return (type(risk) is str and risk in ('low', 'medium') and levels.get(risk) == L2
+    """Every condition of TASK-036 AC2 for allowed True, written apart from the module; "C13" is none (TASK-256) and the
+    class is any of the four (TASK-257)."""
+    return (type(risk) is str and risk in autonomy.CLASSES and levels.get(risk) == L2
             and allowance.get(risk) is True
             and type(status.get('P-CRED')) is str and status.get('P-CRED') == 'PASS' and touches is False)
 
@@ -68,7 +69,7 @@ class Properties(unittest.TestCase):
             elif k == 1:
                 args[1][args[2]] = rng.choice(ALLOW[1:])
             elif k == 2:
-                args[2] = rng.choice(['high', 'critical', None, 'Low'])
+                args[2] = rng.choice([None, 'Low'])
                 args[0][args[2]] = L2 if type(args[2]) is str else None
                 if type(args[2]) is str:
                     args[1][args[2]] = True

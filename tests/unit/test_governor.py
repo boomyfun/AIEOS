@@ -654,12 +654,18 @@ class R10AutonomyRow4(unittest.TestCase):
             'CI class not verified': product(status={'C13': 'PASS', 'P-CRED': 'PASS'}),
             'CI class not PASS': product(status=dict(PASSED, CI_CLASS_VERIFIED='FAIL')),
             'status not a dict': product(status=['C13']),
-            'risk above medium': product(contract=dict(derive_values()['contract'], risk='high'),
-                                         levels={'high': L2_MEDIUM['medium']}, auto_accept={'high': True}),
             'a changed path that touches': product(changed_paths=['src/aieos_bootstrap/governor.py']),
         }
         for name, values in cases.items():
             self.assertIs(governor.derive_inputs(values)['autonomy_allowed'], False, name)
+
+    def test_high_and_critical_are_no_reason_of_the_derived_input(self):
+        """TASK-257, DEF-0196: with a level L2 and the allowance for the class, the derived autonomy input of a
+        product policy is True for a high and for a critical class too, as for a medium one."""
+        for risk in ('high', 'critical'):
+            values = product(contract=dict(derive_values()['contract'], risk=risk),
+                             levels={risk: L2_MEDIUM['medium']}, auto_accept={risk: True})
+            self.assertIs(governor.derive_inputs(values)['autonomy_allowed'], True, risk)
 
     def test_c13_is_no_condition_of_the_derived_input(self):
         """TASK-256, DM row A99: a status C13 of FAIL, of another value or of none does not change the derived
