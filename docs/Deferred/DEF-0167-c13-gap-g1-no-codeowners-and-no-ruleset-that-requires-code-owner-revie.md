@@ -23,3 +23,5 @@ DM B17; DM A46, A66, A73; DEF-0004 (the trust-boundary measurements); measuremen
 
 ## Log
 - 2026-12-03: opened, in the records commit of the C13 design file.
+- 2026-12-08 (session 3f15befe; decided by: decision agent (A41, A51), D-9596, D-9597 and D-9607): line 6 of this item ("DM A73 and measurement-protocol section 6 step 3 differ on who configures the rulesets") is out of date: DM A89 reading (2) settled it for these runs (the decision agent sets rulesets, each its own decision), and A97 records the owner's confirmation. A token or account right for it stays the owner's (one question if a run shows a right is missing). Status, Blocks and Resume-when are unchanged.
+- 2026-12-08 (session 3f15befe; decided by: decision agent (A41, A51), D-9603 and D-9607): C13 is no condition of L2 since A99 (the owner's word); the work of this item is no longer on the path to L2 and is kept as optional protection. Status, Blocks and Resume-when are unchanged.
