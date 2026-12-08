@@ -1,5 +1,5 @@
-"""Unit tests of aieos_bootstrap.deferred_items (task TASK-246; specification 2 revision 27, section 6.2), over events
-made up for the test. Each test names its criteria in its own docstring."""
+"""Unit tests of aieos_bootstrap.deferred_items (tasks TASK-246 and TASK-248; specification 2 revision 28, section
+6.2), over events made up for the test. Each test names its criteria in its own docstring."""
 
 import unittest
 
@@ -125,6 +125,56 @@ class DeferredItems(unittest.TestCase):
         for events in (tokened, other_type, refused):
             answer = deferred_items.read_items(events)
             self.assertEqual((answer['items'], len(answer['findings'])), ({}, 1), events)
+
+    def test_evidence_added_by_another_event_type_does_not_hold(self):
+        """TASK-248 AC1: a pass record that is not added by record.added closes nothing."""
+        for kind in ('violation.detected', 'decision.acceptance', 'decision.execution'):
+            events = log(opening(), proof(), closing())
+            events[1]['type'] = kind
+            answer = deferred_items.read_items(events)
+            self.assertEqual((state(answer), len(answer['findings'])), ('open', 1), kind)
+
+    def test_evidence_that_the_record_checker_refuses_does_not_hold(self):
+        """TASK-248 AC2: a record the checker finds something in closes nothing, whatever its outcome and class."""
+        for broken in (dict(proof(), fact_kind='rumour'), dict(proof(), extra=1), dict(proof(), recorder=''),
+                       {k: v for k, v in proof().items() if k != 'subject'},
+                       {k: v for k, v in proof().items() if k != 'source_class'}):
+            answer = deferred_items.read_items(log(opening(), broken, closing()))
+            self.assertEqual((state(answer), len(answer['findings'])), ('open', 1), broken)
+
+    def test_evidence_of_an_event_with_a_fencing_token_holds(self):
+        """TASK-248 AC3: the evidence may come from a task's own run, whose event has a fencing token."""
+        events = log(opening(), proof(), closing())
+        events[1]['fencing_token'] = {'epoch': 1, 'counter': 1}
+        answer = deferred_items.read_items(events)
+        self.assertEqual((state(answer), answer['findings']), ('closed', []))
+
+    def test_events_without_a_string_event_id_are_each_read(self):
+        """TASK-248 AC4: an event with no event_id, or one that is not a string, is read; nothing raises."""
+        for bad in (None, 7, ['x'], {'a': 1}):
+            events = log(opening(), proof(), closing())
+            for event in events:
+                if bad is None:
+                    del event['event_id']
+                else:
+                    event['event_id'] = bad
+            answer = deferred_items.read_items(events)
+            self.assertEqual((state(answer), answer['findings']), ('closed', []), bad)
+
+    def test_an_event_type_that_is_not_a_string_raises_nothing(self):
+        """TASK-248 AC4: an event whose type is not a string is no evidence and no item record."""
+        events = log(opening(), proof(), closing())
+        events[1]['type'] = ['record.added']
+        answer = deferred_items.read_items(events)
+        self.assertEqual((state(answer), len(answer['findings'])), ('open', 1))
+
+    def test_a_record_id_that_is_not_a_string_matches_nothing(self):
+        """TASK-248 AC4: the evidence is named by a string, and a number with the same text is not it."""
+        answer = deferred_items.read_items(log(opening(), proof(record_id=1), closing(evidence='1')))
+        self.assertEqual((state(answer), len(answer['findings'])), ('open', 1))
+        answer = deferred_items.read_items(log(opening(), proof(record_id=1), proof(record_id='1'),
+                                               closing(evidence='1')))
+        self.assertEqual((state(answer), answer['findings']), ('closed', []))
 
     def test_a_repeated_event_is_read_once(self):
         """AC5: an event whose event_id an earlier one has is passed over."""
