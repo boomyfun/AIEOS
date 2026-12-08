@@ -8,10 +8,12 @@ aieos_bootstrap.resume_check, of which it uses only meet and matches (specificat
 resume_check.check, so layer 1 is not recomputed: it is taken from the Resume Check record that made the grant.
 
 The inputs are a dict with exactly the keys task, session_id, base, contract, contract_hash, resume_record, articles,
-components, interfaces, adrs, traced, files, derived_read_set, last_handoff and budgets, in the forms the task contract
-states; every value is JSON (a float finite, every str encodable as UTF-8). The resume record must be CONTINUE or
-CONTINUE_WITH and name the same task, contract hash and contract version; budgets are required: one int above 0 per
-layer, in bytes, with no default.
+components, interfaces, adrs, traced, files, derived_read_set, last_handoff and budgets, and may also hold intents
+(task TASK-253; specification 6 revision 10: {intent id: {source_class, recorder, text}}, keyed exactly by the ids
+INT-<digits> that the contract's objective names; absent, it is read as {}, so an objective that names an id is then
+refused), in the forms the task contract states; every value is JSON (a float finite, every str encodable as UTF-8). The
+resume record must be CONTINUE or CONTINUE_WITH and name the same task, contract hash and contract version; budgets are
+required: one int above 0 per layer, in bytes, with no default.
 
 The Work Order has the keys task, contract_version, contract_hash, base, session_id, decision, contract, layers and
 work_order_hash, the SHA-256 of the canonical form (UTF-8, keys sorted, no insignificant whitespace) of the object
@@ -20,7 +22,9 @@ without that key. Its five layers, in the concept's order:
 (2) components: the components one of whose paths meets a write-set or read_set.paths pattern (a component path read
     as resume_check._folder reads it: itself and, with no wildcard, also "<it>/**"), and those a read_set.interfaces
     entry names, each with the interfaces that name it;
-(3) traced: the traces_to entries that are not ADRs, the acceptance criteria, and the ADRs that traces_to names;
+(3) traced: the traces_to entries that are not ADRs, the acceptance criteria, the ADRs that traces_to names, and one
+    item "intent:<id>" per intent, its content the canonical form of {intent, source_class, recorder, text}, so that it
+    reads as a recorded claim; an id named only outside the objective is not carried;
 (4) files: the files a write-set or read_set.paths pattern matches, the files under a component a read_set.interfaces
     entry names, the file each read_set.schemas entry resolves to (exactly one, else findings), and the derived paths
     present in files;
@@ -31,7 +35,7 @@ the hash of the content it replaces; never a summary and never a shortened conte
 
 Stated choices, each this task's choice (specification 6 section 11 stays open for its next revision): the order of
 turning items into references; the item refs (an article's id, "component:<id>", a traces_to entry as written, an AC
-id, "adr:<id>", a repository path, the handoff's own ref); the layer and item shapes; the findings form.
+id, "adr:<id>", "intent:<id>", a repository path, the handoff's own ref); the layer and item shapes; the findings form.
 
 Limits: the inputs' truth is the caller's; this module checks their form and their ties, not that they are what the
 base holds, and "the last" handoff is the caller's choice. Inputs nested more than MAX_DEPTH (200) deep, or holding
@@ -50,6 +54,8 @@ from aieos_bootstrap import resume_check
 INPUT_KEYS = frozenset({
     'task', 'session_id', 'base', 'contract', 'contract_hash', 'resume_record', 'articles', 'components',
     'interfaces', 'adrs', 'traced', 'files', 'derived_read_set', 'last_handoff', 'budgets'})
+OPTIONAL_KEYS = frozenset({'intents'})
+INTENT_KEYS = frozenset({'source_class', 'recorder', 'text'})
 LAYERS = ('constitution', 'components', 'traced', 'files', 'handoff')
 DECISIONS = ('CONTINUE', 'CONTINUE_WITH')
 READ_SET_KEYS = ('paths', 'interfaces', 'schemas')
@@ -68,6 +74,7 @@ _SESSION = re.compile(r'[A-Za-z0-9._-]{1,128}')
 _COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 _HEX64 = re.compile(r'[0-9a-f]{64}')
 _VERSION = re.compile(r'v[0-9]+')
+_INTENT = re.compile(r'\bINT-[0-9]+\b')
 
 
 def build_work_order(inputs):
@@ -88,12 +95,13 @@ def _build(inputs):
     missing = sorted(INPUT_KEYS - set(inputs))
     if missing:
         findings.append('inputs lacks ' + ', '.join(missing))
-    extra = sorted(set(inputs) - INPUT_KEYS)
+    extra = sorted(set(inputs) - INPUT_KEYS - OPTIONAL_KEYS)
     if extra:
         findings.append('inputs has keys this task does not name: ' + ', '.join(extra))
     if findings:
         return None, findings
     inp = json.loads(_dumps(inputs))
+    inp.setdefault('intents', {})
     _check(inp, findings)
     if findings:
         return None, findings
@@ -279,6 +287,13 @@ def _check_sources(inp, findings):
         traced = inp['traced']
         _need(findings, _text_map(traced) and set(traced) == {t for t in traces if t not in adrs},
               'traced is not {entry: text} keyed exactly by the traces_to entries that are not ADRs')
+    objective = contract.get('objective')
+    named = set(_INTENT.findall(objective)) if isinstance(objective, str) else set()
+    intents = inp['intents']
+    _need(findings, isinstance(intents, dict) and set(intents) == named and all(
+        isinstance(v, dict) and set(v) == INTENT_KEYS and all(isinstance(x, str) for x in v.values())
+        for v in intents.values()),
+        'intents is not {intent id: {source_class, recorder, text}} keyed exactly by the ids the objective names')
     _need(findings, _text_map(inp['files']), 'files is not {repository path: text}')
     _need(findings, _strs(inp['derived_read_set']), 'derived_read_set is not a list of repository paths')
     h = inp['last_handoff']
@@ -346,7 +361,8 @@ def _layers(inp, findings):
          for x in selected],
         [(t, traced[t]) for t in contract['traces_to'] if t not in adrs]
         + [(k, text) for a in contract['acceptance_criteria'] for k, text in a.items()]
-        + [('adr:' + t, adrs[t]) for t in contract['traces_to'] if t in adrs],
+        + [('adr:' + t, adrs[t]) for t in contract['traces_to'] if t in adrs]
+        + [('intent:' + i, _dumps(dict(v, intent=i))) for i, v in inp['intents'].items()],
         [(p, files[p]) for p in chosen],
         [(handoff['ref'], handoff['text'])] if handoff is not None else [],
     ]

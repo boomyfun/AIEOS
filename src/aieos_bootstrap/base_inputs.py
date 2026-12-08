@@ -34,6 +34,10 @@ The readers, each this task's choice where TASK-082's contract says so:
   newest handoff claim record in the log's order (the position among the task's events; a stated choice of TASK-108, proposed and fail closed, not the specification's
   words: a file whose session has no claim cannot be ordered and is a finding).
 - budgets: BUDGETS.
+- intents (task TASK-253; specification 6 revision 10): for each id INT-<digits> that the contract's objective names,
+  {source_class, recorder, text} of the log's intent claims of that id (record.added, fact_kind claim, evidence_type
+  intent; duplicate lines left out). No claim, claims that differ in one of the three, or a value that is not a str is
+  a finding. An id is found by its written form; the log is the caller's local one, not a file at the commit.
 
 Limits, stated: the commit and the log are the caller's; the resume record is the task's last decision.execution, not
 one bound to the session; the task's later state events are not projected; a listing fails whole on a symbolic link, a
@@ -81,6 +85,7 @@ _COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 _TASK = re.compile(r'TASK-[0-9]+')
 _SESSION = re.compile(r'[A-Za-z0-9._-]{1,128}')
 _ADR = re.compile(r'ADR-[0-9]+')
+_INTENT = re.compile(r'\bINT-[0-9]+\b')
 _INTERFACE = re.compile(r'aieos_bootstrap\.([a-z_][a-z0-9_]*)\.[A-Za-z_][A-Za-z0-9_]*')
 _KEY = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_./\-]*):(?: (.*))?')
 _FLOW_KEY = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_./\-]*): ')
@@ -580,6 +585,29 @@ def _traced(state, contract):
     return out
 
 
+def _intents(log, contract):
+    objective = contract.get('objective')
+    wanted = sorted(set(_INTENT.findall(objective))) if isinstance(objective, str) else []
+    if not wanted:
+        return {}
+    claims = {i: set() for i in wanted}
+    for line in records.check_log(log).lines:
+        payload = line.event.get('payload')
+        if line.duplicate_of is not None or line.event.get('type') != 'record.added' or not isinstance(payload, dict):
+            continue
+        subject = payload.get('subject')
+        if payload.get('fact_kind') != 'claim' or payload.get('evidence_type') != 'intent' or subject not in wanted:
+            continue
+        values = (payload.get('source_class'), payload.get('recorder'), payload.get('text'))
+        if not all(isinstance(v, str) for v in values):
+            raise _Stop(['intents: a claim of %s lacks a str source_class, recorder or text' % subject])
+        claims[subject].add(values)
+    for i in wanted:
+        if len(claims[i]) != 1:
+            raise _Stop(['intents: the log holds %d differing intent claims of %s, not one' % (len(claims[i]), i)])
+    return {i: dict(zip(('source_class', 'recorder', 'text'), min(claims[i]))) for i in wanted}
+
+
 def _derived(state, record):
     rs = record.get('read_set')
     entries = rs.get('entries') if isinstance(rs, dict) else None
@@ -723,7 +751,8 @@ def _inputs(repo, commit, task_id, session_id, log, read):
     return {'task': task_id, 'session_id': session_id, 'base': commit, 'contract': contract, 'contract_hash': digest,
             'resume_record': record, 'articles': articles, 'components': components, 'interfaces': interfaces,
             'adrs': {}, 'traced': traced, 'files': files, 'derived_read_set': derived,
-            'last_handoff': _handoff(state, task_id, events), 'budgets': dict(BUDGETS)}
+            'last_handoff': _handoff(state, task_id, events), 'budgets': dict(BUDGETS),
+            'intents': _intents(log, contract)}
 
 
 def work_order_inputs(repo, commit, task_id, session_id, log, read=None):
