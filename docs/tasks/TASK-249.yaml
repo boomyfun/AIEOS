@@ -1,0 +1,127 @@
+# Task contract TASK-249 (DEF-0166 points 1, 2 and 4: the trees of the file-mode check read raw; the first of the two clean-up tasks of DEF-0166, conformance-files.md revision 16; session 3f15befe, 2026-12-08; decisions D-9521 to D-9524 and the decision that approves this text; the id TASK-249 is the next free id after docs/tasks/TASK-248.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC6 and the G0 scope check concern the task commit only. The base_commit is the commit of conformance-files.md revision 16, which goes to main in the same push with the records commit of TASK-248 (rule 15 of the worker's rules book).
+# TRIAL (D-9522, D-9523), in a scratch clone of the records commit of TASK-248 (06b3c231; the base_commit differs from it in conformance-files.md and the decision matrix only) with Python 3.14.0 on Windows: the whole suite one module per run, unit 3982, integration 283, property 239, no module failing. The base's tests against the changed source alone (lesson L-0061): 182 lines starting "FAIL:" or "ERROR:", in nine modules.
+# WHY TWO TASKS (D-9521 C3): this task resolves DEF-0166 points 1, 2 and 4; the second task adds the CI step of point 3. The item is closed and counted only by the second.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0166 is the item of this task. src/aieos_bootstrap/evaluation.py is named by other open items whose points this task does not change.
+# BATCH (point (6) (c), revision 18): a clean-up task; it closes no item by itself.
+# CHANGE CLASS: critical_cr; evaluation.py is an evidence-defining path (evaluation_policy.EVIDENCE_DEFINING_PATHS) and an evaluator path of GOV-003.
+# WHO ACCEPTS: the decision agent (A41, A51), with the critical evidence profile.
+# SIZE (rule 15 of the worker's rules book): outside tests two files, 51 lines added and 41 removed (conformance.py 11 and 9, evaluation.py 40 and 32), by the numstat of the scratch clone.
+task: TASK-249
+contract_version: v1
+task_type: implementation
+objective: >-
+  The file-mode check of the changed paths reads a tree as its raw bytes, so a name of any bytes is read as it is and the type of an entry is
+  its mode's. DEF-0166 stays open until its CI step exists. gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0166-the-points-left-after-task-192-two-review-nits-and-no-ci-test-reads-real-git-tree-output.md
+  - docs/specs/conformance-files.md
+input_state:
+  base_commit: 1299141d7b370f8197df00147eff9cd0d5ce2b40
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0166-the-points-left-after-task-192-two-review-nits-and-no-ci-test-reads-real-git-tree-output.md: 9231dab4390c37669e0fa9f0ab4d0fa18a3d18ebd28634aea08dc9e6b09d73b0
+    docs/specs/conformance-files.md: 8754bdc484a4f58ed3126fa59de9336fde4624e1593354a8541358a657b5a5c4
+write_set:
+  paths:
+    - src/aieos_bootstrap/conformance.py
+    - src/aieos_bootstrap/evaluation.py
+    - tests/integration/test_writer_files.py
+    - tests/property/test_evaluation_properties.py
+    - tests/unit/test_decision_replay_acceptance.py
+    - tests/unit/test_evaluation.py
+    - tests/unit/test_evaluation_failed.py
+    - tests/unit/test_evaluation_modes.py
+    - tests/unit/test_evaluation_repeated.py
+    - tests/unit/test_evaluation_sources.py
+    - tests/unit/test_evaluation_violation.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0166-the-points-left-after-task-192-two-review-nits-and-no-ci-test-reads-real-git-tree-output.md
+    - docs/specs/conformance-files.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/scope_reconcile.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      evaluation._changed_paths reads a tree with "cat-file tree" and a commit with "cat-file -p". A changed path whose name is not ASCII or
+      holds a tab, a quote or a backslash is listed, and another entry of any bytes in the same tree refuses nothing.
+  - AC2: >-
+      A tree entry out of form (no space, no NUL, a short id, a mode that is not octal digits, an empty name, a "/" in a name) and a name listed
+      twice refuse with reason "git". The type of an entry is taken from its mode, so no type word can disagree with it (point 1).
+  - AC3: >-
+      Every other behaviour of the check is unchanged: the same modes are refused, each object is read once, and the cap counts the objects of
+      both read forms. A changed path that is not UTF-8 is still refused by gitread.parse_paths.
+  - AC4: >-
+      A test runs the check at the real cap: 512 objects pass and 513 refuse (point 2).
+  - AC5: >-
+      The conformance runner's read stand-in answers a tree with "cat-file tree" and its raw bytes; no fixture, set file or expected result
+      changes, and the conformance base run passes.
+  - AC6: >-
+      Scope and bytes. The task commit changes the eleven files of the write set and no other, with the bytes tried in the scratch clone:
+      evaluation.py 0c3339a388d823a92297929493b836e2e0aa372e4e0880a18af8a66d3534245f, conformance.py
+      adae59e1665f14f270415cfed018e1928d58a3fbf6fcfea7ed1dfe5d9d12d7c3, test_writer_files.py
+      19e595e9d6cce420139a109dfa615a3c3c540be75015cdf7c8f7009d3789d85a, test_evaluation_properties.py
+      c7a4eea8e84364d4a55d41075023c56513c2eb849305a82cda49e5b0ab87d6f2, test_decision_replay_acceptance.py
+      0adf6ec3155771356bc7d888b9f7170234d50c24c2daf133468d10a7614c837a, test_evaluation.py
+      f33d9b0bd26474f80ad45bd119fb79539c09b9e3db146b2755e77a0dc7aa6bb4, test_evaluation_failed.py
+      fc7a9a02f10ce0dad61be1bc3ad779d0e162def85bc633a2844eca08efb694b6, test_evaluation_modes.py
+      12e97ba36d2688d8f53a7654fbaddade43abc7dbbb12b896913e89229201ea7a, test_evaluation_repeated.py
+      92706a075ce55411e7ceb93ca266ceb3f437f7913393df2020e247d00162e492, test_evaluation_sources.py
+      955ea3373c1ab9601cffa5d1842af6f0449239b05ca73b29cccb2823b396561f, test_evaluation_violation.py
+      98091dca945b66f28378af63761953decc885c3886627137ae4422ac50c675e1.
+  - AC7: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; unit, integration and property steps are OK with 3982, 283 and 239 tests;
+      "GOV-003 evaluator change: yes (11 of 11 changed paths)"; "GOV-003 base tests: 4502 run, 182 failed", reported only, every failing line
+      in one of the nine test modules of the write set, run as they are at base_commit (their stand-ins answer a tree only as text);
+      deterministic_rule and OPS-003: files 321, findings 0; static_security_analysis and lint succeed; the conformance base run passes;
+      the decision replay prints 21, passed 19, failed 0, not replayed 2.
+  - AC8: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a machine
+      command. Any departure is brought to the decision agent.
+  - AC9: >-
+      Records. The records commit adds a Log line to DEF-0166: points 1, 2 and 4 resolved, point 3 open. Its text is stated to the decision
+      agent before the commit.
+  - AC10: >-
+      Limits, stated at acceptance. (1) No test that the CI runs reads real git tree output until the second task. (2) A changed path that is
+      not UTF-8 is still refused. (3) The test stand-ins build raw trees from their own text listings, not from git. (4) The trial ran on
+      Windows with Python 3.14.0; Linux rests on CI. (5) The base's tests for the old text form fail against the change and are reported only.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/conformance.py, src/aieos_bootstrap/evaluation.py, tests/integration/test_writer_files.py, tests/property/test_evaluation_properties.py, tests/unit/test_decision_replay_acceptance.py, tests/unit/test_evaluation.py, tests/unit/test_evaluation_failed.py, tests/unit/test_evaluation_modes.py, tests/unit/test_evaluation_repeated.py, tests/unit/test_evaluation_sources.py, tests/unit/test_evaluation_violation.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
