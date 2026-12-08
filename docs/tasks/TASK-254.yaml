@@ -1,0 +1,136 @@
+# Task contract TASK-254 (DEF-0145: the Work Order carries the text of the intent that a task's objective names; specification 6 revision 10, DM F142; session 3f15befe, 2026-12-08; decisions D-9565, D-9566, D-9570, D-9571, D-9576 to D-9578 and the decision that approves this text; the id TASK-254 is the next free id after docs/tasks/TASK-253.yaml).
+# supersedes TASK-253 (decision D-9576: the branch run failed the deterministic_rule step, two new test modules importing other test modules; AC6 not met). The two source files are those of TASK-253's task commit, byte for byte; the two test files are rewritten to import no other test module.
+# base_commit and every sha256 below were computed from git and from the scratch clone by command, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC5 and the G0 scope check concern the task commit only. The base_commit is the records commit that adds one line to lesson L-0056; both go to main in one push (rule 15 of the worker's rules book).
+# TRIAL (D-9577, D-9578), in a scratch clone of 19586ca0 (the base_commit differs from it in one lesson file only) with Python 3.14.0 on Windows: the whole suite one module per run, unit 4007, integration 287, property 241, no module failing; the CI's deterministic_rule and OPS-003 steps, cut from the workflow text: files 327, findings 0 each; bandit 1.9.4 and pyflakes 4.0.3 with the workflow's options: no finding. No existing test changes, so the suite run is also the base's tests against the changed source (lesson L-0061): none failed.
+# WHAT CHANGES: the reader of the Work Order's inputs reads the intent claims of the ids that the contract's objective names; the compiler puts one item per id in layer 3. A contract whose objective names no id gets the same Work Order as before.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0145 is the item of this task. The two source files may be named by other open items whose points this task does not change.
+# BATCH (point (6) (c), revision 18): the clean-up task after the product task TASK-252; it closes DEF-0145.
+# CHANGE CLASS: critical_cr; base_inputs.py is an evidence-defining path (evaluation_policy.EVIDENCE_DEFINING_PATHS) and an evaluator path of GOV-003.
+# WHO ACCEPTS: the decision agent (A41, A51), with the critical evidence profile.
+# SIZE (rule 15): outside tests two files, 54 lines added and 9 removed (base_inputs.py 30 and 1, context_compiler.py 24 and 8), by the numstat of the scratch clone.
+task: TASK-254
+contract_version: v1
+task_type: implementation
+objective: >-
+  The Work Order of a task carries the text of each intent that the task's objective names, shown as the recorded claim it is, so that a
+  launched session is given what it is asked to do (DEF-0145). gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0145-the-fifth-launch-of-the-first-real-run-stopped-for-want-of-the-change.md
+  - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+input_state:
+  base_commit: a1ec4d861e26e336a3aa507dbd08724f4d63019b
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0145-the-fifth-launch-of-the-first-real-run-stopped-for-want-of-the-change.md: c0539387bfaba62f0b87a9fed9a52111a6614b5d739a5f32b104a9e0f49aeda3
+    docs/specs/spec-06-mcp-protocol-and-work-orders.md: 1ba91a4ebddd438bacc9902bd6837f68a10857bb3f64112666d35422bf5ade86
+write_set:
+  paths:
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/context_compiler.py
+    - tests/property/test_intent_layer_properties.py
+    - tests/unit/test_intent_layer.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0145-the-fifth-launch-of-the-first-real-run-stopped-for-want-of-the-change.md
+    - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/context_compiler.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/mcp_server.py
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_base_inputs.py
+    - tests/unit/test_context_compiler.py
+    - tests/property/test_context_compiler_properties.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      base_inputs.work_order_inputs gives, under the key intents, for each id INT-<digits> that the contract's objective names, the
+      source_class, recorder and text of the log's intent claims of that id (record.added, fact_kind claim, evidence_type intent, duplicate
+      lines left out). No claim, claims that differ in one of the three, or a value that is not a string give findings and no inputs. An
+      objective with no id gives an empty map, whatever the log holds or the criteria name.
+  - AC2: >-
+      build_work_order puts one item "intent:<id>" per id in layer 3, its content the canonical form of {intent, source_class, recorder,
+      text}; the layer's budget may turn it into a reference with the same hash. The key intents is optional and absent means empty; keys
+      that are not exactly the ids the objective names, or an entry out of form, give findings.
+  - AC3: >-
+      The reader and the compiler find an id by the same pattern.
+  - AC4: >-
+      A property test over random objectives, entries and budgets: a Work Order exactly when the keys are the named ids, then one item per
+      id, whole or by reference, with the hash of the entry.
+  - AC5: >-
+      Scope and bytes. The task commit changes the two source files and adds the two test files of the write set and changes no other, with
+      the bytes tried in the scratch clone: base_inputs.py c5737b491c24f09e319589a1c07b5e88f0bc80b3116cfe32b5424390ba73ec80,
+      context_compiler.py c177be4aa8f4c8f9ca5d6bd01b4bf213e9adf4b27d62e3686f6348a79d7f6c23,
+      test_intent_layer.py 962815f032720cc4394950ee34dc4e324df016640d29f4125512b2b81677a069,
+      test_intent_layer_properties.py 2a59e951ef27644e4740c4aa7c783571a57bd84bd5ac610081ddf98eddb4f7d2; no added line is over 120
+      characters, and neither test file imports another test module.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; unit, integration and property steps are OK with 4007, 287 and 241
+      tests; "GOV-003 evaluator change: yes (4 of 4 changed paths)"; "GOV-003 base tests: 4522 run, 0 failed"; deterministic_rule and
+      OPS-003: files 327, findings 0; static_security_analysis and lint succeed; the conformance base run passes; the decision replay prints
+      21, passed 19, failed 0, not replayed 2; the real-git step prints "real git file modes: 5 cases as expected".
+  - AC7: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by a
+      machine command. Any departure is brought to the decision agent.
+  - AC8: >-
+      Records. The records commit adds a Log line to DEF-0145 with the evidence and sets its status to done; the line says that no launched
+      session has yet been given the new item, and that an intent is carried only when its id is written in the objective and the local log
+      holds one form of its claim. Its text is stated to the decision agent before the commit.
+  - AC9: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" with its reason. (1) No launched session was run with the new item; that a
+      session then does the work is not shown. (2) An id is found by its written form, in the objective alone; INT-2 and INT-002 are
+      different ids. (3) The claims are read from the local log, not from a file at the base. (4) The budget may turn an intent into a
+      reference. (5) The item states what the claim states; nothing checks it, and any writer of the log can add a differing claim, which
+      stops the Work Order. (6) An objective that names an id as an example gets that intent, or no Work Order. (7) The pattern is written
+      in both modules. (8) The trial ran on Windows with Python 3.14.0; Linux rests on CI. (9) An intent item can push another item of
+      layer 3 into a reference. (10) A sole claim of any source class, a session's claim of evidence_type intent among them, is carried,
+      shown with its class. (11) A line that corrects a claim is not read as replacing it; two differing claims stop the Work Order.
+      (12) A traces_to entry spelled "intent:<id>" collides with the item and no Work Order is made. (13) Not tested alone: the skip of
+      duplicate lines (no observable effect), the record.added condition, the early return, and a value that is not a string other than the
+      text. (14) Docstring wording of the compiler says "reads as a recorded claim" and "an id named only outside the objective is not
+      carried", which the reader does; the compiler itself refuses an entry the objective does not name.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/base_inputs.py, src/aieos_bootstrap/context_compiler.py, tests/property/test_intent_layer_properties.py, tests/unit/test_intent_layer.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
