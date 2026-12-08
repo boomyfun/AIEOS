@@ -27,3 +27,4 @@ TASK-192; DEF-0164 (closed); the CI revision rule for tests (A66).
 
 ## Log
 - 2026-12-02: opened, in the records commit of TASK-192.
+- 2026-12-08 (D-9531): TASK-249 was not accepted and not landed: "cat-file tree" follows a commit or tag id to its tree, so an entry that the earlier text read refused would have been read as a tree. TASK-250 supersedes it and reads each id's type first. Points 1, 2 and 4 stay open until TASK-250 lands; point 3 needs the second task, whose real-git step also holds a folder entry that names a commit.
