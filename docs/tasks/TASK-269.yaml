@@ -1,0 +1,146 @@
+# Task contract TASK-269 (DEF-0158 task (iii), step 2 of 3: the reader of the project.yaml key deferred_flow, as flow_limit.read_flow_limit(repo, base, run=None) and the pure parse flow_limit.parse_flow_limit(text); specification 2 revision 29 section 7 (the key deferred_flow) and specification 7 revision 27 section 3 "The flow limit"; session a8e50aac, 2026-12-10; decisions D-9868, D-9869 and the decision that approves this text; the id TASK-269 is the next free id after docs/tasks/TASK-268.yaml).
+# base_commit and every sha256, size and number below was computed from git, from the scratch clones or from the saved trial outputs by command (assemble_269c.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC6 and the G0 scope check concern the task commit only. The base_commit is the records commit 8c2b02c5 of TASK-268, which is not yet on GitHub; this contract commit goes to main together with that records commit, in one push (rule 15 push 1).
+# TRIAL (D-9870), in the scratch clone t269c/c of 8c2b02c5 with Python 3.14.0 on Windows: the new module test_flow_limit.py alone (13 tests); the whole suite one module per run: unit 4174 in 130 modules, integration 287 in 50, property 246 in 52, no module failing; the tests of the base_commit against the new src: "4694 run, 0 failed" and no failing name (the change adds two files and edits none); the rule steps (deterministic_rule and OPS-003: files 343, changed paths 2, findings 0) and the analysers (bandit and pyflakes, DONE analysers 0 0) were run on a clone of the scratch commit before this contract.
+# WHAT CHANGES: the new module src/aieos_bootstrap/flow_limit.py with parse_flow_limit(text) and read_flow_limit(repo, base, run=None) and its test module tests/unit/test_flow_limit.py; nothing else. Nothing calls the reader yet.
+# OUT OF SCOPE (stated so that it is not lost): the status lines and the printing of the finding beside them, STATUS_KEYS, status_report and cli.py (TASK-270), any caller of deferred_flow.flow, the DEF-0201 and DEF-0202 test tasks, and the warning line of `aieos approve` (task (iv)).
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0158 is the item of this task. The open items that name a file of the write set at base_commit (the file's name without .py, as a word, in the item's text; computed by command over docs/Deferred at base_commit): none. This contract claims none of them besides DEF-0158; at acceptance each of them is done, or the acceptance text says why not. The search, unedited: items read at the base commit 202, open 74, words flow_limit, test_flow_limit, matches none. DEF-0201 is not touched (the write set holds neither context_compiler.py nor base_inputs.py and nothing reads the field deferred_items); DEF-0202 is not touched (the write set holds neither deferred_flow.py nor test_deferred_flow.py).
+# BATCH (point (6) (c), revision 18): a PRODUCT task. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4. The departure of TASK-257 and TASK-258 stands and is not repaired by this task.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-258 to TASK-268; neither new file is an entry of EVIDENCE_DEFINING_PATHS and no listed module imports flow_limit.py, so evidence_comparison answers weakens false for this task (a later task that makes a listed module such as execution.py import it must widen the list and is critical, as TASK-267 was). owner_kept_act is false: no .github, specification, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS PREDICTED TO FAIL: none. The CI step "GOV-003 base tests" runs the tests of the base_commit against the changed src and reports failing tests without failing; the change adds two files and edits none.
+task: TASK-269
+contract_version: v1
+task_type: implementation
+objective: >-
+  Add the reader of the key deferred_flow of the policy file: flow_limit.parse_flow_limit(text) and
+  flow_limit.read_flow_limit(repo, base, run=None), which give the batch and the max_rise of the flow limit (DEF-0158,
+  specification 2 revision 29 section 7), the defaults 5 and 0 where the key is absent or out of form, and the one finding
+  for a key out of form. gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+  - docs/specs/spec-02-aieos-file-format.md
+input_state:
+  base_commit: 8c2b02c588470f83089c68ed896e7841b1959445
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: 13f7bcbc393a85536f3f2e168d76a4b6b31c7779eb8b5269151bf39f980b1677
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 7062d81e6dcf9ff0077e86d42b9a111755c15476da1785e030c494ebe6d7f4d6
+    docs/specs/spec-02-aieos-file-format.md: b764b05aef9fdd514a4eaf074d045d05d6b8fd6e44372e62c40b0c68c8467215
+write_set:
+  paths:
+    - src/aieos_bootstrap/flow_limit.py
+    - tests/unit/test_flow_limit.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/runs/TASK-268-acceptance.md
+    - src/aieos_bootstrap/claude_code_shell_allow.py
+    - src/aieos_bootstrap/adapter_declaration.py
+    - tests/unit/test_adapter_declaration.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/mcp_server.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The arguments and the result. parse_flow_limit gives error, both defaults and the one finding for a text that is not a
+      str; read_flow_limit checks repo and base as claude_code_shell_allow.read_policy_text does and gives refused with both
+      defaults for a bad argument or a seam that raises; both functions give a dict with exactly the keys result, batch, max_rise
+      and findings and raise nothing. Tests: TASK269Arguments (2 tests).
+  - AC2: >-
+      The form. The key is the one top-level line exactly deferred_flow: followed by exactly two lines, "  batch: N" and
+      "  max_rise: N" in this order, where N is 0 or a digit 1 to 9 and digits and nothing after it; blank lines and lines
+      that start with # (after leading spaces) are skipped, also inside the block; a trailing space on the key line, an inline
+      value, a second key line, a trailing comment or space on a value, a wrong order, a missing, extra, repeated or unknown line, an
+      empty block, and a CR, a tab or a character outside printable ASCII in a block line are out of form and give error, both
+      defaults and exactly the one finding "deferred_flow: out of form". Tests: TASK269Form (3 tests).
+  - AC3: >-
+      The ranges. batch 1 and 1000 and max_rise 0 and 100000 give set with those values; batch 0 and 1001, max_rise 100001, a
+      sign, a leading zero, a point, true, false and a quoted value give error as in AC2. Tests: TASK269Ranges (2 tests).
+  - AC4: >-
+      The defaults and the read. A text with no deferred_flow line, an empty text, no state folder and no policy file give
+      default, batch 5, max_rise 0 and no finding; a policy blob with the key in form gives set; a refused base read (a git
+      error, a blob that is not UTF-8, a seam that raises, a shape of the read that is not its documented one) gives refused, both
+      defaults and the read's findings only, with no out-of-form finding. Tests: TASK269Defaults (5 tests).
+  - AC5: >-
+      The read path and purity. The text comes only from claude_code_shell_allow.read_policy_text (by git cat-file calls on the
+      repo given, never the working tree); the module imports exactly re and aieos_bootstrap.claude_code_shell_allow, names no
+      builtin that opens a file or runs code and no attribute that reads a clock, an environment or a process, and keeps no
+      state. Tests: TASK269Purity (1 test).
+  - AC6: >-
+      Scope and bytes. The task commit adds the two files of the write_set and no other, with the bytes tried in the scratch
+      clone t269c/c at its tip: src/aieos_bootstrap/flow_limit.py 849c7e93c700c62bdd5fb8a785c1ecdb3cc4dcc4ffee7090b95cf53f143a17c7 (7902 bytes), tests/unit/test_flow_limit.py 8df56c5ea5d5f3179a946a315181a7ac2086505119e11cd382a84fbcea3a82e1 (13759 bytes). The tree of the task commit equals the tree of that tip. Size by the numstat of
+      that commit (rule 15): src/aieos_bootstrap/flow_limit.py +156 -0, tests/unit/test_flow_limit.py +243 -0; outside tests one file, 156 lines added (7902 bytes); tests
+      one file, 243 lines added.
+  - AC7: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4174, 287 and 246 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis
+      and lint succeed; the conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003
+      base tests step prints "0 failed" and no FAIL name; the shape file is made before the push from the local
+      run of the tests of the base_commit against the changed src, and the lines are compared by a machine command; any
+      departure is brought to the decision agent.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the reader does exactly what specification 2 revision 29
+      section 7 says for the key deferred_flow (the defaults, the ranges, the out-of-form handling with one finding, the read
+      from a commit and not from the working tree), whether the fixed form of this contract is the one the code reads, whether any
+      test can pass on a wrong implementation, and whether a docstring is wrong; both reviews of the high profile (an
+      other_model_review and a separate decision_agent_review) are bound to the evaluated commit before any fast-forward of main.
+  - AC9: >-
+      Records and limits, stated at acceptance, each "Blocks v0.1: no". The records commit adds the acceptance note and one
+      Log line to DEF-0158; the "not built" marks of the two specifications change only by a decided revision, which this
+      task does not make. Limits: (a) nothing calls the reader; (b) the printing of the finding is TASK-270's; (c) the caller
+      passes the commit at HEAD as base (specification 2 section 7 says the key is read at HEAD; the function reads at the base
+      it is given); (d) refused carries the read's findings and no out-of-form finding, and a git refusal reads as both defaults,
+      a stated choice since nothing is blocked either way; (e) the specification's "a mapping" is read as the block form of AC2,
+      the fixed form of this task, and the flow-map form is not read; (f) the base-tests run was made one module per process.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/flow_limit.py, tests/unit/test_flow_limit.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
