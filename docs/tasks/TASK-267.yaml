@@ -1,0 +1,168 @@
+# Task contract TASK-267 (DEF-0158 task (ii), the touch: the open deferred items that a task's write set names enter its Work Order as the field `deferred_items`; specification 7 revision 27 section 3 "The touch" and specification 6 revision 11 section 5 "Deferred items"; session a8e50aac, 2026-12-09; decisions D-9844 to D-9846 and the decision that approves this text; the id TASK-267 is the next free id after docs/tasks/TASK-266.yaml).
+# base_commit and every sha256, size and number below was computed from git, from the scratch clones or from the saved trial outputs by command (assemble_267.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC6 and the G0 scope check concern the task commit only. The base_commit is the records commit 61d983a1 of TASK-266, which is not yet on GitHub; this contract commit goes to main together with that records commit, in one push (rule 15 push 1).
+# TRIAL (D-9844 to D-9846), in the scratch clone t267/c of 61d983a1 with Python 3.14.0 on Windows: the new module test_deferred_touch.py (17 tests), test_context_compiler.py, test_base_inputs.py and test_mcp_server_work_order.py alone; the whole suite one module per run: unit 4150 in 128 modules, integration 287 in 50, property 246 in 52, no module failing (a first whole run had two modules failing, on the closure test of DEF-0154 and the import pin of test_resume_inputs, which led to the widening of the list stated in AC4); on a clone with the new module and the new tests but the OLD base_inputs.py and context_compiler.py, test_deferred_touch.py ran 17 tests with 4 failures and 3 errors (every test of the touch function passes, every test of the field and of the inputs fails on behaviour, but the one that sends a malformed field, which the old compiler also refuses as an unknown key) and test_base_inputs.py ran 52 tests with exactly test_imports_and_names failing; the rule steps (deterministic_rule and OPS-003: files 339, changed paths 10, findings 0) and the analysers (bandit and pyflakes, DONE analysers 0 0) were run on a clone of the scratch commit before this contract.
+# WHAT CHANGES: (1) the new module src/aieos_bootstrap/deferred_touch.py, one pure function touched(events, patterns); (2) base_inputs.work_order_inputs gains the key deferred_items (the touched items of the log, read whole, against the contract's write_set.paths); (3) context_compiler accepts the optional input key deferred_items, checks its form and its tie to write_set.paths, and puts the list into the Work Order, under the key deferred_items before the hash, only when the list is not empty, so that the Work Order of a task that touches no item is byte for byte what it was; (4) src/aieos_bootstrap/evaluation_policy.py: EVIDENCE_DEFINING_PATHS gains deferred_items.py and deferred_touch.py after contract_path.py, because base_inputs.py, a listed module, now imports deferred_touch, which imports deferred_items (the closure test of DEF-0154 requires it); (5) the tests that pin the list or the import set of base_inputs.py are amended (AC5).
+# OUT OF SCOPE (stated so that it is not lost): the flow count of `aieos status` and the `deferred_flow` key of project.yaml (task (iii)), the warning line of `aieos approve` (task (iv)), any change to the item reader, the recorder or the CLI; the Work Order is read through mcp_server.get_work_order, which passes work_order_inputs' value whole to build_work_order, so no change to mcp_server.py is needed (D-9845).
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0158 is the item of this task. The open items that name a file of the write set at base_commit (the file's name without .py, as a word, in the item's text; computed by command over docs/Deferred at base_commit): DEF-0035, DEF-0095, DEF-0100, DEF-0105, DEF-0117, DEF-0142, DEF-0152, DEF-0156. This contract claims none of them besides DEF-0158; at acceptance each of them is done, or the acceptance text says why not.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4. The departure of TASK-257 and TASK-258 stands and is not repaired by this task.
+# CHANGE CLASS: critical_cr, risk critical. src/aieos_bootstrap/base_inputs.py and src/aieos_bootstrap/evaluation_policy.py are entries of EVIDENCE_DEFINING_PATHS, so evidence_comparison answers weakens true for this task (it would answer so with or without the widening of the list); the class is as at D-9572. owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the write set, and the CI evaluator lists match both new modules through 'src/aieos_bootstrap/**'.
+# WHO ACCEPTS: the decision agent (A41, A51), with the critical evidence profile (an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI property_test, all bound to the evaluated commit), by its own decision; never a governor result. Every change to the list widens it. That reading lapses if the diff removes or narrows an entry, a rule, a check or a pin, grants write access, uses a secret or a token or changes a setting; then the task goes to the owner.
+# BASE TESTS PREDICTED TO FAIL (reported only): exactly five tests that this diff amends: test_base_inputs TASK082AC8Purity.test_imports_and_names; test_resume_inputs TASK085AC7Modules.test_base_inputs_imports_and_attributes; test_evaluation_policy AC6TheEvidenceDefiningPaths.test_the_list_is_a_tuple_of_the_paths_of_the_contract; test_evaluation_derive AC5TheEvidencePathEntry.test_the_module_is_an_entry_of_the_list; test_evaluation_sources AC1TheEntries.test_the_six_entries_follow_the_derive_entry_in_this_order. The local run of the CI step "GOV-003 base tests" (base_tests_267.sh, one module per process, where the CI runs one process per group: the one stated difference) printed "GOV-003 base tests: 4666 run, 5 failed" and these five names, no other.
+task: TASK-267
+contract_version: v1
+task_type: implementation
+objective: >-
+  Give the Work Order of a task the open deferred items that its write set names: the new function
+  deferred_touch.touched, the key deferred_items of base_inputs.work_order_inputs, the optional field deferred_items of
+  context_compiler (absent when empty, so that a Work Order that touches no item is unchanged), and the two new modules
+  as entries of EVIDENCE_DEFINING_PATHS (DEF-0158, specification 7 revision 27 and specification 6 revision 11).
+  gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+  - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+input_state:
+  base_commit: 61d983a1728bf54ce8ea6cce6b1e04491fde7138
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: af718d70ebf4d6f43f097a3a07bac80cde3d191df0496b02cfcdca57da574ca8
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 7062d81e6dcf9ff0077e86d42b9a111755c15476da1785e030c494ebe6d7f4d6
+    docs/specs/spec-06-mcp-protocol-and-work-orders.md: 9b6d5955d49065907f9c632db0aa36bbe4366ff7371bcc97b43115a61fcfd789
+write_set:
+  paths:
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/context_compiler.py
+    - src/aieos_bootstrap/deferred_touch.py
+    - src/aieos_bootstrap/evaluation_policy.py
+    - tests/unit/test_base_inputs.py
+    - tests/unit/test_deferred_touch.py
+    - tests/unit/test_evaluation_derive.py
+    - tests/unit/test_evaluation_policy.py
+    - tests/unit/test_evaluation_sources.py
+    - tests/unit/test_resume_inputs.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/runs/TASK-266-acceptance.md
+    - src/aieos_bootstrap/**
+    - tests/unit/**
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/mcp_server.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The touch. deferred_touch.touched(events, patterns) is a pure function over the events of a log and a list of
+      patterns: it raises ValueError unless patterns is a list of strs and, for an item that the item reader gives as open,
+      unless the paths of its opening record are a list of non-empty strs; it returns, in the log's order of the openings,
+      the open items at least one of whose paths meets a pattern by resume_check.matches, each as exactly {id, title,
+      resolve_in, blocks_release, paths} with paths the item's strings that met a pattern in the opening's order, an open
+      item that blocks no release included; an accepted limit, a closed item and a dropped item are never listed; an item
+      whose paths are empty is never listed, even by the pattern **. It reads no file and appends nothing.
+      Tests: TASK267Touched (9 tests).
+  - AC2: >-
+      The field. context_compiler takes the optional input key deferred_items (absent is read as []). A given value must be
+      a list of dicts with exactly the keys id (fullmatch DEF-<digits>), title and resolve_in (non-empty strs),
+      blocks_release (a bool) and paths (a non-empty list of distinct non-empty strs), with distinct ids, and each path must
+      meet some pattern of the contract's write_set.paths by resume_check.matches; else the finding names the item and the
+      departure and no Work Order is built. A non-empty list is carried under the key deferred_items of the Work Order,
+      before work_order_hash, which covers it; an empty or absent list leaves the Work Order byte for byte as it was (the
+      nine keys of today, the same hash). Tests: TASK267Field (4 tests).
+  - AC3: >-
+      The inputs. base_inputs.work_order_inputs gives the key deferred_items: the touched items of the whole log (the
+      events of every record, not those of the task), against the patterns of the contract's write_set.paths (absent
+      write_set read as no pattern); a ValueError of the touch function is the finding "deferred_items: <text>" and no
+      inputs are given. The Work Order that build_work_order makes from those inputs carries the field. Tests: TASK267Inputs
+      (4 tests); the tests of test_base_inputs.py and test_context_compiler.py pass.
+  - AC4: >-
+      The list. EVIDENCE_DEFINING_PATHS keeps its 36 entries in their places and gains src/aieos_bootstrap/deferred_items.py
+      and src/aieos_bootstrap/deferred_touch.py right after src/aieos_bootstrap/contract_path.py: 38 entries, no entry
+      twice. The closure test of DEF-0154 (test_every_package_module_that_a_listed_module_imports_is_listed) passes: the
+      closure ends at deferred_items.py, which imports only records.py, already listed. The embedded EVALUATOR lists of
+      the workflow are not changed: both match the two new paths through 'src/aieos_bootstrap/**'.
+  - AC5: >-
+      Nothing loosened. No entry, rule, step, check, pin or limit is removed or narrowed. The five amended pins keep what
+      they checked: test_evaluation_policy.py's EXPECTED holds all 38 paths in order and the contract's tuple equals it;
+      test_evaluation_derive.py and test_evaluation_sources.py keep every index check and the order of the tail (their
+      lengths, 38, count the two new entries; the tail names the two new modules in their place); test_base_inputs.py and
+      test_resume_inputs.py add the one name aieos_bootstrap.deferred_touch to the exact import set of base_inputs.py and
+      keep the check of the used attributes unchanged. governor.py, resume_check.py, records.py and the item reader are
+      not edited.
+  - AC6: >-
+      Scope and bytes. The task commit changes the ten files of the write_set and no other, with the bytes tried in the
+      scratch clone t267/c at its tip: src/aieos_bootstrap/base_inputs.py 32bdaa1e8fb2d2b278a14023fc1beb2dc16fdf004233f8d0098b60c5dc386606 (40610 bytes), src/aieos_bootstrap/context_compiler.py d458e0e8f5f4fb92f7dd1ce635c7c0f23d90689d485663b0840803ec4b3f2171 (21741 bytes), src/aieos_bootstrap/deferred_touch.py 6eede3d1852d8a076853df62ade91d3ededb332e73344ad043539ea3b233d07e (2282 bytes), src/aieos_bootstrap/evaluation_policy.py 006312ef8b11b8aa6a67b706b90d1766b52acbba3dfb159e8bbc3d6d51341e89 (27938 bytes), tests/unit/test_base_inputs.py e88172b5f8cfc46998b4d83dd51ab6e9c1a0a7b8fc4c82bf223dce74c2546459 (44972 bytes), tests/unit/test_deferred_touch.py 1d3dea7ab55da22e72f3322facce7a0e9c80086b7209f847c3a0245b07f140f4 (17713 bytes), tests/unit/test_evaluation_derive.py 2fcfd5439644a7d3d1aa8eec409115c16958b87d0d6f62f6d1ce0263f262ceea (14870 bytes), tests/unit/test_evaluation_policy.py af0597f33538c2d738a059564145f3452a788d10f49ef145805c1cb10492d947 (37414 bytes), tests/unit/test_evaluation_sources.py 193a79fe3b61e8be854443f5807a43e669c006416b54b7fc1a41e20fcb94c275 (90064 bytes), tests/unit/test_resume_inputs.py ec862c9d1703e0c001765fca850923fad5d8d19786234753c02ae8ed1773e45e (29723 bytes). The tree of the task commit equals the tree of that tip. Size by the
+      numstat of that commit (rule 15): src/aieos_bootstrap/base_inputs.py +15 -2, src/aieos_bootstrap/context_compiler.py +29 -6, src/aieos_bootstrap/deferred_touch.py +35 -0, src/aieos_bootstrap/evaluation_policy.py +2 -0, tests/unit/test_base_inputs.py +5 -4, tests/unit/test_deferred_touch.py +340 -0, tests/unit/test_evaluation_derive.py +2 -2, tests/unit/test_evaluation_policy.py +1 -0, tests/unit/test_evaluation_sources.py +4 -4, tests/unit/test_resume_inputs.py +2 -1; outside tests four files, 81 lines added and 8
+      removed (deferred_touch.py 2282 bytes); tests six files, 354 added and 11 removed.
+  - AC7: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4150, 287 and 246 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis
+      and lint succeed; the conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003
+      base tests step prints "5 failed" with exactly the five FAIL names of the header line and no other; the
+      shape file is made before the push from the local run of the tests of the base_commit against the changed src, and
+      the lines are compared by a machine command; any departure is brought to the decision agent.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the touch function does exactly what specification
+      7 revision 27 section 3 and specification 6 revision 11 section 5 say, whether a Work Order with no touched item is
+      byte for byte unchanged, whether the form and the tie checks of the field can refuse a good value or accept a bad
+      one, whether the two entries of the list and the five amended pins loosen anything, and whether the new tests can
+      fail on the old code; the critical profile (an other_model_review and a decision_agent_review as the cross-model pair,
+      a second decision_agent_review that stands for human_review, and the CI property_test) is bound to the evaluated
+      commit before any fast-forward of main.
+  - AC9: >-
+      Records and limits, stated at acceptance, each "Blocks v0.1: no". The records commit adds the acceptance note and one
+      Log line to DEF-0158 that says task (ii) is built; the "not built" marks of specification 7 revision 27 section 3 and
+      specification 6 revision 11 section 5 change only by a decided revision, which this task does not make. Limits: (a)
+      the field is given by the compiler, but no adapter or command asks for it to be read by an agent yet; (b) the touch
+      over-approximates by the rule of resume_check.meet (a path with a wildcard in an item meets a pattern that it may not
+      meet in files); (c) an item with an empty paths list is never touched; (d) evidence_comparison answers weakens true
+      for this task and for every later task that changes either new module or base_inputs.py; (e) the flow count and the
+      approval warning (tasks (iii) and (iv)) are not part of this task; (f) a deferred item's record carries no task id (the
+      record checker refuses one), so the log is read whole; (g) the base-tests run was made one module per process.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/base_inputs.py, src/aieos_bootstrap/context_compiler.py, src/aieos_bootstrap/deferred_touch.py, src/aieos_bootstrap/evaluation_policy.py, tests/unit/test_base_inputs.py, tests/unit/test_deferred_touch.py, tests/unit/test_evaluation_derive.py, tests/unit/test_evaluation_policy.py, tests/unit/test_evaluation_sources.py, tests/unit/test_resume_inputs.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
