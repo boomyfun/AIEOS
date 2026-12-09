@@ -49,7 +49,7 @@ and base_files.read_file; a refused listing or read is a failure, never a skip. 
 decision.acceptance line is replayed as the next paragraph says, or fails; no record is
 skipped or counted as passing without a replay, with ONE exception (task TASK-141): a record of the violation path, recognised by violation_path_record
 (the form that violation.py writes and the earlier violation.detected line that it names), is reported "NOT REPLAYED: violation-path record (no Resume Check ran)"
-and counted apart; it is neither replayed nor counted as passed or as failed, because no Resume Check ran for it (violation.py UNCOVERED). In a file with no finding of form (the last sentence of the next paragraph) the engine gate comes first: when the engine is not an accepted one, every decision.execution line fails, a recognised record included.
+and counted apart; it is neither replayed nor counted as passed or as failed, because no Resume Check ran for it (violation.py UNCOVERED). In a file with no finding of form (the sentence of the next paragraph that begins "Every line of a log must be in the form") the engine gate comes first: when the engine is not an accepted one, every decision.execution line fails, a recognised record included.
 
 The replay of a decision.acceptance line (task TASK-167; DEF-0137 task B; decisions D-7557 and D-7558). The entry takes
 --governor-pin <sha256> after the repository, at most once; it is never an accepted engine, and an engine pin is never read as
@@ -77,9 +77,10 @@ least one evaluation_manifest of the evaluated commit must be remade equal by ev
 text, name the task, commit, policy_ref and contract SHA-256 of the replay, hold the replay's provenance with the pin
 mapping as the command writes it from the CI logs (logs equal to the number of its runs), hold a ci mapping of the form
 ci_evidence gives, and stand on a line with the event id that
-evaluate_command gives it; and every other earlier payload of the task under its record_id must equal it and stand on a
-line with that event id. No value of the manifest is passed to the recomputation; its line stays in the cut log that the
-evaluation reads.
+evaluate_command gives it; and every other earlier record.added payload of the task under its record_id must equal it and
+stand on a line with that event id, and so must every violation.detected payload of the task under its record_id equal it
+(task TASK-259; no event id is compared for it, because aieos evaluate compares none). No value of the manifest is
+passed to the recomputation; its line stays in the cut log that the evaluation reads.
 Then evaluation.evaluate_task is called over the cut log with no extra record, with the recorder of the payload and the
 append time of the line, and with an append that writes nothing; the captured event type, event_id and task_id must equal
 the line's, and every key of the record the payload's, by canonical JSON text. An evaluated commit that the checkout cannot
@@ -97,8 +98,8 @@ no real record has been replayed. Open items, not accepted limits (DEF-0137): th
 saved CI data or the reviews text are not repeated (read_ci_data, ci_evidence, the record-id guard over the CI records,
 the reviews maker and its guard); after a change of the governor or of the governor pin, or of a reader in a way that
 changes a result, older records fail closed, with no loader of the old code. A record whose evaluated commit the checkout
-does not hold fails, and which of fetching it, keeping such a record out of main's log, or another course is taken is the
-decision of the later workflow step.
+does not hold fails; the workflow's INV-010 step gives the governor pin when AIEOS_PINNED_GOVERNOR is not empty (revision
+31), and this module does not decide how a commit that the checkout lacks is fetched.
 
 The module violation is imported when this module is loaded, so before the gates of the entry.
 
@@ -114,7 +115,8 @@ Limits, stated (erratum E1; D-6314 C2 and C3; D-6313 C5):
   exists; it is a later task, not this one.
 - runtime.max_risk is taken from the record: the launcher reads it from the adapter declaration (launcher.py), which the replay does not
   repeat. The held lease is None and ``now`` is a fixed constant, which only the argument checks of task_view use.
-- The workflow of the CI passes no governor pin until its own step is decided, so there a decision.acceptance record fails.
+- The workflow of the CI passes the governor pin to this entry when AIEOS_PINNED_GOVERNOR is not empty (revision 31); with no
+  pin each decision.acceptance record fails.
 - A record of the violation path is recognised by its form and by the violation.detected line that it names, and nothing recomputes it (task TASK-141): a forged
   pair of such lines would be reported "NOT REPLAYED: violation-path record" and would not fail the replay; the state-commit gate of the worker names the lines it accepts.
 - The interpreter of the CI runner may differ from the recorded python; it is reported, not failed.
@@ -545,12 +547,17 @@ def _governor_gate(repo, checked_commit, governor_pin, read):
 
 
 def _manifest_finding(lines, index, task_id, commit, policy_ref, sha, provenance, governor_pin, read_json, make,
-                      ci_module, event_id_of):
+                      ci_module, event_id_of, record_events):
     """None when a manifest record of the log before the line matches the replay (task TASK-168 AC5), else one finding.
-    The values of a matching manifest are compared and never used as inputs of the recomputation."""
+    The values of a matching manifest are compared and never used as inputs of the recomputation. record_events is
+    evaluation.RECORD_EVENTS: the other types of it than record.added (task TASK-259; DEF-0137, D-7613 C2) are read for the
+    record_id guard only, as aieos evaluate reads them, and never as the manifest."""
     events = [json.loads(line.decode('utf-8')) for line in lines[:index]]
     added = [(e, e['payload']) for e in events
              if e.get('type') == 'record.added' and e.get('task_id') == task_id and isinstance(e.get('payload'), dict)]
+    others = [e['payload'] for e in events
+              if e.get('type') in record_events and e.get('type') != 'record.added' and e.get('task_id') == task_id
+              and isinstance(e.get('payload'), dict)]
     matched = []
     for event, payload in added:
         basis = payload.get('basis')
@@ -589,6 +596,8 @@ def _manifest_finding(lines, index, task_id, commit, policy_ref, sha, provenance
         wanted_id = event_id_of(task_id, ident)
         if any(other.get('record_id') == ident
                and (_canon(other) != _canon(record) or event.get('event_id') != wanted_id) for event, other in added):
+            return 'manifest: the log holds another record under the record_id %s' % ident
+        if any(other.get('record_id') == ident and _canon(other) != _canon(record) for other in others):
             return 'manifest: the log holds another record under the record_id %s' % ident
     return None
 
@@ -684,7 +693,7 @@ def _replay_acceptance(repo, log_bytes, index, governor_pin, checked_commit, rea
             return ['inputs: incomplete: %s' % detail]
         finding = _manifest_finding(lines, index, task_id, commit, policy_ref, sha, loaded['provenance'], governor_pin,
                                     evaluation_sources.parse_json, evaluation_intake.manifest, ci_evidence,
-                                    evaluate_command._event_id)
+                                    evaluate_command._event_id, evaluation.RECORD_EVENTS)
         if finding is not None:
             return [finding]
         calls = []

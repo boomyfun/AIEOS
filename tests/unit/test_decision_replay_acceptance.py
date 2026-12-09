@@ -72,7 +72,8 @@ PAYLOAD = {
 }
 OTHER_RECORD = {'record_id': 'rec-x', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
                 'recorder': 'x', 'subject': 'TASK-900'}
-GATED = ('aieos_bootstrap.governor', 'aieos_bootstrap.evaluation_sources', 'aieos_bootstrap.evaluation')
+GATED = ('aieos_bootstrap.governor', 'aieos_bootstrap.evaluation_sources', 'aieos_bootstrap.evaluation',
+         'aieos_bootstrap.evaluation_intake')
 
 # TASK-168: the manifest record that aieos evaluate appends before its decision. The literal ids below are typed here from
 # a separate script that imports none of the code under test.
@@ -125,6 +126,13 @@ def manifest_of(values, event_id=None, **changes):
     if event_id is None:
         event_id = hashlib.sha256('\n'.join(('evaluation-record', TASK, payload['record_id'])).encode('utf-8')).hexdigest()
     return payload, event_id
+
+
+def violation_of(record_id):
+    """A violation.detected payload of the task under record_id (task TASK-259)."""
+    return {'record_id': record_id, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+            'outcome': 'blocking', 'blocking_kind': 'violation', 'recorder': MANIFEST_RECORDER, 'subject': TASK,
+            'evidence_type': 'shell_not_allowed', 'refers_to': 'x'}
 
 
 def ok(out):
@@ -218,7 +226,7 @@ class World:
 
     def __init__(self, policy_text=POLICY_TEXT, governor_at_policy=GOVERNOR_TEXT, governor_checked=GOVERNOR_TEXT,
                  changed=('docs/b.md', 'docs/c.md'), records=(), payload=PAYLOAD, event_id=EVENT_ID,
-                 resume_text=RESUME_TEXT, contract_form=CONTRACT_FORM, manifest=(), mutate=None):
+                 resume_text=RESUME_TEXT, contract_form=CONTRACT_FORM, manifest=(), mutate=None, detected=()):
         g = self.git = Git()
         base = {POLICY_PATH: policy_text, 'docs/specs/risk-rules-gov-aieos.md': RISK_TEXT,
                 GOVERNOR_PATH: governor_at_policy, 'docs/pre-genesis/decision-matrix.md': DM_TEXT, 'docs/a.md': A_TEXT,
@@ -242,6 +250,8 @@ class World:
             log = self.append(log, 'record.added', record, 'r%d' % n)
         for record, record_event in manifest:
             log = self.append(log, 'record.added', copy.deepcopy(record), record_event)
+        for n, record in enumerate(detected, 1):
+            log = self.append(log, 'violation.detected', copy.deepcopy(record), 'v%d' % n)
         self.index = log.count(b'\n')
         self.log = self.append(log, 'decision.acceptance', copy.deepcopy(payload), event_id)
         if mutate is not None:
@@ -620,6 +630,21 @@ class TheManifest(unittest.TestCase):
             with self.subTest(what):
                 self.assertEqual(self.finding(manifests),
                                  ['manifest: the log holds another record under the record_id ' + MANIFEST_ID])
+
+    def test_a_violation_payload_under_the_manifests_record_id_fails(self):
+        """TASK-259 (DEF-0137; D-7613 C2): aieos evaluate reads the task's violation.detected payloads too."""
+        manifest = manifest_of(held())
+        self.assertEqual(self.finding([manifest], detected=[violation_of(MANIFEST_ID)]),
+                         ['manifest: the log holds another record under the record_id ' + MANIFEST_ID])
+
+    def test_a_violation_payload_under_another_record_id_does_not_fail_the_manifest_check(self):
+        found = World(**dict(with_manifest(), detected=[violation_of('rec-v')])).replay()
+        self.assertFalse([f for f in found if f.startswith('manifest:')], found)
+
+    def test_a_manifest_shaped_violation_payload_is_not_taken_as_the_manifest(self):
+        payload, _ = manifest_of(held())
+        shaped = dict(payload, outcome='blocking', blocking_kind='violation')
+        self.assertEqual(self.finding([], detected=[shaped]), [NO_MANIFEST])
 
 
 class TheEarlierLines(unittest.TestCase):
