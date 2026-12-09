@@ -305,6 +305,30 @@ class TASK262List(unittest.TestCase):
         self.assertEqual(text.count('\n'), 4, text)
         self.assertTrue(text.splitlines()[1].startswith('  DEF-1  "a\\nopen (9)\\n  DEF-9  x"'), text)
 
+    def test_the_line_separators_of_unicode_are_escaped(self):
+        """TASK-265 AC1: U+0085, U+2028 and U+2029 in a caller's text are written as JSON escapes in the text form, so one
+        item is one line for str.splitlines() too; the printed string reads back as the caller's text; --json is
+        unchanged."""
+        title, resume = 'a\x85b' + chr(0x2028) + 'c' + chr(0x2029) + 'd', 'r' + chr(0x2028) + 'r'
+        store = Store()
+        argv = ['open', 'DEF-1', '--root', ROOT, '--title', title, '--why', 'w', '--resume-when', resume,
+                '--resolve-in', 'M8', '--blocks-release', 'true']
+        self.assertEqual(defer_command.run(argv, {}, Clock(), store.record)[0], 0)
+        code, text, _ = listing(store)
+        self.assertEqual(code, 0)
+        self.assertEqual(text.count('\n'), 4, text)
+        self.assertEqual(len(text.splitlines()), 4, text)
+        line = text.splitlines()[1]
+        self.assertTrue(line.startswith('  DEF-1  "a\\u0085b\\u2028c\\u2029d"'), line)
+        decoder = json.JSONDecoder()
+        read_title, end = decoder.raw_decode(line, 9)
+        self.assertEqual(read_title, title)
+        self.assertTrue(line[end:].startswith('  resume_when: "r\\u2028r"'), line)
+        self.assertEqual(decoder.raw_decode(line, end + len('  resume_when: '))[0], resume)
+        code, text, _ = listing(store, ['--json'])
+        listed = json.loads(text)['open'][0]
+        self.assertEqual((code, listed['title'], listed['resume_when']), (0, title, resume))
+
     def test_the_order_is_that_of_the_openings(self):
         """TASK-262 AC1: items are listed in the log's order of their openings, not in the order of their ids."""
         store = Store()

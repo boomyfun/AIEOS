@@ -9,8 +9,9 @@ nothing, so it does not refuse inside a runtime and does not read the clock: it 
 unless a caller passes another), refuses with exit 1 when that is not bytes or the record checker finds anything in the log,
 and otherwise prints, in the order of the items' opening records, the open items (id, title, resume_when, resolve_in,
 blocking or not), the accepted limits (id, title, task) and the dropped items (id, title, blocking or not), each item on one
-line (a caller's text is written as a JSON string); closed items are not listed (the status numbers count them, a later
-step). The findings of the reader of deferred items are printed as ``finding:`` lines (the JSON key findings) and leave the
+line (a caller's text is written as a JSON string, with U+0085, U+2028 and U+2029 also written as JSON escapes so that
+str.splitlines() cannot split it); closed items are not listed (``aieos status`` counts them). The findings of the
+reader of deferred items are printed as ``finding:`` lines (the JSON key findings) and leave the
 exit code 0. A wrong form of ``list`` is exit 2 and the usage text, nothing read. The flags of the other sub-commands:
   open   --title --why --resume-when --resolve-in --blocks-release true|false  [--path <path>]...
   limit  --title --why --task TASK-<digits>  [--path <path>]...
@@ -26,9 +27,9 @@ findings, and an answer out of the recorder's form, or a step that raises, gives
 text lines, or one JSON line with --json. It changes no task state.
 
 Limits: the arguments are the caller's statement and are not checked here beyond their form; the recorder checks the
-record. Nothing calls this module yet: the entry of the CLI and the status numbers are later steps. The listing is of the
-log's items only (specification 7 section 3: for gov-AIEOS the files under docs/Deferred stay the self-build's list); a
-title, a resume_when and a resolve_in are the caller's statement.
+record. The entry of the CLI is the ``defer`` command of cli.py (TASK-263) and the status numbers are those of
+``aieos status`` (TASK-264). The listing is of the log's items only (specification 7 section 3: for gov-AIEOS the files
+under docs/Deferred stay the self-build's list); a title, a resume_when and a resolve_in are the caller's statement.
 """
 import json
 import re
@@ -175,7 +176,8 @@ def _render(answer, as_json):
                            'dropped': shown['dropped'], 'findings': findings}, sort_keys=True) + '\n'
 
     def text(value):
-        return json.dumps(value, ensure_ascii=False)
+        return (json.dumps(value, ensure_ascii=False).replace('\x85', '\\u0085').replace('\u2028', '\\u2028')
+                .replace('\u2029', '\\u2029'))
 
     def blocking(flag):
         return 'blocking' if flag else 'not blocking'
