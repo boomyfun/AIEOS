@@ -1,0 +1,159 @@
+# Task contract TASK-260 (DEF-0137 point (1): the local replay mode of the saved CI texts and the reviews text, option (D) of the design note; specification 7 section 3 for the inputs of `aieos evaluate`; session a8e50aac, 2026-12-09; decisions D-9733 to D-9737 and the decision that approves this text; the id TASK-260 is the next free id after docs/tasks/TASK-259.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command (assemble_260.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC5 and the G0 scope check concern the task commit only. The base_commit is the records commit 6350cf5e (the Log line of DEF-0137 that rules the stop-gap and names this task); the records commits 2d567e9e and 6350cf5e and this contract commit go to main in one push (rule 15 of the worker's rules book).
+# TRIAL (D-9736, D-9737), in the scratch clone t260b/c of 6350cf5e with Python 3.14.0 on Windows: the new test module (28 tests) and test_decision_replay.py (94 tests) alone, then the whole suite one module per run: unit 4091 in 125 modules, integration 287 in 50, property 246 in 52, no module failing; the CI's deterministic_rule and OPS-003 steps cut from the workflow text: files 335, changed paths 3, findings 0 each; bandit and pyflakes with the workflow's options: no finding. A first trial in the clone t260/c was refused by deterministic_rule (a test file imported tempfile and called write_bytes); the test was repaired in t260b/c and the trial rerun from the start (D-9737). The existing tests change in no way: decision_replay.py is the only existing file that changes, and the four replay test modules of the base (test_decision_replay_acceptance.py, test_decision_replay.py, test_decision_replay_watch.py and tests/integration/test_decision_replay_real_record.py) pass against it unedited in the whole-suite run (lesson L-0061).
+# WHAT CHANGES: decision_replay.py gains the helper _prepare_acceptance (the first half of _replay_acceptance, moved, with the same checks and the same findings), which _replay_acceptance now calls, and two statements of limits (the module docstring and the printed LIMITS entry) that now say that the CI replay's not repeating the refusals over the saved CI data and the reviews text is an accepted limit (D-9734) because those texts are not in git, and that the new module repeats them outside CI. The new module decision_replay_texts.py has check_texts and an entry for the decision agent's machine; the new test module covers both.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0137 is the item of this task. The files may be named by other open items whose points this task does not change.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. No planned clean-up item remains after D-9717 (nothing is closed, dropped or moved; the rises stay due in full). The departure of TASK-257 and TASK-258 (accepted as product tasks with no clean-up task between them while planned items remained, found at D-9716) stands and is not repaired by this task; TASK-259 and this task follow D-9717, when no planned item remained. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: until an approved architecture entity names the components, every path under src/** and tests/** matches, so the class of a change of product code is high, as for TASK-258 and TASK-259); decision_replay.py and the new module run from the tree under check and are not pinned (GOV-003 is not met by them; DEF-0110). owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# SIZE (rule 15): outside tests two files: decision_replay.py 33 lines added and 8 removed, the new module decision_replay_texts.py 230 lines; tests one new file 358 lines; by the numstat of the scratch clone's commit.
+task: TASK-260
+contract_version: v1
+task_type: implementation
+objective: >-
+  The decision agent can repeat, outside CI and on the machine where the saved CI texts and the reviews text of a task are kept,
+  the refusals of aieos evaluate that the INV-010 replay in CI cannot repeat because those texts are not in git, and show that
+  the saved texts are the ones whose SHA-256 the manifest in the log holds (DEF-0137 point (1)). gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 6350cf5e6e7de5a103ce804d4e6080751a5cf370
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md: 22b42d61f14b0d840c740411caecd5f7a8f2fed328614085f532dd6e71f9cd8d
+    docs/specs/spec-07-cli-and-zero-friction-path.md: e00c83a5e1436a1a6b08e220ad0e8cb5d7d763770871551131e8cb7f7c44a12c
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/decision_replay_texts.py
+    - tests/unit/test_decision_replay_texts.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/evaluate_command.py
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/evaluation_intake.py
+    - src/aieos_bootstrap/cli.py
+    - tests/unit/test_decision_replay_acceptance.py
+    - tests/unit/test_decision_replay.py
+    - tests/unit/test_decision_replay_watch.py
+    - tests/integration/test_decision_replay_real_record.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      decision_replay._prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read) is the first half of the old
+      _replay_acceptance, from the log checks to the manifest check, with the same checks in the same order and the same findings:
+      it returns a non-empty list of findings when a check fails and otherwise a mapping of the prepared values (git, lines, event,
+      task_id, payload, cut_log, commit, contract, contract_bytes, sha, policy_ref, loaded, declared, values, derived); an
+      exception inside it is a finding as before. _replay_acceptance calls it and runs the second half (the evaluation and the
+      comparison of the recomputed record) unchanged. The existing replay test modules pass unedited.
+  - AC2: >-
+      decision_replay_texts.check_texts(repo, log_bytes, index, governor_pin, checked_commit, read, ci_text, reviews_text=None)
+      returns a list of findings and never raises. It first calls _prepare_acceptance and returns its findings as they are. Then
+      for the task of the line and the log before it: the one readable manifest record of the evaluated commit (else a finding);
+      evaluate_command._ci over ci_text (its refusals are findings) and the SHA-256 of its files equal to the manifest's files;
+      eval_inputs.eval_inputs over those runs, the replay's sources and changed paths, the log's task payloads and the record's
+      recorder, with no refusal, no CI record that the log does not hold, and the remade ci equal to the manifest's ci; and with a
+      reviews text, evaluate_command._reviews and _fresh, its sha256 equal to the manifest's reviews_sha256 and every review
+      record already in the log; a manifest that names reviews with no reviews text, and one that does not with a reviews text, are
+      findings. No clock is read and no network request is made.
+  - AC3: >-
+      decision_replay_texts.main(argv, stdin=None, read=None, out=print) takes <repo> --governor-pin <sha256> --event-id <id>
+      [--reviews <path>] [<accepted engine sha256> ...]; reads the CI data from standard input under STDIN_CAP and the reviews file
+      by pathlib.Path(...).read_bytes() under REVIEWS_CAP (the caps of cli.py, 67108864 and 1048576); applies the engine gate of the
+      CI entry (the engine file is the repository's, its SHA-256 at HEAD is an accepted engine); finds exactly one
+      decision.acceptance line with that event_id in the tracked events.jsonl files at HEAD; after the check prints its FAIL lines,
+      one LIMIT line and, only without a finding, "TEXTS OK <id>"; a failure before the check prints FAIL lines and no LIMIT line;
+      exits 0 only without a finding; never raises. The module's text names no open, ci_read, socket, urllib, http, subprocess,
+      importlib or write call; it reads git only through gitread and base_files, as decision_replay does.
+  - AC4: >-
+      Tests in tests/unit/test_decision_replay_texts.py: the decisions of check_texts and of the entry with the steps replaced
+      (24 tests of the module as built), and four tests with the REAL steps (evaluate_command._ci, eval_inputs.eval_inputs,
+      evaluation_intake.manifest, eventlog.append, evaluation._task_events; only _prepare_acceptance replaced): the texts that
+      made the records give no finding; one changed byte of a saved CI file gives a finding; a saved CI text that read_ci_data
+      refuses gives its findings; a log without the CI records gives a finding. The module's text is read by a test for the absence
+      of open, ci_read, network, subprocess and write calls; the caps are compared with cli.py's.
+  - AC5: >-
+      Scope and bytes. The task commit changes decision_replay.py and adds the two new files of the write set and changes no other,
+      with the bytes tried in the scratch clone: decision_replay.py 3f5866149abedd29da9f7d8a9503ce5eb9501b8c95bde63f33ada432b93ce98c, decision_replay_texts.py c96acc35060027e2d1f92b5609726a4fb1b0ed7446435b00977388c561194697,
+      test_decision_replay_texts.py 5f6cf08ec0315163912a64af6c117ae0e0cbcb55391b98fe29d973a2b7a1f7bf.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with 4091, 287
+      and 246 tests; deterministic_rule and OPS-003: files 335, findings 0; static_security_analysis and lint succeed; the
+      conformance base run passes; the INV-010 step prints the counts of the shape file of AC7. The GOV-003 lines are those of the
+      shape file.
+  - AC7: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared
+      by a machine command. Any departure is brought to the decision agent.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether check_texts can accept texts that aieos evaluate would
+      refuse or refuse texts that it accepts, whether the extraction of _prepare_acceptance changes any finding or the order of the
+      checks of _replay_acceptance, and whether the entry reads or writes anything it should not, with minimal examples; both
+      reviews of the high profile (an other_model_review and a separate decision_agent_review) are bound to the evaluated commit
+      before any fast-forward of main.
+  - AC9: >-
+      Records. The records commit adds the acceptance note and one Log line to DEF-0137 that says that point (1) is built (the
+      local replay mode) and what stays open; its status stays open until the first real use. Its text is stated to the decision
+      agent before the commit.
+  - AC10: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" except where stated. (1) No decision.acceptance record of the self-build
+      exists, so the module's first real use is the first real run's record; the tests use stand-in values, not a real record or a
+      real run. (2) No test runs a real reviews text through _reviews: the sources fixture asks for no review type. (3) The
+      manifest is located by the evaluated commit in check_texts and from the acceptance record in _manifest_finding; if they
+      disagree the result is a finding (fail closed). (4) check_texts calls the private step functions of evaluate_command
+      (_ci, _reviews, _fresh) on purpose, so that the repetition has one definition; a rename there breaks it loudly in the
+      tests. (5) The entry copies the engine gate of the CI entry in a few lines and does not use the watched load. (6) The module
+      and decision_replay.py run from the tree under check (GOV-003 is not met; DEF-0110). (7) The re-fetch of CI runs and the
+      repetition of the ci_fetch answers are not repeated (a network use, DM A73). (8) The printed LIMITS entry :205 of
+      decision_replay.py still says that the course for a commit the checkout lacks is the decision of the later workflow step
+      (a wording point carried since TASK-259). (9) The trial ran on Windows with Python 3.14.0; Linux rests on CI. (10) Point (1) of
+      DEF-0137 closes in full only when the saved texts of a real run have been repeated by this module, which no run has yet done.
+      (11) The docstring of tests/unit/test_decision_replay_texts.py still says that the steps are replaced by stand-ins, which the class TheRealSteps no longer makes true in full (a wording point).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/decision_replay.py, src/aieos_bootstrap/decision_replay_texts.py, tests/unit/test_decision_replay_texts.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
