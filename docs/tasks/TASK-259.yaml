@@ -1,0 +1,137 @@
+# Task contract TASK-259 (DEF-0137: the INV-010 acceptance replay repeats the record-id refusal of aieos evaluate over violation.detected payloads, D-7613 C2; session a8e50aac, 2026-12-09; decisions D-9716 to D-9722 and the decision that approves this text; the id TASK-259 is the next free id after docs/tasks/TASK-258.yaml).
+# base_commit and every sha256 below were computed from git and from the scratch clone by command (assemble_259.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC5 and the G0 scope check concern the task commit only. The base_commit is the records commit that adds one Log line to DEF-0137; the records commits 6bc17019 and 8579fa2d, the base_commit and this contract commit go to main in one push (rule 15 of the worker's rules book).
+# TRIAL (D-9721, D-9722), in the scratch clone t259/c of 8579fa2d (the base_commit differs from it in the DEF-0137 file only) with Python 3.14.0 on Windows: the four replay test modules alone, then the whole suite one module per run: unit 4063 in 124 modules, integration 287 in 50, property 246 in 52, no module failing; the CI's deterministic_rule and OPS-003 steps cut from the workflow text: files 333, changed paths 2, findings 0 each; bandit and pyflakes with the workflow's options: no finding. The existing tests change only through the GATED tuple (one module added) and the helper World's new keyword detected, whose default is empty; every other existing test is the base's, run against the changed source (lesson L-0061): none failed.
+# WHAT CHANGES: the replay of a decision.acceptance line (src/aieos_bootstrap/decision_replay.py, _manifest_finding) also refuses when the log holds, before the line, a violation.detected payload of the task under the manifest's record_id whose canonical content differs from the manifest record, as aieos evaluate does (evaluate_command._records_to_append reads the payloads of evaluation.RECORD_EVENTS). A violation.detected payload is never taken as the manifest, and no event id is compared for it. Four wording points of the module's docstring are corrected. The refusals that need the saved CI data or the reviews text are NOT in this task (DEF-0137 Log of 2026-12-09, D-9720).
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0137 is the item of this task. The two files may be named by other open items whose points this task does not change.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. No planned clean-up item remains after D-9717 (D-9717 stopped DEF-0056, DEF-0090, DEF-0162, DEF-0168 and DEF-0187 being planned, each with its reasons in its own Log; nothing is closed, dropped or moved, and the rises stay due in full). A DEPARTURE from revision 18, found at D-9716: TASK-257 and TASK-258 were accepted as product tasks with no clean-up task between them and TASK-255 while planned items remained; this task does not repair it. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by the product tasks TASK-256 to TASK-258: batch 13's rise 3 of 6, batch 14's rise 0 of 4.
+# CHANGE CLASS: high (a change of product code under src/aieos_bootstrap that is not a listed evidence-defining path); decision_replay.py runs from the tree under check and is not pinned (GOV-003 is not met by it; DEF-0110). owner_kept_act is false: no .github, specs, pre-genesis or .aieos path (as TASK-252 and TASK-255).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# SIZE (rule 15): outside tests one file, 19 lines added and 10 removed (decision_replay.py), by the numstat of the scratch clone's commit; tests one file, 27 added and 2 removed.
+task: TASK-259
+contract_version: v1
+task_type: implementation
+objective: >-
+  The acceptance replay of the INV-010 step repeats the record-id refusal of aieos evaluate for the task's violation.detected
+  payloads, so that a log which holds such a payload under the manifest's record_id with other content no longer replays
+  (DEF-0137, D-7613 C2). gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+  - docs/specs/spec-03-resume-check-and-decision-engine.md
+input_state:
+  base_commit: 3cc63ba67432cff74818002eef49680906e83a4f
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md: ca4b870704c42d4b9ff8f066b9b26a486b3f310983c3f56f6ec232a69d6c9f78
+    docs/specs/spec-03-resume-check-and-decision-engine.md: 1578a5fe69cffbd8980faab7e5e64b314a250213467aeb6655e813c82fdfe214
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay.py
+    - tests/unit/test_decision_replay_acceptance.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/evaluate_command.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/records.py
+    - tests/unit/test_decision_replay_acceptance.py
+    - tests/unit/test_decision_replay.py
+    - tests/unit/test_decision_replay_watch.py
+    - tests/integration/test_decision_replay_real_record.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      decision_replay._manifest_finding takes a last parameter record_events and, for the task's payloads on the earlier lines whose
+      event type is in record_events and is not record.added, finds a finding "manifest: the log holds another record under the
+      record_id <id>" when one has the manifest's record_id and a canonical content (decision_replay._canon) different from the
+      manifest record. The one call site in _replay_acceptance passes evaluation.RECORD_EVENTS.
+  - AC2: >-
+      The candidates for the manifest stay the task's record.added payloads; a violation.detected payload is never taken as the
+      manifest. The record.added rule (equal content and the event id evaluate_command gives) is unchanged, and no event id is
+      compared for a violation.detected payload.
+  - AC3: >-
+      Tests in tests/unit/test_decision_replay_acceptance.py: (i) a violation.detected payload under the manifest's record_id with
+      other content gives exactly that finding; (ii) one under another record_id gives no finding that begins "manifest:"; (iii) a
+      manifest-shaped violation.detected payload alone is not taken as the manifest (the finding "manifest: no manifest record of
+      the log before the line matches"); (iv) the GATED tuple names aieos_bootstrap.evaluation_intake. The helper World takes the
+      keyword detected. The equal-content case cannot arise in a log that passes the form check, because a valid violation.detected
+      payload has outcome blocking and blocking_kind violation (records.check_payload) and the manifest payload has neither (D-9721).
+  - AC4: >-
+      The docstring of decision_replay.py: the pointer "the last sentence of the next paragraph" names the sentence that begins
+      "Every line of a log must be in the form"; the manifest paragraph states the violation.detected rule; the sentence on the
+      course for a commit that the checkout lacks no longer says it is "the decision of the later workflow step", and the limit
+      "The workflow of the CI passes no governor pin" says that the INV-010 step gives the pin when AIEOS_PINNED_GOVERNOR is not empty
+      (revision 31). Nothing else of the docstring changes.
+  - AC5: >-
+      Scope and bytes. The task commit changes the two files of the write set and no other, with the bytes tried in the scratch
+      clone: decision_replay.py 8737faa03c731f9b9d5313f7bba0bf507cb5a53713e0437e31ab96380feab153, test_decision_replay_acceptance.py ccbfe1b842da06efd4ee0a6001721b2e2bd772b47d0c7ab9490ecc2b7bd4bbca.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with 4063, 287
+      and 246 tests; deterministic_rule and OPS-003: files 333, findings 0; static_security_analysis and lint succeed; the
+      conformance base run passes; the INV-010 step prints the counts of the shape file of AC7. The GOV-003 lines are those of the
+      shape file.
+  - AC7: >-
+      CI evidence: on the task branch and on main the lines of the runs are those of a shape file made before each push, compared by
+      a machine command. Any departure is brought to the decision agent.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the new guard can refuse a log that aieos evaluate accepts,
+      or accept one that it refuses, with minimal examples; both reviews of the high profile (an other_model_review and a separate
+      decision_agent_review) are bound to the evaluated commit before any fast-forward of main.
+  - AC9: >-
+      Records. The records commit adds the acceptance note, and one Log line to DEF-0137 that says that the violation.detected
+      point of D-7613 C2 is done and that its refusals that need the saved CI data or the reviews text stay open with the design
+      question of its Log of 2026-12-09; its status stays open. Its text is stated to the decision agent before the commit.
+  - AC10: >-
+      Limits, stated at acceptance, each "Blocks v0.1: no" except the first, which is DEF-0137's own open point. (1) The refusals
+      of aieos evaluate that need the saved CI data or the reviews text (read_ci_data, ci_evidence, read_reviews and its guard)
+      are still not repeated; until a design lands, no decision.acceptance record of a real run is relied upon (BT4). (2) The replay
+      reads violation.detected payloads of the task in the log before the line, as the command does; a payload of another task is
+      not read. (3) The replay runs from the tree under check (GOV-003 is not met; DEF-0110). (4) The trial ran on Windows with
+      Python 3.14.0; Linux rests on CI. (5) The wording points of the workflow comment and of test_decision_replay_real_record.py
+      (DEF-0137 Log of 2026-12-07) are in files this task does not change and stay open. (6) The equal-content case of a
+      violation.detected payload is not tested, because it cannot arise (AC3).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/decision_replay.py, tests/unit/test_decision_replay_acceptance.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
