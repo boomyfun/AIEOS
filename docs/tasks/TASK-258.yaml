@@ -1,0 +1,161 @@
+# Task contract TASK-258 (plan A step 3, T-B: the check of a change to a listed file, listed_change_check.py; session a8e50aac, 2026-12-09; decisions D-9683, D-9691 to D-9697 and the decision that approves this text; the id TASK-258 is the next free id after docs/tasks/TASK-257.yaml).
+# base_commit and every sha256 below were computed from git by a script (fill_contract_258.py) from a template, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit.
+# OWNER'S WORDS: none new. The authority is the decision agent's under A98 (2) and A100 (2) (the allow-list of product code and the first raises), D-9693 (the allow-list content: src/aieos_bootstrap/metrics_report.py and, only as a pair with it, tests/unit/test_metrics_report.py) and D-9693 C3, D-9694 C3, D-9696 C-S, C-W and C-R as amended by D-9697 C2 (e) (the check and its design text: design_governor_version_v2.md and design_governor_version_v3_diff.md, in the decision agent's reading, copied here as the acceptance criteria; their SHA-256 are printed by sha256sum calls of the request that carries this file, and are not embedded here).
+# WHAT THIS IS: one new pure module, a function `safe(base_text, new_text)` that returns True only for a change of a listed file that does none of the four things of D-9693 C3 and meets the grammar below, and its tests. Nothing calls it yet. It changes no governor, no workflow, no policy, no pin; it allows no path and auto-accepts nothing.
+# WHAT THIS IS NOT: the governor version (T-A), the policy keys (T-C), the status suppliers and the workflow change (T-D) and the wiring (T-E) are later tasks.
+# TOUCH LIST (master plan section 6 point (6) (b)): from the files-with-matches output of a Grep over docs/Deferred for metrics_report, listed_change_check and auto.accept (21 files, the output is in the request): the items this task serves are DEF-0194 and DEF-0195 (the open list and the evaluator list of auto-accept: this task builds the check that a listed change needs, not the list wiring) and DEF-0132 (step 3, the policy chain, partly); the open items DEF-0168, DEF-0198, DEF-0154, DEF-0110 and DEF-0107 name auto-accept or the evaluator inputs and stay open; DEF-0196 is closed; DEF-0197, DEF-0165 and DEF-0199 (closed) are untouched; no open item names listed_change_check.py or the two test files. The other nine files of that output (DEF-0006, DEF-0007, DEF-0017, DEF-0030, DEF-0091, DEF-0092, DEF-0119, DEF-0152 and DEF-0164) were not read for this list; this task claims to serve none of them.
+# SIZE (rule 15): three new files; the module at most 300 lines, the two test files not counted; within 8 files and 500 lines outside tests.
+# RISK: src/** and tests/**: R2 (medium) raised by R3 (high); the risk is high. The new module is machinery and a GOV-003 evaluator path (it is added to the deny set of the governor at T-A); a change of it is never auto-accepted. owner_kept_act is true (fail closed, as TASK-257).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+task: TASK-258
+contract_version: v1
+task_type: implementation
+objective: >-
+  A new module src/aieos_bootstrap/listed_change_check.py with one public function safe(base_text, new_text) that decides, with ast only and no side effect, whether the change from
+  base_text to new_text of a listed file keeps the four promises of D-9693 C3 (no added or changed import; no assignment to, deletion of or setattr on an attribute of an imported
+  module; no use of sys.modules, importlib, builtins, exec or eval; no module-level code other than definitions and constants) under the grammar C1 to C7 of design v3, the rules C-S
+  and C-W of D-9696 as amended by D-9697 C2 (e), and returns False for everything it cannot show safe. Nothing calls it yet.
+traces_to:
+  - docs/pre-genesis/decision-matrix.md
+  - docs/pre-genesis/governor-spec.md
+  - docs/pre-genesis/assurance-model.md
+  - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+  - docs/Deferred/DEF-0194-the-open-list-of-auto-accept-is-fixed-in-the-product-code-to-four-record-folders.md
+  - docs/Deferred/DEF-0195-what-counts-as-an-evaluator-change-for-auto-accept-is-not-yet-the-owners-list.md
+input_state:
+  base_commit: e3252b76440c118b236e159986e2aacbfb5de426
+  depends_on: []
+  intent_versions:
+    docs/pre-genesis/decision-matrix.md: 4e757d91a41d7157d26dbf7acfcce046d9b21ceb7f10ef24274498477f0d41fa
+    docs/pre-genesis/governor-spec.md: da420e1d9da2de2ee12bdd8c7b1684e7c574b19140b509a70cbe0b79c7e0bb81
+    docs/pre-genesis/assurance-model.md: 30d7cf65d27695fae182a1e9c7d9de508552c70f0509c537e9a41da8f02a8ec4
+    docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md: 6adca9559ac8ecc52f5f63c16018af73296e24e2687e5465036486f95f4e79f9
+    docs/Deferred/DEF-0194-the-open-list-of-auto-accept-is-fixed-in-the-product-code-to-four-record-folders.md: de71267086108abf643305f7693dcfd5f1adba3e19fb1eb9295891e78ce72b4b
+    docs/Deferred/DEF-0195-what-counts-as-an-evaluator-change-for-auto-accept-is-not-yet-the-owners-list.md: b917ac6221b9d6f681f3e4d357628276deaab743b523652e471ac306a7587608
+write_set:
+  paths:
+    - src/aieos_bootstrap/listed_change_check.py
+    - tests/unit/test_listed_change_check.py
+    - tests/property/test_listed_change_check_properties.py
+read_set:
+  paths:
+    - docs/pre-genesis/decision-matrix.md
+    - docs/pre-genesis/governor-spec.md
+    - docs/pre-genesis/assurance-model.md
+    - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+    - docs/Deferred/DEF-0194-the-open-list-of-auto-accept-is-fixed-in-the-product-code-to-four-record-folders.md
+    - docs/Deferred/DEF-0195-what-counts-as-an-evaluator-change-for-auto-accept-is-not-yet-the-owners-list.md
+    - src/aieos_bootstrap/metrics_report.py
+    - tests/unit/test_metrics_report.py
+    - src/aieos_bootstrap/governor.py
+  interfaces: []
+  schemas: []
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      Interface and purity. listed_change_check.py imports only `ast` (and no module of this package), starts no process, reads no file, clock or environment, writes nothing, and never raises:
+      safe(base_text, new_text) takes two values of exact type str and returns exactly True or False (any other argument, text that does not parse, or a recursion or memory error gives False).
+      The module is not imported by any other module of the repository in this task.
+  - AC2: >-
+      The grammar (design v3 C1 to C7, applied to the CHANGE, B1). The two texts are parsed; top-level statements that are equal by ast.dump in both texts are inherited, keep their relative
+      order and are not judged again; every new or changed top-level statement (and every member of a changed class) is judged in full, nested nodes included. True only if ALL hold, and any
+      node type not named below returns False. (a) The import statements of the new text, as a sequence, equal those of the base text; the import whitelist is an exact list equal to the set of
+      modules that the two base texts import, namely: datetime, re and aieos_bootstrap.records (src/aieos_bootstrap/metrics_report.py :42, :43, :45), and ast, json, unittest, pathlib (the name
+      Path bound by `from pathlib import Path`) and aieos_bootstrap eventlog, metrics_report and records (tests/unit/test_metrics_report.py :5-8, :10) (the Grep output of `^(import|from) ` over
+      the two files is in the request); none is sys, os, subprocess, importlib, builtins, gc, inspect, ctypes or a module named mock. (b) A changed or new top-level statement is only a
+      docstring, a def, a class, or an Assign whose target is a Name and whose value is a Constant or a tuple, list, dict or set display of Constants; no AnnAssign and no annotation anywhere (C1).
+      (c) A def has no decorator, no annotation, defaults only Constants or tuples of Constants, no global, no nonlocal, no lambda with a non-Constant default. (d) A class has no decorator and
+      no keyword, bases only `object`, `Exception` or the attribute unittest.TestCase, and a body of only a docstring, defs and Assigns of Constants. (e) EVERY use, as a call or as a value, of an
+      imported module or of a name bound by an import (stdlib or aieos) is allowed only for a (module, name) pair of the constant pair whitelist of AC4; a call through a name bound by ImportFrom is
+      judged as the pair (module, name); a deeper chain or a bare module name used as a value is refused; a value pair is allowed only if the attribute is a tuple, a frozenset, a str, an int or a
+      bool at base, with its file:line in AC4, and, as the one stated extra category, one of the six ast node class pairs of AC4 (Import, ImportFrom, Name, Attribute, Call, Constant), read as a value only as the second argument of a call of the builtin isinstance or inside a tuple display that is that argument; no Assign binds a name to an Attribute rooted at an
+      imported module unless it is the callee of a Call. (f) `self` and `cls` are bound only as the first parameter of a method and never rebound; an attribute store is allowed only on `self`.
+      (g) Refused everywhere in a changed statement: every dunder Name or Attribute, and the names getattr, setattr, delattr, vars, globals, locals, exec, eval, compile, open, input, breakpoint,
+      type, memoryview, mock, patch, MagicMock, monkeypatch; a dunder inside a string constant is read-only text and is allowed (a stated limit). (h) Removal rule: a removed top-level statement, or a
+      removed member of a changed class, is allowed only if no remaining statement reads a name it bound and it bound no builtin name.
+  - AC3: >-
+      Shadowing (D-9696 C-S as narrowed by D-9697 C2 (e)). The rule applies to names bound at module level and, for a changed class, in the class body (def, class, Assign, For target, With-as,
+      except-as and comprehension variables at module level): no new or changed statement binds a name that the file's imports bind or that an inherited statement reads; a name that a changed
+      statement binds and that its own base version (a def or class of the same name, or an Assign to the same target) also bound is not a new binding. Names bound inside a function body are local
+      and are not C-S bindings, because global and nonlocal are refused. The inherited statements keep their relative order. The case `def Path(x): ...` before an inherited
+      `ROOT = Path(__file__)...` returns False (Path is bound by an import).
+  - AC4: >-
+      Calls that write (D-9696 C-W as amended). (i) The constant pair whitelist is seeded with exactly the pairs that the base texts use, each with file:line and a reason that it does not write:
+      from src/aieos_bootstrap/metrics_report.py: (re, compile) :54 (builds a pattern); (datetime, datetime) :332 (a value type); (records, check_log) :417 (records.py :855, a checker over bytes
+      that returns a report); the value (metrics_report, METRIC_NAMES) is a tuple at metrics_report.py :47-48. From tests/unit/test_metrics_report.py: (records, check_log) :22, :67, :137, :187,
+      :481; (eventlog, refusal_record) :110 (eventlog.py :117-122, returns a dict); (metrics_report, report) :138-547 (the module under test, read-only by its docstring); (metrics_report,
+      METRIC_NAMES) :143 (a tuple); (json, dumps) :35 and (json, loads) :186; (ast, parse) :369 and :397, (ast, walk) :371, :377, :379, :381, :384, :398, (ast, get_docstring) :388, and the ast node
+      classes Import, ImportFrom, Name, Attribute, Call, Constant read as values inside isinstance (:372-384, :399-402); (unittest, TestCase) :132 and the other classes, (unittest, main) :552;
+      (pathlib, Path) bound by ImportFrom at :8 and called at :12. Any pair that the Grep of module attributes over the two files shows and that is not listed here is a seed miss, found by the test
+      of AC5 (f) and fixed before acceptance. (ii) A method call (a Call whose func is an Attribute) is allowed only by a method name in a constant whitelist, on any receiver (a name, a parameter,
+      `self`, a literal, a call result, a subscript, an attribute chain or another expression) that contains no Name bound by an import except as the callee of a whitelisted pair call or as a
+      whitelisted value pair; this amends D-9697 C2 (c), whose cases stay refused by the method-name and pair rules. The method-name seed is made by a read-only script run over the two base texts that is brought for
+      release before the code; its output and SHA-256 go with that request; the constant equals that output minus the never-allowed names write_text, write_bytes, open, unlink, mkdir, rmdir,
+      rename, replace, touch, chmod, symlink_to, hardlink_to, write, writelines and truncate, and a test shows those are not in it. (iii) The limit is stated in the module docstring: a local that
+      holds a reference returned by a whitelisted function could be changed in place; a test shows that the seeded pairs return no shared state, or the limit stays named. The pair whitelist, the
+      method whitelist and the import whitelist are constants of this module; a change of any is a change of machinery, never auto-accepted.
+  - AC5: >-
+      Tests. tests/unit/test_listed_change_check.py has one case per refused form of AC2 and AC3 and per escape named in the reviews: aliasing a module, getattr, vars, globals, __dict__,
+      __import__, compile, gc, inspect, ctypes, open, os, subprocess, decorators, default-argument calls, class bodies with calls, annotations and AnnAssign, constants that are calls, a test body that
+      patches machinery; the cases E1 to E6 and G-b, G-c of the Haiku review of design v2 (an annotation that calls a mutating method; pickle.loads through a permitted import; operator.attrgetter on a
+      dunder string; a local alias of a module attribute followed by a store; a mutating method call on a module attribute; warnings.sys.modules.pop; `self = records.sub; self.f = 1`;
+      records.SOME_LIST.append(x)); the cases `Path(x).write_text('')`, `self.p.write_text('')` and `json.dump(obj, fp)` each return False; the cases `(x or y).write_text('')` and `records.check_log(b).write('')` each return False, and the base forms `self.lines.append(x)` (test_metrics_report.py :35) and `(match.group(7) or '0')[:6].ljust(6, '0')` (metrics_report.py :331) each return True when added in a changed def; the case `def Path(x): ...` added before an inherited
+      `ROOT = Path(__file__)...` and the case `p = pathlib.Path(...); p.write_text(...)` each return False; removal cases of each kind of AC2 (h), each False; and cases that fix the return type, the
+      refusal of non-str arguments and of text that does not parse. (f) The seed-miss test: for every top-level def and every method of every class of the two current listed files, read at base,
+      the change that adds the statement `_unused = 0` at the end of its body returns True; the exceptions are those that the request carrying the code lists, each with the rule that refuses it; an
+      exception other than a dunder, a forbidden name or an annotation is a seed miss to fix before acceptance. tests/property/test_listed_change_check_properties.py states over generated texts that
+      safe never raises, returns a bool, and returns False for any text that adds an import.
+  - AC6: >-
+      Unchanged. src/aieos_bootstrap/governor.py keeps its sha256 (equal to the CI workflow's pin AIEOS_PINNED_GOVERNOR; AIEOS_PINNED_GOVERNOR_PREVIOUS stays empty); the workflow, the policy file, the
+      evaluation_policy.py list and every existing test are unchanged. The first read-only act of D-9696: git log of the two listed paths shows one commit (c68c953, the creation), so no ordinary
+      historical change exists to try; the grammar is therefore tested by AC5 only, a stated limit.
+  - AC7: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with the counts recorded in the shape file made before the push; GOV-003
+      evaluator change: yes (3 of 3 changed paths); deterministic_rule and OPS-003: findings 0; static_security_analysis and lint succeed; the conformance base run passes; the decision replay
+      and the governor pin check pass with governor.py unchanged. Any departure is brought to the decision agent.
+  - AC8: >-
+      Reviews (D-9696 C-R): the review prompt of the Haiku 5.5 reviewer asks for an escape hunt against the grammar as built, with minimal examples, as question 2 of the review of design v2; both
+      reviews of the high profile (an other_model_review and a separate decision_agent_review) are bound to the evaluated commit before any fast-forward of main.
+  - AC9: >-
+      Records. The records commit adds Log lines to DEF-0194 and DEF-0195 (what is built and what is not) and the acceptance text. Their text is stated to the decision agent before the commit.
+  - AC10: >-
+      Limits, each "Blocks v0.1: no": the grammar is argued and tested, not proved complete (fallback: option B or an empty list, D-9694 C3); nothing calls the module until T-A and T-E;
+      the list of D-9693 holds one product file and its test, so the first raise (ten landed HIGH tasks on listed paths, A98 (2)) cannot rest on it; the deny set and the CI closure check are
+      T-A; the workflow change is T-D under A66; removing a test lowers evidence and is not judged by this grammar.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/listed_change_check.py, tests/unit/test_listed_change_check.py, tests/property/test_listed_change_check_properties.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 200k, wall_time: 4h, retries: 2, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: true
