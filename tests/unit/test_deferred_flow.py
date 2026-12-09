@@ -1,4 +1,4 @@
-"""Unit tests of the flow of deferred items (task TASK-268; DEF-0158; specification 7 revision 27 section 3, "The flow
+"""Unit tests of the flow of deferred items (task TASK-268; DEF-0158; specification 7 revision 28 section 3, "The flow
 limit"): deferred_flow.flow over event lists made up for the test. No test runs Git or uses the clock, and only the
 purity test reads a file: the source of the module."""
 
@@ -65,10 +65,10 @@ class TASK268Arguments(unittest.TestCase):
         for bad in (None, (), 'x', [1], [{}, None]):
             with self.assertRaises(ValueError):
                 deferred_flow.flow(bad, 5, 0)
-        for bad in (True, 0, 1001, 1.0, '5', None, -1):
+        for bad in (True, False, 0, 1001, 1.0, '5', None, -1):
             with self.assertRaises(ValueError):
                 deferred_flow.flow([], bad, 0)
-        for bad in (True, -1, 100001, 1.5, '0', None):
+        for bad in (True, False, -1, 100001, 1.5, '0', None):
             with self.assertRaises(ValueError):
                 deferred_flow.flow([], 5, bad)
         self.assertEqual(set(deferred_flow.flow([], 1, 0)), KEYS)
@@ -84,9 +84,9 @@ class TASK268Accepted(unittest.TestCase):
                                'exceeded': False})
 
     def test_only_an_accepted_state_counts_once_per_task(self):
-        """TASK-268 AC2: only next_task_state ACCEPTED counts, once per task id; another state, a repeated event_id,
-        a task id that is not a non-empty str, and an acceptance of an earlier task after a later state do not
-        add."""
+        """TASK-268 AC2: only next_task_state ACCEPTED counts, once per task id; another state, a task id that is not a
+        non-empty str, a second acceptance of one task, an event_id that an earlier event has and a payload that is
+        not a dict do not add."""
         events = log('T1')
         events += [dict(accepted('T2', 'REWORK'), event_id='x1'), dict(accepted('T3', 'IN_REVIEW'), event_id='x2'),
                    dict(accepted('T4', 'REJECTED'), event_id='x3'), dict(accepted(5), event_id='x4'),
@@ -160,6 +160,45 @@ class TASK268Rise(unittest.TestCase):
         self.assertFalse(one['exceeded'])
 
 
+class TASK271Rise(unittest.TestCase):
+    def test_an_item_closed_at_one_boundary_and_dropped_at_the_next_is_a_rise_of_one(self):
+        """TASK-271 (DEF-0202; specification 7 revision 28): an item that reads as closed at the previous batch's last
+        acceptance and as dropped at this one's, because a second record takes the record_id that its closing names as
+        evidence, counts as a rise of 1 although its drop record lies before the previous boundary."""
+        events = log(opening('DEF-1'), proof(), closing('DEF-1'), drop('DEF-1'), 'T1', proof(), 'T2')
+        self.assertEqual(deferred_items.read_items(events[:5])['items']['DEF-1']['state'], 'closed')
+        self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'dropped')
+        self.assertEqual(deferred_flow.flow(events[:5], 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 0, 'rise': 0})
+        self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 1, 'rise': 1})
+
+    def test_a_closing_with_its_evidence_in_the_batch_and_a_drop_the_reader_refuses_adds_nothing(self):
+        """TASK-271 (DEF-0202; specification 7 revision 28): an item opened in the batch, closed with its evidence
+        holding and then dropped by a record that the item reader refuses (the item is not open) is not counted as
+        dropped: the end is 0 and the rise is 0."""
+        events = log('T1', opening('DEF-1'), proof(), closing('DEF-1'), drop('DEF-1'), 'T2')
+        self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 0, 'rise': 0})
+        self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'closed')
+
+    def test_a_negative_rise_is_kept_and_never_exceeds(self):
+        """TASK-271 (DEF-0202; TASK-268 limit (c)): an item open at the batch's start and closed inside it gives a rise
+        of -1, which is not clamped to 0 and not compared by its absolute value: the limit is not exceeded."""
+        events = log(opening('DEF-1'), 'T1', proof(), closing('DEF-1'), 'T2')
+        out = deferred_flow.flow(events, 1, 0)
+        self.assertEqual(out['last_complete'], {'accepted_tasks': 1, 'start': 1, 'end': 0, 'rise': -1})
+        self.assertFalse(out['exceeded'])
+
+    def test_an_item_opened_and_dropped_inside_one_batch_adds_one(self):
+        """TASK-271 (DEF-0202; specification 7 revision 28): an item opened and dropped between two acceptances is a
+        rise of 1: it did not read as dropped at the previous boundary."""
+        events = log('T1', opening('DEF-1'), drop('DEF-1'), 'T2')
+        self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 1, 'rise': 1})
+        self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'dropped')
+
+
 class TASK268Cost(unittest.TestCase):
     def test_at_most_three_prefixes_are_read_and_the_events_are_not_changed(self):
         """TASK-268 AC5: read_items is called at most three times, however many acceptances there are; the events
@@ -174,8 +213,9 @@ class TASK268Cost(unittest.TestCase):
 
 class TASK268Purity(unittest.TestCase):
     def test_the_module_imports_only_the_item_reader_and_uses_no_clock_file_or_environment(self):
-        """TASK-268 AC5: the module imports exactly aieos_bootstrap.deferred_items and names no clock, file, process
-        or environment."""
+        """TASK-268 AC5: the module imports exactly aieos_bootstrap.deferred_items and names none of the names and
+        attributes listed here (a denylist, not a proof of purity: clock, file, process, environment, dynamic access
+        and the item records)."""
         tree = ast.parse(SRC.read_bytes().decode('utf-8'))
         imported = set()
         for node in ast.walk(tree):
@@ -187,7 +227,8 @@ class TASK268Purity(unittest.TestCase):
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree)
                                                                            if isinstance(n, ast.Attribute)}
         for forbidden in ('open', 'os', 'sys', 'time', 'datetime', 'subprocess', 'environ', 'getenv', 'print', 'exec',
-                          'eval', '__import__'):
+                          'eval', '__import__', 'getattr', 'globals', '__builtins__', 'compile', 'input',
+                          'breakpoint', 'vars', 'records'):
             self.assertNotIn(forbidden, names)
 
 

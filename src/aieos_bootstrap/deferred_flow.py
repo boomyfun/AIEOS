@@ -1,16 +1,21 @@
-"""The flow of deferred items over the accepted tasks of a log (task TASK-268; DEF-0158; specification 7 revision 27
-section 3, "The flow limit"; specification 2 revision 29 section 7). One pure function over the events of a log, a batch
-size and a limit. It reads no file, no clock and no environment, writes nothing and appends nothing, and it imports only
-the item reader. Nothing calls it yet: the reader of the project.yaml key and the status lines are later tasks.
+"""The flow of deferred items over the accepted tasks of a log (task TASK-268, its wording by TASK-271; DEF-0158;
+specification 7 revision 28 section 3, "The flow limit"; specification 2 revision 29 section 7). One pure function over
+the events of a log, a batch size and a limit. It reads no file, no clock and no environment, writes nothing and appends
+nothing, and it imports only the item reader. Nothing calls it yet: the status lines are a later task.
 
-An accepted task is a task id for which the log holds a ``decision.acceptance`` event whose payload ``next_task_state``
-is 'ACCEPTED'; it is counted once, at its first such event. Batches are of ``batch`` accepted tasks in the log's order.
-The count at a position is what ``deferred_items.read_items`` gives over the events up to and including it. The rise of
-a batch is its end minus its start: the start is the number of open items at the last acceptance before the batch (0
-for the first batch); the end is the number of open items at the batch's last acceptance plus the items that read as
-dropped there and did not read as dropped at the previous batch's last acceptance (a set of ids, so that a drop never
-lowers the rise). Only the last complete batch and the incomplete batch after it ("so far") are computed: at most three
-prefixes are read."""
+An accepted task is a task id, a non-empty str, for which the log holds a ``decision.acceptance`` event whose payload
+``next_task_state`` is 'ACCEPTED'; it is counted once, at its first such event. An event whose event_id is a str that
+an earlier event has is passed over, as the item reader does. Batches are of ``batch`` accepted tasks in the log's
+order. The count at a position is what ``deferred_items.read_items`` gives over the events up to and including it. The
+rise of a batch is its end minus its start: the start is the number of open items at the last acceptance before the
+batch (0 for the first batch); the end is the number of open items at the batch's last acceptance plus the number of
+items that read as dropped there and did not read as dropped at the previous batch's last acceptance, counted as a set
+of item ids, so that a drop never lowers the rise (for the first batch none did). The items are read over each prefix,
+not from the records between two boundaries: an item that read as closed at the previous boundary and reads as dropped
+at this one counts as a rise of 1, even when its drop record lies before that boundary, and an item whose closing's
+evidence lies inside the batch and which is then dropped by a record that the item reader refuses adds nothing to the
+end. Only the last complete batch and the incomplete batch after it ("so far") are computed: at most three prefixes
+are read."""
 
 from aieos_bootstrap import deferred_items
 
