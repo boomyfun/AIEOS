@@ -21,6 +21,13 @@ whose refusals it prints. Exit 0 says the record was written, not that the task 
 An exception raised after the writer's line was written gives exit 1 although the record may be in the log; a retry then
 answers repeated.
 
+defer (task TASK-263; DEF-0158; specification 7 revision 26 section 3): argv is defer and one of the sub-commands open,
+limit, drop, close or list, then that sub-command's own flags. This module does not parse them: before its own parse,
+main's _run hands argv[1:], the environment and the clock to defer_command.run once, and the answer of that function,
+its exit code and its text, is the answer; a wrong form is exit 2 and defer_command.USAGE (not cli.USAGE), and the
+refusal inside a runtime of the four writing sub-commands is defer_command's. An exception of the call gives exit 1 and
+"cli: a step raised <type>". USAGE lists the five forms, and COMMANDS holds defer before import.
+
 What it does:
 - It is run as ``python -m aieos_bootstrap.cli <command> [flags]``; the installed name is open (specification 7 :26),
   and "aieos <command>" in texts means that run form. ``main(argv, stdout, environ, clock, starter=None)`` returns 0,
@@ -181,6 +188,7 @@ import pathlib
 import re
 import sys
 
+from aieos_bootstrap import defer_command
 from aieos_bootstrap import evaluate_command
 from aieos_bootstrap import execution
 from aieos_bootstrap import held_acceptance_record
@@ -188,8 +196,8 @@ from aieos_bootstrap import held_decision_record
 from aieos_bootstrap import launcher
 
 RUNTIME_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
-COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept', 'import',
-            'run', 'evaluate')
+COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept', 'defer',
+            'import', 'run', 'evaluate')
 USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli end <session> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli status --root <path> [--json]\n'
@@ -210,6 +218,14 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli decision record <task> --root <path> --id <id> --file <path> '
          '--model <model> --session <session> --line <n> [--json]\n'
          '       python -m aieos_bootstrap.cli accept <task> --root <path> --by <decision id> [--json]\n'
+         '       python -m aieos_bootstrap.cli defer open <item> --root <path> --title <text> --why <text> '
+         '--resume-when <text> --resolve-in <text> --blocks-release <true|false> [--path <path>]... [--json]\n'
+         '       python -m aieos_bootstrap.cli defer limit <item> --root <path> --title <text> --why <text> '
+         '--task <TASK-n> [--path <path>]... [--json]\n'
+         '       python -m aieos_bootstrap.cli defer drop <item> --root <path> --why <text> [--json]\n'
+         '       python -m aieos_bootstrap.cli defer close <item> --root <path> --commit <sha> '
+         '--evidence <record id> [--json]\n'
+         '       python -m aieos_bootstrap.cli defer list --root <path> [--json]\n'
          '  tasks          the tasks that may be taken\n'
          '  end <session>  end a crashed session from outside the runtime\n'
          '  status         the status of the project\n'
@@ -223,6 +239,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  evaluate <task> evaluate a submitted task, its CI data given on standard input\n'
          '  decision record <task> hold one decision of the decision agent for a task (it accepts no fencing token)\n'
          '  accept <task>  record on your word a decision agent acceptance (IN_REVIEW; no fencing token)\n'
+         '  defer <sub>    the deferred items of the project: open, limit, drop, close and list\n'
          '  --root <path>  the project root (required)\n'
          '  --repo <path>  the Git repository (evaluate only; required)\n'
          '  --reviews <path> the reviews file (evaluate only; at most once)\n'
@@ -921,6 +938,11 @@ def _accept(task, root, decision_id, as_json, environ, clock):
 def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None):
     """(the exit code, the whole output)."""
     try:
+        if isinstance(argv, list) and argv and argv[0] == 'defer':
+            return defer_command.run(argv[1:], environ, clock)
+    except Exception as exc:
+        return 1, _findings(['cli: a step raised %s' % type(exc).__name__], False)
+    try:
         parsed = _parse(argv)
     except Exception as exc:
         return 1, _findings(['cli: a step raised %s' % type(exc).__name__], False)
@@ -990,7 +1012,7 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
 def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None):
     """Run one command; return 0, 1 or 2; never raise an Exception. environ is read by end, init, launch, approve,
     edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record in the same
-    way; tasks and status do not read it. stdin is None unless a caller passes one, and only evaluate reads it; the
+    way; defer passes it to defer_command.run, which reads it for open, limit, drop and close; tasks and status do not read it. stdin is None unless a caller passes one, and only evaluate reads it; the
     entry line passes sys.stdin. starter is None unless a caller passes one; the entry line passes the starter of src/aieos_runtime. capture and restore (task
     TASK-148) are None unless a caller passes them; the entry line passes the two functions of
     src/aieos_runtime.task_capture, and launch hands them to launcher.launch_outside only when both are given.

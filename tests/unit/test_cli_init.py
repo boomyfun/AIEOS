@@ -270,9 +270,10 @@ class TASK095AC4Command(unittest.TestCase):
     def test_the_other_commands_still_parse(self):
         """TASK-095 AC4, as TASK-094 AC6, TASK-096 AC6, TASK-097 AC6 and TASK-098 AC6 widen it: COMMANDS keeps tasks,
         end and status before init, then launch, approve, edit, reject, import, run and evaluate (TASK-162 AC11), with
-        decision before import (TASK-204), and accept after it (TASK-242), and init takes no session."""
+        decision before import (TASK-204), and accept after it (TASK-242), then defer (TASK-263), and init takes no
+        session."""
         self.assertEqual(cli.COMMANDS, ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject',
-                                        'decision', 'accept', 'import', 'run', 'evaluate'))
+                                        'decision', 'accept', 'defer', 'import', 'run', 'evaluate'))
         rc, out, stand, _ = run(['init', 'S', '--root', ROOT])
         self.assertEqual((rc, out, stand.calls), (2, cli.USAGE, []))
 
