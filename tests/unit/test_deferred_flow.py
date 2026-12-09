@@ -1,0 +1,195 @@
+"""Unit tests of the flow of deferred items (task TASK-268; DEF-0158; specification 7 revision 27 section 3, "The flow
+limit"): deferred_flow.flow over event lists made up for the test. No test runs Git or uses the clock, and only the
+purity test reads a file: the source of the module."""
+
+import ast
+import copy
+import pathlib
+import unittest
+from unittest import mock
+
+from aieos_bootstrap import deferred_flow, deferred_items
+
+SRC = pathlib.Path(__file__).resolve().parents[2] / 'src' / 'aieos_bootstrap' / 'deferred_flow.py'
+KEYS = {'accepted_tasks', 'batch', 'max_rise', 'last_complete', 'so_far', 'exceeded'}
+
+
+def record(item, end, value, **kw):
+    r = {'record_id': 'deferred-%s-%s' % (item, end), 'fact_kind': 'claim', 'source_class': 'agent_declared',
+         'recorder': 'the core, made up', 'subject': item, 'deferred_item': value}
+    r.update(kw)
+    return r
+
+
+def opening(item):
+    return record(item, 'opened', {'action': 'opened', 'title': 't', 'why': 'w', 'resume_when': 'r', 'resolve_in': 'M8',
+                                   'blocks_release': False, 'paths': ['src/a.py']})
+
+
+def limit(item):
+    return record(item, 'opened', {'action': 'accepted_limit', 'title': 't', 'why': 'w', 'task': 'TASK-1',
+                                   'paths': ['src/a.py']})
+
+
+def drop(item):
+    return record(item, 'ended', {'action': 'dropped', 'why': 'w'})
+
+
+def closing(item):
+    return record(item, 'ended', {'action': 'closed', 'evidence': 'proof'}, commit='c' * 40)
+
+
+def proof():
+    return {'record_id': 'proof', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_external_ci',
+            'recorder': 'ci, made up', 'subject': 'TASK-1', 'outcome': 'pass', 'commit': 'c' * 40}
+
+
+def accepted(task, state='ACCEPTED'):
+    return {'type': 'decision.acceptance', 'task_id': task, 'payload': {'next_task_state': state}}
+
+
+def log(*parts):
+    """Events in order: a mapping is a record (event type record.added), a str is an accepted task id."""
+    out = []
+    for n, part in enumerate(parts, 1):
+        event = accepted(part) if isinstance(part, str) else {'type': 'record.added', 'payload': part}
+        event['event_id'] = 'e-%d' % n
+        out.append(event)
+    return out
+
+
+class TASK268Arguments(unittest.TestCase):
+    def test_the_arguments_are_checked(self):
+        """TASK-268 AC1: events that are not a list of dicts, a batch or a max_rise that is not an int in its range,
+        and a bool, raise ValueError."""
+        for bad in (None, (), 'x', [1], [{}, None]):
+            with self.assertRaises(ValueError):
+                deferred_flow.flow(bad, 5, 0)
+        for bad in (True, 0, 1001, 1.0, '5', None, -1):
+            with self.assertRaises(ValueError):
+                deferred_flow.flow([], bad, 0)
+        for bad in (True, -1, 100001, 1.5, '0', None):
+            with self.assertRaises(ValueError):
+                deferred_flow.flow([], 5, bad)
+        self.assertEqual(set(deferred_flow.flow([], 1, 0)), KEYS)
+        self.assertEqual(set(deferred_flow.flow([], 1000, 100000)), KEYS)
+
+
+class TASK268Accepted(unittest.TestCase):
+    def test_no_acceptance_gives_nothing(self):
+        """TASK-268 AC4: with no acceptance, accepted_tasks is 0, last_complete and so_far are None and nothing is
+        exceeded."""
+        out = deferred_flow.flow(log(opening('DEF-1')), 2, 0)
+        self.assertEqual(out, {'accepted_tasks': 0, 'batch': 2, 'max_rise': 0, 'last_complete': None, 'so_far': None,
+                               'exceeded': False})
+
+    def test_only_an_accepted_state_counts_once_per_task(self):
+        """TASK-268 AC2: only next_task_state ACCEPTED counts, once per task id; another state, a repeated event_id,
+        a task id that is not a non-empty str, and an acceptance of an earlier task after a later state do not
+        add."""
+        events = log('T1')
+        events += [dict(accepted('T2', 'REWORK'), event_id='x1'), dict(accepted('T3', 'IN_REVIEW'), event_id='x2'),
+                   dict(accepted('T4', 'REJECTED'), event_id='x3'), dict(accepted(5), event_id='x4'),
+                   dict(accepted(''), event_id='x5'), dict(accepted('T1'), event_id='x6'),
+                   dict(accepted('T8'), event_id='e-1'), dict(accepted('T1', 'REWORK'), event_id='x7'),
+                   {'type': 'decision.acceptance', 'task_id': 'T9', 'payload': 'ACCEPTED', 'event_id': 'x8'}]
+        self.assertEqual(deferred_flow.flow(events, 5, 0)['accepted_tasks'], 1)
+        events.append(dict(accepted('T2'), event_id='x9'))
+        self.assertEqual(deferred_flow.flow(events, 5, 0)['accepted_tasks'], 2)
+
+
+class TASK268Rise(unittest.TestCase):
+    def test_a_first_batch_that_ends_with_an_item_open_has_a_rise(self):
+        """TASK-268 AC3: the first batch starts at the start of the log: two items open at its last acceptance give
+        a rise of 2; the limit is exceeded when the rise is greater than max_rise and not when it is equal."""
+        events = log(opening('DEF-1'), opening('DEF-2'), 'T1', 'T2')
+        out = deferred_flow.flow(events, 2, 0)
+        self.assertEqual(out['last_complete'], {'accepted_tasks': 2, 'start': 0, 'end': 2, 'rise': 2})
+        self.assertIsNone(out['so_far'])
+        self.assertTrue(out['exceeded'])
+        self.assertFalse(deferred_flow.flow(events, 2, 2)['exceeded'])
+        self.assertTrue(deferred_flow.flow(events, 2, 1)['exceeded'])
+
+    def test_an_item_opened_and_closed_inside_a_batch_is_not_in_the_rise(self):
+        """TASK-268 AC3: an item opened and closed (its evidence holding) before the batch's last acceptance adds
+        nothing."""
+        events = log(opening('DEF-1'), proof(), closing('DEF-1'), 'T1', 'T2')
+        self.assertEqual(deferred_flow.flow(events, 2, 0)['last_complete'],
+                         {'accepted_tasks': 2, 'start': 0, 'end': 0, 'rise': 0})
+
+    def test_a_drop_never_lowers_the_rise_and_a_limit_is_in_no_number(self):
+        """TASK-268 AC3: an item dropped after the previous batch's last acceptance counts in the end, so the rise is
+        the same as when it stays open; an accepted limit is in no number."""
+        kept = log(opening('DEF-1'), 'T1', 'T2', opening('DEF-2'), limit('DEF-3'), 'T3', 'T4')
+        dropped = log(opening('DEF-1'), 'T1', 'T2', opening('DEF-2'), limit('DEF-3'), drop('DEF-1'), 'T3', 'T4')
+        for events in (kept, dropped):
+            out = deferred_flow.flow(events, 2, 0)
+            self.assertEqual(out['accepted_tasks'], 4)
+            self.assertEqual(out['last_complete'], {'accepted_tasks': 2, 'start': 1, 'end': 2, 'rise': 1})
+
+    def test_a_closing_whose_evidence_comes_later_is_not_a_drop_of_the_batch(self):
+        """TASK-268 AC3: an item that reads as dropped at the previous batch's last acceptance (its closing's
+        evidence is not yet in the log) and as closed at this batch's (the evidence came later) is not counted as a
+        drop of this batch: the rise is 0 and not -1."""
+        events = log(opening('DEF-1'), closing('DEF-1'), drop('DEF-1'), 'T1', proof(), 'T2')
+        self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 0, 'rise': 0})
+
+    def test_a_drop_in_an_earlier_batch_is_not_counted_again(self):
+        """TASK-268 AC3: an item dropped in the first batch counts in that batch's end and not in a later batch's: the
+        rise of the first batch is 1 and that of the second is 0."""
+        first = log(opening('DEF-1'), drop('DEF-1'), 'T1', 'T2')
+        self.assertEqual(deferred_flow.flow(first, 2, 0)['last_complete'],
+                         {'accepted_tasks': 2, 'start': 0, 'end': 1, 'rise': 1})
+        second = log(opening('DEF-1'), drop('DEF-1'), 'T1', 'T2', 'T3', 'T4')
+        self.assertEqual(deferred_flow.flow(second, 2, 0)['last_complete'],
+                         {'accepted_tasks': 2, 'start': 0, 'end': 0, 'rise': 0})
+
+    def test_only_the_last_complete_batch_is_reported_and_the_rest_is_so_far(self):
+        """TASK-268 AC4: with several complete batches only the last is reported; the incomplete batch is so_far and
+        never makes the limit exceeded."""
+        events = log(opening('DEF-1'), 'T1', 'T2', 'T3', 'T4', opening('DEF-2'), opening('DEF-3'), 'T5')
+        out = deferred_flow.flow(events, 2, 0)
+        self.assertEqual(out['accepted_tasks'], 5)
+        self.assertEqual(out['last_complete'], {'accepted_tasks': 2, 'start': 1, 'end': 1, 'rise': 0})
+        self.assertEqual(out['so_far'], {'accepted_tasks': 1, 'start': 1, 'end': 3, 'rise': 2})
+        self.assertFalse(out['exceeded'])
+        one = deferred_flow.flow(log(opening('DEF-1'), 'T1'), 5, 0)
+        self.assertIsNone(one['last_complete'])
+        self.assertEqual(one['so_far'], {'accepted_tasks': 1, 'start': 0, 'end': 1, 'rise': 1})
+        self.assertFalse(one['exceeded'])
+
+
+class TASK268Cost(unittest.TestCase):
+    def test_at_most_three_prefixes_are_read_and_the_events_are_not_changed(self):
+        """TASK-268 AC5: read_items is called at most three times, however many acceptances there are; the events
+        given are not changed."""
+        events = log(opening('DEF-1'), *['T%d' % n for n in range(1, 8)])
+        before = copy.deepcopy(events)
+        with mock.patch.object(deferred_items, 'read_items', wraps=deferred_items.read_items) as read:
+            deferred_flow.flow(events, 2, 0)
+        self.assertLessEqual(read.call_count, 3)
+        self.assertEqual(events, before)
+
+
+class TASK268Purity(unittest.TestCase):
+    def test_the_module_imports_only_the_item_reader_and_uses_no_clock_file_or_environment(self):
+        """TASK-268 AC5: the module imports exactly aieos_bootstrap.deferred_items and names no clock, file, process
+        or environment."""
+        tree = ast.parse(SRC.read_bytes().decode('utf-8'))
+        imported = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                imported |= {a.name for a in node.names}
+            elif isinstance(node, ast.ImportFrom):
+                imported |= {'%s.%s' % (node.module, a.name) for a in node.names}
+        self.assertEqual(imported, {'aieos_bootstrap.deferred_items'})
+        names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree)
+                                                                           if isinstance(n, ast.Attribute)}
+        for forbidden in ('open', 'os', 'sys', 'time', 'datetime', 'subprocess', 'environ', 'getenv', 'print', 'exec',
+                          'eval', '__import__'):
+            self.assertNotIn(forbidden, names)
+
+
+if __name__ == '__main__':
+    unittest.main()
