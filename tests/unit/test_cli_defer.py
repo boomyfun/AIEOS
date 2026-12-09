@@ -108,5 +108,18 @@ class TASK263Entry(unittest.TestCase):
         self.assertIn('defer (task TASK-263', ' '.join(cli.__doc__.split()))
 
 
+class TASK266Entry(unittest.TestCase):
+    def test_a_list_subclass_is_not_taken_for_defer(self):
+        """TASK-266 AC1: a list subclass whose first word is defer takes cli's own parse: exit 2 and cli.USAGE, with
+        the recorder, the reader and the clock not called; the same words as a plain list reach the reader."""
+        class L(list):
+            pass
+        for words in (LIST, DROP):
+            code, out, record, read, clock = run(L(words))
+            self.assertEqual((code, out, record.calls, read.calls, clock.calls), (2, cli.USAGE, [], [], 0), words)
+        code, out, record, read, clock = run(list(LIST))
+        self.assertEqual((code, read.calls), (0, [((ROOT,), {})]))
+
+
 if __name__ == '__main__':
     unittest.main()

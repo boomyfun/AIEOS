@@ -959,7 +959,7 @@ def _accept(task, root, decision_id, as_json, environ, clock):
 def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None):
     """(the exit code, the whole output)."""
     try:
-        if isinstance(argv, list) and argv and argv[0] == 'defer':
+        if type(argv) is list and argv and argv[0] == 'defer':
             return defer_command.run(argv[1:], environ, clock)
     except Exception as exc:
         return 1, _findings(['cli: a step raised %s' % type(exc).__name__], False)
