@@ -1,0 +1,149 @@
+# Task contract TASK-263 (DEF-0158, the entry of the CLI for `aieos defer`: `defer` in cli.COMMANDS and its dispatch to defer_command.run, the piece that TASK-255 and TASK-262 left out; session a8e50aac, 2026-12-09; decisions D-9778 to D-9783 and the decision that approves this text; the id TASK-263 is the next free id after docs/tasks/TASK-262.yaml).
+# base_commit and every sha256, size and number below was computed from git, from the scratch clone or from the saved trial outputs by command (assemble_263.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC8 and the G0 scope check concern the task commit only. The base_commit is the records commit 63c2ca2c (the records of TASK-262: its acceptance, its history page and the Log line of DEF-0158), which is on local main and not yet on GitHub; that records commit and this contract commit go to main in one push (rule 15 push 1).
+# TRIAL (D-9779 to D-9783), in the scratch clone t263c/c of 63c2ca2c with Python 3.14.0 on Windows: the new test module and the changed ones alone, then the whole suite one module per run: unit 4118 in 126 modules, integration 287 in 50, property 246 in 52, no module failing; the CI's deterministic_rule and OPS-003 steps cut from the workflow text: "files 336, changed paths 5, findings 0" and "OPS-003: files 336, findings 0", exit 0 each; bandit and pyflakes with the workflow's options (the analysers script of D-9738): no finding, "DONE analysers 0 0". The first trial (clone t263/c) found one unpredicted failure: tests/unit/test_cli.py pins the exact set of cli.py's imports (TASK091AC5Module.test_imports); my scoping had searched the tests for COMMANDS and cli.USAGE and not for an import pin; test_cli.py joined the write set (D-9782).
+# WHAT CHANGES: cli.py gains the entry of `defer`: the import of defer_command; 'defer' in COMMANDS between 'accept' and 'import' (the pinned tails of COMMANDS stay true); the five defer lines and a help line in USAGE; at the head of _run, before the parse of the other commands, a branch inside its own try that hands argv[1:], the environment and the clock to defer_command.run once when argv is a list whose first word is 'defer', and returns its answer (exit code and text); an exception gives exit 1 and "cli: a step raised <type>"; a docstring paragraph. A wrong form under defer gives exit 2 and defer_command.USAGE; the refusal inside a runtime of open, limit, drop and close is defer_command's. Three existing tests change with it (the exact import set, and two exact COMMANDS tuples) and one test module is new.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0158 is the item of this task.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4. The departure of TASK-257 and TASK-258 stands and is not repaired by this task.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-258 to TASK-262; the changed module runs from the tree under check and is not pinned (GOV-003 is not met by it; DEF-0110). owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# SIZE (rule 15): outside tests one file, cli.py 25 lines added and 3 removed, 64541 bytes; tests four files: test_cli.py 3 added and 2 removed, test_cli_init.py 3 and 2, test_execution_status.py 1 and 1, test_cli_defer.py (new) 112 and 0; by the numstat of the scratch clone's commit.
+# BASE TESTS PREDICTED TO FAIL (D-9779 (4c)): the CI step "GOV-003 base tests" runs the tests of the base_commit against the changed src and reports failing tests without failing. Exactly three base tests pin what this change must change, and are predicted to print as failing, by id: test_cli.TASK091AC5Module.test_imports (the exact import set of cli.py), test_cli_init.TASK095AC4Command.test_the_other_commands_still_parse (the exact COMMANDS tuple) and test_execution_status.TASK093AC6Docs.test_the_cli_docstring_and_usage (the exact COMMANDS tuple). The reported-only route is the one of earlier tasks that changed COMMANDS or an import list: TASK-242 printed "GOV-003 base tests: 4457 run, 3 failed", the three named in its contract's header; TASK-204 printed "4309 run, 3 failed" (the three predicted: the old pins of the command, import and docstring lists). The local run of that step (base_tests_263.sh) must show exactly these three before the contract is pushed.
+task: TASK-263
+contract_version: v1
+task_type: implementation
+objective: >-
+  Give `aieos defer` its entry: `defer` is a command of the CLI that hands its sub-commands (open, limit, drop, close and
+  list, built by TASK-255 and TASK-262) to defer_command.run, so that a person can use them from the command line (DEF-0158).
+  gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 63c2ca2c6a30df7e425811c881f02333c4e8ddff
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: 255ccb45571369ff21c6b5c13c5f62337a9d13df43b9bc7b27288f92430130d6
+    docs/specs/spec-07-cli-and-zero-friction-path.md: e00c83a5e1436a1a6b08e220ad0e8cb5d7d763770871551131e8cb7f7c44a12c
+write_set:
+  paths:
+    - src/aieos_bootstrap/cli.py
+    - tests/unit/test_cli.py
+    - tests/unit/test_cli_defer.py
+    - tests/unit/test_cli_init.py
+    - tests/unit/test_execution_status.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/runs/TASK-262-acceptance.md
+    - docs/runs/TASK-242-acceptance.md
+    - docs/runs/TASK-204-acceptance.md
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/defer_command.py
+    - tests/unit/test_cli.py
+    - tests/unit/test_cli_accept.py
+    - tests/unit/test_cli_init.py
+    - tests/unit/test_cli_evaluate.py
+    - tests/unit/test_execution_status.py
+    - tests/unit/test_defer_command.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/mcp_server.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The dispatch. In cli._run, before the parse of the other commands, an argv that is a list whose first word is "defer" is
+      handed as argv[1:], with the environment and the clock, to defer_command.run once, and its answer (the exit code and the
+      whole text) is the answer of main; the branch has its own try, so that an Exception of the test or the call gives exit 1
+      and "cli: a step raised <type>". Tests: TASK263Entry.test_a_writing_sub_command_reaches_the_recorder,
+      test_list_reaches_the_reader_and_reads_no_clock, test_a_raise_of_the_call_gives_exit_1.
+  - AC2: >-
+      Refusals. A wrong form under defer gives exit 2 and exactly defer_command.USAGE (not cli.USAGE), the recorder, the
+      reader and the clock not called; inside a runtime the four writing sub-commands give exit 1 and defer_command's refusal
+      with nothing called, and `defer list` is given; an argv that is not a list, a first word that only starts with "defer"
+      or is written otherwise ("defers", "Defer") and the other commands keep cli's own parse (exit 2 and cli.USAGE).
+      Tests: TASK263Entry.test_a_wrong_form_gives_exit_2_and_defer_usage, test_inside_a_runtime,
+      test_other_argv_are_not_taken_for_defer.
+  - AC3: >-
+      USAGE, COMMANDS and the docstring. cli.USAGE has the five lines "python -m aieos_bootstrap.cli defer open ...", "defer
+      limit ...", "defer drop ...", "defer close ..." and "defer list --root <path> [--json]" and a help line "defer <sub>";
+      COMMANDS holds 'defer' between 'accept' and 'import', so that its tails ('import', 'run', 'evaluate') and
+      ('run', 'evaluate') stay as the tests of TASK-162, TASK-097 and TASK-098 pin them; the docstring has a paragraph that
+      names the entry and the main docstring says what defer does with the environment, with the pinned phrases of the
+      other tests kept. Test: TASK263Entry.test_usage_commands_and_docstring.
+  - AC4: >-
+      The three pins that change with the entry, each by its exact test id: test_cli.TASK091AC5Module.test_imports (the exact
+      set of cli.py's imports gains 'aieos_bootstrap.defer_command'; its docstring names TASK-263),
+      test_cli_init.TASK095AC4Command.test_the_other_commands_still_parse and
+      test_execution_status.TASK093AC6Docs.test_the_cli_docstring_and_usage (the exact COMMANDS tuple gains 'defer'). No other
+      line of those modules changes.
+  - AC5: >-
+      Scope and bytes. The task commit changes the five files of the write_set and no other, with the bytes tried in the scratch
+      clone t263c/c: src/aieos_bootstrap/cli.py 8f5cae335de12dca732ee918b023c6268cef22203d7d45cdeb7462f24b2d6997 (64541 bytes), tests/unit/test_cli.py d94d28aeebc8819e90bb989ddfc9bf37c73b5d7dafe3e827d68cbdf718ccb03c (26392 bytes),
+      tests/unit/test_cli_defer.py b29479601d810c627040b304b43b6f91acb006ad244b898d3c631558eab66a34 (6241 bytes), tests/unit/test_cli_init.py e101922004116ad3513690dd945e1dc06b71f846566bc2814359f89d3c7c968c (18496 bytes),
+      tests/unit/test_execution_status.py 4c069d8656bccfce86a7411a41ebba8c3d4347f5f8a4a258cc795e354dca1cc1 (27411 bytes).
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4118, 287 and 246 tests; deterministic_rule and OPS-003: files 336, findings 0 (changed
+      paths 5 for the first); static_security_analysis and lint succeed; the conformance base run passes; the INV-010
+      step prints the counts of the shape file; the GOV-003 base tests step (which reports failing tests and does not fail on them)
+      prints the summary line "3 failed" and exactly the three names listed in the header above, each with its cause stated
+      at acceptance (the base's exact pin of the import set, or of the COMMANDS tuple, against the changed src); the shape file
+      is made before the push from the local run of the tests of the base_commit against the changed src, and the lines are
+      compared by a machine command; any departure is brought to the decision agent.
+  - AC7: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the branch in _run can raise or misroute any argv
+      (a tuple, a non-list, 'Defer', 'defers', an empty list), whether any other command of the CLI changed (COMMANDS order,
+      USAGE, the parse), whether a statement of the docstrings is not what the code does, whether a base test other than
+      the three named fails under the tip src, and whether the one long line of main's docstring (about 190 characters) breaks
+      a rule; both reviews of the high profile (an other_model_review and a separate decision_agent_review) are bound to the
+      evaluated commit before any fast-forward of main.
+  - AC8: >-
+      Records and limits, stated at acceptance, each "Blocks v0.1: no" except where stated. The records commit adds the
+      acceptance note and one Log line to DEF-0158 (its status stays as the DEF states). Limits: (a) a wrong form under defer
+      prints defer_command's usage text ("usage: defer ..."), not cli.USAGE; (b) defer_command's own limits (the acceptances of
+      TASK-255 and TASK-262) are unchanged, among them that closed items are not listed and that the text form of a title can
+      split a line on U+0085, U+2028 and U+2029; (c) the status numbers of spec 7 section 3, the Work Order touch and the flow
+      limit are not built; (d) no test reads a file: the log and the recorder are stand-ins; (e) the entry line of cli.py is
+      unchanged (it passes no starter or reader to defer); (f) main's docstring holds one line of about 190 characters.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/cli.py, tests/unit/test_cli.py, tests/unit/test_cli_defer.py, tests/unit/test_cli_init.py, tests/unit/test_execution_status.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
