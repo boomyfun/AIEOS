@@ -97,7 +97,8 @@ make its replay differ (when it changes the recomputed record); no logged accept
 no real record has been replayed. Accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the
 saved CI data or the reviews text are not repeated here (read_ci_data, ci_evidence, the record-id guard over the CI records,
 the reviews maker and its guard), because those texts are not in git (the log holds only their SHA-256); the module
-decision_replay_texts repeats them outside CI, where the texts are kept. Open item, not an accepted limit (DEF-0137): after a
+decision_replay_texts repeats the checks that its own docstring lists outside CI, where the texts are kept (it does not repeat the
+re-fetch of CI runs, and its pass says nothing about what it does not list; task TASK-261). Open item, not an accepted limit (DEF-0137): after a
 change of the governor or of the governor pin, or of a reader in a way that changes a result, older records fail closed, with
 no loader of the old code. A record whose evaluated commit the checkout
 does not hold fails; the workflow's INV-010 step gives the governor pin when AIEOS_PINNED_GOVERNOR is not empty (revision
@@ -204,7 +205,7 @@ LIMITS = (
     'a decision.acceptance record is replayed only with --governor-pin and fails without it; the python value of engine_identity is reported, not compared',
     'a decision.acceptance replay trusts the CI and review records as logged and reads nothing from GitHub or a reviews file; it uses the readers, the evaluation modules and the governor of the tree under check (GOV-003 is not met by them; DEF-0110); a record whose evaluated commit this checkout does not hold fails, and the course for such a record is the decision of the later workflow step',
     'a decision.acceptance replay trusts a manifest record as logged beyond what it compares (its runs and log hashes, the contract commit and base of its detect line, files, reviews_sha256 and its recorder), so whoever writes the log can write a matching manifest, as the command trusts whoever writes the log; appended_at is not otherwise checked; no logged acceptance record of the self-build exists, so no real record has been replayed',
-    'accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated here; the module decision_replay_texts repeats them outside CI. Open (DEF-0137), not an accepted limit: after a change of the governor or of its pin older acceptance records fail closed',
+    'accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated here; the module decision_replay_texts repeats the checks that its own docstring lists outside CI (not the re-fetch of CI runs). Open (DEF-0137), not an accepted limit: after a change of the governor or of its pin older acceptance records fail closed',
     'a record of the violation path is recognised by its form and by the violation.detected line that it names, and nothing recomputes it (task TASK-141): a forged pair of such lines is reported NOT REPLAYED: violation-path record and does not fail this entry; the module violation, read from the tree under check, decides what is recognised',
     'the status read does not see assume-unchanged or skip-worktree flags and counts untracked files that are not ignored: run in a clean checkout where no file shadows a library module',
     'this entry and its reader modules run from the tree under check, not from a base or a pinned ref: GOV-003 is not met by them, and a change to them can change what passes; only the engine is pinned (decision D-6332)',
@@ -560,6 +561,29 @@ def _manifest_finding(lines, index, task_id, commit, policy_ref, sha, provenance
     others = [e['payload'] for e in events
               if e.get('type') in record_events and e.get('type') != 'record.added' and e.get('task_id') == task_id
               and isinstance(e.get('payload'), dict)]
+    matched = _matched_manifests(lines, index, task_id, commit, policy_ref, sha, provenance, governor_pin, read_json, make,
+                                 ci_module, event_id_of)
+    if not matched:
+        return 'manifest: no manifest record of the log before the line matches'
+    for record in matched:
+        ident = record['record_id']
+        wanted_id = event_id_of(task_id, ident)
+        if any(other.get('record_id') == ident
+               and (_canon(other) != _canon(record) or event.get('event_id') != wanted_id) for event, other in added):
+            return 'manifest: the log holds another record under the record_id %s' % ident
+        if any(other.get('record_id') == ident and _canon(other) != _canon(record) for other in others):
+            return 'manifest: the log holds another record under the record_id %s' % ident
+    return None
+
+
+def _matched_manifests(lines, index, task_id, commit, policy_ref, sha, provenance, governor_pin, read_json, make, ci_module,
+                       event_id_of):
+    """The record.added manifest payloads of the log before the line that match the replay, in log order (task TASK-261): the
+    list that _manifest_finding checks, moved out unchanged so that decision_replay_texts takes the manifest from the same
+    list. A payload that the replay rejects is not in it."""
+    events = [json.loads(line.decode('utf-8')) for line in lines[:index]]
+    added = [(e, e['payload']) for e in events
+             if e.get('type') == 'record.added' and e.get('task_id') == task_id and isinstance(e.get('payload'), dict)]
     matched = []
     for event, payload in added:
         basis = payload.get('basis')
@@ -591,17 +615,7 @@ def _manifest_finding(lines, index, task_id, commit, policy_ref, sha, provenance
         if event.get('event_id') != event_id_of(task_id, made['record']['record_id']):
             continue
         matched.append(payload)
-    if not matched:
-        return 'manifest: no manifest record of the log before the line matches'
-    for record in matched:
-        ident = record['record_id']
-        wanted_id = event_id_of(task_id, ident)
-        if any(other.get('record_id') == ident
-               and (_canon(other) != _canon(record) or event.get('event_id') != wanted_id) for event, other in added):
-            return 'manifest: the log holds another record under the record_id %s' % ident
-        if any(other.get('record_id') == ident and _canon(other) != _canon(record) for other in others):
-            return 'manifest: the log holds another record under the record_id %s' % ident
-    return None
+    return matched
 
 
 def _ci_matches(ci, task_id, commit, sha, ci_module):

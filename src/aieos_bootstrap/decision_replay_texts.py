@@ -5,38 +5,59 @@ reviews text, because those texts are not in git (the log holds only their SHA-2
 the SEC-002 step refuses in pushed commits). This module repeats them outside CI, where the texts are kept.
 
 ``check_texts(repo, log_bytes, index, governor_pin, checked_commit, read, ci_text, reviews_text=None)`` returns a list of
-findings (str); an empty list means that the saved texts agree with the records that the log holds. It never raises. It makes
-no network request and writes nothing. It first runs the same preparation as the CI replay (decision_replay._prepare_acceptance:
-the log checks, the governor gate, the contract, the sources, the inputs and the manifest check), so a finding of that step is
-returned as it is. Then, for the task of the line and the log before it: (1) the CI data is read by the command's own step
-(evaluate_command._ci, so read_ci_data and its refusals) and the SHA-256 of its files must equal the manifest's files; (2) the
-inputs are made by eval_inputs.eval_inputs from those runs and the log's payloads, with no refusal and no CI record that the log
-does not hold (so ci_evidence and the record-id guard are repeated), and the CI mapping that they give must equal the
-manifest's ci; (3) the reviews text, given or not, must match the manifest's reviews_sha256, and its review records (the
-command's own _reviews, so read_reviews) must all be in the log (the command's own _fresh). No clock is read: the readers take
-no time.
+findings (str); an empty list means that none of the checks named here found a difference between the saved texts and the
+records that the log holds (the limits below say what is not checked). It never raises. It makes no network request and writes
+nothing. It first runs the same preparation as the CI replay (decision_replay._prepare_acceptance: the log checks, the governor
+gate, the contract, the sources, the inputs and the manifest check), so a finding of that step is returned as it is. Then, for
+the task of the line and the log before it: (1) the CI data is read by the command's own step (evaluate_command._ci, so
+read_ci_data and its refusals); the pin that the saved run logs print (evaluation_sources.pinned_governor, which refuses a log
+without a pin line) must equal the governor pin; (2) the manifests that the CI replay accepts for the evaluated commit
+(decision_replay._matched_manifests) are filtered to those whose files hold the SHA-256 of the saved files, none left being a
+finding; among those left the manifest is the first, in log order, whose reviews_sha256 is that of the reviews text (absent
+when no text is given), else the first of them, and step (4) then gives its own finding for the reviews text; (3) the inputs are made by eval_inputs.eval_inputs from those runs and the log's payloads, with no
+refusal and no CI record that the log does not hold (so ci_evidence and the record-id guard are repeated), and the CI mapping
+that they give must equal the manifest's ci; (4) the reviews text, given or not, must match the manifest's reviews_sha256, and
+its review records (the command's own _reviews, so read_reviews) must all be in the log (the command's own _fresh). No clock is
+read: the readers take no time.
 
 ``main(argv, stdin=None, read=None, out=print)`` is the entry for the decision agent's machine, not for CI:
-``python -m aieos_bootstrap.decision_replay_texts <repo> --governor-pin <sha256> --event-id <id> [--reviews <path>]
+``python -B -P -m aieos_bootstrap.decision_replay_texts <repo> --governor-pin <sha256> --event-id <id> [--reviews <path>]
 [<accepted engine sha256> ...]`` with the saved CI data on standard input (as ``aieos evaluate`` reads it, under the same cap)
-and the reviews file read as it reads it, under the same cap. It finds the one decision.acceptance line of the tracked
-event logs at HEAD whose event_id is the one given, applies the same engine gate as the CI entry (the engine's SHA-256 at HEAD
-must be an accepted one; the engine is not loaded through the watched load of the CI entry), and prints the findings or
-"TEXTS OK". It exits 0 only with no finding.
+and the reviews file read as it reads it, under the same cap. The entry must run with -B -P (erratum E1.7 of decision_replay.py):
+a guard before the module's other imports exits 1 when it runs as __main__ without -P; it only detects a missing -P, so the
+defence is the invocation, from a fresh checkout. The entry finds the one decision.acceptance line of the tracked event logs at
+HEAD whose event_id is the one given, checks every tracked event log as the CI entry does (records.check_log and the canonical
+form of every line), applies the same engine gate as the CI entry (the engine's SHA-256 at HEAD must be an accepted one; the
+engine is not loaded through the watched load of the CI entry), and prints the findings or "TEXTS OK". It exits 0 only with no
+finding.
 
 Limits: the texts are the caller's, trusted as far as their SHA-256 equal the log's; the module runs from the tree under check
 (GOV-003 is not met by it; DEF-0110); it does not repeat the re-fetch of CI runs (a network use, DM A73); the engine is not
 loaded through the watched load; a decision.acceptance record is accepted by the decision agent's own judgement and not by
 this check."""
+import sys
+
+
+def _safe_path_ok(flags):
+    """Whether the interpreter flags show the -P option (safe_path, Python 3.11 and later); False when the flag does not exist."""
+    return bool(getattr(flags, 'safe_path', False))
+
+
+# erratum E1.7 (decision D-6333), as in decision_replay.py: a guard placed before this module's other imports. It detects a run
+# without -P only; the defence is the invocation, from a fresh checkout.
+if __name__ == '__main__' and not _safe_path_ok(sys.flags):
+    print('FAIL: this entry must be run with -P (and -B), as erratum E1.7 sets: the current directory must not be on the import path')
+    sys.exit(1)
+
 import json
 import os
 import pathlib
-import sys
 
 import aieos_bootstrap
 from aieos_bootstrap import base_files
 from aieos_bootstrap import decision_replay
 from aieos_bootstrap import gitread
+from aieos_bootstrap import records
 
 STDIN_CAP = 67108864
 REVIEWS_CAP = 1048576
@@ -47,17 +68,19 @@ LIMITS = (
 )
 
 
-def _manifest_of(payloads, commit, parse):
-    """The one parsed manifest of the task's payloads for the commit, or None."""
-    found = []
-    for item in payloads:
-        basis = item.get('basis')
-        if (item.get('evidence_type') == 'evaluation_manifest' and item.get('commit') == commit
-                and isinstance(basis, list) and len(basis) == 1 and isinstance(basis[0], str)):
-            parsed = parse(basis[0])
-            if not parsed['findings'] and isinstance(parsed['value'], dict):
-                found.append(parsed['value'])
-    return found[0] if len(found) == 1 else None
+def _manifest_of(matched, files, wanted, canon, parse):
+    """The manifest to check among the payloads that the CI replay accepts (decision_replay._matched_manifests), or None: those
+    whose files hold the SHA-256 of the saved files; among them the first, in log order, whose reviews_sha256 is the wanted one,
+    else the first (the reviews check then gives its own finding)."""
+    held = []
+    for item in matched:
+        parsed = parse(item['basis'][0])
+        if not parsed['findings'] and isinstance(parsed['value'], dict) and canon(parsed['value'].get('files')) == canon(files):
+            held.append(parsed['value'])
+    for one in held:
+        if one.get('reviews_sha256') == wanted:
+            return one
+    return held[0] if held else None
 
 
 def check_texts(repo, log_bytes, index, governor_pin, checked_commit, read, ci_text, reviews_text=None):
@@ -66,34 +89,41 @@ def check_texts(repo, log_bytes, index, governor_pin, checked_commit, read, ci_t
     if isinstance(prepared, list):
         return prepared
     try:
-        from aieos_bootstrap import eval_inputs, evaluate_command, evaluation, evaluation_sources
+        from aieos_bootstrap import ci_evidence, eval_inputs, evaluate_command, evaluation, evaluation_intake, evaluation_sources
         canon = decision_replay._canon
         task_id, commit, sha = prepared['task_id'], prepared['commit'], prepared['sha']
         cut_log, loaded = prepared['cut_log'], prepared['loaded']
         recorder = prepared['payload'].get('recorder')
         payloads = evaluation._task_events(lambda _root: cut_log, repo, task_id)[5]
-        held = _manifest_of(payloads, commit, evaluation_sources.parse_json)
-        if held is None:
-            return ['texts: the log does not hold exactly one readable manifest record for the evaluated commit']
         findings = []
         runs, files = evaluate_command._ci(ci_text, task_id, commit)
-        if canon(files) != canon(held.get('files')):
-            findings.append('texts: the SHA-256 of the saved CI files differ from the manifest\'s files')
+        pinned = evaluation_sources.pinned_governor([run['log'] for run in runs])
+        if pinned['value'] is None:
+            findings.append('texts: pin: %s' % pinned['findings'][0]['detail'])
+        elif pinned['value'] != governor_pin:
+            findings.append('texts: the pin that the saved run logs print differs from the governor pin')
         made = eval_inputs.eval_inputs(task_id, commit, prepared['policy_ref'], prepared['contract'], sha,
                                        loaded['changed_paths'], runs, loaded['sources'], payloads, recorder)
         if made['refusal'] is not None:
             findings.append('texts: inputs: %s: %s' % (made['refusal']['reason'], made['refusal']['detail']))
+            return findings
+        given = None if reviews_text is None else evaluate_command._reviews(reviews_text, task_id, commit, made, recorder)
+        matched = decision_replay._matched_manifests(prepared['lines'], index, task_id, commit, prepared['policy_ref'], sha,
+                                                     loaded['provenance'], governor_pin, evaluation_sources.parse_json,
+                                                     evaluation_intake.manifest, ci_evidence, evaluate_command._event_id)
+        held = _manifest_of(matched, files, None if given is None else given['sha256'], canon, evaluation_sources.parse_json)
+        if held is None:
+            findings.append('texts: no manifest record of the log that the CI replay accepts holds the SHA-256 of the saved CI files')
             return findings
         if made['ci_records']:
             findings.append('texts: %d CI record(s) that the saved texts give are not in the log' % len(made['ci_records']))
         if canon(made['evidence']['ci']) != canon(held.get('ci')):
             findings.append('texts: the CI mapping that the saved texts give differs from the manifest\'s ci')
         wanted = held.get('reviews_sha256')
-        if reviews_text is None:
+        if given is None:
             if wanted is not None:
                 findings.append('texts: the manifest names a reviews text and none was given')
         else:
-            given = evaluate_command._reviews(reviews_text, task_id, commit, made, recorder)
             if given['sha256'] != wanted:
                 findings.append('texts: the SHA-256 of the reviews text differs from the manifest\'s reviews_sha256')
             if evaluate_command._fresh(given['records'], payloads):
@@ -126,7 +156,7 @@ def _main(argv, stdin, read, out):
     read = read if read is not None else gitread.run
     args = list(argv)
     if not args:
-        out('usage: decision_replay_texts <repo> --governor-pin <sha256> --event-id <id> [--reviews <path>] [<accepted engine sha256> ...]')
+        out('FAIL: usage: decision_replay_texts <repo> --governor-pin <sha256> --event-id <id> [--reviews <path>] [<accepted engine sha256> ...]')
         return 1
     repo, rest = args[0], args[1:]
     pin, rest = _flag_value(rest, decision_replay.GOVERNOR_FLAG)
@@ -192,6 +222,13 @@ def _main(argv, stdin, read, out):
             out('FAIL: %s: %s' % (decision_replay._safe(path), decision_replay._cut('; '.join(found))))
             return 1
         log_bytes = got['text'].encode('utf-8')
+        report = records.check_log(log_bytes)
+        problems = ['%s: log: line %s: %s' % (decision_replay._safe(path), n, decision_replay._cut(f)) for n, f in report.findings()]
+        problems += ['%s: %s' % (decision_replay._safe(path), f) for f in decision_replay._form_findings(log_bytes, report)]
+        if problems:
+            for problem in problems:
+                out('FAIL: %s' % problem)
+            return 1
         for number, line in enumerate(log_bytes.split(b'\n')):
             try:
                 event = json.loads(line.decode('utf-8'))

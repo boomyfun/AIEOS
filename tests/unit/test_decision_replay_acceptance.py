@@ -646,6 +646,15 @@ class TheManifest(unittest.TestCase):
         shaped = dict(payload, outcome='blocking', blocking_kind='violation')
         self.assertEqual(self.finding([], detected=[shaped]), [NO_MANIFEST])
 
+    def test_the_manifest_finding_takes_its_candidates_from_matched_manifests(self):
+        """TASK-261: the list that the finding checks is the one decision_replay_texts takes its manifest from."""
+        args = ([b'{}'], 0, TASK, 'c' * 40, 'p' * 40, 'd' * 64, [], PIN, None, None, None, None)
+        with mock.patch.object(decision_replay, '_matched_manifests', return_value=[]) as matched:
+            found = decision_replay._manifest_finding(*args, ())
+        self.assertEqual(found, 'manifest: no manifest record of the log before the line matches')
+        matched.assert_called_once()
+        self.assertEqual(matched.call_args[0], args)
+
 
 class TheEarlierLines(unittest.TestCase):
     """TASK-168 AC2, AC4 and AC10: the lines before the acceptance line, and the entry over a log of such a form."""
