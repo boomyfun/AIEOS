@@ -94,10 +94,12 @@ as the command trusts whoever writes the log;
 appended_at is taken from the line and not otherwise checked; the readers, the evaluation modules and the governor run
 from the tree under check (GOV-003 is not met by them; DEF-0110); a line appended between an evaluation's read and its own append can
 make its replay differ (when it changes the recomputed record); no logged acceptance record of the self-build exists, so
-no real record has been replayed. Open items, not accepted limits (DEF-0137): the refusals of aieos evaluate that need the
-saved CI data or the reviews text are not repeated (read_ci_data, ci_evidence, the record-id guard over the CI records,
-the reviews maker and its guard); after a change of the governor or of the governor pin, or of a reader in a way that
-changes a result, older records fail closed, with no loader of the old code. A record whose evaluated commit the checkout
+no real record has been replayed. Accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the
+saved CI data or the reviews text are not repeated here (read_ci_data, ci_evidence, the record-id guard over the CI records,
+the reviews maker and its guard), because those texts are not in git (the log holds only their SHA-256); the module
+decision_replay_texts repeats them outside CI, where the texts are kept. Open item, not an accepted limit (DEF-0137): after a
+change of the governor or of the governor pin, or of a reader in a way that changes a result, older records fail closed, with
+no loader of the old code. A record whose evaluated commit the checkout
 does not hold fails; the workflow's INV-010 step gives the governor pin when AIEOS_PINNED_GOVERNOR is not empty (revision
 31), and this module does not decide how a commit that the checkout lacks is fetched.
 
@@ -202,7 +204,7 @@ LIMITS = (
     'a decision.acceptance record is replayed only with --governor-pin and fails without it; the python value of engine_identity is reported, not compared',
     'a decision.acceptance replay trusts the CI and review records as logged and reads nothing from GitHub or a reviews file; it uses the readers, the evaluation modules and the governor of the tree under check (GOV-003 is not met by them; DEF-0110); a record whose evaluated commit this checkout does not hold fails, and the course for such a record is the decision of the later workflow step',
     'a decision.acceptance replay trusts a manifest record as logged beyond what it compares (its runs and log hashes, the contract commit and base of its detect line, files, reviews_sha256 and its recorder), so whoever writes the log can write a matching manifest, as the command trusts whoever writes the log; appended_at is not otherwise checked; no logged acceptance record of the self-build exists, so no real record has been replayed',
-    'open (DEF-0137), not accepted limits: the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated; after a change of the governor or of its pin older acceptance records fail closed',
+    'accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated here; the module decision_replay_texts repeats them outside CI. Open (DEF-0137), not an accepted limit: after a change of the governor or of its pin older acceptance records fail closed',
     'a record of the violation path is recognised by its form and by the violation.detected line that it names, and nothing recomputes it (task TASK-141): a forged pair of such lines is reported NOT REPLAYED: violation-path record and does not fail this entry; the module violation, read from the tree under check, decides what is recognised',
     'the status read does not see assume-unchanged or skip-worktree flags and counts untracked files that are not ignored: run in a clean checkout where no file shadows a library module',
     'this entry and its reader modules run from the tree under check, not from a base or a pinned ref: GOV-003 is not met by them, and a change to them can change what passes; only the engine is pinned (decision D-6332)',
@@ -624,9 +626,12 @@ def _ci_matches(ci, task_id, commit, sha, ci_module):
     return all(a < b for a, b in zip(order, order[1:]))
 
 
-def _replay_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read):
-    """The findings of the replay of one decision.acceptance line; an empty list is a pass. The caller has passed the
-    engine gate, because the reader of contracts imports the Resume Check."""
+def _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read):
+    """The first half of the replay of one decision.acceptance line, from the log checks to the manifest check (task
+    TASK-260; the helper of _replay_acceptance and of decision_replay_texts, so that both have one definition of it):
+    a list of findings (non-empty) when a check fails, else a mapping of the prepared values (git, lines, event,
+    task_id, payload, cut_log, commit, contract, contract_bytes, sha, policy_ref, loaded, declared, values, derived).
+    The caller has passed the engine gate, because the reader of contracts imports the Resume Check."""
     def git(where, args, timeout=TIMEOUT):
         return read(where, args, timeout)
 
@@ -696,6 +701,26 @@ def _replay_acceptance(repo, log_bytes, index, governor_pin, checked_commit, rea
                                     evaluate_command._event_id, evaluation.RECORD_EVENTS)
         if finding is not None:
             return [finding]
+        return {'git': git, 'lines': lines, 'event': event, 'task_id': task_id, 'payload': payload, 'cut_log': cut_log,
+                'commit': commit, 'contract': contract, 'contract_bytes': contract_bytes, 'sha': sha,
+                'policy_ref': policy_ref, 'loaded': loaded, 'declared': declared, 'values': values, 'derived': derived}
+    except Exception as exc:  # every refusal of a called function and every exception is a finding
+        told = getattr(exc, 'findings', None)
+        told = [f for f in told if isinstance(f, str)] if isinstance(told, list) else []
+        return told or ['acceptance: the replay raised %s' % type(exc).__name__]
+
+
+def _replay_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read):
+    """The findings of the replay of one decision.acceptance line; an empty list is a pass. The caller has passed the
+    engine gate, because the reader of contracts imports the Resume Check."""
+    prepared = _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read)
+    if isinstance(prepared, list):
+        return prepared
+    try:
+        from aieos_bootstrap import evaluation
+        git, event, task_id, payload = prepared['git'], prepared['event'], prepared['task_id'], prepared['payload']
+        cut_log, contract_bytes = prepared['cut_log'], prepared['contract_bytes']
+        declared, values = prepared['declared'], prepared['values']
         calls = []
 
         def capture(root, event_type, record, event_id, appended_at, recorder, task_id=None):
