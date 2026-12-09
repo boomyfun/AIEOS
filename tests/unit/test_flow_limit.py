@@ -1,10 +1,9 @@
-"""Unit tests of aieos_bootstrap.flow_limit (task TASK-269 AC1 to AC5; specification 2 revision 29 section 7, the key
-deferred_flow). Git is a stand-in `run` passed as the seam argument (no real Git and no process); the one file a test
-reads is the module's own source, by inspect.getsource, parsed with ast. Each test names its criterion
-("TASK-269 AC1" to "TASK-269 AC5") in its own docstring."""
+"""Unit tests of aieos_bootstrap.flow_limit (tasks TASK-269 AC1 to AC5 and TASK-270 AC1 to AC5; specification 2
+revision 29 section 7, the key deferred_flow). Git is a stand-in `run` passed as the seam argument (no real Git and no
+process); the one file a test reads is the module's own source, found by flow_limit.__file__ and parsed with ast. Each
+test names its criterion ("TASK-269 AC1" to "TASK-269 AC5", "TASK-270 AC1" to "TASK-270 AC5") in its own docstring."""
 
 import ast
-import inspect
 import pathlib
 import unittest
 
@@ -19,6 +18,8 @@ OTHER = '5' * 40
 COMMIT = ('tree ' + TREE + '\nauthor a <a@b.c> 1 +0000\ncommitter a <a@b.c> 1 +0000\n\nmessage\n').encode('ascii')
 DEFAULTS = (5, 0)
 FINDING = ['deferred_flow: out of form']
+NBSP = '\u00a0'
+IDEOGRAPHIC = '\u3000'
 
 
 def ok(out):
@@ -54,6 +55,16 @@ def parsed(text):
 
 def triple(out):
     return (out['result'], (out['batch'], out['max_rise']), list(out['findings']))
+
+
+def read_answering(answer):
+    """read_flow_limit when claude_code_shell_allow.read_policy_text answers `answer` (restored in every case)."""
+    original = shell_allow.read_policy_text
+    shell_allow.read_policy_text = lambda repo, base, run=None: answer
+    try:
+        return flow_limit.read_flow_limit(REPO, BASE)
+    finally:
+        shell_allow.read_policy_text = original
 
 
 class TASK269Arguments(unittest.TestCase):
@@ -101,9 +112,11 @@ class TASK269Form(unittest.TestCase):
         self.assertEqual(triple(parsed(text)), ('set', (4, 2), []))
 
     def test_every_other_shape_is_out_of_form_with_one_finding(self):
-        """TASK-269 AC2: a trailing space on the key line, an inline value, a second key line, a trailing comment or
-        trailing spaces on a value, a wrong order, a missing, extra or unknown line, an empty block, and a CR or a tab
-        in a block line each give error with both defaults and exactly the one finding."""
+        """TASK-269 AC2: each of these texts gives error with both defaults and exactly the one finding, except the
+        prefixed key, which is another key and gives default: a trailing space on the key line, an inline value, a
+        second key line, a trailing comment or trailing spaces on a value, a wrong order, a missing, extra, repeated or
+        unknown line, an empty block, one space or four spaces of indent, a CR, a tab or a character outside printable
+        ASCII in a block line."""
         cases = {
             'trailing space on the key': 'deferred_flow: \n  batch: 5\n  max_rise: 0\n',
             'inline value': 'deferred_flow: {batch: 5, max_rise: 0}\n',
@@ -195,8 +208,8 @@ class TASK269Defaults(unittest.TestCase):
 
     def test_a_malformed_answer_of_the_read_gives_refused(self):
         """TASK-269 AC4: if the base read returned a shape that is not its documented one, the reader gives refused
-        with both defaults and the finding "read: result shape"; if it raised,
-        the finding names the exception's type."""
+        with both defaults and the finding "read: result shape"; if it raised, the finding names the exception's
+        type."""
         original = shell_allow.read_policy_text
         try:
             for answer in (None, 'x', {'result': 'present'}, {'result': 'maybe', 'text': '', 'findings': []},
@@ -215,12 +228,28 @@ class TASK269Defaults(unittest.TestCase):
             shell_allow.read_policy_text = original
 
 
+def constant_value(node):
+    """True for a constant, a tuple of constants or re.compile of constants: the only values a module-level
+    assignment of flow_limit may hold."""
+    if isinstance(node, ast.Constant):
+        return True
+    if isinstance(node, ast.Tuple):
+        return all(isinstance(e, ast.Constant) for e in node.elts)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == 'compile':
+        return (isinstance(node.func.value, ast.Name) and node.func.value.id == 're'
+                and all(isinstance(a, ast.Constant) for a in node.args) and not node.keywords)
+    return False
+
+
 class TASK269Purity(unittest.TestCase):
     def test_the_module_reads_no_file_starts_no_process_and_keeps_no_state(self):
-        """TASK-269 AC5: the module imports exactly re and aieos_bootstrap.claude_code_shell_allow, names no builtin
-        that opens a file, runs code or reads input, no module attribute that reads a clock, an environment or a
-        process, and its grammar literal is the docstring's own text."""
-        source = inspect.getsource(flow_limit)
+        """TASK-269 AC5 and TASK-270 AC5: the source of the module (found by flow_limit.__file__) imports exactly re and
+        aieos_bootstrap.claude_code_shell_allow; holds no global or nonlocal statement; has at module level only its
+        docstring, imports, assignments of constants (a tuple of constants or re.compile of constants included) and
+        defs; names no builtin that opens a file, runs code or reads input and no attribute that reads a file, a
+        clock, an environment or a process; and its grammar literal is the docstring's own text (read with
+        ast.get_docstring, so that python -OO does not matter)."""
+        source = pathlib.Path(flow_limit.__file__).read_text(encoding='utf-8')
         tree = ast.parse(source)
         imports = set()
         for node in ast.walk(tree):
@@ -229,14 +258,142 @@ class TASK269Purity(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom):
                 imports.update('%s.%s' % (node.module, alias.name) for alias in node.names)
         self.assertEqual(imports, {'re', 'aieos_bootstrap.claude_code_shell_allow'})
+        self.assertFalse([n for n in ast.walk(tree) if isinstance(n, (ast.Global, ast.Nonlocal))])
+        for index, node in enumerate(tree.body):
+            docstring = index == 0 and isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant)
+            assignment = (isinstance(node, ast.Assign) and len(node.targets) == 1
+                          and isinstance(node.targets[0], ast.Name) and constant_value(node.value))
+            if not (docstring or assignment or isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef))):
+                self.fail('module level statement at line %d' % node.lineno)
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         for forbidden in ('open', 'exec', 'eval', 'compile', '__import__', 'input', 'print', 'globals', 'getattr'):
             self.assertNotIn(forbidden, names)
         attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
-        for forbidden in ('open', 'environ', 'getenv', 'time', 'now', 'system', 'popen', 'run', 'Popen', 'read_text'):
+        for forbidden in ('open', 'environ', 'getenv', 'time', 'now', 'system', 'popen', 'run', 'Popen', 'read_text',
+                          'read_bytes', 'getcwd', 'listdir', 'scandir', 'walk', 'getpid', 'check_output'):
             self.assertNotIn(forbidden, attrs)
-        doc = flow_limit.__doc__
-        self.assertIn(flow_limit.FLOW_GRAMMAR, doc)
+        doc = ast.get_docstring(tree, clean=False)
+        self.assertEqual(doc.split('GRAMMAR BEGIN\n', 1)[1].split('\nGRAMMAR END', 1)[0], flow_limit.FLOW_GRAMMAR)
+
+    def test_no_result_is_shared_between_calls(self):
+        """TASK-270 AC5: the functions keep no state: a result that is changed does not change the next result, for a
+        set, an error and a refused result alike."""
+        first = parsed(key())
+        first['findings'].append('x')
+        first['batch'] = 99
+        second = parsed(key())
+        self.assertIsNot(first, second)
+        self.assertEqual(triple(second), ('set', DEFAULTS, []))
+        bad = parsed(None)
+        bad['findings'].append('x')
+        self.assertEqual(triple(parsed(None)), ('error', DEFAULTS, FINDING))
+        refused = read_answering({'result': 'refused', 'text': '', 'findings': ['a']})
+        refused['findings'].append('x')
+        self.assertEqual(triple(read_answering({'result': 'refused', 'text': '', 'findings': ['a']})),
+                         ('refused', DEFAULTS, ['a']))
+
+
+class TASK270Shape(unittest.TestCase):
+    def test_a_present_answer_needs_a_str_text_and_exactly_three_keys(self):
+        """TASK-270 AC1: a present answer with no text, with a text that is not a str, or with a fourth key gives
+        refused, both defaults and the one finding "read: result shape", and a good present answer is read."""
+        refused = ('refused', DEFAULTS, ['read: result shape'])
+        answers = ({'result': 'present', 'findings': []},
+                   {'result': 'present', 'text': 5, 'findings': []},
+                   {'result': 'present', 'text': b'deferred_flow:\n', 'findings': []},
+                   {'result': 'present', 'text': None, 'findings': []},
+                   {'result': 'present', 'text': '', 'findings': [], 'extra': 1})
+        for answer in answers:
+            with self.subTest(answer=answer):
+                self.assertEqual(triple(read_answering(answer)), refused)
+        good = {'result': 'present', 'text': key('9', '4'), 'findings': []}
+        self.assertEqual(triple(read_answering(good)), ('set', (9, 4), []))
+
+    def test_absent_and_refused_answers_keep_the_exact_key_set(self):
+        """TASK-270 AC1: the exact key set holds for the absent and the refused answers too: a fourth key gives refused
+        with "read: result shape"; the good answers give default and the read's own findings."""
+        refused = ('refused', DEFAULTS, ['read: result shape'])
+        self.assertEqual(triple(read_answering({'result': 'absent', 'text': '', 'findings': [], 'x': 1})), refused)
+        self.assertEqual(triple(read_answering({'result': 'refused', 'text': '', 'findings': ['a'], 'x': 1})), refused)
+        self.assertEqual(triple(read_answering({'result': 'absent', 'text': '', 'findings': []})),
+                         ('default', DEFAULTS, []))
+        got = read_answering({'result': 'refused', 'text': '', 'findings': ['bytes: control character']})
+        self.assertEqual(triple(got), ('refused', DEFAULTS, ['bytes: control character']))
+
+    def test_the_findings_of_a_refused_read(self):
+        """TASK-270 AC4: a refused answer with no findings gives "read: refused"; with findings that are not all str
+        the str ones are kept; an answer that raises gives "entry: <type name>"; the out-of-form finding is never
+        added."""
+        self.assertEqual(triple(read_answering({'result': 'refused', 'text': '', 'findings': []})),
+                         ('refused', DEFAULTS, ['read: refused']))
+        self.assertEqual(triple(read_answering({'result': 'refused', 'text': '', 'findings': [5, 'a', None, 'b']})),
+                         ('refused', DEFAULTS, ['a', 'b']))
+        self.assertEqual(triple(read_answering({'result': 'refused', 'text': '', 'findings': [5, None]})),
+                         ('refused', DEFAULTS, ['read: refused']))
+        original = shell_allow.read_policy_text
+
+        def raising(repo, base, run=None):
+            raise KeyError('x')
+
+        shell_allow.read_policy_text = raising
+        try:
+            self.assertEqual(triple(flow_limit.read_flow_limit(REPO, BASE)), ('refused', DEFAULTS, ['entry: KeyError']))
+        finally:
+            shell_allow.read_policy_text = original
+
+
+class TASK270Forms(unittest.TestCase):
+    def test_the_other_forms_of_the_key_are_out_of_form(self):
+        """TASK-270 AC2: a line that names the key (its text before the first colon, without the quote characters and
+        any whitespace, is deferred_flow) and is not the one exact key line gives error with both defaults and the one
+        finding: a space before the colon, a quoted key, an indented key, a key led by a no-break space, a key line
+        with a CR, a key with no colon, a nested key and a key inside a block scalar of another key."""
+        tail = '  batch: 7\n  max_rise: 0\n'
+        cases = {
+            'space before the colon': 'deferred_flow :\n' + tail,
+            'double quotes': '"deferred_flow":\n' + tail,
+            'single quotes': "'deferred_flow':\n" + tail,
+            'indented': ' deferred_flow:\n' + tail,
+            'led by a no-break space': NBSP + 'deferred_flow:\n' + tail,
+            'carriage return': 'deferred_flow:\r\n' + tail,
+            'no colon': 'deferred_flow\n' + tail,
+            'nested': 'other:\n  deferred_flow:\n' + tail,
+            'inside a block scalar': 'note: |\n  deferred_flow: 1\n',
+            'after a good block': key() + '  deferred_flow: 1\n',
+        }
+        for name, text in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
+
+    def test_other_keys_and_comments_are_not_the_key(self):
+        """TASK-270 AC2: a list item, a key that only starts or ends with the name, and a comment line do not name the
+        key: default with no finding."""
+        for text in ('- deferred_flow:\n', 'deferred_flow_x:\n  batch: 5\n', 'my_deferred_flow:\n',
+                     '# deferred_flow :\n', '  # "deferred_flow":\n', 'x: deferred_flow\n'):
+            with self.subTest(text=text):
+                self.assertEqual(triple(parsed(text)), ('default', DEFAULTS, []))
+
+    def test_the_whitespace_rule(self):
+        """TASK-270 AC3: only ASCII spaces make a blank or a comment line; any other whitespace character is a line of
+        its own: inside the block it ends the block (error), after a complete block it is ignored (set), and with no
+        key it changes nothing (default); a CR-only line and a tab-only line inside the block give error."""
+        tail = '  batch: 5\n  max_rise: 0\n'
+        errors = {
+            'no-break space line before batch': 'deferred_flow:\n' + NBSP + '\n' + tail,
+            'ideographic space line before batch': 'deferred_flow:\n' + IDEOGRAPHIC + '\n' + tail,
+            'no-break space line between the values': 'deferred_flow:\n  batch: 5\n' + NBSP + '\n  max_rise: 0\n',
+            'no-break space comment line': 'deferred_flow:\n' + NBSP + '# x\n' + tail,
+            'carriage return line': 'deferred_flow:\n\r\n' + tail,
+            'tab line': 'deferred_flow:\n\t\n' + tail,
+            'tab inside a block line': 'deferred_flow:\n  \t\n' + tail,
+        }
+        for name, text in errors.items():
+            with self.subTest(name=name):
+                self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
+        self.assertEqual(triple(parsed(key() + NBSP + '\n')), ('set', DEFAULTS, []))
+        self.assertEqual(triple(parsed('policy_version: 1\n' + NBSP + '\n')), ('default', DEFAULTS, []))
+        skipped = 'deferred_flow:\n   \n  # c\n  batch: 4\n    \n  max_rise: 2\n'
+        self.assertEqual(triple(parsed(skipped)), ('set', (4, 2), []))
 
 
 if __name__ == '__main__':

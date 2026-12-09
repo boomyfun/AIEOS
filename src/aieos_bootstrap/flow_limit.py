@@ -1,33 +1,41 @@
 """The limit on the rise of open deferred items, read at a base (task TASK-269; DEF-0158 task (iii) step 2;
-specification 2 revision 29 section 7, the key ``deferred_flow``; specification 7 revision 27 section 3, "The flow
-limit").
+amended by task TASK-270, DEF-0203; specification 2 revision 29 section 7, the key ``deferred_flow``; specification 7
+revision 27 section 3, "The flow limit").
 
 ``parse_flow_limit(text)`` PARSES a policy text and returns a mapping with exactly result, batch, max_rise and
 findings: result "set" (the key is in the fixed form below and in range; batch and max_rise are its two values),
-"default" (the text is a str that has no ``deferred_flow:`` line; batch 5, max_rise 0, no finding) or "error" (the
-key is out of form or out of range, or the text is not a str; batch 5, max_rise 0 and the one finding
+"default" (the text is a str that has no line naming the key ``deferred_flow``; batch 5, max_rise 0, no finding) or
+"error" (the key is out of form or out of range, or the text is not a str; batch 5, max_rise 0 and the one finding
 "deferred_flow: out of form"). It never raises an Exception.
 
 ``read_flow_limit(repo, base, run=None)`` composes the base read of claude_code_shell_allow.read_policy_text with
-that parse and returns the same mapping, with a fourth result: "refused" (the base read was refused; batch 5,
-max_rise 0 and the findings of that read, passed through, and no out-of-form finding). An absent policy file reads
+that parse and returns the same mapping, with a fourth result: "refused". The base read must answer with a dict of
+exactly the keys result, text and findings, result one of present, absent or refused, text a str and findings a
+list; any other answer gives refused with the one finding "read: result shape". A refused base read gives refused,
+both defaults and the str findings of that read, passed through ("read: refused" when it has none) and never the
+out-of-form finding; an Exception gives refused with the finding "entry: <type name>". An absent policy file reads
 as "default". The caller passes the commit at HEAD as base (specification 2 section 7 says the key is read at HEAD);
 this module reads at the base it is given, through Git only, never the working tree. It never raises an Exception.
 
 The fixed form, quoted as FLOW_GRAMMAR (the specification leaves it to the task that builds the reader):
 GRAMMAR BEGIN
-(g1) the text is split on LF; a line is SKIPPED when it is blank (its strip is empty) or its lstrip starts with #;
-(g2) a top-level line is a line whose first character is not a space; the block is the lines after the one
+(g1) the text is split on LF; a line is SKIPPED when it holds only ASCII spaces or its text after the leading ASCII
+spaces starts with #; no other whitespace character skips a line;
+(g2) a top-level line is a line whose first character is not an ASCII space; the block is the lines after the one
 top-level line whose whole text is exactly ``deferred_flow:`` up to the next top-level line that is not skipped; a
-comment line inside the block is skipped and does not end it; top-level lines of any other key are ignored; no
-``deferred_flow:`` line gives default; a second ``deferred_flow:`` line, or a top-level line that begins with
-``deferred_flow:`` and is not exactly that (a trailing space, an inline value), gives error;
+comment line inside the block is skipped and does not end it; a line led by another whitespace character is top-level
+and ends the block; a line NAMES THE KEY when its text before the first colon (the whole line when it has no
+colon), with the two quote characters ``"`` and ``'`` and every whitespace character removed, is deferred_flow;
+a line that names the key and is not the one exact key line (a trailing space, an inline value, quotes, spaces
+before the colon, indentation, a CR, a second key line) gives error; top-level lines of any other key are
+ignored; no line that names the key gives default;
 (g3) the block holds exactly two lines that are not skipped, in this order: ``  batch: N`` and ``  max_rise: N``,
 two spaces, the key, ``: `` and the value; any other, missing, repeated or misordered line gives error;
 (g4) N is ``0`` or a digit 1 to 9 followed by digits, and nothing after it (no sign, no leading zero, no point, no
 quote, no space, no comment, no word such as true); batch must be from 1 to 1000 and max_rise from 0 to 100000,
 else error;
-(g5) a CR, a tab or a character outside printable ASCII in a line of the block gives error.
+(g5) a CR, a tab, any whitespace character other than the ASCII space or a character outside printable ASCII in a
+line of the block gives error.
 GRAMMAR END
 One finding at most, whatever the number of faults. A text that is not a str gives error.
 
@@ -35,7 +43,14 @@ Stated limits:
 - The specification's "a mapping" is read as this block form; the flow-map form is not read.
 - A refused base read gives both defaults, as an out-of-form key does: nothing is blocked either way (specification
   2 section 7), so the limit is not read as failing closed.
-- Nothing calls this module yet: the status lines and the printing of the finding are a later task (TASK-270).
+- A nested key named deferred_flow, or such a line inside a block scalar of another key, names the key and gives
+  error: a false finding with the defaults, never a block.
+- A line led by a whitespace character other than the ASCII space that follows a complete block is ignored.
+- On the read path a CR, a tab or another control character anywhere in the policy file refuses the whole read
+  before the grammar (a CRLF file included); those cases give error only when parse_flow_limit is called directly.
+- A BaseException of the base read passes: the wording is "never raises an Exception".
+- Nothing calls this module yet: the status lines and the printing of the finding are a later task (TASK-272 at the
+  earliest).
 
 This module opens no file and starts no process except through claude_code_shell_allow.read_policy_text (which runs
 git through gitread.run); parse_flow_limit starts none and keeps no state.
@@ -47,18 +62,23 @@ from aieos_bootstrap import claude_code_shell_allow
 
 # A literal, not derived from __doc__ (python -OO drops docstrings); the tests compare it with the docstring's own text.
 FLOW_GRAMMAR = """\
-(g1) the text is split on LF; a line is SKIPPED when it is blank (its strip is empty) or its lstrip starts with #;
-(g2) a top-level line is a line whose first character is not a space; the block is the lines after the one
+(g1) the text is split on LF; a line is SKIPPED when it holds only ASCII spaces or its text after the leading ASCII
+spaces starts with #; no other whitespace character skips a line;
+(g2) a top-level line is a line whose first character is not an ASCII space; the block is the lines after the one
 top-level line whose whole text is exactly ``deferred_flow:`` up to the next top-level line that is not skipped; a
-comment line inside the block is skipped and does not end it; top-level lines of any other key are ignored; no
-``deferred_flow:`` line gives default; a second ``deferred_flow:`` line, or a top-level line that begins with
-``deferred_flow:`` and is not exactly that (a trailing space, an inline value), gives error;
+comment line inside the block is skipped and does not end it; a line led by another whitespace character is top-level
+and ends the block; a line NAMES THE KEY when its text before the first colon (the whole line when it has no
+colon), with the two quote characters ``"`` and ``'`` and every whitespace character removed, is deferred_flow;
+a line that names the key and is not the one exact key line (a trailing space, an inline value, quotes, spaces
+before the colon, indentation, a CR, a second key line) gives error; top-level lines of any other key are
+ignored; no line that names the key gives default;
 (g3) the block holds exactly two lines that are not skipped, in this order: ``  batch: N`` and ``  max_rise: N``,
 two spaces, the key, ``: `` and the value; any other, missing, repeated or misordered line gives error;
 (g4) N is ``0`` or a digit 1 to 9 followed by digits, and nothing after it (no sign, no leading zero, no point, no
 quote, no space, no comment, no word such as true); batch must be from 1 to 1000 and max_rise from 0 to 100000,
 else error;
-(g5) a CR, a tab or a character outside printable ASCII in a line of the block gives error."""
+(g5) a CR, a tab, any whitespace character other than the ASCII space or a character outside printable ASCII in a
+line of the block gives error."""
 
 DEFAULT_BATCH = 5
 DEFAULT_MAX_RISE = 0
@@ -66,11 +86,13 @@ FINDING = 'deferred_flow: out of form'
 RESULT_KEYS = ('result', 'batch', 'max_rise', 'findings')
 
 _KEY = 'deferred_flow:'
+_NAME = 'deferred_flow'
 _BATCH = '  batch: '
 _MAX_RISE = '  max_rise: '
 _NUMBER = re.compile('0|[1-9][0-9]*')
 _PRINTABLE = re.compile('[ -~]*')
 _READ = ('present', 'absent', 'refused')
+_ANSWER = ('result', 'text', 'findings')
 
 
 def _result(result, batch, max_rise, findings):
@@ -86,7 +108,12 @@ def _error():
 
 
 def _skipped(raw):
-    return raw.strip() == '' or raw.lstrip().startswith('#')
+    return raw.strip(' ') == '' or raw.lstrip(' ').startswith('#')
+
+
+def _names_key(raw):
+    head = raw.split(':', 1)[0]
+    return ''.join(c for c in head if c not in '"\'' and not c.isspace()) == _NAME
 
 
 def _value(line, head, low, high):
@@ -107,12 +134,15 @@ def _parse(text):
     for raw in text.split('\n'):
         if _skipped(raw):
             continue
+        if raw == _KEY:
+            if seen:
+                return _error()
+            seen = inside = True
+            continue
+        if _names_key(raw):
+            return _error()
         if not raw.startswith(' '):
             inside = False
-            if raw.startswith(_KEY):
-                if seen or raw != _KEY:
-                    return _error()
-                seen = inside = True
             continue
         if inside:
             block.append(raw)
@@ -140,15 +170,20 @@ def _refused(findings):
     return _result('refused', DEFAULT_BATCH, DEFAULT_MAX_RISE, findings)
 
 
+def _shape_ok(got):
+    return (type(got) is dict and set(got) == set(_ANSWER) and got['result'] in _READ
+            and type(got['text']) is str and type(got['findings']) is list)
+
+
 def read_flow_limit(repo, base, run=None):
     """The limit at a base commit: read_policy_text then parse_flow_limit (see the module docstring). run is the test
     seam, as in read_policy_text. Never raises an Exception."""
     try:
         got = claude_code_shell_allow.read_policy_text(repo, base, run)
-        if type(got) is not dict or got.get('result') not in _READ or type(got.get('findings')) is not list:
+        if not _shape_ok(got):
             return _refused(['read: result shape'])
         if got['result'] == 'present':
-            return parse_flow_limit(got.get('text'))
+            return parse_flow_limit(got['text'])
         if got['result'] == 'absent':
             return _default()
         return _refused([x for x in got['findings'] if type(x) is str] or ['read: refused'])
