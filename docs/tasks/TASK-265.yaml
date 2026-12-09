@@ -1,0 +1,127 @@
+# Task contract TASK-265 (DEF-0158, the line separators of `aieos defer list`: U+0085, U+2028 and U+2029 in a caller's text are written as JSON escapes in the text form, and two stale docstring lines of defer_command.py are corrected; session a8e50aac, 2026-12-09; decisions D-9815 to D-9818 and the decision that approves this text; the id TASK-265 is the next free id after docs/tasks/TASK-264.yaml).
+# base_commit and every sha256, size and number below was computed from git, from the scratch clones or from the saved trial outputs by command (assemble_265.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC4 and the G0 scope check concern the task commit only. The base_commit is the records commit f4f2469f (the records of TASK-264: its acceptance, its history page and the Log line of DEF-0158), which is on local main and not yet on GitHub; that records commit and this contract commit go to main in one push (rule 15 push 1).
+# TRIAL (D-9816 to D-9818), in the scratch clone t265/c of f4f2469f with Python 3.14.0 on Windows: two paths, the module of the new test alone (17 tests OK; on a clone whose src is unpatched and whose test file is the new one, exactly the new test fails, at its splitlines assertion, "8 != 4"), then the whole suite one module per run: unit 4132 in 127 modules, integration 287 in 50, property 246 in 52, no module failing. The record checker accepts the three characters in a title and in a resume_when. One slip of the trial: a typed backslash-u escape of U+2028 in an edit parameter was written as the raw character into the test file; the test builds U+2028 and U+2029 with chr() and U+0085 with a Python escape, and the two files hold no raw U+0085, U+2028 or U+2029 character. The rule steps and the analysers are run after this contract and before the push.
+# WHAT CHANGES: in defer_command._render the helper text, which writes a caller's text in the text form of `defer list` as a JSON string with ensure_ascii False, also writes U+0085, U+2028 and U+2029 as the six-character JSON escapes of their code points, a backslash, the letter u and four hex digits (str.splitlines() treats them as line boundaries; json.dumps leaves them raw when ensure_ascii is False; every other character that splitlines() splits is a control character below U+0020 that json.dumps already escapes); the printed string stays valid JSON and reads back as the caller's text. Two docstring statements of defer_command.py that TASK-263 and TASK-264 made false are corrected ("the status numbers count them, a later step", and "Nothing calls this module yet: the entry of the CLI and the status numbers are later steps"). One test is new in tests/unit/test_defer_command.py.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0158 is the item of this task.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4. The departure of TASK-257 and TASK-258 stands and is not repaired by this task.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-258 to TASK-264; the changed module runs from the tree under check and is not pinned (GOV-003 is not met by it; DEF-0110). owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# SIZE (rule 15): outside tests one file, defer_command.py 8 lines added and 6 removed, 12550 bytes; tests one file, test_defer_command.py 24 added and 0 removed (one new test method); by the numstat of the scratch clone's commit.
+# BASE TESTS PREDICTED TO FAIL: none. The CI step "GOV-003 base tests" runs the tests of the base_commit against the changed src and reports failing tests without failing; no base test pins the docstring or the import set of defer_command.py or the raw characters. The local run of that step (base_tests_265.sh, one module per process, where the CI runs one process per group: the one stated difference) printed "GOV-003 base tests: 4664 run, 0 failed" and an empty list of failing names, as the step did for TASK-262 (its acceptance: 0 failed).
+task: TASK-265
+contract_version: v1
+task_type: implementation
+objective: >-
+  Make the text form of `aieos defer list` print each item on one line for str.splitlines() too: U+0085, U+2028 and U+2029 in
+  a caller's text are written as JSON escapes; and correct two statements of defer_command.py's docstring that are no longer
+  true (DEF-0158). gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: f4f2469f8267e20e4bcaa097264fd93561d6f04d
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: 555d7a91f212fc94f4a7c60d3847cc10f113f8160f99aed31f64f1025742c81c
+    docs/specs/spec-07-cli-and-zero-friction-path.md: e00c83a5e1436a1a6b08e220ad0e8cb5d7d763770871551131e8cb7f7c44a12c
+write_set:
+  paths:
+    - src/aieos_bootstrap/defer_command.py
+    - tests/unit/test_defer_command.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/runs/TASK-262-acceptance.md
+    - docs/runs/TASK-264-acceptance.md
+    - src/aieos_bootstrap/defer_command.py
+    - src/aieos_bootstrap/deferred_items.py
+    - tests/unit/test_defer_command.py
+    - tests/unit/test_deferred_items.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/mcp_server.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The escape. In the text form of `defer list`, a caller's text (a title, a resume_when, a resolve_in or a task) that holds
+      U+0085, U+2028 or U+2029 is written with those characters as the six-character JSON escapes, so that the output of a
+      log with one item has the same number of lines for str.splitlines() as for the count of LF characters; the printed
+      string is valid JSON and reads back as the caller's text. Test: TASK262List.test_the_line_separators_of_unicode_are_escaped
+      (a title and a resume_when with the three characters, through the recorder; the number of lines, the escaped text, the
+      reading back by json.JSONDecoder.raw_decode, and the --json form).
+  - AC2: >-
+      Nothing else changes in the output. The `--json` form is unchanged (json.dumps with its default ensure_ascii escapes the
+      three characters already); the `finding:` lines are unchanged (they are built with %r of the record id, and repr writes
+      the three characters as escapes); the other list tests, which pin the whole text of plain ASCII items and of a title with
+      a line feed, pass unchanged. Tests: the other tests of TASK262List.
+  - AC3: >-
+      The docstring. The module docstring says that a caller's text is written as a JSON string with the three characters also
+      written as JSON escapes, that ``aieos status`` counts the closed items, that the entry of the CLI is the ``defer`` command
+      of cli.py (TASK-263) and that the status numbers are those of ``aieos status`` (TASK-264); it holds no backslash, and no
+      test pins its words (Grep of the tests: none reads defer_command's docstring).
+  - AC4: >-
+      Scope and bytes. The task commit changes the two files of the write_set and no other, with the bytes tried in the scratch
+      clone t265/c at its tip: src/aieos_bootstrap/defer_command.py 4233bbd056c9dd8930d899c85ca69abaea4ef11fb73ac189c255ebcca6e1adf5 (12550 bytes), tests/unit/test_defer_command.py 4d2ab5c5eed32ac4c37d3cc230737d8059a7cdd210f33fcc8900336792ec2cd3 (20095 bytes). The tree of the task commit equals the tree of that tip.
+  - AC5: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4132, 287 and 246 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis
+      and lint succeed; the conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003 base
+      tests step prints "0 failed" and no FAIL name; the shape file is made before the push from the local run of the
+      tests of the base_commit against the changed src, and the lines are compared by a machine command; any departure is
+      brought to the decision agent.
+  - AC6: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the escape is complete (any character that
+      str.splitlines() splits and json.dumps does not escape), whether the text can still be read back as JSON, whether any other
+      output of the module changed, whether the docstring says what the code does, and whether the new test can fail; both
+      reviews of the high profile (an other_model_review and a separate decision_agent_review) are bound to the evaluated commit
+      before any fast-forward of main.
+  - AC7: >-
+      Records and limits, stated at acceptance, each "Blocks v0.1: no". The records commit adds the acceptance note and one Log
+      line to DEF-0158 (its status stays as the DEF states). Limits: (a) only the three characters are escaped (the other
+      boundaries of splitlines are control characters that json.dumps escapes already); (b) the `finding:` lines are not changed
+      (repr already escapes the three characters); (c) the `--json` form is unchanged; (d) `type(argv) is list` in cli._run and
+      the Work Order touch of specification 7 section 3 are not part of this task; (e) the new test builds U+2028 and U+2029 with chr()
+      and U+0085 with a Python escape; (f) the base-tests run was made one module per process.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/defer_command.py, tests/unit/test_defer_command.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
