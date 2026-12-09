@@ -525,7 +525,8 @@ class TASK085AC7Modules(Base):
             elif isinstance(n, ast.ImportFrom):
                 names |= {'%s.%s' % (n.module, a.name) for a in n.names}
         self.assertEqual(names, {'hashlib', 're', 'aieos_bootstrap.base_files', 'aieos_bootstrap.contract_path',
-                                 'aieos_bootstrap.gitread', 'aieos_bootstrap.records', 'aieos_bootstrap.resume_check'})
+                                 'aieos_bootstrap.deferred_touch', 'aieos_bootstrap.gitread',
+                                 'aieos_bootstrap.records', 'aieos_bootstrap.resume_check'})
         used = {}
         for n in ast.walk(tree):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in (

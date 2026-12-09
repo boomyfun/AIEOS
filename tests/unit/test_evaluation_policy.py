@@ -567,6 +567,7 @@ class AC6TheEvidenceDefiningPaths(unittest.TestCase):
                 'src/aieos_bootstrap/evaluate_command.py', 'src/aieos_bootstrap/ci_read.py',
                 'src/aieos_bootstrap/derived_facts.py', 'src/aieos_bootstrap/derived_channel.py',
                 'src/aieos_bootstrap/__init__.py', 'src/aieos_bootstrap/autonomy.py', 'src/aieos_bootstrap/contract_path.py',
+                'src/aieos_bootstrap/deferred_items.py', 'src/aieos_bootstrap/deferred_touch.py',
                 'src/aieos_bootstrap/eventlog.py', 'src/aieos_bootstrap/gate_records.py', 'src/aieos_bootstrap/gitread.py',
                 'src/aieos_bootstrap/records.py', 'src/aieos_bootstrap/recovery.py', 'src/aieos_bootstrap/resume_check.py',
                 'src/aieos_bootstrap/scope_drift.py', 'src/aieos_bootstrap/writer.py', 'AIEOS-concept.md',

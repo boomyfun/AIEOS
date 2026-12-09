@@ -38,6 +38,9 @@ The readers, each this task's choice where TASK-082's contract says so:
   {source_class, recorder, text} of the log's intent claims of that id (record.added, fact_kind claim, evidence_type
   intent; duplicate lines left out). No claim, claims that differ in one of the three, or a value that is not a str is
   a finding. An id is found by its written form; the log is the caller's local one, not a file at the commit.
+- deferred_items (task TASK-267; specification 6 revision 11): deferred_touch.touched over the events of all the log's
+  lines (not filtered by task) and the contract's write_set.paths: the open deferred items one of whose paths meets a
+  pattern, [] when none; a value deferred_touch refuses is a finding, never an omission.
 
 Limits, stated: the commit and the log are the caller's; the resume record is the task's last decision.execution, not
 one bound to the session; the task's later state events are not projected; a listing fails whole on a symbolic link, a
@@ -66,7 +69,7 @@ TASK-085 is to pass HEAD, read: TASK-085 takes the commit as an argument, which 
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, contract_path, gitread, records, resume_check
+from aieos_bootstrap import base_files, contract_path, deferred_touch, gitread, records, resume_check
 
 MAX_FILES = 2000
 MAX_FILE_BYTES = 16777216
@@ -608,6 +611,16 @@ def _intents(log, contract):
     return {i: dict(zip(('source_class', 'recorder', 'text'), min(claims[i]))) for i in wanted}
 
 
+def _deferred(log, contract):
+    write_set = contract.get('write_set')
+    patterns = write_set.get('paths') if isinstance(write_set, dict) else None
+    events = [line.event for line in records.check_log(log).lines]
+    try:
+        return deferred_touch.touched(events, patterns)
+    except ValueError as e:
+        raise _Stop(['deferred_items: ' + str(e)])
+
+
 def _derived(state, record):
     rs = record.get('read_set')
     entries = rs.get('entries') if isinstance(rs, dict) else None
@@ -752,7 +765,7 @@ def _inputs(repo, commit, task_id, session_id, log, read):
             'resume_record': record, 'articles': articles, 'components': components, 'interfaces': interfaces,
             'adrs': {}, 'traced': traced, 'files': files, 'derived_read_set': derived,
             'last_handoff': _handoff(state, task_id, events), 'budgets': dict(BUDGETS),
-            'intents': _intents(log, contract)}
+            'intents': _intents(log, contract), 'deferred_items': _deferred(log, contract)}
 
 
 def work_order_inputs(repo, commit, task_id, session_id, log, read=None):

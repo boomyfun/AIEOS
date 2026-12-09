@@ -748,9 +748,9 @@ class TASK082AC8Purity(Base):
         return ast.parse(SRC.read_bytes().decode('utf-8'))
 
     def test_imports_and_names(self):
-        """TASK-082 AC8, amended by TASK-107 AC5: the module imports exactly hashlib, re and base_files, contract_path,
-        gitread, records and resume_check, and uses exactly the names its contract lists (contract_path's candidates and
-        decide are the amendment)."""
+        """TASK-082 AC8, amended by TASK-107 AC5 and TASK-267: the module imports exactly hashlib, re and base_files,
+        contract_path, deferred_touch, gitread, records and resume_check, and uses exactly the names its contract lists
+        (contract_path's candidates and decide are the TASK-107 amendment; deferred_touch is TASK-267's)."""
         names = set()
         for n in ast.walk(self.tree()):
             if isinstance(n, ast.Import):
@@ -758,7 +758,8 @@ class TASK082AC8Purity(Base):
             elif isinstance(n, ast.ImportFrom):
                 names |= {'%s.%s' % (n.module, a.name) for a in n.names}
         self.assertEqual(names, {'hashlib', 're', 'aieos_bootstrap.base_files', 'aieos_bootstrap.contract_path',
-                                 'aieos_bootstrap.gitread', 'aieos_bootstrap.records', 'aieos_bootstrap.resume_check'})
+                                 'aieos_bootstrap.deferred_touch', 'aieos_bootstrap.gitread', 'aieos_bootstrap.records',
+                                 'aieos_bootstrap.resume_check'})
         used = {}
         for n in ast.walk(self.tree()):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in (

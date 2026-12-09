@@ -11,13 +11,16 @@ The inputs are a dict with exactly the keys task, session_id, base, contract, co
 components, interfaces, adrs, traced, files, derived_read_set, last_handoff and budgets, and may also hold intents
 (task TASK-253; specification 6 revision 10: {intent id: {source_class, recorder, text}}, keyed exactly by the ids
 INT-<digits> that the contract's objective names; absent, it is read as {}, so an objective that names an id is then
-refused), in the forms the task contract states; every value is JSON (a float finite, every str encodable as UTF-8). The
-resume record must be CONTINUE or CONTINUE_WITH and name the same task, contract hash and contract version; budgets are
-required: one int above 0 per layer, in bytes, with no default.
+refused), and deferred_items (task TASK-267; specification 6 revision 11: a list of {id, title, resolve_in,
+blocks_release, paths}, the open deferred items that the contract's write_set.paths touch, each path meeting one of
+those patterns; absent, it is read as []), in the forms the task contract states; every value is JSON (a float finite,
+every str encodable as UTF-8). The resume record must be CONTINUE or CONTINUE_WITH and name the same task, contract
+hash and contract version; budgets are required: one int above 0 per layer, in bytes, with no default.
 
 The Work Order has the keys task, contract_version, contract_hash, base, session_id, decision, contract, layers and
-work_order_hash, the SHA-256 of the canonical form (UTF-8, keys sorted, no insignificant whitespace) of the object
-without that key. Its five layers, in the concept's order:
+work_order_hash (and, only when it is not empty, deferred_items, before the hash), the SHA-256 of the canonical form
+(UTF-8, keys sorted, no insignificant whitespace) of the object without that key.
+Its five layers, in the concept's order:
 (1) constitution: the articles of the record's constitution.applicable;
 (2) components: the components one of whose paths meets a write-set or read_set.paths pattern (a component path read
     as resume_check._folder reads it: itself and, with no wildcard, also "<it>/**"), and those a read_set.interfaces
@@ -54,8 +57,9 @@ from aieos_bootstrap import resume_check
 INPUT_KEYS = frozenset({
     'task', 'session_id', 'base', 'contract', 'contract_hash', 'resume_record', 'articles', 'components',
     'interfaces', 'adrs', 'traced', 'files', 'derived_read_set', 'last_handoff', 'budgets'})
-OPTIONAL_KEYS = frozenset({'intents'})
+OPTIONAL_KEYS = frozenset({'intents', 'deferred_items'})
 INTENT_KEYS = frozenset({'source_class', 'recorder', 'text'})
+DEFERRED_KEYS = frozenset({'id', 'title', 'resolve_in', 'blocks_release', 'paths'})
 LAYERS = ('constitution', 'components', 'traced', 'files', 'handoff')
 DECISIONS = ('CONTINUE', 'CONTINUE_WITH')
 READ_SET_KEYS = ('paths', 'interfaces', 'schemas')
@@ -75,6 +79,7 @@ _COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 _HEX64 = re.compile(r'[0-9a-f]{64}')
 _VERSION = re.compile(r'v[0-9]+')
 _INTENT = re.compile(r'\bINT-[0-9]+\b')
+_DEFERRED_ID = re.compile(r'DEF-[0-9]+')
 
 
 def build_work_order(inputs):
@@ -102,6 +107,7 @@ def _build(inputs):
         return None, findings
     inp = json.loads(_dumps(inputs))
     inp.setdefault('intents', {})
+    inp.setdefault('deferred_items', [])
     _check(inp, findings)
     if findings:
         return None, findings
@@ -112,6 +118,8 @@ def _build(inputs):
     work_order = {'task': inp['task'], 'contract_version': contract['contract_version'],
                   'contract_hash': inp['contract_hash'], 'base': inp['base'], 'session_id': inp['session_id'],
                   'decision': inp['resume_record']['decision'], 'contract': contract, 'layers': layers}
+    if inp['deferred_items']:
+        work_order['deferred_items'] = inp['deferred_items']
     work_order['work_order_hash'] = _sha256(_dumps(work_order))
     return work_order, None
 
@@ -294,6 +302,21 @@ def _check_sources(inp, findings):
         isinstance(v, dict) and set(v) == INTENT_KEYS and all(isinstance(x, str) for x in v.values())
         for v in intents.values()),
         'intents is not {intent id: {source_class, recorder, text}} keyed exactly by the ids the objective names')
+    items = inp['deferred_items']
+    items_ok = isinstance(items, list) and all(
+        isinstance(x, dict) and set(x) == DEFERRED_KEYS and isinstance(x['id'], str)
+        and _DEFERRED_ID.fullmatch(x['id']) is not None and _str(x['title']) and _str(x['resolve_in'])
+        and isinstance(x['blocks_release'], bool) and _strs(x['paths']) and len(x['paths']) > 0
+        and len(set(x['paths'])) == len(x['paths']) for x in items)
+    _need(findings, items_ok, 'deferred_items is not a list of {id, title, resolve_in, blocks_release, paths}')
+    if items_ok:
+        ids = [x['id'] for x in items]
+        _need(findings, len(ids) == len(set(ids)), 'a deferred item id is given more than once')
+        patterns = contract['write_set']['paths']
+        for x in items:
+            for p in x['paths']:
+                _need(findings, any(resume_check.matches(q, p) for q in patterns),
+                      'deferred_items %s: the path %s meets no write_set.paths pattern' % (x['id'], p))
     _need(findings, _text_map(inp['files']), 'files is not {repository path: text}')
     _need(findings, _strs(inp['derived_read_set']), 'derived_read_set is not a list of repository paths')
     h = inp['last_handoff']

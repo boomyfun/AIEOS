@@ -115,6 +115,8 @@ EVIDENCE_DEFINING_PATHS = (
     'src/aieos_bootstrap/__init__.py',
     'src/aieos_bootstrap/autonomy.py',
     'src/aieos_bootstrap/contract_path.py',
+    'src/aieos_bootstrap/deferred_items.py',
+    'src/aieos_bootstrap/deferred_touch.py',
     'src/aieos_bootstrap/eventlog.py',
     'src/aieos_bootstrap/gate_records.py',
     'src/aieos_bootstrap/gitread.py',
