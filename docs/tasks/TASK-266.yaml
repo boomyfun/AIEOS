@@ -1,0 +1,123 @@
+# Task contract TASK-266 (DEF-0158, the entry of `aieos defer` takes only an argv whose type is exactly list: `type(argv) is list` in cli._run, limit (g) of TASK-263; session a8e50aac, 2026-12-09; decisions D-9830 to D-9835 and the decision that approves this text; the id TASK-266 is the next free id after docs/tasks/TASK-265.yaml).
+# base_commit and every sha256, size and number below was computed from git, from the scratch clones or from the saved trial outputs by command (assemble_266.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC4 and the G0 scope check concern the task commit only. The base_commit is the documents commit 17e42fd2 (specifications 7, 6 and 2 and the decision matrix rows F145 to F147, on top of the records of TASK-265), which is on main on GitHub; this contract commit goes to main alone (rule 15 push 1).
+# TRIAL (D-9834, D-9835), in the scratch clone t266/c of 17e42fd2 with Python 3.14.0 on Windows: two paths, the module test_cli_defer.py alone (8 tests OK), and on a clone whose cli.py is unpatched and whose test file is the new one exactly the new test fails (the first assertion: the list subclass reached the reader and gave exit 0 and the text form of an empty log, not exit 2 and cli.USAGE), then the whole suite one module per run: unit 4133 in 127 modules, integration 287 in 50, property 246 in 52, no module failing. The rule steps and the analysers are run after this contract and before the push.
+# WHAT CHANGES: in cli._run the condition that hands an argv to defer_command.run reads `type(argv) is list and argv and argv[0] == 'defer'` instead of `isinstance(argv, list) and argv and argv[0] == 'defer'`, so that an argv that is an instance of a subclass of list takes cli's own parse, which refuses it (cli._parse: `type(argv) is not list` gives None, and _run gives exit 2 and cli.USAGE), as a tuple and None already did. A plain list is unchanged. One test is new in tests/unit/test_cli_defer.py.
+# OUT OF SCOPE (stated so that it is not lost): the other isinstance uses of cli.py (:452 and :544 over a step's findings, :899 and :944 over the answers of the held-decision and held-acceptance recorders) do not concern argv; that a dict subclass from an internal recorder would pass :899 and :944 is a separate low-value limit and no DEF item is opened for it (D-9834).
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0158 is the item of this task.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4. The departure of TASK-257 and TASK-258 stands and is not repaired by this task.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-258 to TASK-265; the changed module runs from the tree under check and is not pinned (GOV-003 is not met by it; DEF-0110). owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# SIZE (rule 15): outside tests one file, cli.py 1 line added and 1 removed, 66313 bytes; tests one file, test_cli_defer.py 13 added and 0 removed (one new test method in a new class); by the numstat of the scratch clone's commit.
+# BASE TESTS PREDICTED TO FAIL: none. The CI step "GOV-003 base tests" runs the tests of the base_commit against the changed src and reports failing tests without failing; the one base test that passes a list subclass to cli.main (tests/unit/test_cli.py :100) has a first word that is not defer. The local run of that step (base_tests_266.sh, one module per process, where the CI runs one process per group: the one stated difference) printed "GOV-003 base tests: 4665 run, 0 failed" and an empty list of failing names.
+task: TASK-266
+contract_version: v1
+task_type: implementation
+objective: >-
+  Make the entry of `aieos defer` in cli._run take only an argv whose type is exactly list, so that a list subclass whose
+  first word is defer takes cli's own parse and is refused with exit 2 and cli.USAGE (DEF-0158, limit (g) of TASK-263).
+  gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 17e42fd27d37e1677c991d8cd9dd9a5a1d0c741e
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: a75bacff9d93619fe312348e6ec64754383b99e961c056d8994047ddbc6226f2
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 7062d81e6dcf9ff0077e86d42b9a111755c15476da1785e030c494ebe6d7f4d6
+write_set:
+  paths:
+    - src/aieos_bootstrap/cli.py
+    - tests/unit/test_cli_defer.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/runs/TASK-263-acceptance.md
+    - docs/runs/TASK-265-acceptance.md
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/defer_command.py
+    - tests/unit/test_cli_defer.py
+    - tests/unit/test_cli.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/mcp_server.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The entry. In cli._run an argv whose type is exactly list, with at least one word and the first word defer, is handed
+      as argv[1:], with the environment and the clock, to defer_command.run once, as before; an argv that is an instance of a
+      subclass of list takes cli's own parse and gives exit 2 and cli.USAGE, with the recorder, the reader and the clock not
+      called; a tuple and None give exit 2 and cli.USAGE as before (cli._parse refuses an argv that is not exactly a list).
+      Test: TASK266Entry.test_a_list_subclass_is_not_taken_for_defer (a list subclass holding the words of `defer list` and of
+      `defer drop`; and the same words as a plain list reach the reader).
+  - AC2: >-
+      Nothing else changes. No other command, parse or output of cli.py changes; the tests of TASK263Entry, which pin the
+      plain list, the tuple, None and the other first words, and the other tests of cli, pass unchanged. Tests: the other
+      tests of test_cli_defer.py and of test_cli.py.
+  - AC3: >-
+      Scope and bytes. The task commit changes the two files of the write_set and no other, with the bytes tried in the scratch
+      clone t266/c at its tip: src/aieos_bootstrap/cli.py d59873c594ea9d126f47d99a06fade3c23f5bb9d1c463ebee70aa347035301e1 (66313 bytes), tests/unit/test_cli_defer.py 95c2c118b0a40b1fb94237b45c13b3ec30ebf640d34d7a5400f60581d5213398 (6942 bytes). The tree of the task commit equals the tree of that tip.
+  - AC4: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4133, 287 and 246 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis
+      and lint succeed; the conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003 base
+      tests step prints "0 failed" and no FAIL name; the shape file is made before the push from the local run of the
+      tests of the base_commit against the changed src, and the lines are compared by a machine command; any departure is
+      brought to the decision agent.
+  - AC5: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the change is exactly the one line, whether a list
+      subclass, a tuple and None take the path that this contract states, whether any other command or output changed,
+      whether the new test can fail on the old code, and whether the other isinstance uses of cli.py concern argv; both
+      reviews of the high profile (an other_model_review and a separate decision_agent_review) are bound to the evaluated
+      commit before any fast-forward of main.
+  - AC6: >-
+      Records and limits, stated at acceptance, each "Blocks v0.1: no". The records commit adds the acceptance note and one Log
+      line to DEF-0158 that closes limit (g) of TASK-263 (its status stays as the DEF states); no specification line changes
+      (a Grep of specification 7 for subclass, argv and isinstance found nothing). Limits: (a) the elements of the argv are
+      not checked here: defer_command.run checks its own form; (b) a str subclass equal to defer as the first word is still
+      handed to defer_command.run (the test is on the type of argv only); (c) the other isinstance uses of cli.py are not
+      changed (the out-of-scope line above); (d) the touch and the flow limit of specification 7 revision 27 are not part of
+      this task; (e) the base-tests run was made one module per process.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/cli.py, tests/unit/test_cli_defer.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
