@@ -192,5 +192,143 @@ class TASK255AC3RealRecorder(unittest.TestCase):
         self.assertEqual(store.states(), {'DEF-3': 'open'})
 
 
+LIST_ARGV = ['list'] + HEAD
+
+
+def listing(store, extra=(), environ=None):
+    """(the exit code, the output, the clock) of ``list`` over the store's log."""
+    clock = Clock()
+    code, text = defer_command.run(LIST_ARGV + list(extra), {} if environ is None else environ, clock, None,
+                                   read_log=store.read_log)
+    return code, text, clock
+
+
+class TASK262List(unittest.TestCase):
+    def sample(self):
+        """A store with: DEF-2 an accepted limit, DEF-1 open and blocking, DEF-4 dropped, DEF-3 closed, DEF-5 open and not
+        blocking, in that order of opening."""
+        store = Store(proof())
+        run = lambda argv: self.assertEqual(defer_command.run(argv, {}, Clock(), store.record)[0], 0, argv)
+        run(LIMIT_ARGV)
+        run(OPEN_ARGV)
+        run(['open', 'DEF-4'] + OPEN_ARGV[2:])
+        run(['open', 'DEF-3'] + OPEN_ARGV[2:])
+        run(['drop', 'DEF-4'] + DROP_ARGV[2:])
+        run(CLOSE_ARGV)
+        run(['open', 'DEF-5', '--root', ROOT, '--title', 'five', '--why', 'w', '--resume-when', 'later',
+             '--resolve-in', 'M9', '--blocks-release', 'false'])
+        return store
+
+    def test_an_empty_log_lists_nothing(self):
+        """TASK-262 AC1: a log with no item gives exit 0, the three empty sections and, with --json, empty lists; the clock
+        is not read."""
+        for log in (b'', Store(proof()).log):
+            store = Store()
+            store.log = log
+            code, text, clock = listing(store)
+            self.assertEqual((code, text, clock.count), (0, 'open (0)\naccepted limits (0)\ndropped (0)\n', 0))
+            code, text, _ = listing(store, ['--json'])
+            self.assertEqual((code, json.loads(text)), (0, {'open': [], 'accepted_limits': [], 'dropped': [], 'findings': []}))
+
+    def test_the_three_sections_in_the_order_of_the_openings_and_no_closed_item(self):
+        """TASK-262 AC1: open items with resume_when, resolve_in and blocking or not, accepted limits with their task, and
+        dropped items; in the order of the openings; the closed item appears in no section; nothing is written."""
+        store = self.sample()
+        before = store.log
+        code, text, clock = listing(store)
+        self.assertEqual((code, clock.count, store.log), (0, 0, before))
+        self.assertEqual(text, 'open (2)\n'
+                               '  DEF-1  "t"  resume_when: "r"  resolve_in: "M8"  blocking\n'
+                               '  DEF-5  "five"  resume_when: "later"  resolve_in: "M9"  not blocking\n'
+                               'accepted limits (1)\n'
+                               '  DEF-2  "t"  task: "TASK-7"\n'
+                               'dropped (1)\n'
+                               '  DEF-4  "t"  blocking\n')
+        self.assertNotIn('DEF-3', text)
+        code, text, _ = listing(store, ['--json'])
+        listed = json.loads(text)
+        self.assertEqual(code, 0)
+        self.assertEqual([e['id'] for e in listed['open']], ['DEF-1', 'DEF-5'])
+        self.assertEqual(listed['open'][1], {'id': 'DEF-5', 'title': 'five', 'resume_when': 'later', 'resolve_in': 'M9',
+                                             'blocks_release': False})
+        self.assertEqual(listed['accepted_limits'], [{'id': 'DEF-2', 'title': 't', 'task': 'TASK-7'}])
+        self.assertEqual(listed['dropped'], [{'id': 'DEF-4', 'title': 't', 'blocks_release': True}])
+        self.assertEqual(text.count('\n'), 1)
+
+    def test_a_wrong_form_gives_exit_2_and_nothing_is_read(self):
+        """TASK-262 AC2: every wrong form of list gives exactly (2, USAGE), the log and the clock not read."""
+        bad = [['list'], ['list', 'DEF-1', '--root', ROOT], LIST_ARGV + ['--root', ROOT], LIST_ARGV + ['--json', '--json'],
+               ['list', '--root'], ['list', '--root', ''], ['list', '--root', '--json'], LIST_ARGV + ['--bogus'],
+               LIST_ARGV + ['x'], ['list', '--json'], ['list', 7], ['list', '--root', ROOT, 5]]
+        for argv in bad:
+            calls, clock = [], Clock()
+
+            def read_log(root):
+                calls.append(root)
+                return b''
+            self.assertEqual(defer_command.run(argv, {}, clock, None, read_log=read_log), (2, defer_command.USAGE), argv)
+            self.assertEqual((calls, clock.count), ([], 0), argv)
+
+    def test_inside_a_runtime_the_list_is_given(self):
+        """TASK-262 AC2: list writes nothing, so a runtime variable, even an empty one, does not refuse it."""
+        store = self.sample()
+        for name in defer_command.RUNTIME_VARS:
+            self.assertEqual(listing(store, environ={name: ''})[0], 0, name)
+
+    def test_a_log_that_cannot_be_read_or_checked_gives_exit_1(self):
+        """TASK-262 AC2: a read that is not bytes, a log with a record-checker finding and a read that raises each give
+        exit 1 and findings, as text and as JSON."""
+        store = Store()
+        store.read_log = lambda root: 'not bytes'
+        code, text, _ = listing(store)
+        self.assertEqual((code, text), (1, 'finding: log: read_log gave str, not bytes\n'))
+        store.read_log = lambda root: b'this is not a log line\n'
+        code, text, _ = listing(store, ['--json'])
+        self.assertEqual(code, 1)
+        found = json.loads(text)['findings']
+        self.assertTrue(found and found[0].startswith('log: line 1: '), found)
+
+        def broken(root):
+            raise OSError('x')
+        store.read_log = broken
+        code, text, _ = listing(store)
+        self.assertEqual((code, text), (1, 'finding: defer: a step raised OSError\n'))
+
+    def test_a_title_with_a_newline_is_one_line(self):
+        """TASK-262 AC3: a caller's text is written as a JSON string, so one item is one line."""
+        store = Store()
+        argv = ['open', 'DEF-1', '--root', ROOT, '--title', 'a\nopen (9)\n  DEF-9  x', '--why', 'w', '--resume-when',
+                'r\nr', '--resolve-in', 'M8', '--blocks-release', 'true']
+        self.assertEqual(defer_command.run(argv, {}, Clock(), store.record)[0], 0)
+        code, text, _ = listing(store)
+        self.assertEqual(code, 0)
+        self.assertEqual(text.count('\n'), 4, text)
+        self.assertTrue(text.splitlines()[1].startswith('  DEF-1  "a\\nopen (9)\\n  DEF-9  x"'), text)
+
+    def test_the_order_is_that_of_the_openings(self):
+        """TASK-262 AC1: items are listed in the log's order of their openings, not in the order of their ids."""
+        store = Store()
+        for item in ('DEF-9', 'DEF-1'):
+            self.assertEqual(defer_command.run(['open', item] + OPEN_ARGV[2:], {}, Clock(), store.record)[0], 0, item)
+        code, text, _ = listing(store)
+        lines = [line for line in text.splitlines() if line.startswith('  DEF-')]
+        self.assertEqual((code, [line[:7] for line in lines]), (0, ['  DEF-9', '  DEF-1']))
+        code, text, _ = listing(store, ['--json'])
+        self.assertEqual((code, [e['id'] for e in json.loads(text)['open']]), (0, ['DEF-9', 'DEF-1']))
+
+    def test_the_findings_of_the_reader_are_printed_and_keep_exit_0(self):
+        """TASK-262 AC3: a record of the reader's findings (a drop with no opening) is printed as a finding line and in the
+        JSON key findings; the exit code stays 0."""
+        store = Store({'record_id': 'deferred-DEF-9-ended', 'fact_kind': 'claim', 'source_class': 'agent_declared',
+                       'recorder': 'made up', 'subject': 'DEF-9', 'deferred_item': {'action': 'dropped', 'why': 'w'}})
+        code, text, _ = listing(store)
+        self.assertEqual(code, 0)
+        self.assertEqual(text.splitlines()[:3], ['open (0)', 'accepted limits (0)', 'dropped (0)'])
+        self.assertEqual(len(text.splitlines()), 4)
+        self.assertTrue(text.splitlines()[3].startswith('finding: '), text)
+        code, text, _ = listing(store, ['--json'])
+        self.assertEqual((code, len(json.loads(text)['findings'])), (0, 1))
+
+
 if __name__ == '__main__':
     unittest.main()
