@@ -23,3 +23,4 @@ none.
 
 ## Log
 - 2026-12-06: opened, in the records commit of TASK-227 (decision D-9120).
+- 2026-12-09 (session a8e50aac; decided by: decision agent (A41, A51), D-9717): no longer a planned clean-up item of master plan section 6 point (6) (c) revision 18, under its clause that a planned item stops being planned only by a decision that records why it cannot be closed as done; this closes, drops or moves nothing, and the rises of batches 13 and 14 stay due in full. Why: the denied prompt is not observable as the starter is built (src/aieos_runtime/claude_starter.py :10-13, :108-112) and how the pinned build reports a denial is measured nowhere; the no-change point would change the launch result that specification 7 states and needs a choice for tasks whose honest end is no change (Why deferred); closing one point and moving the other would count as dropped, not done. Status, Blocks, Scheduled in and Resume when unchanged.

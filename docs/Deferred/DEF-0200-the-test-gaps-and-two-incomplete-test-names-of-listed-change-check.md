@@ -25,3 +25,4 @@ TASK-258 (accepted); DEF-0194; DEF-0195; D-9710.
 
 ## Log
 - 2026-12-09: opened, in the records commit of TASK-258.
+- 2026-12-09 (session a8e50aac; decided by: decision agent (A41, A51), D-9715): stays open, Blocks v0.1: no; due before any decision that lets anything rely on listed_change_check.py (nothing calls it while auto-accept stays off, D-9693 C3).
