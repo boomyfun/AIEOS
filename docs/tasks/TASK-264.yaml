@@ -1,0 +1,182 @@
+# Task contract TASK-264 (DEF-0158, the status numbers of `aieos status`: the numbers of deferred items and the release line of specification 7 section 3 :54 and :58; session a8e50aac, 2026-12-09; decisions D-9791 to D-9799 and the decision that approves this text; the id TASK-264 is the next free id after docs/tasks/TASK-263.yaml).
+# base_commit and every sha256, size and number below was computed from git, from the scratch clones or from the saved trial outputs by command (assemble_264.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC9 and the G0 scope check concern the task commit only. The base_commit is the records commit 10bf7fd5 (the records of TASK-263: its acceptance, its history page and the Log line of DEF-0158), which is on local main and not yet on GitHub; that records commit and this contract commit go to main in one push (rule 15 push 1).
+# TRIAL (D-9792 to D-9799), in the scratch clone t264/c of 10bf7fd5 with Python 3.14.0 on Windows: seven paths, the new test module and the changed ones alone, then the whole suite one module per run: unit 4131 in 127 modules, integration 287 in 50, property 246 in 52, no module failing. The whole suite ran at the code commit c2032ca0; the tip of the clone adds one commit that changes only three docstring lines and one class name in tests/unit/test_status_deferred.py (the AC labels), and that module was run alone at the tip with 13 tests OK. The first run of the new module found one fault of its own build (AC8's second opening carried a record_id that the record checker refuses: D-9796); the repair is one line. The reading of the tests before the code found, besides COMMANDS and USAGE, three exact pins of execution.py's import set (D-9794), so the write set is seven files. The rule steps and the analysers are run after this contract and before the push.
+# WHAT CHANGES: execution.status_report gains the key deferred (STATUS_KEYS grows a fifth key): the seven numbers of deferred_items.COUNTS, read by deferred_items.read_items over the events of the same checked lines (no second read of the log; the log's own items only); execution.py imports deferred_items. cli.py checks the key (exactly the seven names, each an int and not a bool, none below 0) and prints, after the three "not available" lines, the line of the numbers, then "release: not ready (N blocking items open)" when N is not 0 and "release: no blocking item is open" otherwise (it never says that a release is ready), then the line that says the numbers are counted from the event log only; under --json the one line gains the key deferred and has no release key. The findings of read_items are not printed. Three base tests that pin the exact import set of execution.py change with it (test_execution, test_launcher, test_resume_log_inputs), the status tests of test_execution_status change for the fifth key and the new lines, and one test module is new.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0158 is the item of this task.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4. The departure of TASK-257 and TASK-258 stands and is not repaired by this task.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-258 to TASK-263; the changed modules run from the tree under check and are not pinned (GOV-003 is not met by them; DEF-0110). owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# SIZE (rule 15): outside tests two files, cli.py 26 lines added and 5 removed, 66317 bytes, and execution.py 10 added and 5 removed, 38198 bytes; tests five files: test_execution.py 2 added and 2 removed, test_execution_status.py 14 and 6, test_launcher.py 2 and 2, test_resume_log_inputs.py 2 and 2, test_status_deferred.py (new) 236 and 0; by the numstat of the scratch clone from the base_commit to its tip.
+# BASE TESTS PREDICTED TO FAIL: the CI step "GOV-003 base tests" runs the tests of the base_commit against the changed src and reports failing tests without failing. The local run of that step (base_tests_264.sh, D-9798; one module per run, each in its own process, where the CI runs one process per group: the one stated difference) printed "GOV-003 base tests: 4651 run, 12 failed" and exactly these ids, each failing because the base's test pins what this change must change:
+#   - test_execution.R10Purity.test_imports_and_calls: the base test pins the exact import set of execution.py, which gains aieos_bootstrap.deferred_items
+#   - test_execution_status.TASK093AC2Answer.test_no_approved_task_and_the_empty_log: the base test pins an answer without the key deferred
+#   - test_execution_status.TASK093AC2Answer.test_the_constants: the base test pins the STATUS_KEYS tuple of four names
+#   - test_execution_status.TASK093AC2Answer.test_the_three_tasks: the base test pins an answer of exactly four keys
+#   - test_execution_status.TASK093AC4Command.test_a_raising_render: the base test's stand-in answer has the four old keys, which the new _status_in_form refuses before the patched _render_status is reached (the one id not pre-registered)
+#   - test_execution_status.TASK093AC4Command.test_no_approved_task: the base test's stand-in answer has the four old keys, which the new _status_in_form refuses
+#   - test_execution_status.TASK093AC4Command.test_one_clock_and_one_status_report_call: the base test's stand-in answer has the four old keys, which the new _status_in_form refuses
+#   - test_execution_status.TASK093AC4Command.test_over_the_real_status_report: the base test pins the text without the three new lines
+#   - test_execution_status.TASK093AC4Command.test_the_json_line: the base test's stand-in answer has the four old keys, which the new _status_in_form refuses
+#   - test_execution_status.TASK093AC4Command.test_the_text_lines: the base test's stand-in answer has the four old keys, which the new _status_in_form refuses
+#   - test_launcher.TASK086AC10Modules.test_the_import_sets: the base test pins the exact import set of execution.py, which gains aieos_bootstrap.deferred_items
+#   - test_resume_log_inputs.TASK088AC8Modules.test_the_import_sets: the base test pins the exact import set of execution.py, which gains aieos_bootstrap.deferred_items
+# DEPARTURE FROM THE PRE-REGISTRATION: the list registered before the run (D-9792:64-74 plus the two import-set ids of D-9794 (3)) held 11 ids; the run measured 12; the extra id is test_execution_status.TASK093AC4Command.test_a_raising_render: the base's four-key stand-in answer is refused by _status_in_form before the patched _render_status is reached. The reported-only route is that of TASK-204, TASK-242 and TASK-263.
+task: TASK-264
+contract_version: v1
+task_type: implementation
+objective: >-
+  Give `aieos status` the numbers of deferred items and the release line of specification 7 section 3 (opened, closed,
+  dropped, accepted limits, open, open and blocking, blocking items dropped; "release: not ready (N blocking items open)"
+  when N is not 0; with N equal to 0 only that no blocking item is open), counted from the event log only (DEF-0158).
+  gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 10bf7fd5636f3e7d5cbb25d3d2fb03a1595e2381
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: cd3dc9d7e1f1a5200b0c7c73dc4e9c73ed393c44470082ee01cc6d2a2046dd66
+    docs/specs/spec-07-cli-and-zero-friction-path.md: e00c83a5e1436a1a6b08e220ad0e8cb5d7d763770871551131e8cb7f7c44a12c
+write_set:
+  paths:
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/execution.py
+    - tests/unit/test_execution.py
+    - tests/unit/test_execution_status.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_resume_log_inputs.py
+    - tests/unit/test_status_deferred.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/runs/TASK-263-acceptance.md
+    - docs/runs/TASK-262-acceptance.md
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/execution.py
+    - src/aieos_bootstrap/deferred_items.py
+    - src/aieos_bootstrap/defer_command.py
+    - tests/unit/test_execution.py
+    - tests/unit/test_execution_status.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_resume_log_inputs.py
+    - tests/unit/test_deferred_items.py
+    - tests/unit/test_defer_command.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/mcp_server.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The key and the numbers. execution.STATUS_KEYS is ('progress', 'drift', 'waiting_for_approval',
+      'requirements_lacking_assurance', 'deferred'); status_report gives the key deferred: the dict of the seven numbers
+      of deferred_items.COUNTS, in that order, that deferred_items.read_items gives over the events of the checked lines
+      of the one read of the log; an empty log gives all seven 0. Tests: TASK264AC1Key.test_the_key_and_its_numbers,
+      test_an_empty_log_gives_zeros, and test_execution_status.TASK093AC2Answer.test_the_three_tasks,
+      test_the_constants, test_no_approved_task_and_the_empty_log.
+  - AC2: >-
+      The lines. After the three "not available" lines the text form has, in this order, "deferred items: opened O, closed
+      C, dropped D, accepted limits L, open N, open blocking B, blocking dropped X"; then "release: not ready (B blocking
+      items open)" when B is not 0, or "release: no blocking item is open" when B is 0 (no line says that a release is
+      ready); then "deferred items: counted from the event log only (the files under docs/Deferred are not read)". A dropped
+      blocking item is counted in "blocking dropped" and does not make the release not ready. Tests:
+      TASK264AC2Lines.test_not_ready_with_a_blocking_item_open, test_no_blocking_item_open_says_no_more,
+      test_a_dropped_blocking_item_is_counted_not_open.
+  - AC3: >-
+      The JSON line. Under --json the one line gains the key deferred (the seven numbers, keys sorted as now) and has no
+      release key and no other new key. Test: TASK264AC3Json.test_the_json_line_holds_the_numbers_and_no_release_key.
+  - AC4: >-
+      The form. cli._status_in_form refuses an answer whose deferred is missing, is not exactly a dict (a subclass is
+      refused), lacks one of the seven names or has another, or holds a value that is not an int (a bool, a float and a str
+      among them) or is below 0; the seven names are cli._DEFERRED_KEYS, equal to deferred_items.COUNTS (cli does not import
+      deferred_items); the command then gives exit 1 and the out-of-form finding. Tests:
+      TASK264AC4Form.test_the_good_answer_is_in_form, test_out_of_form_deferred_values,
+      test_the_command_refuses_an_answer_out_of_form and TASK264AC1Key.test_the_cli_names_are_those_of_the_reader.
+  - AC5: >-
+      Equal to `defer list`. Over the same bytes of a log, the numbers open, accepted_limits and dropped equal the lengths of
+      the three lists of `defer list --json`. Test: TASK264AC1Key.test_the_numbers_are_those_of_defer_list.
+  - AC6: >-
+      One read, and a refused log. status_report reads the log once (the counts come from the same checked lines, with no
+      second read), and a log that records.check_log refuses still gives findings and no deferred key. Tests:
+      TASK264AC1Key.test_the_key_and_its_numbers (the read_log calls), test_a_log_the_checker_refuses_still_refuses_status.
+  - AC7: >-
+      The pin changes, each by its exact test id: the exact import set of execution.py gains 'aieos_bootstrap.deferred_items'
+      in test_execution.R10Purity.test_imports_and_calls, test_launcher.TASK086AC10Modules.test_the_import_sets and
+      test_resume_log_inputs.TASK088AC8Modules.test_the_import_sets (one line each, nothing else changes in those modules);
+      the tests of test_execution_status that pin the four keys, the text, the JSON line and the stand-in answers change for the
+      fifth key and the new lines, and no phrase that a docstring test pins is removed from the docstrings of cli.py and
+      execution.py: the status bullet of cli.py's module docstring and the status_report paragraph of execution.py's
+      module docstring keep every word and gain sentences; the docstrings of status_report and of _render_status are
+      reworded only to name the new key (the removed docstring lines are shown at acceptance, with their new texts).
+  - AC8: >-
+      The findings of the reader. The findings that deferred_items.read_items gives (a record that changes nothing) are not
+      printed by status; the numbers count what the reader counts (a second opening of an id is not counted). This is a limit
+      (see AC12): `aieos defer list` prints the findings. Test: TASK264AC8Findings.test_the_reader_findings_are_not_printed.
+  - AC9: >-
+      Scope and bytes. The task commit changes the seven files of the write_set and no other, with the bytes tried in the
+      scratch clone t264/c at its tip: src/aieos_bootstrap/cli.py bde96a0181eddbcbe10daef494f6b37bbbf74d735c60a0b342912f912d857be9 (66317 bytes), src/aieos_bootstrap/execution.py 9719971ac632ad9fa3620a4e854b89c37f6bc30262272d6bff40c39fd32a1d39 (38198 bytes), tests/unit/test_execution.py 7b7b5f58846e152bb12636ac4bfd1db79609b2f7c47a7714d2d18ce71283eb79 (41720 bytes), tests/unit/test_execution_status.py eeda736c3112af620c6d82f2c4ad6727d4ab89bfdbe6c8e413f9744b5ad19afa (28032 bytes), tests/unit/test_launcher.py d88b8fd08c99ef5c77bf31b6a5362bf47268ea82c7921a38399923196a18eb49 (86055 bytes), tests/unit/test_resume_log_inputs.py 0ee7ec3433a174f6b011f884ef37c06b827df1c8d824da5d0ba39f7e5fe5422a (28242 bytes), tests/unit/test_status_deferred.py e89a5fade51b2dc4af96caa9118bdc79a96fdb31eccd28547459e4d9a7c28f58 (10774 bytes). The tree of the task commit equals the tree of that tip.
+  - AC10: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4131, 287 and 246 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis
+      and lint succeed; the conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003 base
+      tests step (which reports failing tests and does not fail on them) prints "12 failed" and exactly the
+      12 names listed in the header above, each with its cause stated at acceptance; the shape file is made before the
+      push from the local run of the tests of the base_commit against the changed src, and the lines are compared by a machine
+      command; any departure is brought to the decision agent.
+  - AC11: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the numbers equal what the reader counts, whether
+      the release line can say that a release is ready, whether any other output of status or of another command changed,
+      whether a statement of the docstrings is not what the code does, whether a base test other than the twelve named fails
+      under the tip src, and whether the three one-line pin edits touch anything else; both reviews of the high profile (an
+      other_model_review and a separate decision_agent_review) are bound to the evaluated commit before any fast-forward of main.
+  - AC12: >-
+      Records and limits, stated at acceptance, each "Blocks v0.1: no" except where stated. The records commit adds the
+      acceptance note and one Log line to DEF-0158 (its status stays as the DEF states). Limits: (a) the findings of the reader
+      are not printed by status (AC8); (b) the numbers count the log's items only: the files under docs/Deferred are not read,
+      and the text says so; (c) the release line says only that no blocking item is open, never that a release is ready, and
+      the product has no release command; (d) the Work Order touch and the flow limit of specification 7 section 3 are not
+      built, nor the specification 7 revision that says how an item whose record_id was taken outside the recorder is ended;
+      (e) "1 blocking items open" keeps the wording of the specification for N equal to 1; (f) the base-tests run was made one
+      module per process; (g) the pin edits of three tests that are not this task's own are one line each.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/cli.py, src/aieos_bootstrap/execution.py, tests/unit/test_execution.py, tests/unit/test_execution_status.py, tests/unit/test_launcher.py, tests/unit/test_resume_log_inputs.py, tests/unit/test_status_deferred.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9]}
+  - {gate: G3, check: constitution, args: [AC10, AC11, AC12, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
