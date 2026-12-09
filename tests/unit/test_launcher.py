@@ -1389,8 +1389,8 @@ class TASK086AC10Modules(Base):
         capture_submit, eventlog, execution, gitread, handoff_file, intent_map, read_set_record,
         records, resume_check, resume_inputs, resume_log_inputs, scope_drift, scope_reconcile and writer."""
         self.assertEqual(imports(tree_of('execution.py')),
-                         {'datetime', 're', 'aieos_bootstrap.records', 'aieos_bootstrap.resume_check',
-                          'aieos_bootstrap.writer'})
+                         {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
+                          'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
         self.assertEqual(imports(tree_of('launcher.py')),
                          {'datetime', 'hashlib', 're'} | {'aieos_bootstrap.' + m for m in (
                              'adapter', 'adapter_declaration', 'base_files', 'base_inputs', 'capture_submit', 'eventlog',

@@ -715,8 +715,8 @@ class R10Purity(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom):
                 imported.update('%s.%s' % (node.module, a.name) for a in node.names)
             self.assertNotIsInstance(node, ast.Assert)
-        self.assertEqual(imported, {'datetime', 're', 'aieos_bootstrap.records', 'aieos_bootstrap.resume_check',
-                                    'aieos_bootstrap.writer'})
+        self.assertEqual(imported, {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
+                                    'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
         for bad in ('open', 'exec', 'eval', 'compile', '__import__', 'importlib', 'subprocess', 'os', 'sys', 'time'):

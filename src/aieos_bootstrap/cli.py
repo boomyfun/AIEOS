@@ -74,7 +74,12 @@ What it does:
   str findings printed as given, and "status: status_report gave no finding" when none is left; an answer out of form,
   its types checked exactly, gives "status: status_report gave an answer out of form"; a raise in the clock or
   status_report gives "status: a step raised <type>", and a raise in _render_status "cli: a step raised <type>".
-  status writes nothing: status_report reads the log once and reads no store.
+  status writes nothing: status_report reads the log once and reads no store. Since task TASK-264 (specification 7 :54,
+  :58) an answer also holds the key deferred, exactly the seven counts of deferred items, each an int of 0 or more,
+  and the text form adds three lines after the three "not available" lines: the numbers, then "release: not ready (N
+  blocking items open)" when N is not 0, or "release: no blocking item is open" (not a statement that a release is
+  ready), then the line that says the numbers are counted from the event log only; under --json the one line gains the
+  key deferred and no release key. The findings of the deferred reader are not printed (see aieos defer list).
 - init (task TASK-095; specification 7 :28), ``aieos init``, creates the folders of the project-state layout the
   owner settled, through launcher.init_project, which calls the writer. After the parse it is refused inside a
   runtime: in_runtime(environ) true gives exit 1 and the one finding INIT_RUNTIME_REFUSAL, with init_project not
@@ -264,6 +269,8 @@ _VALUE_OUT_OF_FORM = "end: end_session's value is out of form"
 STATUS_OUT_OF_FORM = 'status: status_report gave an answer out of form'
 STATUS_NO_FINDING = 'status: status_report gave no finding'
 _PROGRESS_KEYS = ('task', 'state', 'stale_evidence')
+_DEFERRED_KEYS = ('opened', 'closed', 'dropped', 'accepted_limits', 'open', 'open_blocking', 'blocking_dropped')
+DEFERRED_LOG_ONLY = 'deferred items: counted from the event log only (the files under docs/Deferred are not read)'
 INIT_RUNTIME_REFUSAL = ('init: refused inside a runtime (it writes; specification 7 :34 names end and launch, and init '
                         'is refused for the same reason)')
 INIT_OUT_OF_FORM = 'init: init_project gave an answer out of form'
@@ -488,24 +495,38 @@ def _progress_in_form(item):
             and type(item['task']) is str and type(item['state']) is str and type(item['stale_evidence']) is bool)
 
 
+def _deferred_in_form(item):
+    return (type(item) is dict and len(item) == len(_DEFERRED_KEYS) and all(k in item for k in _DEFERRED_KEYS)
+            and all(type(item[k]) is int and item[k] >= 0 for k in _DEFERRED_KEYS))
+
+
 def _status_in_form(value):
-    others = [k for k in execution.STATUS_KEYS if k != 'progress']
+    others = [k for k in execution.STATUS_KEYS if k not in ('progress', 'deferred')]
     return (type(value) is dict and len(value) == len(execution.STATUS_KEYS)
             and all(k in value for k in execution.STATUS_KEYS) and type(value['progress']) is list
             and all(_progress_in_form(item) for item in value['progress'])
-            and all(type(value[k]) is str and value[k] == execution.NOT_AVAILABLE for k in others))
+            and all(type(value[k]) is str and value[k] == execution.NOT_AVAILABLE for k in others)
+            and _deferred_in_form(value['deferred']))
 
 
 def _render_status(answer, as_json):
-    """The output of status' answer: the progress lines and the three other items, or one JSON line."""
+    """The output of status' answer: the progress lines, the three other items and the deferred numbers with the
+    release line, or one JSON line."""
     if as_json:
-        return json.dumps({'drift': answer['drift'], 'progress': answer['progress'],
+        return json.dumps({'deferred': answer['deferred'], 'drift': answer['drift'], 'progress': answer['progress'],
                            'requirements_lacking_assurance': answer['requirements_lacking_assurance'],
                            'waiting_for_approval': answer['waiting_for_approval']}, sort_keys=True) + '\n'
     lines = ['progress: %s %s%s' % (item['task'], item['state'], ' stale' if item['stale_evidence'] else '')
              for item in answer['progress']] or ['progress: no approved task']
     lines += ['drift: %s' % answer['drift'], 'waiting for approval: %s' % answer['waiting_for_approval'],
               'requirements lacking assurance: %s' % answer['requirements_lacking_assurance']]
+    d = answer['deferred']
+    lines.append('deferred items: opened %d, closed %d, dropped %d, accepted limits %d, open %d, open blocking %d, '
+                 'blocking dropped %d' % (d['opened'], d['closed'], d['dropped'], d['accepted_limits'], d['open'],
+                                          d['open_blocking'], d['blocking_dropped']))
+    lines.append('release: not ready (%d blocking items open)' % d['open_blocking'] if d['open_blocking'] != 0
+                 else 'release: no blocking item is open')
+    lines.append(DEFERRED_LOG_ONLY)
     return ''.join(line + '\n' for line in lines)
 
 

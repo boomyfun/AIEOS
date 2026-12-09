@@ -461,8 +461,8 @@ class TASK088AC8Modules(Base):
         pin, and the new module imports only hashlib and re and aieos_bootstrap's base_files, base_inputs,
         execution, gitread, resume_check and scope_reconcile."""
         self.assertEqual(imports(tree_of('execution.py')),
-                         {'datetime', 're', 'aieos_bootstrap.records', 'aieos_bootstrap.resume_check',
-                          'aieos_bootstrap.writer'})
+                         {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
+                          'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
         self.assertEqual(imports(tree_of('scope_reconcile.py')),
                          {'datetime', 'hashlib', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.records',
                           'aieos_bootstrap.scope_drift', 'aieos_bootstrap.writer'})

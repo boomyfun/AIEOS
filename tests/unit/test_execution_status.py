@@ -25,6 +25,8 @@ H1 = 'a' * 64
 TOKEN = {'epoch': 'e1', 'counter': 4}
 NA = 'not available'
 OTHERS = {'drift': NA, 'waiting_for_approval': NA, 'requirements_lacking_assurance': NA}
+ZERO = {'opened': 0, 'closed': 0, 'dropped': 0, 'accepted_limits': 0, 'open': 0, 'open_blocking': 0,
+        'blocking_dropped': 0}
 
 
 class Log:
@@ -170,7 +172,7 @@ class TASK093AC2Answer(unittest.TestCase):
         (value, found), reader = report(log.data)
         self.assertIsNone(found)
         self.assertEqual(reader.calls, [ROOT])
-        self.assertEqual((type(value), len(value), set(value)), (dict, 4, set(execution.STATUS_KEYS)))
+        self.assertEqual((type(value), len(value), set(value)), (dict, 5, set(execution.STATUS_KEYS)))
         self.assertEqual(value['progress'], THREE)
         states, none = execution.task_states(log.data, ['TASK-2', 'TASK-9', 'TASK-10'])
         self.assertIsNone(none)
@@ -181,7 +183,7 @@ class TASK093AC2Answer(unittest.TestCase):
     def test_the_constants(self):
         """TASK-093 AC2: STATUS_KEYS and NOT_AVAILABLE are the contract's."""
         self.assertEqual(execution.STATUS_KEYS, ('progress', 'drift', 'waiting_for_approval',
-                                                 'requirements_lacking_assurance'))
+                                                 'requirements_lacking_assurance', 'deferred'))
         self.assertEqual(execution.NOT_AVAILABLE, 'not available')
 
     def test_task_states_once_over_the_same_bytes(self):
@@ -206,7 +208,7 @@ class TASK093AC2Answer(unittest.TestCase):
         drafted = Log().add('task.drafted', {'contract_version': 'v1', 'contract_hash': H1}, 'd1', 'TASK-1')
         for data in (drafted.data, b''):
             (value, found), reader = report(data)
-            self.assertEqual((value, found), (dict(OTHERS, progress=[]), None), data)
+            self.assertEqual((value, found), (dict(OTHERS, progress=[], deferred=ZERO), None), data)
             self.assertEqual(reader.calls, [ROOT])
 
     def test_a_duplicate_approval_lists_its_task_once(self):
@@ -312,14 +314,20 @@ TEXT = ('progress: TASK-2 REWORK\n'
         'progress: TASK-9 DONE stale\n'
         'drift: not available\n'
         'waiting for approval: not available\n'
-        'requirements lacking assurance: not available\n')
-JSON = ('{"drift": "not available", "progress": [{"stale_evidence": false, "state": "REWORK", "task": "TASK-2"}, '
+        'requirements lacking assurance: not available\n'
+        'deferred items: opened 0, closed 0, dropped 0, accepted limits 0, open 0, open blocking 0, blocking dropped 0\n'
+        'release: no blocking item is open\n'
+        'deferred items: counted from the event log only (the files under docs/Deferred are not read)\n')
+JSON = ('{"deferred": {"accepted_limits": 0, "blocking_dropped": 0, "closed": 0, "dropped": 0, "open": 0, '
+        '"open_blocking": 0, "opened": 0}, '
+        '"drift": "not available", "progress": [{"stale_evidence": false, "state": "REWORK", "task": "TASK-2"}, '
         '{"stale_evidence": true, "state": "DONE", "task": "TASK-9"}], "requirements_lacking_assurance": '
         '"not available", "waiting_for_approval": "not available"}\n')
 
 
 def answer_of(progress=PROGRESS, **changes):
-    value = {'progress': progress, 'drift': NA, 'waiting_for_approval': NA, 'requirements_lacking_assurance': NA}
+    value = {'progress': progress, 'drift': NA, 'waiting_for_approval': NA, 'requirements_lacking_assurance': NA,
+             'deferred': dict(ZERO)}
     value.update(changes)
     return value
 

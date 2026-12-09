@@ -127,12 +127,15 @@ by records.check_log, gathers the approved ids as list_tasks does, and gives pro
 stale_evidence from task_states, with drift, waiting_for_approval and requirements_lacking_assurance "not available",
 since no reader of them exists (specification 7 :31). It makes no held_leases call, reads no store, and appends,
 grants, releases and expires nothing; it gives (a mapping with exactly STATUS_KEYS, None) or (None, findings) and
-never raises; now is checked and not otherwise used.
+never raises; now is checked and not otherwise used. Since task TASK-264 (specification 7 section 3 :54, :58) the
+mapping also holds the key deferred: the numbers of deferred_items.COUNTS, read by deferred_items.read_items over the
+events of the same checked lines (no second read), the log's own items only; the findings of read_items are not given.
 """
 
 import datetime
 import re
 
+from aieos_bootstrap import deferred_items
 from aieos_bootstrap import records
 from aieos_bootstrap import resume_check
 from aieos_bootstrap import writer
@@ -592,15 +595,16 @@ def task_view(log, root, task_id, now, held=None):
 
 # ---- status_report, `aieos status` (task TASK-093) ----
 
-STATUS_KEYS = ('progress', 'drift', 'waiting_for_approval', 'requirements_lacking_assurance')
+STATUS_KEYS = ('progress', 'drift', 'waiting_for_approval', 'requirements_lacking_assurance', 'deferred')
 NOT_AVAILABLE = 'not available'
 
 
 def status_report(root, now, read_log=None):
     """The project's status for `aieos status` (TASK-093 AC1 to AC3; specification 7 :31): (a mapping with exactly
     STATUS_KEYS, None) or (None, findings). It reads the log once through read_log (defaulting, at call time, to
-    writer.read_log), gives each approved task's state and stale_evidence from task_states, and the three other items
-    as NOT_AVAILABLE; it makes no held_leases call, reads no store and never raises."""
+    writer.read_log), gives each approved task's state and stale_evidence from task_states, the three other items
+    as NOT_AVAILABLE, and deferred, the counts of deferred_items.read_items over the same checked lines (TASK-264); it
+    makes no held_leases call, reads no store and never raises."""
     try:
         found = []
         if not _text(root):
@@ -627,8 +631,9 @@ def status_report(root, now, read_log=None):
             return None, list(found)
         progress = [{'task': task_id, 'state': states[task_id]['state'],
                      'stale_evidence': states[task_id]['stale_evidence']} for task_id in approved]
+        deferred = deferred_items.read_items([line.event for line in lines])['counts']
         return {'progress': progress, 'drift': NOT_AVAILABLE, 'waiting_for_approval': NOT_AVAILABLE,
-                'requirements_lacking_assurance': NOT_AVAILABLE}, None
+                'requirements_lacking_assurance': NOT_AVAILABLE, 'deferred': deferred}, None
     except _Stop as stop:
         return None, list(stop.findings)
     except Exception as exc:  # AC3: no exception escapes
