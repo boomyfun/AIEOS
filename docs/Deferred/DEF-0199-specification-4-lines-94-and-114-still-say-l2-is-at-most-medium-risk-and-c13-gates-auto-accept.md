@@ -1,6 +1,6 @@
 # DEF-0199: Specification 4 lines 94 and 114 still say that L2 is "Auto-accept task ≤ medium risk" and that auto_accept cannot be expressed while C13 is not PASS
 
-- Status: open
+- Status: closed (2026-12-09, by the specification 4 change-set on main: revision 6 and the decision matrix row F144, commit 0a34589c; decided at D-9679 and D-9680, pushed at D-9681)
 - Opened: 2026-12-09 (decision D-9675; the limit AC10 (1) of TASK-257, accepted at D-9673)
 - Deferred by: decision agent (A41, A51), D-9675
 - Decision group: A (specification 4 is a delegated text, changed by its own decision; whether a Genesis text binds it is checked in that change-set's request)
@@ -23,3 +23,4 @@ A99; A102; CR-003 entry Đ1; DEF-0196 (closed); TASK-257.
 
 ## Log
 - 2026-12-09: opened, in the records commit of TASK-257 (D-9675).
+- 2026-12-09: closed: the status line, the Drafted under line, line 94 and the open point o6 of specification 4 now follow CR-003 and A99, A102 (revision 6), and the decision matrix row F144 records the change; commit 0a34589c, pushed at D-9681 (D-9682 C7).
