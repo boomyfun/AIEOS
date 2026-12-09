@@ -1,6 +1,6 @@
 # DEF-0202: The test gaps and the wording of the flow function (TASK-268)
 
-- Status: open
+- Status: done
 - Opened: 2026-12-10 (decision D-9866, the acceptance of TASK-268; the two reviews of TASK-268's code, D-9864 and D-9865)
 - Deferred by: decision agent (A41, A51), D-9866
 - Decision group: A
@@ -30,3 +30,4 @@ TASK-268 (accepted); DEF-0158; D-9864; D-9865.
 
 ## Log
 - 2026-12-10: opened, in the records commit of TASK-268.
+- 2026-12-10: done in TASK-271 (task commit 05c7959451dd1851e806c41197835893f19a8492, accepted at D-9898, docs/runs/TASK-271-acceptance.md): the four tests of the reversal, the refused drop, the negative rise and the item opened and dropped in one batch, False in the bad values, the wider purity denylist and the docstrings are built; point (7) (an own record_id for the drop fixture) is answered "no change" because the shared id is the form that the record rule requires; the first point (the set rule or the records) was decided by specification 7 revision 28; the gaps found by the reviews of TASK-271 are in DEF-0205.
