@@ -1,0 +1,140 @@
+# Task contract TASK-262 (DEF-0158, the command `aieos defer list`: the reading piece of specification 7 section 3 that TASK-255 left out; session a8e50aac, 2026-12-09; decisions D-9762, D-9763, D-9764, D-9765, D-9766 and the decision that approves this text; the id TASK-262 is the next free id after docs/tasks/TASK-261.yaml).
+# base_commit and every sha256, size and number below was computed from git, from the scratch clone or from the saved trial outputs by command (assemble_262.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC8 and the G0 scope check concern the task commit only. The base_commit is the records commit feb889b5 (the records of TASK-261: its acceptance, its history page and the Log line of DEF-0137), which is already on main; this contract commit goes to main in the first push of rule 15 of the worker's rules book.
+# TRIAL (D-9763 to D-9765), in the scratch clone t262/c of feb889b5 with Python 3.14.0 on Windows: the changed unit test module, the unit tests of deferred_items and the property test of defer_command alone, then the whole suite one module per run: unit 4111 in 125 modules, integration 287 in 50, property 246 in 52, no module failing; the CI's deterministic_rule and OPS-003 steps cut from the workflow text: "files 335, changed paths 2, findings 0" and "OPS-003: files 335, findings 0", exit 0 each; bandit and pyflakes with the workflow's options (the analysers script of D-9738): no finding, "DONE analysers 0 0". The first targeted run had one failure, a miscount in the new test (not in the code), repaired and rerun (D-9764).
+# WHAT CHANGES: defer_command.py gains `list --root <path> [--json]`, a command that writes nothing and reads no clock: it reads the log by writer.read_log (a keyword read_log of run replaces it in tests), refuses with exit 1 when the read is not bytes or records.check_log finds anything, and prints, in the log's order of the openings, the open items (id, title, resume_when, resolve_in, blocking or not), the accepted limits (id, title, task) and the dropped items (id, title, blocking or not), each on one line with the caller's texts as JSON strings; with --json one line with the keys open, accepted_limits, dropped and findings. Closed items are not listed. The findings of the reader of deferred items are printed and keep exit 0. A wrong form is exit 2 and the usage text, nothing read. The tests follow.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0158 is the item of this task.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4. The departure of TASK-257 and TASK-258 stands and is not repaired by this task.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-258 to TASK-261; the changed module runs from the tree under check and is not pinned (GOV-003 is not met by it; DEF-0110). owner_kept_act is false: no .github, specs, pre-genesis or .aieos path.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# SIZE (rule 15): outside tests one file, defer_command.py 100 lines added and 11 removed, 12319 bytes; tests one file, test_defer_command.py 138 added and 0 removed, 18591 bytes; by the numstat of the scratch clone's commit.
+task: TASK-262
+contract_version: v1
+task_type: implementation
+objective: >-
+  Give the deferred items of a project the reading command of specification 7 section 3: `defer list` shows the open items,
+  the accepted limits and the dropped items of the log, so that the four writing commands of TASK-255 can be checked by a
+  person without reading the log (DEF-0158). gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: feb889b55431610cf50085d3c90111a32bddc6bd
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: 8001a7c2728cb64602e4dadfd3e17f75906d9c1bf784450848958db1d4996935
+    docs/specs/spec-07-cli-and-zero-friction-path.md: e00c83a5e1436a1a6b08e220ad0e8cb5d7d763770871551131e8cb7f7c44a12c
+write_set:
+  paths:
+    - src/aieos_bootstrap/defer_command.py
+    - tests/unit/test_defer_command.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/runs/TASK-255-acceptance.md
+    - src/aieos_bootstrap/defer_command.py
+    - src/aieos_bootstrap/deferred_items.py
+    - src/aieos_bootstrap/deferred_item_record.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/writer.py
+    - tests/unit/test_defer_command.py
+    - tests/unit/test_deferred_items.py
+    - tests/property/test_defer_command_properties.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/mcp_server.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The listing (spec 7 section 3: the open items, the accepted limits and the dropped items). `defer list --root <path>` reads
+      the log by the keyword read_log of run (writer.read_log by default), checks it with records.check_log, reads the items with
+      deferred_items.read_items and prints three sections, "open (n)", "accepted limits (n)" and "dropped (n)", each item on one
+      line, in the log's order of the openings (not the order of the ids); an open item shows id, title, resume_when, resolve_in
+      and blocking or not, an accepted limit id, title and task, a dropped item id, title and blocking or not; a closed item is in
+      no section; --json gives one line with sorted keys open, accepted_limits, dropped and findings; an empty log gives the three
+      empty sections and exit 0; nothing is written and the clock is not read. Tests: TASK262List.test_an_empty_log_lists_nothing,
+      test_the_three_sections_in_the_order_of_the_openings_and_no_closed_item, test_the_order_is_that_of_the_openings.
+  - AC2: >-
+      Refusals. A wrong form of list (no --root, a repeated --root or --json, an unknown flag, an extra word, a non-text element)
+      gives exit 2 and exactly the usage text (which now has the line `defer list --root <path> [--json]`), the log and the clock
+      not read; a runtime variable does not refuse it (it writes nothing); a read that is not bytes, a log with a finding of the
+      record checker, and a step that raises each give exit 1 and findings, as text and as JSON. The existing writing commands and
+      their tests are unchanged. Tests: TASK262List.test_a_wrong_form_gives_exit_2_and_nothing_is_read,
+      test_inside_a_runtime_the_list_is_given, test_a_log_that_cannot_be_read_or_checked_gives_exit_1; the existing
+      tests/unit/test_defer_command.py classes, and tests/property/test_defer_command_properties.py (not changed) pass.
+  - AC3: >-
+      One item, one line; the reader's findings. A caller's text (title, resume_when, resolve_in, task) is written as a JSON string,
+      so a newline in it cannot forge a line; the findings of the reader of deferred items are printed as "finding:" lines (the JSON
+      key findings) and leave exit 0. Tests: TASK262List.test_a_title_with_a_newline_is_one_line,
+      test_the_findings_of_the_reader_are_printed_and_keep_exit_0.
+  - AC4: >-
+      Docstrings. The module docstring and the description of run state what the code does: the command, its keyword read_log,
+      the three sections, that closed items are not listed, the order, the exit codes, and the limits below. Checked by the two
+      reviews.
+  - AC5: >-
+      Scope and bytes. The task commit changes the two files of the write_set and no other, with the bytes tried in the scratch
+      clone: defer_command.py eb5fa330aeba7298cd64ef64c3cda53cefe034e5b24f25f5759b8a336c851c15 (12319 bytes), test_defer_command.py ceb93accf240daf972ef71d9e80a62973c47e6eb2de7bd4bbc55b26ee457ad8c (18591 bytes).
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4111, 287 and 246 tests; deterministic_rule and OPS-003: files 335, findings 0 (changed
+      paths 2 for the first); static_security_analysis and lint succeed; the conformance base run passes; the INV-010
+      step prints the counts of the shape file; the GOV-003 base tests step (which reports failing tests and does not fail on them)
+      prints the summary line and the names of failing tests that the shape file states; that shape file is made before the push
+      from a local run of the tests of the base_commit against the changed src, and each base test that fails against the change is
+      named at acceptance with its cause. The lines are those of a shape file made before each push and compared by a machine
+      command; any departure is brought to the decision agent.
+  - AC7: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the order follows the openings, whether a closed item can
+      be listed, whether the keyword read_log of run changes any existing caller of run, whether a caller's text can break the one
+      item one line form, and whether any statement of the docstrings is not what the code does, with minimal examples; both
+      reviews of the high profile (an other_model_review and a separate decision_agent_review) are bound to the evaluated commit
+      before any fast-forward of main.
+  - AC8: >-
+      Records and limits, stated at acceptance, each "Blocks v0.1: no" except where stated. The records commit adds the acceptance
+      note and one Log line to DEF-0158 (its status stays as the DEF states). Limits: (a) closed items are not listed (spec 7
+      section 3 names three groups; the closed count belongs to the status numbers, a later piece); (b) the status numbers
+      (spec 7 section 3, the second line), the Work Order touch, the flow limit and the entry of the CLI (cli.py COMMANDS) are not
+      built; (c) the listing is of the log's items only (for gov-AIEOS the files under docs/Deferred stay the self-build's list);
+      (d) a title, resume_when and resolve_in are the caller's statement; (e) no test reads a file: the log is held in memory.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/defer_command.py, tests/unit/test_defer_command.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
