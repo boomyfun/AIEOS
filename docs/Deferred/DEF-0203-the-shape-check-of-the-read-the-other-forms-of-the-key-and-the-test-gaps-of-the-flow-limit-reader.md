@@ -1,6 +1,6 @@
 # DEF-0203: The shape check of the read, the other forms of the key and the test gaps of the flow-limit reader (TASK-269)
 
-- Status: open
+- Status: done
 - Opened: 2026-12-10 (decision D-9877, the acceptance of TASK-269; the two reviews of TASK-269's code, D-9875 and D-9876)
 - Deferred by: decision agent (A41, A51), D-9877
 - Decision group: A
@@ -29,3 +29,4 @@ TASK-269 (accepted); DEF-0158; D-9875; D-9876.
 
 ## Log
 - 2026-12-10: opened, in the records commit of TASK-269.
+- 2026-12-10: done in TASK-270 (task commit 7df0454778d97938753eabe1e4e05518590512f0, accepted at D-9886, docs/runs/TASK-270-acceptance.md): the departure d1, the other forms of the key in the direction given above, the whitespace rule, the words of the findings and the docstring, and the purity test and the test docstring are built; the forms beyond that direction and the gaps found by the reviews of TASK-270 are in DEF-0204.
