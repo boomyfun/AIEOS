@@ -73,9 +73,9 @@ Stated limits:
   my_deferred_flow_x}`` and a double-quoted text with a backslash after a marker give error), and the non-ASCII
   clause does not (``--- café`` gives default). Further false findings that are stated and pinned:
   ``deferred_flow:x`` (a plain scalar in YAML), ``'deferred''_flow': 1``, a %YAML directive before the first marker,
-  a no-break-space-led top-level line after the block (YAML reads it as a separate key), a colon-less top-level line
-  with a character outside ASCII (``- café``), a repeated leading marker, and the splitting of str.split on a
-  no-break space.
+  a line led by a no-break space after the block (YAML reads it as a separate top-level key; under (g2) it is not a
+  top-level line), a colon-less top-level line with a character outside ASCII (``- café``), a repeated leading
+  marker, and the splitting of str.split on a no-break space.
 - What the line rule cannot see stays silent and gives default, and this is a general clause: any YAML form that (g7)
   does not name may stay silent, and the finding is advisory (specification 2 section 7). Named and pinned: the key
   given through an alias or a merge key, after another entry on a later line of a flow map written over several
@@ -88,7 +88,8 @@ Stated limits:
 - On the read path a CR, a tab or another control character anywhere in the policy file refuses the whole read
   before the grammar (a CRLF file included); those cases give error only when parse_flow_limit is called directly.
 - A BaseException of the base read passes: the wording is "never raises an Exception".
-- Nothing calls this module yet: the status lines and the printing of the finding are a later task.
+- `aieos status` calls this module (through cli.py's helper and status_flow) and prints the finding; the line of
+  `aieos approve` is a later task.
 
 This module opens no file and starts no process except through claude_code_shell_allow.read_policy_text (which runs
 git through gitread.run); parse_flow_limit starts none and keeps no state.

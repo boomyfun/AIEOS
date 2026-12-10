@@ -638,3 +638,23 @@ def status_report(root, now, read_log=None):
         return None, list(stop.findings)
     except Exception as exc:  # AC3: no exception escapes
         return None, ['status_report: a step raised %s' % type(exc).__name__]
+
+
+def log_events(root, read_log=None):
+    """The events of the checked log, for the flow lines of `aieos status` (TASK-276): (the list of every checked
+    line's event in log order, None) or (None, findings). It reads and checks the log as status_report does (one read
+    through read_log, defaulting at call time to writer.read_log, then _given_log) and never raises."""
+    try:
+        if not _text(root):
+            return None, ['argument: root is not a non-empty string']
+        if not (read_log is None or callable(read_log)):
+            return None, ['argument: read_log is neither None nor callable']
+        read_log = writer.read_log if read_log is None else read_log
+        data = read_log(root)
+        if not isinstance(data, bytes):
+            return None, ['log: read_log gave %s, not bytes' % type(data).__name__]
+        return [line.event for line in _given_log(data)], None
+    except _Stop as stop:
+        return None, list(stop.findings)
+    except Exception as exc:
+        return None, ['log_events: a step raised %s' % type(exc).__name__]

@@ -1,8 +1,8 @@
 """The flow of deferred items over the accepted tasks of a log (task TASK-268, its wording by TASK-271 and TASK-273;
 DEF-0158; specification 7 revision 29 section 3, "The flow limit"; specification 2 revision 30 section 7). One pure
 function over the events of a log, a batch size and a limit. It reads no file, no clock and no environment, writes
-nothing and appends nothing, and it imports only the item reader. Nothing calls it yet: the status lines and the line
-of `aieos approve` are a later task.
+nothing and appends nothing, and it imports only the item reader. `aieos status` calls it (through status_flow); the
+line of `aieos approve` is a later task.
 
 An accepted task is a task id, a non-empty str, for which the log holds a ``decision.acceptance`` event whose payload
 ``next_task_state`` is 'ACCEPTED'; it is counted once, at its first such event. An event whose event_id is a str that

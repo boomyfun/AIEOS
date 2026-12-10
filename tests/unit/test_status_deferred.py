@@ -146,7 +146,7 @@ class TASK264AC2Lines(unittest.TestCase):
         items open)" and the log-only line, in that order."""
         code, out, reader = status_output(mixed())
         self.assertEqual(code, 0)
-        self.assertEqual(reader.calls, [ROOT])
+        self.assertEqual(reader.calls, [ROOT, ROOT])
         self.assertEqual(out.split('\n')[-4:], [
             'deferred items: opened 4, closed 1, dropped 1, accepted limits 1, open 2, open blocking 1, '
             'blocking dropped 1',

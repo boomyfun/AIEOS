@@ -80,6 +80,13 @@ What it does:
   blocking items open)" when N is not 0, or "release: no blocking item is open" (not a statement that a release is
   ready), then the line that says the numbers are counted from the event log only; under --json the one line gains the
   key deferred and no release key. The findings of the deferred reader are not printed (see aieos defer list).
+  Since task TASK-276 (specification 7 :58) the text form ends with the flow lines of status_flow.flow_lines, after the
+  log-only line: the log is read a second time (execution.log_events), and only when it holds an accepted task HEAD is
+  resolved and flow_limit.read_flow_limit read; the lines are "flow: limit exceeded (...)", "flow: so far (...)" and
+  one "flow: finding: ..." per finding; a complete batch not exceeded and a log with no acceptance print nothing. Limits:
+  --json holds no flow and starts no git process; an append between the two reads shows only in the flow lines; a
+  second read that gives findings prints nothing about the flow; HEAD is that of the repository that encloses the root;
+  the exit code is never changed.
 - init (task TASK-095; specification 7 :28), ``aieos init``, creates the folders of the project-state layout the
   owner settled, through launcher.init_project, which calls the writer. After the parse it is refused inside a
   runtime: in_runtime(environ) true gives exit 1 and the one finding INIT_RUNTIME_REFUSAL, with init_project not
@@ -196,9 +203,12 @@ import sys
 from aieos_bootstrap import defer_command
 from aieos_bootstrap import evaluate_command
 from aieos_bootstrap import execution
+from aieos_bootstrap import flow_limit
+from aieos_bootstrap import gitread
 from aieos_bootstrap import held_acceptance_record
 from aieos_bootstrap import held_decision_record
 from aieos_bootstrap import launcher
+from aieos_bootstrap import status_flow
 
 RUNTIME_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept', 'defer',
@@ -530,6 +540,33 @@ def _render_status(answer, as_json):
     return ''.join(line + '\n' for line in lines)
 
 
+def _flow_limit_at_head(root):
+    """flow_limit.read_flow_limit's answer at the commit HEAD names in the repository that encloses root (git
+    rev-parse through gitread.run); where HEAD gives no commit id, the defaults with one finding."""
+    repo = str(pathlib.Path(root).absolute())
+    got = gitread.run(repo, ['rev-parse', '--verify', '--end-of-options', 'HEAD'])
+    out = got.get('out') if type(got) is dict else None
+    head = re.fullmatch(rb'(?:[0-9a-f]{40}|[0-9a-f]{64})\n', out) if isinstance(out, bytes) else None
+    if type(got) is dict and got.get('exit') == 0 and head is not None:
+        return flow_limit.read_flow_limit(repo, out[:-1].decode('ascii'))
+    return {'result': 'refused', 'batch': flow_limit.DEFAULT_BATCH, 'max_rise': flow_limit.DEFAULT_MAX_RISE,
+            'findings': ['head: rev-parse HEAD gave no commit id']}
+
+
+def _flow_text(root):
+    """The flow lines of status' text form (task TASK-276; specification 7 :58), each ending with a newline: the log's
+    events by a second read (execution.log_events), then status_flow.flow_lines with the limit read at HEAD only when
+    the log holds an accepted task. When that read gives findings nothing is printed about the flow; nothing escapes
+    but a line "flow: not computed (...)"; the exit code is never changed."""
+    try:
+        events, found = execution.log_events(root)
+        if events is None or found is not None:
+            return ''
+        return ''.join(line + '\n' for line in status_flow.flow_lines(events, lambda: _flow_limit_at_head(root)))
+    except Exception as exc:
+        return 'flow: not computed (a step raised %s)\n' % type(exc).__name__
+
+
 def _status(root, as_json, clock):
     """(the exit code, the whole output) of status."""
     try:
@@ -545,7 +582,8 @@ def _status(root, as_json, clock):
         return 1, _findings(texts or [STATUS_NO_FINDING], as_json)
     if found is not None or not _status_in_form(value):
         return 1, _findings([STATUS_OUT_OF_FORM], as_json)
-    return 0, _render_status(value, as_json)
+    text = _render_status(value, as_json)
+    return 0, (text if as_json else text + _flow_text(root))
 
 
 def _init_in_form(answer):

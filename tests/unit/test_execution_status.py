@@ -453,7 +453,7 @@ class TASK093AC4Command(unittest.TestCase):
             rc = cli.main(status(), sink, {}, Clock())
         self.assertEqual((rc, ''.join(sink.writes), reader.calls),
                          (0, 'progress: TASK-2 REWORK\nprogress: TASK-9 DONE stale\nprogress: TASK-10 READY\n'
-                          + TEXT.split('\n', 2)[2], [ROOT]))
+                          + TEXT.split('\n', 2)[2], [ROOT, ROOT]))
 
 
 class TASK093AC5Modules(unittest.TestCase):

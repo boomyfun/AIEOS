@@ -584,6 +584,7 @@ class TASK274Silent(unittest.TestCase):
             'anchor before a flow map on a marker line': '--- &a {deferred_flow: 1}\n',
             'tag before a flow map on a marker line': '--- !!map {deferred_flow: 1}\n',
             'anchor that holds a colon': '&a:b deferred_flow:\n' + tail,
+            'shorthand tag that holds a colon': '!e!x:y deferred_flow:\n' + tail,
             'complex key with a trailing comment': '? deferred_flow # c\n',
             'escape that does not begin the line': '!!str "deferred\\x5fflow":\n' + tail,
             'marker followed by a tab': '---\tdeferred_flow:\n' + tail,
@@ -601,7 +602,7 @@ class TASK274Silent(unittest.TestCase):
         %YAML directive before the first marker, a colon-less top-level line with a character outside ASCII, and a
         repeated leading marker before the key."""
         for text in ('deferred_flow:x\n', "'deferred''_flow': 1\n", '%YAML 1.2\n---\n' + key(), '- café\n',
-                     '---\n---\n' + key()):
+                     '---\n---\n' + key(), '&a' + NBSP + 'deferred_flow: 1\n', key() + NBSP + 'other: 1\n'):
             with self.subTest(text=text):
                 self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
 
@@ -618,7 +619,8 @@ class TASK274Gaps(unittest.TestCase):
     def test_an_indented_double_quoted_key_with_a_backslash_and_the_leading_brace_strip(self):
         """TASK-274 AC5 (DEF-0206 (m)): the double-quote clause applies to indented lines too; a name led by one or
         more braces names the key (the leading braces of the first clause are removed)."""
-        for text in ('other:\n  "a\\tb": 1\n', '{deferred_flow: 1}\n', '{{deferred_flow: 1}}\n'):
+        for text in ('other:\n  "a\\tb": 1\n', '{deferred_flow: 1}\n', '{{deferred_flow: 1}}\n',
+                     '"{deferred_flow": 1\n'):
             with self.subTest(text=text):
                 self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
 
