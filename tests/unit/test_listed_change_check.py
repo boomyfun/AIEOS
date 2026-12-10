@@ -223,7 +223,7 @@ class WritingCalls(unittest.TestCase):
         self.assertIs(lcc.safe(BASE, changed('def g(x):\n    return Path(x).resolve()')), True)
         self.assertIs(lcc.safe(BASE, changed('def g(x):\n    return records.check_log(x).findings()')), True)
 
-    def test_a_pair_that_is_not_seeded_is_refused(self):
+    def test_a_seeded_pair_is_safe_and_a_pair_that_is_not_seeded_is_refused(self):
         self.assertIs(lcc.safe(BASE, changed('def g(x):\n    return records.check_log(x)')), True)
         self.assertIs(lcc.safe(BASE, changed('def g(x):\n    return records.other(x)')), False)
         self.assertIs(lcc.safe(BASE, changed('def g(x):\n    return re.match("a", x)')), False)
@@ -274,7 +274,7 @@ class Removal(unittest.TestCase):
         base = BASE + '\n\ndef len(x):\n    return 0\n'
         self.assertIs(lcc.safe(base, BASE), False)
 
-    def test_removing_a_class_member_that_is_read_is_refused(self):
+    def test_removing_a_class_member_that_nothing_reads_is_safe_and_one_that_is_read_is_refused(self):
         new = BASE.replace('    def count(self):\n        return len(self.lines)\n', '')
         self.assertNotEqual(new, BASE)
         self.assertIs(lcc.safe(BASE, new), True)
@@ -336,6 +336,143 @@ class Whitelists(unittest.TestCase):
         tree = ast.parse(Path(lcc.__file__).read_text(encoding='utf-8'))
         imports = [s for s in tree.body if isinstance(s, (ast.Import, ast.ImportFrom))]
         self.assertEqual([a.name for s in imports for a in s.names], ['ast'])
+
+
+class TASK278Gaps(unittest.TestCase):
+    """TASK-278 (DEF-0200): the behaviours of listed_change_check.safe that no test covered. Each test names its AC and the
+    point of DEF-0200 it answers; where the module has a stated limit, the test pins the present behaviour and says so."""
+
+    def safe(self, extra, base=BASE):
+        return lcc.safe(base, base + '\n\n' + extra + '\n')
+
+    def test_ac1_nested_displays_of_constants(self):
+        """TASK-278 AC1, DEF-0200 point 'nested displays of constants'."""
+        for src in ('Y = ((1, 2), [3, (4,)])', 'Z = {"a": (1, [2, {3}]), "b": {"c": 1}}'):
+            self.assertIs(self.safe(src), True, src)
+        for src in ('Y = ((1, helper(2)),)', 'Y = [1, [2, records.check_log(b"")]]', 'Y = {"a": [1, x]}'):
+            self.assertIs(self.safe(src), False, src)
+
+    def test_ac2_unittest_testcase_is_a_base_that_is_safe(self):
+        """TASK-278 AC2, DEF-0200 point 'unittest.TestCase as a base positively'."""
+        base = 'import unittest\n\nX = 1\n'
+        ok = 'class T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)'
+        self.assertIs(self.safe(ok, base), True)
+        self.assertIs(self.safe('class T(unittest.Mock):\n    def m(self):\n        return 1', base), False)
+
+    def test_ac3_an_augassign_cannot_alias_a_module_attribute(self):
+        """TASK-278 AC3, DEF-0200 point 'an AugAssign alias'."""
+        self.assertIs(self.safe('def f():\n    x = 0\n    x += 1\n    return x'), True)
+        self.assertIs(self.safe('def f():\n    x = 0\n    x += records.SOME\n    return x'), False)
+        self.assertIs(self.safe('def f():\n    records.A += 1'), False)
+
+    def test_ac4_the_names_of_try_handlers_are_judged(self):
+        """TASK-278 AC4, DEF-0200 point 'try-handler names'."""
+        self.assertIs(self.safe('def f():\n    try:\n        return 1\n    except ValueError as err:\n        return 0'), True)
+        for src in ('def f():\n    try:\n        return 1\n    except ValueError as records:\n        return 0',
+                    'def f():\n    try:\n        return 1\n    except ValueError as getattr:\n        return 0',
+                    'def f():\n    try:\n        return 1\n    except ValueError as __err__:\n        return 0',
+                    'def f():\n    try:\n        return 1\n    except getattr:\n        return 0'):
+            self.assertIs(self.safe(src), False, src)
+
+    def test_ac5_the_targets_of_with_as_are_judged(self):
+        """TASK-278 AC5, DEF-0200 point 'with-as targets'."""
+        self.assertIs(self.safe('def f(x):\n    with x as y:\n        return y'), True)
+        for src in ('def f(x):\n    with x as records:\n        return 1', 'def f(x):\n    with x as getattr:\n        return 1',
+                    'def f(x):\n    with x as __y__:\n        return 1', 'def f(x, y):\n    with x as y.z:\n        return 1'):
+            self.assertIs(self.safe(src), False, src)
+
+    def test_ac6_del_is_judged_like_an_assignment_target(self):
+        """TASK-278 AC6, DEF-0200 point 'del'."""
+        for src in ('def f(x):\n    del x', 'def f():\n    a = [1]\n    del a[0]',
+                    'class D:\n    def m(self):\n        self.a = 1\n        del self.a'):
+            self.assertIs(self.safe(src), True, src)
+        for src in ('def f():\n    del records', 'def f(x):\n    del x.a', 'def f():\n    del getattr'):
+            self.assertIs(self.safe(src), False, src)
+
+    def test_ac7_keyword_only_and_lambda_keyword_defaults_are_constants(self):
+        """TASK-278 AC7, DEF-0200 point 'keyword-only and lambda keyword defaults'."""
+        self.assertIs(self.safe('def f(*, a=1):\n    return a'), True)
+        self.assertIs(self.safe('def f():\n    return (lambda *, a=1: a)'), True)
+        self.assertIs(self.safe('def f(*, a=helper(1)):\n    return a'), False)
+        self.assertIs(self.safe('def f(*, a=[1]):\n    return a'), False)
+        self.assertIs(self.safe('def f():\n    return (lambda *, a={}: a)'), False)
+
+    def test_ac8_dict_unpacking_is_refused_at_module_level_and_judged_inside_a_function(self):
+        """TASK-278 AC8, DEF-0200 point 'dict ** unpacking'. The second assertion pins the present behaviour: inside a
+        function the unpacked operand is judged like any expression."""
+        self.assertIs(self.safe('Y = {**{"a": 1}}'), False)
+        self.assertIs(self.safe('def f():\n    return {**{"a": 1}}'), True)
+        self.assertIs(self.safe('def f(x):\n    return {**vars(x)}'), False)
+
+    def test_ac9_pep_695_type_parameters_are_refused(self):
+        """TASK-278 AC9, DEF-0200 point 'PEP 695 type parameters' (a text that does not parse, before Python 3.12, also gives False)."""
+        self.assertIs(self.safe('def f[T](x):\n    return x'), False)
+        self.assertIs(self.safe('class C[T]:\n    def m(self):\n        return 1'), False)
+
+    def test_ac10_isinstance_with_three_arguments_or_keywords_is_not_the_form(self):
+        """TASK-278 AC10, DEF-0200 point 'isinstance with three arguments or with keywords'."""
+        self.assertIs(self.safe('def f(x):\n    return isinstance(x, ast.Import)'), True)
+        for src in ('def f(x):\n    return isinstance(x, ast.Import, 1)', 'def f(x):\n    return isinstance(x, ast.Import, flag=1)',
+                    'def f(x):\n    return isinstance(x, classinfo=ast.Import)'):
+            self.assertIs(self.safe(src), False, src)
+
+    def test_ac11_a_class_body_cannot_bind_a_name_that_an_import_binds(self):
+        """TASK-278 AC11, DEF-0200 point 'class-body names equal to import names'."""
+        self.assertIs(self.safe('class D:\n    A = 1'), True)
+        for src in ('class D:\n    records = 1', 'class D:\n    Path = 1', 'class D:\n    def records(self):\n        return 1'):
+            self.assertIs(self.safe(src), False, src)
+
+    def test_ac12_removing_a_top_level_constant_or_a_whole_class(self):
+        """TASK-278 AC12, DEF-0200 point 'removal of a top-level constant or of a whole class'."""
+        self.assertIs(lcc.safe(BASE, BASE.replace('LIMIT = 3\n', '')), True)
+        read = BASE + '\n\ndef lim():\n    return LIMIT\n'
+        self.assertIs(lcc.safe(read, read.replace('LIMIT = 3\n', '')), False)
+        no_class = BASE[:BASE.index('class Log:')].rstrip() + '\n'
+        self.assertIs(lcc.safe(BASE, no_class), True)
+        used = BASE + '\n\ndef make():\n    return Log()\n'
+        self.assertIs(lcc.safe(used, used[:used.index('class Log:')] + used[used.index('def make'):]), False)
+
+    def test_ac13_the_names_of_defs_dunder_or_forbidden(self):
+        """TASK-278 AC13, DEF-0200 point 'dunder or forbidden names of defs inside a class body'. A def at module level or
+        inside a function is refused by such a name; the third assertion pins the present behaviour: a method of that name is
+        not refused by its name."""
+        self.assertIs(self.safe('def getattr(x):\n    return 1'), False)
+        self.assertIs(self.safe('def f():\n    def getattr():\n        return 1\n    return 1'), False)
+        self.assertIs(self.safe('class D:\n    def getattr(self):\n        return 1\n\n    def __class__(self):\n        return 1'),
+                      True)
+
+    def test_ac14_the_shared_state_limit_is_pinned(self):
+        """TASK-278 AC14, DEF-0200 point 'the shared-state limit of AC4 (iii)': an object that a whitelisted function
+        returns can be changed in place by a whitelisted method; this is a stated limit of the module and the test pins the
+        present behaviour (True), it does not approve it."""
+        for call in ('d.update({"a": 1})', 'd.pop("a")', 'd.setdefault("a", 1)'):
+            self.assertIs(self.safe('def f():\n    d = json.loads("{}")\n    %s\n    return d' % call), True, call)
+
+    def test_ac15_an_unvetted_base_is_not_judged_again(self):
+        """TASK-278 AC15, DEF-0200 point 'an unvetted base' (by design, limit 1 of the acceptance of TASK-258): a base
+        statement that the grammar would refuse is inherited, so an unchanged or lightly changed text is safe; a changed
+        statement is judged in full."""
+        unvetted = BASE + '\n\nX = helper(1)\n\n\ndef risky(x):\n    return eval(x)\n'
+        self.assertIs(lcc.safe(unvetted, unvetted), True)
+        self.assertIs(lcc.safe(unvetted, unvetted + '\nY = 2\n'), True)
+        self.assertIs(lcc.safe(unvetted, unvetted + '\n\ndef g(x):\n    return eval(x)\n'), False)
+
+    def test_ac16_os_gc_inspect_ctypes_and_subprocess_are_refused_in_a_changed_body(self):
+        """TASK-278 AC16, DEF-0200 point 'os, gc, inspect, ctypes and subprocess used in a changed body of a base that does
+        not import them': the method and attribute whitelists refuse them."""
+        for use in ('os.getcwd()', 'os.environ.get("a")', 'gc.collect()', 'inspect.stack()', 'ctypes.CDLL(None)',
+                    'subprocess.run(["x"])'):
+            self.assertIs(self.safe('def f():\n    return %s' % use), False, use)
+
+    def test_ac17_the_two_names_state_the_positive_control_and_the_refusal(self):
+        """TASK-278 AC17, DEF-0200 point 'the two incomplete names': the two tests are named for what they assert."""
+        text = Path(__file__).read_text(encoding='utf-8')
+        for old, new in (('test_a_pair_that_is_not_seeded_is_refused',
+                          'test_a_seeded_pair_is_safe_and_a_pair_that_is_not_seeded_is_refused'),
+                         ('test_removing_a_class_member_that_is_read_is_refused',
+                          'test_removing_a_class_member_that_nothing_reads_is_safe_and_one_that_is_read_is_refused')):
+            self.assertNotIn('def ' + old + '(', text)
+            self.assertIn('def ' + new + '(', text)
 
 
 if __name__ == '__main__':
