@@ -1,0 +1,213 @@
+# Task contract TASK-282 (the fifth clean-up task of master plan section 6 point (6) (c) in revision 19's order: the test gaps and the wording points of DEF-0201, in the docstrings of src/aieos_bootstrap/context_compiler.py and src/aieos_bootstrap/mcp_server.py and in five test modules, one of them new; session a8e50aac, 2026-12-11; decisions D-10063 to D-10066, D-10066 approving this text; the id TASK-282 is the next free id after docs/tasks/TASK-281.yaml).
+# every sha256 and size below, and every figure filled in from the trial (the TRIAL line, the TOUCH LIST search, intent_versions, AC10, AC11 and AC12), was computed by command (assemble_282.py) from git, from the scratch clone or from the saved trial outputs, never typed; the other figures (the expected test counts and the variant results in AC1 to AC9, the line counts in AC11, the GOV-003 figures in AC12 and the totals of BATCH) were derived by hand from the saved outputs and from docs/runs/TASK-281-acceptance.md, and are checked again at acceptance. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC11 and the G0 scope check concern the task commit only. The base_commit is efcfb766a647f270e64041053760e6305ef1cc02, the records commit of TASK-281 (local until push 1); this contract commit goes to main in push 1 (rule 15), together with the records of TASK-281. The trial base is the same commit: the scratch commit of the trial has it as its one parent.
+# TRIAL (D-9902 method), in the scratch clone t282c/c with Python 3.14.0 on Windows: the unit test module of the touch alone (23 tests), the property test module of the context compiler alone (3 tests) and the new property test module of the touch alone (1 test); the whole suite one module per run on the working tree: unit 4262 in 132 modules, integration 287 in 50, property 248 in 53, no module failing; the base tests (the unchanged unit test modules of the context compiler, the MCP server and the touch against the changed src) in another scratch clone: 68 tests, 47 tests and 17 tests, each with failures 0 and errors 0 (base_cc.txt sha256 a6ea7f1eb54b4ef2c246ea462740822f998c4d8b55c2e7723198f34e8f3d132a, base_mcp.txt sha256 bad81e65a31b461cac736978e0330fe8e506aabd183b83bcb84ef8707cfb03b4, base_dt.txt sha256 d06914389fe8b6cb51eda838bf9e246912717472d4bb024129b7ba6d3c9f21bf); the variant runs with the compiler before TASK-267, in another scratch clone: the old unit test module of the touch: 17 tests, failures 4, errors 0 (v1a.txt sha256 2ea9858758272aee4d4242079914a511984a257329f87cc33e711c7ea31ae428); the new one: 23 tests, failures 6, errors 0, its bytes pin passing (v1b.txt sha256 2825deb9c53643425c0fd0a6d0a0920e4c2ea2ae3ff76b95bfb9e7ffb52bd7e7); the property test module of the context compiler: 3 tests, failures 1, errors 0 (v1c.txt sha256 7a1c4378850ce3d5c413a26fcc61bf074df10872b42f0db7a6b90f7a09719cf3); two mutants of deferred_touch.touched, in another scratch clone, against the new property test of the touch: errors 1 (w1.txt sha256 884d905f7a3cb086a2961f0c603b4c2b94827cd0e9306de6de197bca5e51b8f4) and failures 1 (w2.txt sha256 20382c0d9496b3f42d92c7908bbdc716d37a252e2753709b0bcfbd34729fd95c); the docstring-blind AST check (t281d/ast_nodoc.py), the base against the changed files: SAME for both src files and DIFF for the control pair (ast_282.txt sha256 f368dc5e19a2840ad9c651bb1939531fe7bc57e86e8c7db9d3f6b23940fcb934); the analysers were run on the working tree of the trial and the rule steps on a clone of the scratch commit, before this contract (decisions D-10064 to D-10066).
+# WHAT CHANGES: seven files; the points below are those of the What list of DEF-0201, counted 1 to 9 in its order. src/aieos_bootstrap/context_compiler.py: docstring text only: the specification revision on line 1, the sentence on work_order_hash and the field deferred_items, and a Stated choice on the field's size (points 7 and 8). src/aieos_bootstrap/mcp_server.py: docstring text only: one sentence on when the Work Order stays the same (point 8). tests/property/test_context_compiler_properties.py: the module docstring and one new property test (point 1). tests/property/test_deferred_touch_properties.py: a new module with one property test (point 1). tests/unit/test_deferred_touch.py: the malformed-field test asserts the exact finding of each value, the helper run takes a contract, and four new classes with six tests (points 2 to 5 and 9). tests/unit/test_base_inputs.py and tests/unit/test_resume_inputs.py: the used-attribute pins name deferred_touch (point 6). No statement, constant or name of src changes, and no behaviour changes.
+# OUT OF SCOPE (stated so that it is not lost): any change of src/aieos_bootstrap/base_inputs.py or src/aieos_bootstrap/deferred_touch.py (point 5 is closed by keeping the code and recording the text); a bound or a measure of the size of the field deferred_items or of a whole Work Order (DEF-0142); specification 6 (section 5 still calls the field "not built", left for its next revision); docs/tasks/TASK-267.yaml (an accepted contract, not edited); the pinned phrases of tests/unit/test_context_compiler.py and tests/unit/test_mcp_server.py, which stay; the name that ends with "/" (DEF-0035 R2 c stays open); every other item.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0201 is the item of this task. The open items that name a file of the write set at the base commit (the words context_compiler.py, mcp_server.py, test_context_compiler_properties.py, test_deferred_touch_properties.py, test_base_inputs.py, test_deferred_touch.py and test_resume_inputs.py, as whole words in the item's text), computed by command at the base commit: items read at the base commit 209, open 71, words context_compiler.py, mcp_server.py, test_context_compiler_properties.py, test_deferred_touch_properties.py, test_base_inputs.py, test_deferred_touch.py, test_resume_inputs.py, matches DEF-0142, DEF-0201 (context_compiler.py); DEF-0142, DEF-0201 (mcp_server.py); DEF-0201 (test_context_compiler_properties.py); none (test_deferred_touch_properties.py); DEF-0201 (test_base_inputs.py); DEF-0201 (test_deferred_touch.py); DEF-0201 (test_resume_inputs.py). DEF-0201 is closed as done at acceptance only if every AC passes. DEF-0142 stays open: it records the size of a whole Work Order, and this task sets no bound (point 7 is closed by a stated choice in context_compiler.py); it gets a Log line.
+# BATCH (point (6) (c); the running totals owed after the acceptance of TASK-281): batches 15 to 19: 20 (4, 5, 5, 5, 1); batch 13: 1; batch 14: 4; the older series of batches 5 to 9: 2; the first batch of revision 13: 11; the second batch: 0; total 38. Batch 21 holds three accepted tasks (TASK-279, TASK-280, TASK-281). TASK-282 is a CLEAN-UP task; if it is accepted, it is the fourth accepted task of batch 21. If it is accepted with every AC passing, DEF-0201 is closed as done and counts toward batch 13's rise (revision 19's order), 1 to 0, and the total owed becomes 37.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-257 to TASK-281; neither src path of the write set is an entry of EVIDENCE_DEFINING_PATHS (src/aieos_bootstrap/evaluation_policy.py at the base commit), and all seven paths are GOV-003 evaluator paths. owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the task commit, as for TASK-277 to TASK-279; the task changes no behaviour and performs no act that A51 item (4) keeps.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS PREDICTED TO FAIL: none. The whole suite passes in the trial, and the unchanged unit test modules of the context compiler, the MCP server and the touch pass against the changed src in a second scratch clone. Any failing name is a stop.
+# DEPARTURE (stated, not excused): the Resume when of DEF-0201 (:27) reads "or before DEF-0158 is closed, whichever is first"; DEF-0158 was closed on 2026-12-10 and no task took DEF-0201 up then, nor did a Log line of DEF-0201 record why (decision D-10063); this task closes that gap, and the acceptance restates it.
+task: TASK-282
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close the test gaps and the wording points of DEF-0201 for the field deferred_items of the Work Order (TASK-267):
+  property tests of the field and of deferred_touch.touched, a purity test of deferred_touch.py, exact findings, a
+  fixed pin of the bytes of a Work Order with no touched item, the ties, the write-set forms and a lone surrogate,
+  the used-attribute pins, and docstrings of context_compiler.py and mcp_server.py that say what the code and
+  specification 6 revision 11 say; the size of the field is closed by a stated choice and stays with DEF-0142; no
+  behaviour changes, so that DEF-0201 is closed as done. gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0201-the-test-gaps-the-budget-of-the-field-and-the-wording-of-the-touch.md
+  - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+  - docs/Deferred/DEF-0142-the-owners-one-more-session-of-task-136-reached-the-work-order-tool-and-did-no-work.md
+input_state:
+  base_commit: efcfb766a647f270e64041053760e6305ef1cc02
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0201-the-test-gaps-the-budget-of-the-field-and-the-wording-of-the-touch.md: 56de2667835f02182669ca6007ec1a29eb1a8d7aa9a664fb40442670c3dc31c9
+    docs/specs/spec-06-mcp-protocol-and-work-orders.md: 9b6d5955d49065907f9c632db0aa36bbe4366ff7371bcc97b43115a61fcfd789
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 6a17b736668700c371936832ec740e74cceb4deecc5feb8a99f5ce2db0aa90dc
+    docs/Deferred/DEF-0142-the-owners-one-more-session-of-task-136-reached-the-work-order-tool-and-did-no-work.md: 2afee343b78f74064567f6ffc9a69e48a4e668d02e2ec01c4cbeb4d878892d75
+    src/aieos_bootstrap/context_compiler.py: d458e0e8f5f4fb92f7dd1ce635c7c0f23d90689d485663b0840803ec4b3f2171
+    src/aieos_bootstrap/deferred_touch.py: 6eede3d1852d8a076853df62ade91d3ededb332e73344ad043539ea3b233d07e
+write_set:
+  paths:
+    - src/aieos_bootstrap/context_compiler.py
+    - src/aieos_bootstrap/mcp_server.py
+    - tests/property/test_context_compiler_properties.py
+    - tests/property/test_deferred_touch_properties.py
+    - tests/unit/test_base_inputs.py
+    - tests/unit/test_deferred_touch.py
+    - tests/unit/test_resume_inputs.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0201-the-test-gaps-the-budget-of-the-field-and-the-wording-of-the-touch.md
+    - docs/Deferred/DEF-0142-the-owners-one-more-session-of-task-136-reached-the-work-order-tool-and-did-no-work.md
+    - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/tasks/TASK-267.yaml
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/context_compiler.py
+    - src/aieos_bootstrap/deferred_touch.py
+    - src/aieos_bootstrap/mcp_server.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/resume_check.py
+    - tests/unit/test_context_compiler.py
+    - tests/unit/test_evaluation_policy.py
+    - tests/unit/test_mcp_server.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - tests/unit/test_context_compiler.py
+  - tests/unit/test_mcp_server.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0201 point 1. tests/property/test_context_compiler_properties.py gains
+      TASK282Field.test_the_field_deferred_items: over seeded random inputs, a list deferred_items whose paths are
+      patterns of the write set is carried whole whatever the budgets, work_order_hash covers it, the rest of the Work
+      Order equals the Work Order without the field, and an empty list gives the same bytes as no key. The new module
+      tests/property/test_deferred_touch_properties.py holds one test,
+      TASK282Touched.test_only_open_items_in_the_order_of_the_openings_with_the_met_paths: over seeded random logs and
+      write sets, deferred_touch.touched gives exactly the open items one of whose paths meets a pattern, never a
+      closed, a dropped or an accepted-limit item, in the log's order of the openings, with the paths that met a
+      pattern in the opening's order. The order and the entries of EVIDENCE_DEFINING_PATHS are already pinned as an
+      exact tuple by tests/unit/test_evaluation_policy.py (deferred_touch.py included), which is stronger than a
+      property, so no test is added for them.
+  - AC2: >-
+      DEF-0201 point 3. In tests/unit/test_deferred_touch.py,
+      test_a_malformed_field_gives_a_finding_and_no_work_order asserts the exact findings of each bad value, an
+      explicit None included: the shape finding "deferred_items is not a list of {id, title, resolve_in,
+      blocks_release, paths}" for every value but one, and "a deferred item id is given more than once" for the
+      list that gives one id twice. Its old form passes on the compiler before TASK-267 and its new form fails there
+      (AC9).
+  - AC3: >-
+      DEF-0201 points 4, 5 (the ties) and 9 (a name that ends with "/").
+      TASK282Field.test_a_work_order_with_no_touched_item_keeps_its_bytes pins, as a literal, the canonical bytes of the
+      Work Order of fixed inputs with no key deferred_items, its item hashes computed in the test, and work_order_hash
+      as the SHA-256 of those bytes; it passes on the compiler before TASK-267 (AC9), which shows "byte for byte as
+      before". TASK282Field.test_the_tie_with_a_wildcard_a_name_with_no_slash_and_a_trailing_slash: an item path with a
+      wildcard, the path ** or a name with no "/" is tied to the write set src/a.py and carried whole, and a path that
+      ends with "/" gives the tie finding. TASK282Touched.test_a_name_that_ends_with_a_slash_meets_no_file_below_it:
+      such a name, in an item's paths or in a pattern, meets no file below it, so the touch misses that item (a limit,
+      DEF-0035 R2 c), and a name with no "/" is met at any depth.
+  - AC4: >-
+      DEF-0201 point 2. TASK282Purity.test_imports_and_names reads src/aieos_bootstrap/deferred_touch.py and checks
+      that it imports only deferred_items and resume_check of the package, uses only read_items and matches of them,
+      names no builtin of the refused set, and makes exactly the method calls read_items, items, get, matches and
+      append; so it reads no file and appends nothing to a log (TASK-267 AC1).
+  - AC5: >-
+      DEF-0201 point 5, closed by keeping the code and recording the text.
+      TASK282Inputs.test_a_write_set_that_is_not_a_map_of_paths_is_a_finding: a write_set that is a list, or a map
+      with no key paths, gives the finding "deferred_items: the patterns are not a list of strs" and no inputs, and a
+      contract with no write_set gives "contract: no key write_set"; no Work Order is made in any of these cases, so
+      the reading "absent write_set read as no pattern" of TASK-267 AC3 is never reached. base_inputs.py is not
+      changed, and docs/tasks/TASK-267.yaml, an accepted contract, is not edited; the acceptance records that this AC
+      supersedes that parenthetical.
+  - AC6: >-
+      DEF-0201 point 9, the lone surrogate. TASK282Inputs.test_a_title_with_a_lone_surrogate_gives_no_work_order: a
+      title holding a lone surrogate, which the log keeps as a JSON escape, is read back by records.check_log with no
+      finding and given in the key deferred_items, and build_work_order then refuses the Work Order with the finding
+      "inputs.deferred_items[0].title is a str UTF-8 cannot encode" (fail closed).
+  - AC7: >-
+      DEF-0201 point 6. The used-attribute pins of tests/unit/test_base_inputs.py (TASK082AC8Purity) and
+      tests/unit/test_resume_inputs.py (TASK085AC7Modules) name deferred_touch, with its one used attribute touched.
+  - AC8: >-
+      DEF-0201 points 7 and 8, docstring text only. context_compiler.py: line 1 names specification 6 revision 11; the
+      sentence on the keys makes the SHA-256 clause describe work_order_hash and says that the key deferred_items is
+      there only when the list is not empty and that the hash covers it; a new Stated choice says that the field is no
+      layer and has no budget, is carried whole and can make a Work Order exceed the sum of the layer budgets, that no
+      bound is set, and that the size of a whole Work Order stays with DEF-0142 (point 7 is closed by this choice, not
+      by a bound or a measure). mcp_server.py: the Work Order also stays the same only while the open deferred items
+      that the contract's write_set.paths touch stay the same (specification 6 section 5). The docstring-blind AST
+      check (t281d/ast_nodoc.py, pinned) prints SAME for both src files, the base against the tip, and DIFF for a
+      control pair (t282d/ast_282.txt); the phrases pinned by tests/unit/test_context_compiler.py and
+      tests/unit/test_mcp_server.py are kept, and those modules pass unchanged.
+  - AC9: >-
+      The tests fail where they should (the variant runs of the trial, in scratch clones). With the compiler before
+      TASK-267 (its blob at the commit that added docs/tasks/TASK-267.yaml): the old tests/unit/test_deferred_touch.py
+      gives "ran 17 failures 4 errors 0" and its malformed-field test passes (DEF-0201's claim); the new one gives
+      "ran 23 failures 6 errors 0": the malformed-field test and the tie test fail, the bytes pin passes, and the other
+      four failures are those of the old module; the new property test of the field fails and the two older
+      property tests pass. Two mutants of deferred_touch.touched (every item read as open; all the paths of an item
+      kept when one meets) each make the new property test of touched end with an error or a failure. The unchanged
+      unit test modules of the context compiler, the MCP server and the touch pass against the changed src, with 68,
+      47 and 17 tests.
+  - AC10: >-
+      The whole suite passes with 4262, 287 and 248 tests in the trial, one module per run, no module failing; the counts
+      are those of the trial of TASK-281 with one module and two tests more in property and six tests more in unit.
+  - AC11: >-
+      Scope and bytes. The task commit adds tests/property/test_deferred_touch_properties.py and modifies the other six
+      files of the write_set and no other, with the bytes tried in the scratch clone t282c/c at its tip: src/aieos_bootstrap/context_compiler.py 42dbef11d49d43977468963507a081528f374280256d7c8d402f5c83be525022 (22062 bytes), src/aieos_bootstrap/mcp_server.py 8dcbbc0022b319e2648e2b8fb149e1d7be5ed8f915e16006a34f4b175e9d6f26 (27446 bytes), tests/property/test_context_compiler_properties.py ca2436417212e270b9a0d3d9deb0f93041513404e68730dd71a347afae7ac733 (9117 bytes), tests/property/test_deferred_touch_properties.py 2b43eb1b064058d03c12c223ba9133a22c1b9a0c5e8d6845101ba670c749ab4c (4096 bytes), tests/unit/test_base_inputs.py e72fe1c6f0cf5a7e2c0847b33bef5a2391e8bd6d193e6d1d7c8bfa795840afe2 (45021 bytes), tests/unit/test_deferred_touch.py 3adeabbfa00da56fd5cc2fa096ce8b466fde423bf86b81e161a735e345cf5a37 (25235 bytes), tests/unit/test_resume_inputs.py 1b61a939fefd0c0bfd5bd4ea2733cce0fae36e5c02d3eee53fcaa47dc974133c (29772 bytes).
+      The tree of the task commit equals the tree of the contract commit with those seven files set to the blobs of
+      that tip (the commit script's check). Size by the numstat of that commit (rule 15): src/aieos_bootstrap/context_compiler.py +6 -3, src/aieos_bootstrap/mcp_server.py +3 -1, tests/property/test_context_compiler_properties.py +36 -1, tests/property/test_deferred_touch_properties.py +80 -0, tests/unit/test_base_inputs.py +3 -3, tests/unit/test_deferred_touch.py +119 -5, tests/unit/test_resume_inputs.py +3 -3 (outside
+      tests two files and 13 changed lines, within 8 files and 500 lines); no added line is longer than 120
+      characters (by command).
+  - AC12: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4262, 287 and 248 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis and lint succeed; the
+      conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003 evaluator paths
+      step prints "GOV-003 evaluator change: yes (7 of 7 changed paths)" and one path line for each of the seven files,
+      and OPS-002 prints "0 of 7 changed paths are owner-kept"; the GOV-003 base tests step runs the tests of the base
+      commit against the src of the task commit and prints 4789 run, 0 failed, with no failing name; the shape file is
+      made before the push, and the lines are compared by a machine command; any departure is brought to the decision
+      agent.
+  - AC13: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether each new test checks what its docstring and
+      this contract say and fails on the defect it names (the variant runs of AC9 as evidence); whether each new
+      docstring sentence of the two src files says no more than the code and specification 6 sections 5 and 6;
+      whether the AST evidence shows that no code of src changes; and whether the limits of AC14 are stated; both
+      reviews of the high profile (an other_model_review and a separate decision_agent_review) are bound to the
+      evaluated commit before any fast-forward of main.
+  - AC14: >-
+      Closing and limits, stated at acceptance, each "Blocks v0.1: no". DEF-0201 is closed as done, with cited
+      evidence, only if every AC passes; it then counts toward batch 13's rise (revision 19's order) and the acceptance
+      states all the running totals and every number of point (6) (d), including the number of open items with
+      "Blocks v0.1: yes" by a command released then; DEF-0142 gets a Log line for point 7, and the departure of the
+      header is restated. Limits: (a) point 7 is closed by a stated choice, with no bound and no measure; (b) the
+      parenthetical "absent write_set read as no pattern" of TASK-267 AC3 is superseded by AC5, not edited; (c) a name
+      that ends with "/" still makes the touch miss an item (DEF-0035 R2 c); (d) specification 6 section 5 still
+      calls the field "not built", left for its next revision; (e) the order leg of the property test of touched has
+      no mutant; (f) the trial ran on Windows with Python 3.14 and the CI on ubuntu-24.04.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/context_compiler.py, src/aieos_bootstrap/mcp_server.py, tests/property/test_context_compiler_properties.py, tests/property/test_deferred_touch_properties.py, tests/unit/test_base_inputs.py, tests/unit/test_deferred_touch.py, tests/unit/test_resume_inputs.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11]}
+  - {gate: G3, check: constitution, args: [AC12, AC13, AC14, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
