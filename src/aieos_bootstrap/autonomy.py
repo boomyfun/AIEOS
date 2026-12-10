@@ -41,10 +41,14 @@ closed.
 Reading R1 (the implementer's): the function fails closed when P-CRED is not exactly "PASS". The risk class is no
 reason once the level is "L2": the high and critical classes are within the L2 bound (CR-003 entry Đ1, the reading of
 concept line 622; DM row A102 questions 2 and 3; task TASK-257), and a class needs its own entry in levels and its own
-allowance to be allowed. C13 is no condition: the
-owner removed it from L2 and from auto-accept on 2026-12-08 (DM row A99; INV-011 revision 5 and assurance-model.md
-section 6 revision 6, drafts when this reading was written). Whether L2 may be used while P-CRED is not PASS is the
-owner's (master-plan.md section 9 item 5), and only the owner may loosen it.
+allowance to be allowed. C13 is no condition: the owner decided on 2026-12-08 to drop it, for the self-build and
+for the product (DM row A99), and no reason of this function depends on it. The texts that first stated it,
+INV-011 revision 5, assurance-model.md section 6 revision 6 and governor-spec.md revision 7 (the Genesis amendment
+version 6), were ratified by the owner on 2026-12-08 (DM row A102). Specification 4 section 9 (revision 6, DM row
+F144) also makes C13 no condition and puts the high and critical classes within the L2 bound by default; this
+function is stricter than it in its P-CRED condition, which holds for every caller, where that section keeps the
+use of L2 while P-CRED is not PASS with the owner for gov-AIEOS. Whether L2 may be used while P-CRED is not
+PASS is the owner's (master-plan.md section 9 item 5), and only the owner may loosen it.
 """
 
 CLASSES = ('low', 'medium', 'high', 'critical')

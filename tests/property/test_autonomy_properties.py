@@ -22,7 +22,7 @@ TOUCH = [False, True, 0, None, 'False']
 
 
 def pick(rng, values):
-    """The first value (the one that meets its condition) with probability 0.7, else any value."""
+    """The first value (the one that meets its condition) with probability 0.7, else one of the given values."""
     return values[0] if rng.random() < 0.7 else rng.choice(values)
 
 
@@ -81,7 +81,7 @@ class Properties(unittest.TestCase):
 
     def test_c13_changes_nothing(self):
         """TASK-036 AC8 and TASK-036 AC2, changed by TASK-256 (DM row A99): over generated inputs, replacing the
-        value of "C13" in status by any value, or removing it, gives the same result."""
+        value of "C13" in status by one of the values of STATUS, or removing it, gives the same result."""
         rng = random.Random(SEED + 3)
         for _ in range(N):
             levels, allowance, risk, status, touches = gen(rng)

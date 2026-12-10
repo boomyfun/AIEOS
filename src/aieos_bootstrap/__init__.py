@@ -83,7 +83,7 @@ It holds twenty-one modules:
   the writer, naming the facts it used; it changes no task state, opens no file itself and reads no clock.
 - ``autonomy`` (TASK-036): autonomy L1 to L2 as a product feature, specification 4 section 9. One pure function says
   whether the policy's half of the governor's row 4 allows auto-accept for a risk class, failing closed; it is not an
-  acceptance, it has no caller, and it defines no level, allowance or status for any project.
+  acceptance, its one caller is governor.py (TASK-190), and it defines no level, allowance or status for any project.
 """
 
 __all__ = ['ac_coverage', 'ac_tests', 'conformance', 'drift', 'evaluation', 'eventlog', 'execution', 'gitread',
