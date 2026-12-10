@@ -1,0 +1,150 @@
+# Task contract TASK-281 (the fourth clean-up task of master plan section 6 point (6) (c) in revision 19's order: the wording points of DEF-0197 in the docstring of src/aieos_bootstrap/autonomy.py, in one line of src/aieos_bootstrap/__init__.py and in two docstrings of tests/property/test_autonomy_properties.py; session a8e50aac, 2026-12-11; decisions D-10048 to D-10050, D-10050 approving this text; the id TASK-281 is the next free id after docs/tasks/TASK-280.yaml).
+# every sha256 and size below, and every figure filled in from the trial (the TRIAL line, the TOUCH LIST search, intent_versions, AC5, AC6 and AC7), was computed by command (assemble_281.py) from git, from the scratch clone or from the saved trial outputs, never typed; the other figures (the expected test counts in AC4, the line counts in AC6, the GOV-003 figures in AC7 and the totals of BATCH) were derived by hand from the saved outputs and from docs/runs/TASK-280-acceptance.md, and are checked again at acceptance. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC6 and the G0 scope check concern the task commit only. The base_commit is 5b4cdcbdfd837fc4de649ab519cc12daede90f1c, the records commit of TASK-280 (local until push 1); this contract commit goes to main in push 1 (rule 15), together with the records of TASK-280. The trial base is the same commit: the scratch commit of the trial has it as its one parent.
+# TRIAL (D-9902 method), in the scratch clone t281c/c with Python 3.14.0 on Windows: the unit test module of autonomy alone (25 tests) and its property test module alone (5 tests); the whole suite one module per run on the working tree: unit 4256 in 132 modules, integration 287 in 50, property 246 in 52, no module failing; the base tests (the unchanged unit and property test modules of autonomy against the changed src) in a second scratch clone: unit 25 tests, failures 0, errors 0 (base_unit.txt sha256 7cf665d2f124bed5f19a08429c9683baa495d2c1afae9f45bad7e7996a9d5c7b), property 5 tests, failures 0, errors 0 (base_prop.txt sha256 ccf2713ba32fee85edb37f5b294be812a870374713a816bea14af28b39be9ee3); no variant run, since no test is added and no assertion changes; the docstring-blind AST check (t281d/ast_nodoc.py), the base against the changed files: SAME for each of the three files and DIFF for the control pair (ast_281.txt sha256 751972e32bd3a5b70291a134d0bedc36ada73270a5218c2b24eb5166f6a2089e); the analysers were run on the working tree of the trial and the rule steps on a clone of the scratch commit, before this contract (decisions D-10048 to D-10050).
+# WHAT CHANGES: three files, docstring text only. src/aieos_bootstrap/autonomy.py: the last four lines of Reading R1 in the module docstring are replaced by eight (DEF-0197 points 1 to 3). src/aieos_bootstrap/__init__.py: one line of the package docstring (point 5). tests/property/test_autonomy_properties.py: the docstrings of pick and of test_c13_changes_nothing (point 4). No statement, constant, name, test or assertion changes, and no file is added.
+# OUT OF SCOPE (stated so that it is not lost): line 1 of autonomy.py (it still cites specification 4 section 9 without its revision, which Reading R1 now gives); tests/unit/test_autonomy.py and its pinned phrases; DEF-0165 (its part A needs a change of a pinned phrase and of docs/specs/conformance-files.md, its part B is the owner's); DEF-0132 step 3; any change of behaviour; every other item.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0197 is the item of this task. The open items that name a file of the write set or tests/unit/test_autonomy.py at the base commit (the words autonomy.py, test_autonomy.py, test_autonomy_properties.py and __init__.py, as whole words in the item's text), computed by command at the base commit: items read at the base commit 209, open 72, words autonomy.py, test_autonomy.py, test_autonomy_properties.py, __init__.py, matches DEF-0030, DEF-0132, DEF-0165, DEF-0197 (autonomy.py); DEF-0165 (test_autonomy.py); none (test_autonomy_properties.py); DEF-0197 (__init__.py). DEF-0197 is closed as done at acceptance only if every AC passes. DEF-0165 stays open: its part A needs a change of a phrase that tests/unit/test_autonomy.py pins and of docs/specs/conformance-files.md, and its part B is the owner's; it gets a Log line. DEF-0132 stays open: its step 3 (the policy chain) is not built; it gets a Log line. DEF-0030 names autonomy.py only in a Log line about the acceptance of TASK-036; its points (the event-log writer and the workflow) are not touched; the acceptance says so.
+# BATCH (point (6) (c); the running totals owed after the acceptance of TASK-280): batches 15 to 19: 20 (4, 5, 5, 5, 1); batch 13: 2; batch 14: 4; the older series of batches 5 to 9: 2; the first batch of revision 13: 11; the second batch: 0; total 39. Batch 21 holds two accepted tasks (TASK-279, TASK-280). TASK-281 is a CLEAN-UP task; if it is accepted, it is the third accepted task of batch 21. If it is accepted with every AC passing, DEF-0197 is closed as done and counts toward batch 13's rise (revision 19's order), 2 to 1, and the total owed becomes 38.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-257 to TASK-280; both src paths of the write set are entries of EVIDENCE_DEFINING_PATHS (src/aieos_bootstrap/evaluation_policy.py at the base commit), and all three paths are GOV-003 evaluator paths. owner_kept_act is true, fail closed, as for TASK-257, which changed src/aieos_bootstrap/autonomy.py (docs/tasks/TASK-257.yaml :11); the task changes no behaviour and performs no act that A51 item (4) keeps; no .github, specification, pre-genesis or .aieos path is in the task commit.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS PREDICTED TO FAIL: none. The whole suite passes in the trial, and the unchanged unit and property test modules of autonomy pass against the changed src in a second scratch clone. Any failing name is a stop.
+task: TASK-281
+contract_version: v1
+task_type: implementation
+objective: >-
+  Make the docstring text of src/aieos_bootstrap/autonomy.py, src/aieos_bootstrap/__init__.py and
+  tests/property/test_autonomy_properties.py say what the code and the texts in force say (DEF-0197): C13 is no
+  condition because the owner dropped it on 2026-12-08 (DM row A99), the Genesis texts that state it are ratified (DM
+  row A102), how the function differs from specification 4 section 9 revision 6 (DM row F144), that governor.py calls
+  the function, and which values the property tests draw; no behaviour, test or assertion changes, so that DEF-0197 is
+  closed as done. gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0197-the-wording-of-the-autonomy-docstring-and-the-stale-no-caller-line-in-init.md
+  - docs/specs/spec-04-verification-and-evidence.md
+  - docs/pre-genesis/decision-matrix.md
+  - docs/pre-genesis/assurance-model.md
+input_state:
+  base_commit: 5b4cdcbdfd837fc4de649ab519cc12daede90f1c
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0197-the-wording-of-the-autonomy-docstring-and-the-stale-no-caller-line-in-init.md: b939ddf5c03555d2dfcd6d01c6a30165e7f20cfe600a8ddb3038814147ca7bf3
+    docs/specs/spec-04-verification-and-evidence.md: 9ca7b730c73df5d965253e0197bc14397e3c82a859b618cfbf1ba43816b25c0d
+    docs/pre-genesis/assurance-model.md: 30d7cf65d27695fae182a1e9c7d9de508552c70f0509c537e9a41da8f02a8ec4
+    src/aieos_bootstrap/autonomy.py: 5904fc99cc5a5d2aef9ab16fbdc39a280e0a2ccb69671d1492965f274b49709c
+write_set:
+  paths:
+    - src/aieos_bootstrap/__init__.py
+    - src/aieos_bootstrap/autonomy.py
+    - tests/property/test_autonomy_properties.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0197-the-wording-of-the-autonomy-docstring-and-the-stale-no-caller-line-in-init.md
+    - docs/Deferred/DEF-0165-the-wording-points-left-after-task-191-conformance-files-notes-the-autonomy-docstring-and-the-governor-spec-prose.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - docs/pre-genesis/assurance-model.md
+    - docs/pre-genesis/decision-matrix.md
+    - src/aieos_bootstrap/__init__.py
+    - src/aieos_bootstrap/autonomy.py
+    - src/aieos_bootstrap/governor.py
+    - tests/property/test_autonomy_properties.py
+    - tests/unit/test_autonomy.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - tests/unit/test_autonomy.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0197 points 1 to 3, in Reading R1 of the module docstring of src/aieos_bootstrap/autonomy.py: its last four
+      lines are replaced by eight lines that say that C13 is no condition because the owner decided on 2026-12-08 to
+      drop it, for the self-build and for the product (DM row A99), and that no reason of the function depends on it;
+      that the texts that first stated it (INV-011 revision 5, assurance-model.md section 6 revision 6 and
+      governor-spec.md revision 7, the Genesis amendment version 6) were ratified by the owner on 2026-12-08 (DM row
+      A102); and that specification 4 section 9 (revision 6, DM row F144) also makes C13 no condition and puts the high
+      and critical classes within the L2 bound by default, while the function is stricter than it in its P-CRED
+      condition, which holds for every caller. The sentence "only the owner may loosen it" is kept whole and line 1 is
+      unchanged. The phrases "drafts when this reading was written" and "removed it from L2" are gone (by command).
+  - AC2: >-
+      DEF-0197 point 4, in tests/property/test_autonomy_properties.py: the docstring of pick says "else one of the given
+      values" (it draws rng.choice(values)) and the docstring of test_c13_changes_nothing says "by one of the values of
+      STATUS" (it draws rng.choice(STATUS)); the phrase "any value" is gone from the file (by command).
+  - AC3: >-
+      DEF-0197 point 5, in the package docstring of src/aieos_bootstrap/__init__.py: the line on autonomy says "its one
+      caller is governor.py (TASK-190)" instead of "it has no caller"; governor.py is the only module of src that
+      imports autonomy and the only one that calls auto_accept_allowed (governor.py :35 and :702 at the base commit).
+  - AC4: >-
+      No behaviour or assertion changes. The docstring-blind AST check (t281d/ast_nodoc.py, pinned: the ast.dump of
+      each file with the docstrings of the module, classes and functions removed) prints SAME for each of the three
+      files, the base against the tip, and DIFF for a control pair (t281d/ast_281.txt); no test is added, removed or
+      renamed; tests/unit/test_autonomy.py is unchanged and passes in the trial ("ran 25 failures 0 errors 0"), its
+      twelve pinned phrases of the module docstring included; the property module passes in the trial
+      ("ran 5 failures 0 errors 0"); the unchanged unit and property test modules of autonomy pass against the changed
+      src in a second scratch clone with the same counts.
+  - AC5: >-
+      The whole suite passes with 4256, 287 and 246 tests in the trial, one module per run, no module failing; the counts
+      equal those of the trial of TASK-280, since no test is added or removed.
+  - AC6: >-
+      Scope and bytes. The task commit modifies the three files of the write_set and no other, with the bytes tried in
+      the scratch clone t281c/c at its tip: src/aieos_bootstrap/__init__.py 68dc02cd7e666dc95c4e8e9b9782689c07b0e876113a954c39cb52fa1db8ac17 (9288 bytes), src/aieos_bootstrap/autonomy.py 0cf1feacaae877f9a15d2eac625476ce2858a1eb5148f930e66a160afa82973c (6579 bytes), tests/property/test_autonomy_properties.py 9c70b5cae7ed61012d16788846dcfefd495d3c96e7d737edf4ca4132ac8cacd5 (6009 bytes). The tree of the task commit equals the tree of the contract
+      commit with those three files replaced by the blobs of that tip (the commit script's check). Size by the numstat
+      of that commit (rule 15): src/aieos_bootstrap/__init__.py +1 -1, src/aieos_bootstrap/autonomy.py +8 -4, tests/property/test_autonomy_properties.py +2 -2 (outside tests two files and 14 changed lines, within 8 files and 500
+      lines; in the test module two docstring lines); no added line is longer than 120 characters (by command).
+  - AC7: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4256, 287 and 246 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis and lint succeed; the
+      conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003 evaluator paths
+      step prints "GOV-003 evaluator change: yes (3 of 3 changed paths)" and one path line for each of the three files,
+      and OPS-002 prints "0 of 3 changed paths are owner-kept"; the GOV-003 base tests step runs the tests of the base
+      commit against the src of the task commit and prints 4789 run, 0 failed, with no failing name; the shape file is
+      made before the push, and the lines are compared by a machine command; any departure is brought to the decision
+      agent.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether each new sentence of the three files says no
+      more than the code and the cited texts (specification 4 section 9 :94 and :114; DM rows A99, A102 and F144;
+      assurance-model.md section 6), in particular the sentence on the P-CRED condition and the line that names
+      governor.py as the one caller; whether the AST evidence shows that no code changes; and whether every pinned
+      phrase of tests/unit/test_autonomy.py is kept; both reviews of the high profile (an other_model_review and a
+      separate decision_agent_review) are bound to the evaluated commit before any fast-forward of main.
+  - AC9: >-
+      Closing and limits, stated at acceptance, each "Blocks v0.1: no". DEF-0197 is closed as done, with cited evidence,
+      only if every AC passes; it then counts toward batch 13's rise (revision 19's order) and the acceptance states all
+      the running totals and every number of point (6) (d), including the number of open items with "Blocks v0.1: yes"
+      by a command released then. Limits: (a) line 1 of autonomy.py still cites specification 4 section 9 without its
+      revision; Reading R1 gives it; (b) DEF-0165 and DEF-0132 stay open, as the TOUCH LIST says; (c) the trial ran on
+      Windows with Python 3.14 and the CI on ubuntu-24.04; (d) the change is text only: the AST check shows no change of
+      code, and it does not judge whether the words are right, which is the reviews' part.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/__init__.py, src/aieos_bootstrap/autonomy.py, tests/property/test_autonomy_properties.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: true
