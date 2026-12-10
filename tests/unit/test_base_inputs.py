@@ -763,11 +763,11 @@ class TASK082AC8Purity(Base):
         used = {}
         for n in ast.walk(self.tree()):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in (
-                    'base_files', 'contract_path', 'gitread', 'records', 'resume_check'):
+                    'base_files', 'contract_path', 'deferred_touch', 'gitread', 'records', 'resume_check'):
                 used.setdefault(n.value.id, set()).add(n.attr)
         self.assertEqual(used, {'base_files': {'read_file', 'list_paths', 'MAX_BYTES'},
-                                'contract_path': {'candidates', 'decide'}, 'gitread': {'run'},
-                                'records': {'check_log'}, 'resume_check': {'matches'}})
+                                'contract_path': {'candidates', 'decide'}, 'deferred_touch': {'touched'},
+                                'gitread': {'run'}, 'records': {'check_log'}, 'resume_check': {'matches'}})
 
     def test_refused_names_and_strings(self):
         """TASK-082 AC8: no refused name, call, string or handler."""

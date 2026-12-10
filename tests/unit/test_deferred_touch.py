@@ -4,6 +4,7 @@ the field deferred_items in context_compiler, and the key that base_inputs gives
 stand-in read over objects held in memory; every log is built with eventlog.append; no test runs Git or writes a
 file."""
 
+import ast
 import datetime
 import hashlib
 import json
@@ -244,7 +245,8 @@ class TASK267Field(unittest.TestCase):
 
     def test_a_malformed_field_gives_a_finding_and_no_work_order(self):
         """TASK-267 AC2: a field that is not a list of exactly {id, title, resolve_in, blocks_release, paths}, with the
-        forms of specification 6 revision 11, gives a finding and no Work Order."""
+        forms of specification 6 revision 11, gives a finding and no Work Order; TASK-282 AC2 (DEF-0201): the finding
+        is the shape finding, or for an id given twice the finding that says so, and nothing else."""
         extra = item()
         extra['why'] = 'w'
         missing = item()
@@ -253,12 +255,14 @@ class TASK267Field(unittest.TestCase):
                [item(title='')], [item(resolve_in='')], [item(blocks_release='no')], [item(blocks_release=1)],
                [item(paths=[])], [item(paths='src/a.py')], [item(paths=['src/a.py', 'src/a.py'])], [item(paths=[''])],
                [item(paths=[None])], [item(), item()]]
+        shape = ['deferred_items is not a list of {id, title, resolve_in, blocks_release, paths}']
+        twice = ['a deferred item id is given more than once']
         for value in bad:
             given = inputs()
             given['deferred_items'] = value
             wo, found = context_compiler.build_work_order(given)
             self.assertIsNone(wo, repr(value))
-            self.assertTrue(found and all(isinstance(f, str) for f in found), repr(value))
+            self.assertEqual(found, twice if value == [item(), item()] else shape, repr(value))
 
     def test_a_path_that_meets_no_pattern_gives_a_finding(self):
         """TASK-267 AC2: a path of an item that meets no pattern of the contract's write_set.paths gives a finding that
@@ -268,10 +272,10 @@ class TASK267Field(unittest.TestCase):
         self.assertEqual(found, ['deferred_items DEF-1: the path src/b.py meets no write_set.paths pattern'])
 
 
-def run(payloads=()):
+def run(payloads=(), contract=CONTRACT):
     """work_order_inputs over a repository holding the contract and a log holding its approval, its resume record and
     the given records, with no task id (the record checker refuses a task id on a deferred item's record)."""
-    digest = hashlib.sha256(CONTRACT.encode('utf-8')).hexdigest()
+    digest = hashlib.sha256(contract.encode('utf-8')).hexdigest()
     record_ = {'record_id': 'rec-1', 'fact_kind': 'interpretation', 'source_class': 'deterministic_tool_local',
                'recorder': 'the Resume Check (stand-in)', 'subject': TASK, 'decision': 'CONTINUE', 'uncovered': [],
                'state_effect': [], 'contract_hash': digest, 'contract_version': 'v1',
@@ -290,7 +294,7 @@ def run(payloads=()):
     log += add('decision.execution', record_, 'exec-1', TASK)
     for k, payload in enumerate(payloads):
         log += add('record.added', payload, 'item-%d' % k, None)
-    git = Git(dict(FILES, **{'docs/tasks/TASK-100.yaml': CONTRACT}))
+    git = Git(dict(FILES, **{'docs/tasks/TASK-100.yaml': contract}))
     return base_inputs.work_order_inputs(ROOT, git.head, TASK, 's1', log, git)
 
 
@@ -334,6 +338,116 @@ class TASK267Inputs(unittest.TestCase):
         self.assertIsNone(found, found)
         without = {k: v for k, v in value.items() if k != 'deferred_items'}
         self.assertEqual(context_compiler.build_work_order(value), context_compiler.build_work_order(without))
+
+
+WRITE_SET = 'write_set:\n  paths:\n    - src/aieos_bootstrap/mod.py\n'
+SRC = pathlib.Path(ROOT) / 'src' / 'aieos_bootstrap' / 'deferred_touch.py'
+
+
+class TASK282Touched(unittest.TestCase):
+    def test_a_name_that_ends_with_a_slash_meets_no_file_below_it(self):
+        """TASK-282 AC3 (DEF-0201): an item path or a pattern that ends with "/" meets no file below it, so
+        the touch misses such an item (resume_check.meet compares names from the root; DEF-0035 R2 c), and
+        an item path with no "/" is met at any depth."""
+        self.assertEqual(deferred_touch.touched(events(opening('DEF-1', ['src/aieos_bootstrap/'])), [MOD]), [])
+        self.assertEqual(deferred_touch.touched(events(opening('DEF-1', [MOD])), ['src/aieos_bootstrap/']), [])
+        self.assertEqual(listed(deferred_touch.touched(events(opening('DEF-1', ['mod.py'])), [MOD])),
+                         [('DEF-1', ['mod.py'])])
+
+
+class TASK282Field(unittest.TestCase):
+    def test_a_work_order_with_no_touched_item_keeps_its_bytes(self):
+        """TASK-282 AC3 (DEF-0201): with no key deferred_items, the Work Order of fixed inputs has exactly
+        the canonical bytes pinned here, which the compiler gave before the field existed (the variant run
+        of TASK-282 shows it), and its work_order_hash is the SHA-256 of those bytes."""
+        empty = hashlib.sha256(b'').hexdigest()
+        pinned = (
+            '{"base":"%s","contract":{"acceptance_criteria":[{"AC1":""}],"contract_version":"v1",'
+            '"objective":"Do it.","read_set":{"paths":[]},"task":"TASK-900","traces_to":[],'
+            '"write_set":{"paths":["src/a.py"]}},"contract_hash":"%s","contract_version":"v1",'
+            '"decision":"CONTINUE","layers":[{"items":[],"layer":1,"name":"constitution"},'
+            '{"items":[],"layer":2,"name":"components"},'
+            '{"items":[{"content":"","hash":"%s","ref":"AC1"}],"layer":3,"name":"traced"},'
+            '{"items":[{"content":"","hash":"%s","ref":"src/a.py"}],"layer":4,"name":"files"},'
+            '{"items":[],"layer":5,"name":"handoff"}],"session_id":"s-1","task":"TASK-900"}'
+            % ('a' * 40, 'b' * 64, empty, empty))
+        given = inputs()
+        given['contract']['acceptance_criteria'] = [{'AC1': ''}]
+        given['files'] = {'src/a.py': ''}
+        wo, found = context_compiler.build_work_order(given)
+        self.assertIsNone(found, found)
+        body = {k: v for k, v in wo.items() if k != 'work_order_hash'}
+        text = json.dumps(body, sort_keys=True, separators=(',', ':'), ensure_ascii=False, allow_nan=False)
+        self.assertEqual(text, pinned)
+        self.assertEqual(wo['work_order_hash'], hashlib.sha256(pinned.encode('utf-8')).hexdigest())
+
+    def test_the_tie_with_a_wildcard_a_name_with_no_slash_and_a_trailing_slash(self):
+        """TASK-282 AC3 (DEF-0201): an item path with a wildcard, the path **, or a name with no "/" (met
+        at any depth) is tied to the write set src/a.py by resume_check's rule, so the Work Order carries
+        the item whole; a path that ends with "/" meets no file below it and gives the tie finding."""
+        for paths in (['src/*.py'], ['**'], ['a.py']):
+            wo, found = context_compiler.build_work_order(inputs([item(paths=paths)]))
+            self.assertIsNone(found, found)
+            self.assertEqual(wo['deferred_items'], [item(paths=paths)])
+        wo, found = context_compiler.build_work_order(inputs([item(paths=['src/'])]))
+        self.assertIsNone(wo)
+        self.assertEqual(found, ['deferred_items DEF-1: the path src/ meets no write_set.paths pattern'])
+
+
+class TASK282Inputs(unittest.TestCase):
+    def test_a_write_set_that_is_not_a_map_of_paths_is_a_finding(self):
+        """TASK-282 AC5 (DEF-0201): a write_set that is a list, or a map with no key paths, gives the finding
+        "deferred_items: the patterns are not a list of strs" and no inputs, and a contract with no write_set
+        gives "contract: no key write_set": no Work Order is made in any of these cases, so the reading "an
+        absent write_set is read as no pattern" of TASK-267 AC3 is never reached; the code is kept."""
+        self.assertEqual(CONTRACT.count(WRITE_SET), 1)
+        forms = ('write_set:\n  - src/aieos_bootstrap/mod.py\n',
+                 'write_set:\n  other:\n    - src/aieos_bootstrap/mod.py\n')
+        for form in forms:
+            value, found = run((opening('DEF-1'),), CONTRACT.replace(WRITE_SET, form))
+            self.assertIsNone(value, form)
+            self.assertEqual(found, ['deferred_items: the patterns are not a list of strs'], form)
+        value, found = run((opening('DEF-1'),), CONTRACT.replace(WRITE_SET, ''))
+        self.assertIsNone(value)
+        self.assertEqual(found, ['contract: no key write_set'])
+
+    def test_a_title_with_a_lone_surrogate_gives_no_work_order(self):
+        """TASK-282 AC6 (DEF-0201): a title holding a lone surrogate, which the log keeps as a JSON escape,
+        is read back by records.check_log and given in the key deferred_items, and build_work_order then
+        refuses the Work Order, since UTF-8 cannot encode it (fail closed)."""
+        value, found = run((opening('DEF-1', [MOD], title='\ud800'),))
+        self.assertIsNone(found, found)
+        self.assertEqual(value['deferred_items'][0]['title'], '\ud800')
+        wo, found = context_compiler.build_work_order(value)
+        self.assertIsNone(wo)
+        self.assertEqual(found, ['inputs.deferred_items[0].title is a str UTF-8 cannot encode'])
+
+
+class TASK282Purity(unittest.TestCase):
+    def test_imports_and_names(self):
+        """TASK-282 AC4 (DEF-0201; TASK-267 AC1): deferred_touch.py imports only deferred_items and
+        resume_check of the package and uses only read_items and matches of them; it names no builtin
+        that opens, runs or imports; its only method calls are read_items, matches, and items, get and
+        append on a dict or a list; so it reads no file and appends nothing to a log."""
+        tree = ast.parse(SRC.read_bytes().decode('utf-8'))
+        names = set()
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Import):
+                names |= {a.name for a in n.names}
+            elif isinstance(n, ast.ImportFrom):
+                names |= {'%s.%s' % (n.module, a.name) for a in n.names}
+        self.assertEqual(names, {'aieos_bootstrap.deferred_items', 'aieos_bootstrap.resume_check'})
+        used = {}
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in (
+                    'deferred_items', 'resume_check'):
+                used.setdefault(n.value.id, set()).add(n.attr)
+        self.assertEqual(used, {'deferred_items': {'read_items'}, 'resume_check': {'matches'}})
+        refused = {'open', 'exec', 'eval', 'compile', '__import__', '__builtins__', 'subprocess', 'os'}
+        self.assertFalse({n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} & refused)
+        calls = {n.func.attr for n in ast.walk(tree)
+                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)}
+        self.assertEqual(calls, {'read_items', 'items', 'get', 'matches', 'append'})
 
 
 if __name__ == '__main__':

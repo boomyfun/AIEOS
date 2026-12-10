@@ -1,4 +1,4 @@
-"""The Context Compiler v1 (TASK-080): build_work_order(inputs) returns the Work Order of specification 6 revision 7,
+"""The Context Compiler v1 (TASK-080): build_work_order(inputs) returns the Work Order of specification 6 revision 11,
 sections 5 and 6, from values given.
 
 This is a pure module, in resume_check.check's form: build_work_order reads no file, no clock and no environment,
@@ -18,8 +18,8 @@ every str encodable as UTF-8). The resume record must be CONTINUE or CONTINUE_WI
 hash and contract version; budgets are required: one int above 0 per layer, in bytes, with no default.
 
 The Work Order has the keys task, contract_version, contract_hash, base, session_id, decision, contract, layers and
-work_order_hash (and, only when it is not empty, deferred_items, before the hash), the SHA-256 of the canonical form
-(UTF-8, keys sorted, no insignificant whitespace) of the object without that key.
+work_order_hash, the SHA-256 of the canonical form (UTF-8, keys sorted, no insignificant whitespace) of the object
+without that key; it also has the key deferred_items, only when that list is not empty, and the hash covers it.
 Its five layers, in the concept's order:
 (1) constitution: the articles of the record's constitution.applicable;
 (2) components: the components one of whose paths meets a write-set or read_set.paths pattern (a component path read
@@ -39,6 +39,9 @@ the hash of the content it replaces; never a summary and never a shortened conte
 Stated choices, each this task's choice (specification 6 section 11 stays open for its next revision): the order of
 turning items into references; the item refs (an article's id, "component:<id>", a traces_to entry as written, an AC
 id, "adr:<id>", "intent:<id>", a repository path, the handoff's own ref); the layer and item shapes; the findings form.
+The field deferred_items is no layer and has no budget (task TASK-282, DEF-0201): it is carried whole, never turned
+into references, so a Work Order that touches many open items can exceed the sum of the layer budgets; no bound is
+set, and the size of a whole Work Order stays with DEF-0142.
 
 Limits: the inputs' truth is the caller's; this module checks their form and their ties, not that they are what the
 base holds, and "the last" handoff is the caller's choice. Inputs nested more than MAX_DEPTH (200) deep, or holding

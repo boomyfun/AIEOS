@@ -1,7 +1,9 @@
 """Property tests of aieos_bootstrap.context_compiler (TASK-080 AC8): over seeded random inputs of the contract header's
 form, build_work_order returns a Work Order whose hash matches its canonical form, whose every layer fits its budget
 or holds only references, whose references keep the hash of the content they replace and were taken largest first,
-and whose kept contents are whole. Standard library only; no file is read or written."""
+and whose kept contents are whole; and (TASK-282, DEF-0201) that the field deferred_items is carried whole whatever
+the budgets, is covered by the hash and changes no byte when it is empty. Standard library only; no file is read or
+written."""
 
 import hashlib
 import json
@@ -124,6 +126,39 @@ class TASK080AC8Properties(unittest.TestCase):
             b = context_compiler.build_work_order(json.loads(before))[0]
             self.assertEqual(canonical(a), canonical(b))
             self.assertEqual(json.dumps(inp, sort_keys=True), before)
+
+
+class TASK282Field(unittest.TestCase):
+    def test_the_field_deferred_items(self):
+        """TASK-282 AC1 (DEF-0201): over seeded random inputs, a list deferred_items whose paths are
+        patterns of the write set is carried whole whatever the budgets, the hash covers it, the rest of
+        the Work Order is the one without the field, and an empty list gives the same bytes as no key."""
+        rng = random.Random(82)
+        carried = 0
+        for _ in range(CASES):
+            inp = random_inputs(rng)
+            plain, findings = context_compiler.build_work_order(inp)
+            self.assertIsNone(findings, findings)
+            inp['deferred_items'] = []
+            self.assertEqual(canonical(context_compiler.build_work_order(inp)[0]), canonical(plain))
+            patterns = inp['contract']['write_set']['paths']
+            if not patterns:
+                continue
+            items = []
+            for n in range(rng.randint(1, 3)):
+                items.append({'id': 'DEF-%d' % (n + 1), 'title': 't' + text(rng), 'resolve_in': 'M8',
+                              'blocks_release': rng.random() < 0.5,
+                              'paths': rng.sample(patterns, rng.randint(1, len(patterns)))})
+            inp['deferred_items'] = items
+            wo, findings = context_compiler.build_work_order(inp)
+            self.assertIsNone(findings, findings)
+            self.assertEqual(wo['deferred_items'], items)
+            rest = {k: v for k, v in wo.items() if k != 'work_order_hash'}
+            self.assertEqual(wo['work_order_hash'], hashlib.sha256(canonical(rest)).hexdigest())
+            self.assertEqual({k: v for k, v in rest.items() if k != 'deferred_items'},
+                             {k: v for k, v in plain.items() if k != 'work_order_hash'})
+            carried += 1
+        self.assertGreater(carried, 0)
 
 
 if __name__ == '__main__':

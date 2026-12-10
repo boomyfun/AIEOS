@@ -61,7 +61,9 @@ What it does:
   writer.read_log (bytes, else core_error); base_inputs.work_order_inputs(root, base, task, session id, log, read);
   context_compiler.build_work_order. Findings of either give the error {"error": "core_error", "detail": [the
   findings]}. The Work Order is compiled at each call: nothing is cached across calls and nothing is stored, so "the
-  same object for the whole session" holds only while the task's last approval and last resume record stay.
+  same object for the whole session" holds only while the task's last approval and last resume record stay, and the
+  open deferred items that the contract's write_set.paths touch (the field deferred_items, task TASK-267) stay the
+  same, since base_inputs reads them from the log at each call.
   get_work_order answers the Work Order. query answers only the refs the Work Order holds: an item held in full is
   answered as it is, {ref, hash, content}; an item held as a reference is answered from a second build of the same
   inputs with every budget UNBUDGETED, whose item must carry the same hash; every item of a ref in more than one layer

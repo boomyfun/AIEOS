@@ -530,11 +530,11 @@ class TASK085AC7Modules(Base):
         used = {}
         for n in ast.walk(tree):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in (
-                    'base_files', 'contract_path', 'gitread', 'records', 'resume_check'):
+                    'base_files', 'contract_path', 'deferred_touch', 'gitread', 'records', 'resume_check'):
                 used.setdefault(n.value.id, set()).add(n.attr)
         self.assertEqual(used, {'base_files': {'read_file', 'list_paths', 'MAX_BYTES'},
-                                'contract_path': {'candidates', 'decide'}, 'gitread': {'run'},
-                                'records': {'check_log'}, 'resume_check': {'matches'}})
+                                'contract_path': {'candidates', 'decide'}, 'deferred_touch': {'touched'},
+                                'gitread': {'run'}, 'records': {'check_log'}, 'resume_check': {'matches'}})
 
     def test_new_module_imports_and_names(self):
         """TASK-085 AC7: the new module imports re and four aieos_bootstrap modules, and names no refused name."""
