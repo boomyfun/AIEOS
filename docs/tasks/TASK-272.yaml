@@ -1,0 +1,176 @@
+# Task contract TASK-272 (DEF-0158 task (iii), before the status lines: DEF-0204, the silent YAML forms of the key deferred_flow, a block line led by a whitespace character, the test gaps and the wording of the flow-limit reader flow_limit.parse_flow_limit and read_flow_limit; specification 2 revision 29 section 7 (line 232: the fixed form is stated by the task that builds the reader) and specification 7 revision 28 section 3 "The flow limit"; session a8e50aac, 2026-12-10; decisions D-9901 and the decision that approves this text; the id TASK-272 is the next free id after docs/tasks/TASK-271.yaml).
+# base_commit and every sha256, size and number below was computed from git, from the scratch clones or from the saved trial outputs by command (assemble_272.py), never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC6 and the G0 scope check concern the task commit only. The base_commit is 8b3ead9326bce8bd5fbb7c58b0a9b3cc60f366e6, the records commit of TASK-271 (not yet on GitHub); this contract commit goes to main together with that commit, in one push (rule 15 push 1).
+# TRIAL (D-9902), in the scratch clone t272c/c of the base_commit with Python 3.14.0 on Windows: the modified test module test_flow_limit.py alone (30 tests); the whole suite one module per run: unit 4195 in 130 modules, integration 287 in 50, property 246 in 52, no module failing; the tests of the base_commit against the new src: "GOV-003 base tests: 4718 run, 1 failed" (no failing name other than the one of the header line "BASE TESTS PREDICTED TO FAIL"); the rule steps and the analysers were run on a clone of the scratch commit before this contract.
+# WHAT CHANGES: the existing module src/aieos_bootstrap/flow_limit.py (the reader of the key, built by TASK-269 and TASK-270) is MODIFIED: the key rule sees the YAML forms listed in AC1, a line led by a whitespace character other than the ASCII space after the key line belongs to the block (AC2), the type of the read's result is checked (AC4), and the module docstring and the quoted FLOW_GRAMMAR state all of it with the new limits; the existing test module tests/unit/test_flow_limit.py is MODIFIED (new tests, one assertion and some docstrings changed, a wider purity denylist). Nothing calls the reader yet.
+# OUT OF SCOPE (stated so that it is not lost): the status lines and the printing of the flow line, STATUS_KEYS, status_report and cli.py (the status task), any caller of read_flow_limit, deferred_flow.py and its tests and deferred_items.py (DEF-0205, the task after the specification change-set S), the field deferred_items (DEF-0201), any change of specification 2 or 7 or of the decision matrix (the readings of this task are the task's own under specification 2 line 232 and need no revision; D-9901), and the warning line of `aieos approve` (task (iv)).
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0158 is the item of this task. The open items that name a file of the write set at base_commit (the file's name without .py, as a word, in the item's text; computed by command over docs/Deferred at base_commit): DEF-0158, DEF-0204. DEF-0204 is done by this task (its Status line changes at the records commit) unless the acceptance says which of its points stay open and why; this contract claims no other item besides DEF-0158; at acceptance each of them is done, or the acceptance text says why not. The search, unedited: items read at the base commit 205, open 75, words flow_limit, test_flow_limit, matches DEF-0158, DEF-0204.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4. The departure of TASK-257 and TASK-258 stands and is not repaired by this task.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-258 to TASK-271; flow_limit.py is not an entry of EVIDENCE_DEFINING_PATHS and no listed module imports it, so evidence_comparison answers weakens false for this task. owner_kept_act is false: no .github, specification, pre-genesis or .aieos path in the task commit.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS PREDICTED TO FAIL: exactly this failing name: FAIL: test_the_whitespace_rule (test_flow_limit.TASK270Forms.test_the_whitespace_rule). The CI step "GOV-003 base tests" runs the tests of the base_commit against the changed src and reports failing tests without failing; AC7 states the line it prints.
+task: TASK-272
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close DEF-0204 in the reader of the key deferred_flow, so that the flow line is not printed over a reader with known
+  silent forms: the forms of the key that a line rule sees (a complex key, a tag, an anchor, a double-quoted key with an
+  escape, a flow map led by or holding the key on a line led by `{`, the name on a document marker line, a zero-width character in the name, a letter outside ASCII at top level, a second
+  YAML document) give the one finding; a line led by a whitespace character other than the ASCII space after the key
+  line belongs to the block and gives the finding; the result of the base read must be a str; the tests, the purity
+  denylist and the docstrings say what the code does (DEF-0158, specification 2 section 7, specification 7 revision 28
+  section 3). gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0204-the-silent-yaml-forms-of-the-key-a-hidden-line-after-the-block-the-test-gaps-and-the-wording-of-the-flow-limit-reader.md
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 8b3ead9326bce8bd5fbb7c58b0a9b3cc60f366e6
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0204-the-silent-yaml-forms-of-the-key-a-hidden-line-after-the-block-the-test-gaps-and-the-wording-of-the-flow-limit-reader.md: ef012c46b399e51fc1d8b12a812e53772a9bbf9ccc9aea746e0178e91242d983
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: fa0ed18c7126f5c8743f43f3e84696c38dc4ee0fe074fc103802d3775741ed98
+    docs/specs/spec-02-aieos-file-format.md: b764b05aef9fdd514a4eaf074d045d05d6b8fd6e44372e62c40b0c68c8467215
+    docs/specs/spec-07-cli-and-zero-friction-path.md: b3cab719bbbf052f21fd8c51345d9f935836af9a4ea8f9b4f42267d8b92913a9
+write_set:
+  paths:
+    - src/aieos_bootstrap/flow_limit.py
+    - tests/unit/test_flow_limit.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0204-the-silent-yaml-forms-of-the-key-a-hidden-line-after-the-block-the-test-gaps-and-the-wording-of-the-flow-limit-reader.md
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/runs/TASK-269-acceptance.md
+    - docs/runs/TASK-270-acceptance.md
+    - src/aieos_bootstrap/flow_limit.py
+    - src/aieos_bootstrap/claude_code_shell_allow.py
+    - tests/unit/test_flow_limit.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/mcp_server.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The silent YAML forms (DEF-0204 limit (i)). The key rule of flow_limit.py (FLOW_GRAMMAR (g6) and (g7)) names
+      the key, and the text gives error with both defaults and the one finding, for: a complex key (`? deferred_flow`,
+      also with quotes), a tag (`!!str deferred_flow:`), an anchor (`&a deferred_flow:`), a double-quoted key that
+      holds a backslash, a flow map led by the key (`{deferred_flow: ...}`) or holding it after another entry on a line
+      led by `{`, a zero-width character inside the name (top level and indented), a letter outside ASCII before the
+      first colon of a top-level line (a look-alike letter), the name on a document marker line
+      (`--- {deferred_flow: ...}`), and a document marker (`---` or `...`) after any other line that is not skipped in
+      a text that holds the key line. A marker as the first line, other keys that only look like the name and a text
+      with a marker and no key line are unchanged (default or set). What the line rule cannot see stays silent and is a
+      stated limit with a test that pins it. Tests: TASK272Silent (3 tests), TASK272Read (4 tests, shared with AC4).
+  - AC2: >-
+      A line behind the block (DEF-0204 limit (f)). After the key line and before the next top-level line, a line led
+      by a whitespace character other than the ASCII space (str.isspace, U+001C to U+001F and U+0085 included) belongs
+      to the block and gives error, also after a complete block; after another top-level key it is ignored (set or
+      default as before). FLOW_GRAMMAR (g2) and the module docstring say so and the limit at flow_limit.py :48 is
+      corrected. Tests: TASK270Forms (the whitespace test, extended).
+  - AC3: >-
+      Names and the false findings (limit (c), kept as stated). Whitespace and quotes inside or around the name
+      (`deferred _flow:`, `deferred_ flow:`, `" deferred_flow":`, `'deferred_flow ':`, `deferred"_flow":`) name the key
+      and give error; a plain-scalar continuation line that holds the name before a colon, a top-level key with a
+      character outside ASCII, a double-quoted key with a backslash, a line led by `{` that holds the name inside a
+      longer word and a document marker after a complete block give error (false findings, stated as limits); these
+      are pinned by tests. Tests: TASK272Names (3 tests).
+  - AC4: >-
+      The read (limits (k) and the type check). The result of the base read must be a str of present, absent or refused:
+      an object that is not a str and compares equal gives refused with "read: result shape"; an absent or refused
+      answer whose text is not a str or whose findings are not a list gives refused with "read: result shape"; the
+      text of a refused or absent answer is never read; no default result is shared between calls. Tests: TASK272Read
+      (4 tests), TASK269Purity (the shared-result test, extended).
+  - AC5: >-
+      Purity and wording (limits (j) and the wording items). The purity denylist gains the names setattr, delattr,
+      vars, locals, dir, breakpoint, exit, quit and the attributes check_call, call, getoutput, write_text,
+      write_bytes, unlink, remove, monotonic, perf_counter, today, __dict__, and its docstring says that it is a
+      denylist and not a proof of purity; the module docstring says that "read: refused" is also the finding when no
+      finding of the read is a str, that a second exact key line is caught by the seen check, names TASK-272 and says
+      that nothing calls the reader yet; the
+      docstrings of the tests name their cases (the 'after a good block' case, 'x: deferred_flow', the ideographic
+      space, the no-break-space comment line and `  \t`) and the test of the findings of a refused read says that the
+      read raises. The module-level statements of flow_limit.py stay constants, imports and defs; its imports stay re
+      and aieos_bootstrap.claude_code_shell_allow. Tests: TASK269Purity (the purity test).
+  - AC6: >-
+      Scope and bytes. The task commit modifies the two files of the write_set and no other, with the bytes tried in the
+      scratch clone t272c/c at its tip: src/aieos_bootstrap/flow_limit.py 13d087bdb27fe574d1d15e2007268d61129c84b0921bb69578c46afd42c36320 (14475 bytes),
+      tests/unit/test_flow_limit.py 5516f834f36bc00f673cea3198a9b8b4f66d842c386055ce12b32103fa740464 (34204 bytes). The tree of the task commit equals the tree of that
+      tip. Size by the numstat of that commit (rule 15): src/aieos_bootstrap/flow_limit.py +88 -32,
+      tests/unit/test_flow_limit.py +166 -19 (outside tests one file, under 500 lines; at most 8 files).
+  - AC7: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4195, 287 and 246 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis
+      and lint succeed; the conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003
+      base tests step prints "GOV-003 base tests: 4718 run, 1 failed" and the one failing name of the header line "BASE TESTS PREDICTED TO FAIL"; the shape file is made before the push from the local run of the tests of
+      the base_commit against the changed src, and the lines are compared by a machine command; any departure is
+      brought to the decision agent.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the new tests can pass on a wrong implementation
+      (one that keeps the old whitespace rule, one that reads only the exact key line, one that does not look at the
+      document markers or at the text of a marker line, one that accepts a non-str result), whether the false findings are all stated as limits,
+      whether the file's existing tests still say what they pin, whether FLOW_GRAMMAR and the docstring are one text
+      and agree with the code, and whether the denylist wording is honest; both reviews of the high profile (an
+      other_model_review and a separate decision_agent_review) are bound to the evaluated commit before any
+      fast-forward of main.
+  - AC9: >-
+      Records and limits, stated at acceptance, each "Blocks v0.1: no". The records commit adds the acceptance note, one
+      Log line to DEF-0158, and closes DEF-0204 (its Status line changes from open to done and one Log line is
+      appended); the "not built" marks of the specifications change only by a decided revision, which this task does
+      not make (specification 2 line 232 still says the form is stated by the task that builds the reader; its stale
+      "not built" mark is for the change-set S). Limits: (a) nothing calls the reader; (b) the printing of the finding
+      is the status task's; (c) a false finding follows for a line that only looks like the key (the AC3 list) and for
+      a document marker after other lines in a text that holds the key line; (d) the forms that a line rule cannot see
+      stay silent (an alias, a merge key, a key after another entry on a later line of a flow map written over several
+      lines, a key after a verbatim tag that holds a colon, a look-alike letter in an indented key, a spelling by an
+      escape outside double quotes); (e) the purity test is a
+      denylist; (f) the base-tests run was made one module per process.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/flow_limit.py, tests/unit/test_flow_limit.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
