@@ -127,7 +127,16 @@ What it does:
   "<command>: refused <reason>" then the answer's findings, its record_id and event ids not printed; an answer out of
   form, its types checked exactly, gives "<command>: approval_act gave an answer out of form"; a raise in approval_act
   gives "<command>: a step raised <type>", and a raise in _render_approval "cli: a step raised <type>". approve writes a
-  contract-kind approval and task.approved; it writes nothing the governor counts at acceptance.
+  contract-kind approval and task.approved; it writes nothing the governor counts at acceptance. Since task TASK-277
+  (specification 7 :58) approve's "done" answer, and no other answer or command, ends its findings with the line
+  "flow: limit exceeded (rise R in the last batch of B accepted tasks, limit L)" when the limit is exceeded: the log is
+  read a second time (execution.log_events) after approval_act; only when it holds an accepted task, HEAD is resolved
+  and flow_limit.read_flow_limit read, and the line is added to the answer's findings (the text form prints it as
+  "finding: flow: ...", the JSON line has the same string in findings, its keys are unchanged); the so-far line, the
+  reader's finding and any "not computed" case are not shown, a raise or a failed second read adds nothing, and no exit
+  code changes. Limits: an append between the two reads shows only in the line (approve's own two appends are neither
+  an acceptance); the limit is read at HEAD of the repository that encloses the root; up to four git processes start,
+  also under --json, after the records are written; the line is about the whole log, not the task approved.
 - import <task> (task TASK-097; specification 7 section 3 :29), ``aieos import``, makes and records a drafting task
   through launcher.import_task, which fills a fixed template with the task and HEAD, writes the contract through the
   writer and appends task.drafted; it drafts nothing: reading the repository and drafting the proposals are a
@@ -567,6 +576,20 @@ def _flow_text(root):
         return 'flow: not computed (a step raised %s)\n' % type(exc).__name__
 
 
+def _approve_flow(root):
+    """The flow lines that approve's "done" answer adds to its findings (task TASK-277; specification 7 :58): the
+    exceeded line only, as a list of str, from the log read a second time (execution.log_events) and status_flow's
+    lines; the so-far line, the reader's finding and "not computed" are dropped. Never raises: any failure gives []."""
+    try:
+        events, found = execution.log_events(root)
+        if events is None or found is not None:
+            return []
+        lines = status_flow.flow_lines(events, lambda: _flow_limit_at_head(root))
+        return [line for line in lines if line.startswith('flow: limit exceeded (')]
+    except Exception:
+        return []
+
+
 def _status(root, as_json, clock):
     """(the exit code, the whole output) of status."""
     try:
@@ -744,7 +767,8 @@ def _approval(act, task, root, source_class, who, note, as_json, environ, clock)
         return 1, _findings([APPROVAL_OUT_OF_FORM % act], as_json)
     if answer['result'] != 'done':
         return 1, _findings(['%s: refused %s' % (act, answer['reason'])] + answer['findings'], as_json)
-    return 0, _render_approval(answer, as_json)
+    shown = dict(answer, findings=answer['findings'] + _approve_flow(root)) if act == 'approve' else answer
+    return 0, _render_approval(shown, as_json)
 
 
 def _none_or_str(value):

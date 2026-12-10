@@ -88,8 +88,8 @@ Stated limits:
 - On the read path a CR, a tab or another control character anywhere in the policy file refuses the whole read
   before the grammar (a CRLF file included); those cases give error only when parse_flow_limit is called directly.
 - A BaseException of the base read passes: the wording is "never raises an Exception".
-- `aieos status` calls this module (through cli.py's helper and status_flow) and prints the finding; the line of
-  `aieos approve` is a later task.
+- `aieos status` calls this module (through cli.py's helper and status_flow) and prints the finding; `aieos approve`
+  calls it the same way and prints only the exceeded line (task TASK-277).
 
 This module opens no file and starts no process except through claude_code_shell_allow.read_policy_text (which runs
 git through gitread.run); parse_flow_limit starts none and keeps no state.
