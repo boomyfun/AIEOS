@@ -165,7 +165,8 @@ class TASK271Rise(unittest.TestCase):
         """TASK-271 (DEF-0202; specification 7 revision 28): an item that reads as closed at the previous batch's last
         acceptance and as dropped at this one's, because a second record takes the record_id that its closing names as
         evidence, counts as a rise of 1 although its drop record lies before the previous boundary. The log is one that
-        the recorder never writes (the second record repeats the record_id of the evidence)."""
+        the recorder never writes (the closing and the drop share the record_id deferred-<item>-ended, which the
+        recorder writes once for one item)."""
         events = log(opening('DEF-1'), proof(), closing('DEF-1'), drop('DEF-1'), 'T1', proof(), 'T2')
         self.assertEqual(deferred_items.read_items(events[:5])['items']['DEF-1']['state'], 'closed')
         self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'dropped')
@@ -196,7 +197,8 @@ class TASK271Rise(unittest.TestCase):
 
     def test_an_item_opened_and_dropped_inside_one_batch_adds_one(self):
         """TASK-271 (DEF-0202; specification 7 revision 28): an item opened and dropped between two acceptances is a
-        rise of 1: it did not read as dropped at the previous boundary (for the first batch, as here, none did)."""
+        rise of 1: it did not read as dropped at the previous boundary (at T1, the previous boundary, no item had read
+        as dropped)."""
         events = log('T1', opening('DEF-1'), drop('DEF-1'), 'T2')
         self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
                          {'accepted_tasks': 1, 'start': 0, 'end': 1, 'rise': 1})
@@ -208,8 +210,8 @@ class TASK273Rise(unittest.TestCase):
         """TASK-273 (DEF-0205 (f); specification 7 revision 29, the third case): an item that read as closed at the
         previous batch's last acceptance and reads as open at this one, because a second record takes the record_id
         that its closing names as evidence, is in the number of open items at this boundary: start 0, end 1, rise 1,
-        with no drop at all. The log is one that the recorder never writes (the second record repeats the evidence's
-        record_id)."""
+        with no drop at all. The second proof is a record that a writer of the log other than the deferred recorder can
+        add: specification 2 section 6.2 says a record_id is unique, and nothing checks it."""
         events = log(opening('DEF-1'), proof(), closing('DEF-1'), 'T1', proof(), 'T2')
         self.assertEqual(deferred_items.read_items(events[:4])['items']['DEF-1']['state'], 'closed')
         self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'open')
@@ -237,6 +239,40 @@ class TASK273Rise(unittest.TestCase):
                          {'accepted_tasks': 1, 'start': 0, 'end': 0, 'rise': 0})
 
 
+class TASK275Rise(unittest.TestCase):
+    def test_a_violation_event_that_repeats_the_evidence_id_makes_the_item_open(self):
+        """TASK-275 (DEF-0207 (T1)): a violation.detected event after T1 whose payload repeats the record_id of the
+        closing's evidence is held by the item reader (it is one of the four record payload types), so the closing no
+        longer holds: the item reads closed at T1 and open at T2, and the batch that ends at T2 has start 0, end 1 and
+        rise 1. The log up to T1 is the control: the item reads closed and the end is 0."""
+        base = log(opening('DEF-1'), proof(), closing('DEF-1'), 'T1')
+        events = base + [{'type': 'violation.detected', 'payload': proof(), 'event_id': 'e-5'},
+                         dict(accepted('T2'), event_id='e-6')]
+        self.assertEqual(deferred_items.read_items(base)['items']['DEF-1']['state'], 'closed')
+        self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'open')
+        self.assertEqual(deferred_flow.flow(base, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 0, 'rise': 0})
+        self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 1, 'rise': 1})
+
+    def test_a_refused_record_added_after_the_boundary_turns_closed_into_open(self):
+        """TASK-275 (DEF-0207 (T2); limit (f) of docs/runs/TASK-273-acceptance.md): a record.added after T1 whose
+        payload repeats the record_id of the closing's evidence and is refused by the record checker (a required key
+        is missing) still takes that record_id, because the held list is built without the checker: the item reads
+        closed at T1 and open at T2, and the batch that ends at T2 has start 0, end 1 and rise 1. The log up to T1 is
+        the control: the item reads closed and the end is 0."""
+        refused = proof()
+        del refused['fact_kind']
+        self.assertTrue(records.check_record(refused))
+        events = log(opening('DEF-1'), proof(), closing('DEF-1'), 'T1', refused, 'T2')
+        self.assertEqual(deferred_items.read_items(events[:4])['items']['DEF-1']['state'], 'closed')
+        self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'open')
+        self.assertEqual(deferred_flow.flow(events[:4], 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 0, 'rise': 0})
+        self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 1, 'rise': 1})
+
+
 class TASK268Cost(unittest.TestCase):
     def test_at_most_three_prefixes_are_read_and_the_events_are_not_changed(self):
         """TASK-268 AC5: read_items is called at most three times, however many acceptances there are; the events
@@ -253,11 +289,11 @@ class TASK268Purity(unittest.TestCase):
     def test_the_module_imports_only_the_item_reader_and_uses_no_clock_file_or_environment(self):
         """TASK-268 AC5 and TASK-273 (DEF-0205 (i)): the module imports exactly aieos_bootstrap.deferred_items (an exact
         whitelist: one import) and names none of the names and attributes of the list in this code. The list is a
-        denylist and not a proof of purity: it names what opens or writes a file, runs code, reads input, a clock, an
-        environment or a process, reaches the interpreter's own objects or changes an attribute, and `records` (the
-        module records, which holds the record checker that the module must not use). The test does not see
-        assignments into the imported module, calls through the objects that read_items returns, or code run at
-        import."""
+        denylist and not a proof of purity: it names only the names of this list; a name or attribute not in it (for
+        example a frame, code or class attribute, object.__setattr__, read_text or a clock function not listed) is not
+        seen. The list holds `records` (the module records, which holds the record checker that the module must not
+        use). The test does not see assignments into the imported module, calls through the objects that read_items
+        returns, or code run at import."""
         tree = ast.parse(SRC.read_bytes().decode('utf-8'))
         imported = set()
         for node in ast.walk(tree):

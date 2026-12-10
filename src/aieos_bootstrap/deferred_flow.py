@@ -19,11 +19,13 @@ end; and an item that read as closed at the previous boundary and reads as open 
 items at this boundary and counts as a rise of 1 (a record of one of the four record payload types, refused by the
 record checker or not, takes the record_id that its closing names as evidence, so that the evidence stops holding and
 the reader gives the item as open again). The writers of the product that the writer search of TASK-273 read give the
-records they write record_ids derived from their inputs, except three that take the record_id from their caller and
-check only that it is a non-empty string: claude_code.judge, execution.execute (the record_id of the Resume Check's
-record) and violation.record (the observation's record_id). A writer of the log can repeat the record_id of a closing's
-evidence, and the product does not forbid it (records.py does not check that a record_id is unique), so the case is a
-stated limit. Only the last complete batch and the incomplete batch after it ("so far") are computed: at most three
+records they write record_ids derived from their inputs (some from an event_id that their caller gives), except three
+that take the record_id from their caller and check only that it is a non-empty string: claude_code.judge (which
+returns the record for its caller to write), execution.execute (the record_id of the record that its check returns;
+the default check derives it) and violation.record (the observation's record_id). Specification 2 section 6.2 says that
+a record_id is unique, and some writers refuse a repeat, but the record checker and the log do not check it (records.py
+:85), so a writer of the log can repeat the record_id of a closing's evidence: the case is a limit of specification 2
+section 6.2. Only the last complete batch and the incomplete batch after it ("so far") are computed: at most three
 prefixes are read."""
 
 from aieos_bootstrap import deferred_items
