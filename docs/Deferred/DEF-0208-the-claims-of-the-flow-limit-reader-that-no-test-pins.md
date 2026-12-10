@@ -1,6 +1,6 @@
 # DEF-0208: The claims of the flow-limit reader that no test pins (TASK-274)
 
-- Status: open
+- Status: done
 - Opened: 2026-12-10 (decision D-9952, the acceptance of TASK-274; the two reviews of TASK-274's code, D-9951)
 - Deferred by: decision agent (A41, A51), D-9952
 - Decision group: A
@@ -30,3 +30,4 @@ TASK-274 (accepted); DEF-0158; DEF-0206 (done); D-9952.
 
 ## Log
 - 2026-12-10: opened, in the records commit of TASK-274.
+- 2026-12-10: done by TASK-276 (D-9978); T1 to T3 and R1 were applied exactly as AC14 states; the points that its reviews found, among them that T1's first case also gives error through the non-ASCII clause and so does not isolate the str.split on a no-break space, are stated limits in docs/runs/TASK-276-acceptance.md, and no new item is opened, by the Method of this item.
