@@ -1,7 +1,8 @@
-"""Unit tests of aieos_bootstrap.flow_limit (tasks TASK-269 AC1 to AC5 and TASK-270 AC1 to AC5; specification 2
-revision 29 section 7, the key deferred_flow). Git is a stand-in `run` passed as the seam argument (no real Git and no
-process); the one file a test reads is the module's own source, found by flow_limit.__file__ and parsed with ast. Each
-test names its criterion ("TASK-269 AC1" to "TASK-269 AC5", "TASK-270 AC1" to "TASK-270 AC5") in its own docstring."""
+"""Unit tests of aieos_bootstrap.flow_limit (tasks TASK-269 AC1 to AC5, TASK-270 AC1 to AC5 and TASK-272 AC1 to AC5;
+specification 2 revision 29 section 7, the key deferred_flow). Git is a stand-in `run` passed as the seam argument (no
+real Git and no process); the one file a test reads is the module's own source, found by flow_limit.__file__ and
+parsed with ast. Each test names its criterion ("TASK-269 AC1" to "TASK-269 AC5", "TASK-270 AC1" to "TASK-270 AC5",
+"TASK-272 AC1" to "TASK-272 AC5") in its own docstring."""
 
 import ast
 import pathlib
@@ -246,9 +247,10 @@ class TASK269Purity(unittest.TestCase):
         """TASK-269 AC5 and TASK-270 AC5: the source of the module (found by flow_limit.__file__) imports exactly re and
         aieos_bootstrap.claude_code_shell_allow; holds no global or nonlocal statement; has at module level only its
         docstring, imports, assignments of constants (a tuple of constants or re.compile of constants included) and
-        defs; names no builtin that opens a file, runs code or reads input and no attribute that reads a file, a
-        clock, an environment or a process; and its grammar literal is the docstring's own text (read with
-        ast.get_docstring, so that python -OO does not matter)."""
+        defs; names none of the builtins and none of the attributes of the two lists below (a denylist: it names what
+        opens or writes a file, runs code, reads input, a clock, an environment or a process, or changes an attribute,
+        it is not a proof of purity, and a name it does not list passes); and its grammar literal is the docstring's
+        own text (read with ast.get_docstring, so that python -OO does not matter); the denylist is TASK-272 AC5."""
         source = pathlib.Path(flow_limit.__file__).read_text(encoding='utf-8')
         tree = ast.parse(source)
         imports = set()
@@ -266,18 +268,21 @@ class TASK269Purity(unittest.TestCase):
             if not (docstring or assignment or isinstance(node, (ast.Import, ast.ImportFrom, ast.FunctionDef))):
                 self.fail('module level statement at line %d' % node.lineno)
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
-        for forbidden in ('open', 'exec', 'eval', 'compile', '__import__', 'input', 'print', 'globals', 'getattr'):
+        for forbidden in ('open', 'exec', 'eval', 'compile', '__import__', 'input', 'print', 'globals', 'getattr',
+                          'setattr', 'delattr', 'vars', 'locals', 'dir', 'breakpoint', 'exit', 'quit'):
             self.assertNotIn(forbidden, names)
         attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
         for forbidden in ('open', 'environ', 'getenv', 'time', 'now', 'system', 'popen', 'run', 'Popen', 'read_text',
-                          'read_bytes', 'getcwd', 'listdir', 'scandir', 'walk', 'getpid', 'check_output'):
+                          'read_bytes', 'getcwd', 'listdir', 'scandir', 'walk', 'getpid', 'check_output', 'check_call',
+                          'call', 'getoutput', 'write_text', 'write_bytes', 'unlink', 'remove', 'monotonic',
+                          'perf_counter', 'today', '__dict__'):
             self.assertNotIn(forbidden, attrs)
         doc = ast.get_docstring(tree, clean=False)
         self.assertEqual(doc.split('GRAMMAR BEGIN\n', 1)[1].split('\nGRAMMAR END', 1)[0], flow_limit.FLOW_GRAMMAR)
 
     def test_no_result_is_shared_between_calls(self):
-        """TASK-270 AC5: the functions keep no state: a result that is changed does not change the next result, for a
-        set, an error and a refused result alike."""
+        """TASK-270 AC5 and TASK-272 AC4: the functions keep no state: a result that is changed does not change the
+        next result, for a set, an error, a default and a refused result alike."""
         first = parsed(key())
         first['findings'].append('x')
         first['batch'] = 99
@@ -287,6 +292,11 @@ class TASK269Purity(unittest.TestCase):
         bad = parsed(None)
         bad['findings'].append('x')
         self.assertEqual(triple(parsed(None)), ('error', DEFAULTS, FINDING))
+        default = parsed('')
+        default['findings'].append('x')
+        default['batch'] = 99
+        self.assertEqual(triple(parsed('')), ('default', DEFAULTS, []))
+        self.assertIsNot(parsed(''), parsed(''))
         refused = read_answering({'result': 'refused', 'text': '', 'findings': ['a']})
         refused['findings'].append('x')
         self.assertEqual(triple(read_answering({'result': 'refused', 'text': '', 'findings': ['a']})),
@@ -322,7 +332,7 @@ class TASK270Shape(unittest.TestCase):
 
     def test_the_findings_of_a_refused_read(self):
         """TASK-270 AC4: a refused answer with no findings gives "read: refused"; with findings that are not all str
-        the str ones are kept; an answer that raises gives "entry: <type name>"; the out-of-form finding is never
+        the str ones are kept; a read that raises gives "entry: <type name>"; the out-of-form finding is never
         added."""
         self.assertEqual(triple(read_answering({'result': 'refused', 'text': '', 'findings': []})),
                          ('refused', DEFAULTS, ['read: refused']))
@@ -347,7 +357,8 @@ class TASK270Forms(unittest.TestCase):
         """TASK-270 AC2: a line that names the key (its text before the first colon, without the quote characters and
         any whitespace, is deferred_flow) and is not the one exact key line gives error with both defaults and the one
         finding: a space before the colon, a quoted key, an indented key, a key led by a no-break space, a key line
-        with a CR, a key with no colon, a nested key and a key inside a block scalar of another key."""
+        with a CR, a key with no colon, a nested key, a key inside a block scalar of another key and a line
+        "  deferred_flow: 1" after a good block (the case 'after a good block')."""
         tail = '  batch: 7\n  max_rise: 0\n'
         cases = {
             'space before the colon': 'deferred_flow :\n' + tail,
@@ -366,17 +377,19 @@ class TASK270Forms(unittest.TestCase):
                 self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
 
     def test_other_keys_and_comments_are_not_the_key(self):
-        """TASK-270 AC2: a list item, a key that only starts or ends with the name, and a comment line do not name the
-        key: default with no finding."""
+        """TASK-270 AC2: a list item, a key that only starts or ends with the name, a comment line and a value that is
+        the name ('x: deferred_flow') do not name the key: default with no finding."""
         for text in ('- deferred_flow:\n', 'deferred_flow_x:\n  batch: 5\n', 'my_deferred_flow:\n',
                      '# deferred_flow :\n', '  # "deferred_flow":\n', 'x: deferred_flow\n'):
             with self.subTest(text=text):
                 self.assertEqual(triple(parsed(text)), ('default', DEFAULTS, []))
 
     def test_the_whitespace_rule(self):
-        """TASK-270 AC3: only ASCII spaces make a blank or a comment line; any other whitespace character is a line of
-        its own: inside the block it ends the block (error), after a complete block it is ignored (set), and with no
-        key it changes nothing (default); a CR-only line and a tab-only line inside the block give error."""
+        """TASK-270 AC3 and TASK-272 AC2: only ASCII spaces make a blank or a comment line; any other whitespace
+        character is a line of its own: after the key line and before the next top-level key it belongs to the block
+        and gives error (before batch, between the values and after a complete block alike), after another top-level
+        key it is ignored (set), and with no key it changes nothing (default); a CR-only line and a tab-only line
+        inside the block give error."""
         tail = '  batch: 5\n  max_rise: 0\n'
         errors = {
             'no-break space line before batch': 'deferred_flow:\n' + NBSP + '\n' + tail,
@@ -386,14 +399,148 @@ class TASK270Forms(unittest.TestCase):
             'carriage return line': 'deferred_flow:\n\r\n' + tail,
             'tab line': 'deferred_flow:\n\t\n' + tail,
             'tab inside a block line': 'deferred_flow:\n  \t\n' + tail,
+            'no-break space line after a complete block': key() + NBSP + '\n',
+            'ideographic space line after a complete block': key() + IDEOGRAPHIC + '\n',
+            'tab line after a complete block': key() + '\t\n',
+            'control character U+001F line after a complete block': key() + '\x1f\n',
+            'third block line behind a no-break space line': key() + NBSP + '\n  x: 1\n',
         }
         for name, text in errors.items():
             with self.subTest(name=name):
                 self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
-        self.assertEqual(triple(parsed(key() + NBSP + '\n')), ('set', DEFAULTS, []))
+        self.assertEqual(triple(parsed(key() + 'other: 1\n' + NBSP + '\n')), ('set', DEFAULTS, []))
         self.assertEqual(triple(parsed('policy_version: 1\n' + NBSP + '\n')), ('default', DEFAULTS, []))
         skipped = 'deferred_flow:\n   \n  # c\n  batch: 4\n    \n  max_rise: 2\n'
         self.assertEqual(triple(parsed(skipped)), ('set', (4, 2), []))
+
+
+class TASK272Silent(unittest.TestCase):
+    def test_the_yaml_forms_of_the_key_that_a_line_rule_sees_give_error(self):
+        """TASK-272 AC1: a complex key, a tag, an anchor, a quoted key with an escape, a flow map led by the key or
+        holding it after another entry on a line led by '{', a zero-width character inside the name (top level and
+        indented), a letter outside ASCII at top level, a second document, the key after a document marker and the key
+        on a marker line each give error with both defaults and the one finding."""
+        tail = '  batch: 7\n  max_rise: 0\n'
+        cases = {
+            'complex key': '? deferred_flow\n: x\n' + tail,
+            'complex key with quotes': '? "deferred_flow"\n' + tail,
+            'tag': '!!str deferred_flow:\n' + tail,
+            'anchor': '&a deferred_flow:\n' + tail,
+            'escape in a double-quoted key': '"deferred\\x5fflow":\n' + tail,
+            'flow map led by the key': '{deferred_flow: {batch: 7, max_rise: 0}}\n',
+            'flow map opened alone': '{deferred_flow:\n' + tail,
+            'flow map with the key after another entry': '{a: 1, deferred_flow: {batch: 7, max_rise: 0}}\n',
+            'flow map on a marker line': '--- {deferred_flow: {batch: 7, max_rise: 0}}\n',
+            'complex key on a marker line': '--- ? deferred_flow\n: x\n',
+            'zero-width space at top level': 'deferred\u200b_flow:\n' + tail,
+            'zero-width space indented': 'other:\n  deferred\u200b_flow: 1\n',
+            'cyrillic look-alike at top level': 'deferred_fl\u043ew:\n' + tail,
+            'key after a marker that is not first': 'policy_version: 1\n---\n' + key(),
+            'key in a later document': '---\nx: 1\n---\n' + key(),
+            'key before a marker': key() + '---\nx: 1\n',
+            'marker with a comment': 'x: 1\n--- # two\n' + key(),
+            'end marker': 'x: 1\n...\n' + key(),
+        }
+        for name, text in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
+
+    def test_a_first_marker_and_other_keys_change_nothing(self):
+        """TASK-272 AC1 and AC3: a document marker as the first line (also after comment and blank lines) changes
+        nothing: set for a good key, default for none; other keys that look like the name stay default; a text with a
+        marker and no key line is default."""
+        self.assertEqual(triple(parsed('---\n' + key('7', '3'))), ('set', (7, 3), []))
+        self.assertEqual(triple(parsed('# c\n\n--- \n' + key('7', '3'))), ('set', (7, 3), []))
+        self.assertEqual(triple(parsed('---\nx: 1\n---\ny: 2\n')), ('default', DEFAULTS, []))
+        for text in ('- deferred_flow:\n', 'deferred_flow_x:\n', 'my_deferred_flow:\n', 'x: deferred_flow\n',
+                     'x: "a\\b"\n', '? other\n', '!!str other:\n', '&a other:\n', '{other: 1}\n'):
+            with self.subTest(text=text):
+                self.assertEqual(triple(parsed(text)), ('default', DEFAULTS, []))
+
+    def test_the_forms_that_a_line_rule_cannot_see_stay_default(self):
+        """TASK-272 AC1: the limits of the module are as stated: a key after another entry on a later line of a flow
+        map written over several lines, a key after a verbatim tag that holds a colon, a look-alike letter in an
+        indented key, and a key spelled through an alias are not seen and give default (a YAML reader may take the key
+        there; the finding is advisory)."""
+        for text in ('{a: 1,\n b: 2, deferred_flow: {batch: 7, max_rise: 0}}\n',
+                     '!<tag:yaml.org,2002:str> deferred_flow:\n  batch: 7\n  max_rise: 0\n',
+                     'other:\n  deferred_fl\u043ew: 1\n', 'a: &x deferred_flow\n*x : 1\n'):
+            with self.subTest(text=text):
+                self.assertEqual(triple(parsed(text)), ('default', DEFAULTS, []))
+
+
+class TASK272Names(unittest.TestCase):
+    def test_whitespace_and_quotes_inside_the_name_are_removed(self):
+        """TASK-272 AC3 (limit (c) kept as stated): a key whose name holds a space or a quote inside it, or a space
+        or a quote around it, names the key and gives error: the removal of whitespace and quotes pinned."""
+        tail = '  batch: 7\n  max_rise: 0\n'
+        for head in ('deferred _flow:', 'deferred_ flow:', '" deferred_flow":', "'deferred_flow ':", 'deferred"_flow":',
+                     'd e f e r r e d _ f l o w:', "deferred_flow  :"):
+            with self.subTest(head=head):
+                self.assertEqual(triple(parsed(head + '\n' + tail)), ('error', DEFAULTS, FINDING))
+
+    def test_a_plain_scalar_continuation_line_is_a_false_finding_and_nothing_else(self):
+        """TASK-272 AC3: a plain-scalar continuation line that holds the name before a colon gives error with the
+        defaults (a false finding, stated as a limit), and a continuation line that does not hold it changes nothing."""
+        self.assertEqual(triple(parsed('note: a long\n  deferred_flow: more text\n')), ('error', DEFAULTS, FINDING))
+        self.assertEqual(triple(parsed('note: a long\n  text: more\n')), ('default', DEFAULTS, []))
+
+    def test_the_stated_false_findings(self):
+        """TASK-272 AC3: the false findings stated as limits give error with both defaults and the one finding: a
+        top-level key with a character outside ASCII, a double-quoted key with a backslash, a line led by '{'
+        that holds the name inside a longer word, and a document marker after a complete block."""
+        for text in ('café: 1\n', '"a\\tb": 1\n', '{a: my_deferred_flow_x}\n', key() + '...\n'):
+            with self.subTest(text=text):
+                self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
+
+
+class TASK272Read(unittest.TestCase):
+    def test_the_result_of_the_read_must_be_a_str_of_the_three(self):
+        """TASK-272 AC4: an answer whose result is not a str but compares equal to one of the three gives refused with
+        both defaults and the one finding "read: result shape", for present, absent and refused alike."""
+        class Equal:
+            def __init__(self, other):
+                self.other = other
+
+            def __eq__(self, other):
+                return other == self.other
+
+            __hash__ = None
+
+        for value in ('present', 'absent', 'refused'):
+            with self.subTest(value=value):
+                answer = {'result': Equal(value), 'text': key(), 'findings': ['a']}
+                self.assertEqual(triple(read_answering(answer)), ('refused', DEFAULTS, ['read: result shape']))
+
+    def test_the_types_of_text_and_findings_of_an_absent_and_a_refused_answer(self):
+        """TASK-272 AC4: an absent or a refused answer whose text is not a str, or whose findings are not a list,
+        gives refused with both defaults and "read: result shape"; the good absent answer gives default."""
+        refused = ('refused', DEFAULTS, ['read: result shape'])
+        for result in ('absent', 'refused'):
+            for bad in ({'text': 5, 'findings': []}, {'text': None, 'findings': []}, {'text': '', 'findings': 'x'},
+                        {'text': '', 'findings': ('a',)}, {'text': b'', 'findings': []}):
+                with self.subTest(result=result, bad=bad):
+                    self.assertEqual(triple(read_answering(dict(bad, result=result))), refused)
+        self.assertEqual(triple(read_answering({'result': 'absent', 'text': '', 'findings': []})),
+                         ('default', DEFAULTS, []))
+
+    def test_a_refused_answer_whose_text_names_the_key_out_of_form(self):
+        """TASK-272 AC4: the text of a refused or an absent answer is never read: a refused answer whose text names
+        the key out of form gives refused with its own finding and not the out-of-form finding; an absent answer with
+        such a text gives default."""
+        text = 'deferred_flow:\n  batch: 0\n  max_rise: 0\n'
+        got = read_answering({'result': 'refused', 'text': text, 'findings': ['a']})
+        self.assertEqual(triple(got), ('refused', DEFAULTS, ['a']))
+        self.assertEqual(triple(read_answering({'result': 'absent', 'text': text, 'findings': []})),
+                         ('default', DEFAULTS, []))
+
+    def test_a_present_answer_is_read_whole_when_it_holds_the_new_forms(self):
+        """TASK-272 AC1 and AC4: a present answer whose text holds a silent form gives error with both defaults and
+        the one finding, and one with a good key behind a first marker gives set."""
+        self.assertEqual(triple(read_answering({'result': 'present', 'text': '? deferred_flow\n', 'findings': []})),
+                         ('error', DEFAULTS, FINDING))
+        self.assertEqual(triple(read_answering({'result': 'present', 'text': '---\n' + key('8', '2'),
+                                                'findings': []})), ('set', (8, 2), []))
 
 
 if __name__ == '__main__':

@@ -1,6 +1,6 @@
 """The limit on the rise of open deferred items, read at a base (task TASK-269; DEF-0158 task (iii) step 2;
-amended by task TASK-270, DEF-0203; specification 2 revision 29 section 7, the key ``deferred_flow``; specification 7
-revision 27 section 3, "The flow limit").
+amended by task TASK-270, DEF-0203, and task TASK-272, DEF-0204; specification 2 revision 29 section 7, the key
+``deferred_flow``; specification 7 revision 27 section 3, "The flow limit").
 
 ``parse_flow_limit(text)`` PARSES a policy text and returns a mapping with exactly result, batch, max_rise and
 findings: result "set" (the key is in the fixed form below and in range; batch and max_rise are its two values),
@@ -12,30 +12,42 @@ findings: result "set" (the key is in the fixed form below and in range; batch a
 that parse and returns the same mapping, with a fourth result: "refused". The base read must answer with a dict of
 exactly the keys result, text and findings, result one of present, absent or refused, text a str and findings a
 list; any other answer gives refused with the one finding "read: result shape". A refused base read gives refused,
-both defaults and the str findings of that read, passed through ("read: refused" when it has none) and never the
-out-of-form finding; an Exception gives refused with the finding "entry: <type name>". An absent policy file reads
-as "default". The caller passes the commit at HEAD as base (specification 2 section 7 says the key is read at HEAD);
-this module reads at the base it is given, through Git only, never the working tree. It never raises an Exception.
+both defaults and the str findings of that read, passed through ("read: refused" when none of them is a str) and
+never the out-of-form finding; an Exception gives refused with the finding "entry: <type name>". An absent policy
+file reads as "default". The caller passes the commit at HEAD as base (specification 2 section 7 says the key is
+read at HEAD); this module reads at the base it is given, through Git only, never the working tree. It never raises
+an Exception.
 
 The fixed form, quoted as FLOW_GRAMMAR (the specification leaves it to the task that builds the reader):
 GRAMMAR BEGIN
 (g1) the text is split on LF; a line is SKIPPED when it holds only ASCII spaces or its text after the leading ASCII
 spaces starts with #; no other whitespace character skips a line;
-(g2) a top-level line is a line whose first character is not an ASCII space; the block is the lines after the one
-top-level line whose whole text is exactly ``deferred_flow:`` up to the next top-level line that is not skipped; a
-comment line inside the block is skipped and does not end it; a line led by another whitespace character is top-level
-and ends the block; a line NAMES THE KEY when its text before the first colon (the whole line when it has no
-colon), with the two quote characters ``"`` and ``'`` and every whitespace character removed, is deferred_flow;
-a line that names the key and is not the one exact key line (a trailing space, an inline value, quotes, spaces
-before the colon, indentation, a CR, a second key line) gives error; top-level lines of any other key are
-ignored; no line that names the key gives default;
+(g2) a top-level line is a line whose first character is not a whitespace character (str.isspace, which also
+accepts U+001C to U+001F and U+0085); the block is the lines after the one top-level line whose whole text is
+exactly ``deferred_flow:`` up to the next top-level line that is not skipped; a comment line inside the block is
+skipped and does not end it; a line led by a whitespace character other than the ASCII space, after the key line
+and before the next top-level line, belongs to the block (g5 gives error); a line that names the key (g7) and is
+not the one exact key line (a trailing space, an inline value, quotes, spaces before the colon, indentation, a CR)
+gives error, as does a second exact key line; top-level lines of any other key are ignored; no line that names the
+key gives default;
 (g3) the block holds exactly two lines that are not skipped, in this order: ``  batch: N`` and ``  max_rise: N``,
 two spaces, the key, ``: `` and the value; any other, missing, repeated or misordered line gives error;
 (g4) N is ``0`` or a digit 1 to 9 followed by digits, and nothing after it (no sign, no leading zero, no point, no
 quote, no space, no comment, no word such as true); batch must be from 1 to 1000 and max_rise from 0 to 100000,
 else error;
 (g5) a CR, a tab, any whitespace character other than the ASCII space or a character outside printable ASCII in a
-line of the block gives error.
+line of the block gives error;
+(g6) a line that is ``---`` or ``...``, or begins with ``--- `` or ``... ``, is a document marker; its text after
+those four characters gives error when it names the key (g7); a marker after any other line that is not skipped
+makes a text that holds the key line give error; a marker as the first such line changes nothing;
+(g7) a line NAMES THE KEY when its text before the first colon (the whole line when it has no colon), with the two
+quote characters ``"`` and ``'`` and every character that is not a visible ASCII character removed and then any
+leading ``{`` removed, is deferred_flow; or when its text after leading whitespace begins with ``{`` and the whole
+line, with the same characters removed, holds deferred_flow anywhere; or when the text before the first colon,
+split on whitespace, is two or more words of which the last, without its outer quote characters, is deferred_flow
+and every other begins with ``?``, ``&`` or ``!`` (a complex key, an anchor, a tag); or when the line is top-level
+and the text before its first colon holds a character outside ASCII; or when that text, after leading whitespace,
+begins with a double quote and holds a backslash.
 GRAMMAR END
 One finding at most, whatever the number of faults. A text that is not a str gives error.
 
@@ -45,12 +57,23 @@ Stated limits:
   2 section 7), so the limit is not read as failing closed.
 - A nested key named deferred_flow, or such a line inside a block scalar of another key, names the key and gives
   error: a false finding with the defaults, never a block.
-- A line led by a whitespace character other than the ASCII space that follows a complete block is ignored.
+- A line led by a whitespace character other than the ASCII space after the key line and before the next top-level
+  line belongs to the block and gives error, also after a complete block; str.isspace also accepts U+001C to U+001F
+  and U+0085, so a line led by one of them is read so too. After another top-level key such a line is ignored.
+- The name is looked for in every line that is not skipped (g7), so a false finding follows for a line that only
+  looks like the key: a top-level text with a character outside ASCII before its first colon, a double-quoted text
+  with a backslash before its first colon, a line led by ``{`` that holds the name anywhere (also inside a longer
+  word or a value), a text that is the name only after the removal of every character that is not visible ASCII,
+  and a document marker after other lines in a text that has the key line (a second document is not read).
+- What the line rule cannot see stays silent and gives default: the key given through an alias or a merge key, after
+  another entry on a later line of a flow map written over several lines, after a verbatim tag that holds a colon
+  (``!<tag:yaml.org,2002:str> deferred_flow:``), a look-alike letter in an indented key, or a spelling by an escape
+  outside double quotes; a YAML reader may take the key there, so this reader is not a YAML reader and the finding
+  is advisory (specification 2 section 7).
 - On the read path a CR, a tab or another control character anywhere in the policy file refuses the whole read
   before the grammar (a CRLF file included); those cases give error only when parse_flow_limit is called directly.
 - A BaseException of the base read passes: the wording is "never raises an Exception".
-- Nothing calls this module yet: the status lines and the printing of the finding are a later task (TASK-272 at the
-  earliest).
+- Nothing calls this module yet: the status lines and the printing of the finding are a later task.
 
 This module opens no file and starts no process except through claude_code_shell_allow.read_policy_text (which runs
 git through gitread.run); parse_flow_limit starts none and keeps no state.
@@ -64,21 +87,32 @@ from aieos_bootstrap import claude_code_shell_allow
 FLOW_GRAMMAR = """\
 (g1) the text is split on LF; a line is SKIPPED when it holds only ASCII spaces or its text after the leading ASCII
 spaces starts with #; no other whitespace character skips a line;
-(g2) a top-level line is a line whose first character is not an ASCII space; the block is the lines after the one
-top-level line whose whole text is exactly ``deferred_flow:`` up to the next top-level line that is not skipped; a
-comment line inside the block is skipped and does not end it; a line led by another whitespace character is top-level
-and ends the block; a line NAMES THE KEY when its text before the first colon (the whole line when it has no
-colon), with the two quote characters ``"`` and ``'`` and every whitespace character removed, is deferred_flow;
-a line that names the key and is not the one exact key line (a trailing space, an inline value, quotes, spaces
-before the colon, indentation, a CR, a second key line) gives error; top-level lines of any other key are
-ignored; no line that names the key gives default;
+(g2) a top-level line is a line whose first character is not a whitespace character (str.isspace, which also
+accepts U+001C to U+001F and U+0085); the block is the lines after the one top-level line whose whole text is
+exactly ``deferred_flow:`` up to the next top-level line that is not skipped; a comment line inside the block is
+skipped and does not end it; a line led by a whitespace character other than the ASCII space, after the key line
+and before the next top-level line, belongs to the block (g5 gives error); a line that names the key (g7) and is
+not the one exact key line (a trailing space, an inline value, quotes, spaces before the colon, indentation, a CR)
+gives error, as does a second exact key line; top-level lines of any other key are ignored; no line that names the
+key gives default;
 (g3) the block holds exactly two lines that are not skipped, in this order: ``  batch: N`` and ``  max_rise: N``,
 two spaces, the key, ``: `` and the value; any other, missing, repeated or misordered line gives error;
 (g4) N is ``0`` or a digit 1 to 9 followed by digits, and nothing after it (no sign, no leading zero, no point, no
 quote, no space, no comment, no word such as true); batch must be from 1 to 1000 and max_rise from 0 to 100000,
 else error;
 (g5) a CR, a tab, any whitespace character other than the ASCII space or a character outside printable ASCII in a
-line of the block gives error."""
+line of the block gives error;
+(g6) a line that is ``---`` or ``...``, or begins with ``--- `` or ``... ``, is a document marker; its text after
+those four characters gives error when it names the key (g7); a marker after any other line that is not skipped
+makes a text that holds the key line give error; a marker as the first such line changes nothing;
+(g7) a line NAMES THE KEY when its text before the first colon (the whole line when it has no colon), with the two
+quote characters ``"`` and ``'`` and every character that is not a visible ASCII character removed and then any
+leading ``{`` removed, is deferred_flow; or when its text after leading whitespace begins with ``{`` and the whole
+line, with the same characters removed, holds deferred_flow anywhere; or when the text before the first colon,
+split on whitespace, is two or more words of which the last, without its outer quote characters, is deferred_flow
+and every other begins with ``?``, ``&`` or ``!`` (a complex key, an anchor, a tag); or when the line is top-level
+and the text before its first colon holds a character outside ASCII; or when that text, after leading whitespace,
+begins with a double quote and holds a backslash."""
 
 DEFAULT_BATCH = 5
 DEFAULT_MAX_RISE = 0
@@ -111,9 +145,24 @@ def _skipped(raw):
     return raw.strip(' ') == '' or raw.lstrip(' ').startswith('#')
 
 
+def _visible(text):
+    return ''.join(c for c in text if c not in '"\'' and '!' <= c <= '~')
+
+
 def _names_key(raw):
     head = raw.split(':', 1)[0]
-    return ''.join(c for c in head if c not in '"\'' and not c.isspace()) == _NAME
+    if _visible(head).lstrip('{') == _NAME:
+        return True
+    if raw.lstrip()[:1] == '{' and _NAME in _visible(raw):
+        return True
+    words = head.split()
+    if len(words) > 1 and words[-1].strip('"\'') == _NAME and all(w[0] in '?&!' for w in words[:-1]):
+        return True
+    return (not raw[:1].isspace() and not head.isascii()) or (head.lstrip().startswith('"') and '\\' in head)
+
+
+def _marker(raw):
+    return raw in ('---', '...') or raw.startswith(('--- ', '... '))
 
 
 def _value(line, head, low, high):
@@ -130,10 +179,17 @@ def _value(line, head, low, high):
 def _parse(text):
     if type(text) is not str:
         return _error()
-    block, seen, inside = [], False, False
+    block, seen, inside, later, started = [], False, False, False, False
     for raw in text.split('\n'):
         if _skipped(raw):
             continue
+        if _marker(raw):
+            if _names_key(raw[4:]):
+                return _error()
+            later = later or started
+            started, inside = True, False
+            continue
+        started = True
         if raw == _KEY:
             if seen:
                 return _error()
@@ -141,14 +197,14 @@ def _parse(text):
             continue
         if _names_key(raw):
             return _error()
-        if not raw.startswith(' '):
+        if not raw[:1].isspace():
             inside = False
             continue
         if inside:
             block.append(raw)
     if not seen:
         return _default()
-    if len(block) != 2 or any(_PRINTABLE.fullmatch(line) is None for line in block):
+    if later or len(block) != 2 or any(_PRINTABLE.fullmatch(line) is None for line in block):
         return _error()
     batch = _value(block[0], _BATCH, 1, 1000)
     max_rise = _value(block[1], _MAX_RISE, 0, 100000)
@@ -171,7 +227,7 @@ def _refused(findings):
 
 
 def _shape_ok(got):
-    return (type(got) is dict and set(got) == set(_ANSWER) and got['result'] in _READ
+    return (type(got) is dict and set(got) == set(_ANSWER) and type(got['result']) is str and got['result'] in _READ
             and type(got['text']) is str and type(got['findings']) is list)
 
 
