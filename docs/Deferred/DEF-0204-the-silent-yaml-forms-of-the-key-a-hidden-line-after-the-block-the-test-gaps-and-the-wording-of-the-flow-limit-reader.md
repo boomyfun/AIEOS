@@ -1,6 +1,6 @@
 # DEF-0204: The silent YAML forms of the key, a hidden line after the block, the test gaps and the wording of the flow-limit reader (TASK-270)
 
-- Status: open
+- Status: done
 - Opened: 2026-12-10 (decision D-9886, the acceptance of TASK-270; the two reviews of TASK-270's code, D-9885)
 - Deferred by: decision agent (A41, A51), D-9886
 - Decision group: A
@@ -28,3 +28,4 @@ TASK-270 (accepted); DEF-0158; DEF-0203 (done); D-9885; D-9886.
 
 ## Log
 - 2026-12-10: opened, in the records commit of TASK-270.
+- 2026-12-10: done by TASK-272 (task commit 43562afb45a1ad7d7380427ecee59694ebaab4f0, accepted at D-9908, docs/runs/TASK-272-acceptance.md); the points not met and those found by its reviews moved to DEF-0206.
