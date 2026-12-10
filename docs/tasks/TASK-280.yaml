@@ -1,0 +1,154 @@
+# Task contract TASK-280 (the third clean-up task of master plan section 6 point (6) (c) in revision 19's order: what is left of DEF-0200 after the acceptance of TASK-279, its departures (d1) to (d3) and the receiver finding; session a8e50aac, 2026-12-10; decisions D-10033 to D-10035, D-10035 approving this text; the id TASK-280 is the next free id after docs/tasks/TASK-279.yaml).
+# every sha256 and size below, and every figure filled in from the trial (the TRIAL line, the TOUCH LIST search, intent_versions, AC5, AC6 and AC7), was computed by command (assemble_280.py) from git, from the scratch clone or from the saved trial outputs, never typed; the other figures (the expected test counts in AC1 and AC5, the line counts in AC6, the GOV-003 base-test count in AC7 and the totals of BATCH) were derived by hand from the saved outputs and from docs/runs/TASK-279-acceptance.md, and are checked again at acceptance. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC6 and the G0 scope check concern the task commit only. The base_commit is bb904b1fb4c3cc66dfe5e56bc52af9b916382bd8, the records commit of TASK-279 (local until push 1); this contract commit goes to main in push 1 (rule 15), together with the records of TASK-279. The trial base is the same commit: the scratch commit of the trial has it as its one parent.
+# TRIAL (D-9902 method), in the scratch clone t280c/c with Python 3.14.0 on Windows: the changed test module alone (61 tests, 19 of them in TASK278Gaps); the whole suite one module per run on the working tree: unit 4256 in 132 modules, integration 287 in 50, property 246 in 52, no module failing; the base tests of the module (the unchanged unit and property test modules against the changed module) in a third scratch clone: unit 60 tests, failures 0, errors 0 (base_one.txt sha256 9fc29528717dab1cd6ae9fbdc701132efd35023272e3dca23ef9665d58b15973), property 3 tests, failures 0, errors 0 (base_prop.txt sha256 ed06079e72ce976058b5abc380e5d3a6e758ad57901d139371c7c6d148edac56); the variant run in a second scratch clone (the unchanged module against the changed test module): 61 tests, failures 1, errors 0, the one failing test TASK278Gaps.test_receiver_a_read_module_value_is_safe_and_a_whitelisted_method_on_a_receiver_holding_it_is_refused (variant_one.txt sha256 03746fd470da7ce86c69a18aa7ffed24a51a499629cb1e1e6635fd6f44745d30); the analysers were run on the working tree of the trial and the rule steps on a clone of the scratch commit, before this contract (decisions D-10033 to D-10035).
+# WHAT CHANGES: two files. src/aieos_bootstrap/listed_change_check.py: one changed line in _Judge.attribute (a method call also needs _Judge.receiver_ok of its receiver) and one new method _Judge.receiver_ok of 9 lines (the receiver clause of reading R2); no constant, no module docstring and no other function changes. tests/unit/test_listed_change_check.py: one new test of the receiver rule, two tests renamed (the old AC3 test and the AC16 test of TASK-278) and the docstrings of three tests rewritten (the old AC3, AC8 and AC16 tests); no assertion statement is removed or changed and no other existing test changes.
+# OUT OF SCOPE (stated so that it is not lost): any change of the constants (the whitelists) and of the docstring of listed_change_check.py; a receiver rule for attribute reads that are not calls; the bare use of an unbound name (limit (c) of the acceptance of TASK-279); limits (c'), (g) and (h) of the acceptance of TASK-278; tests/property/**; DEF-0194 and every other item.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0200 is the item of this task. The open items that name a file of the write set at the base commit (the words listed_change_check and test_listed_change_check, as whole words in the item's text), computed by command at the base commit: items read at the base commit 208, open 72, words listed_change_check, test_listed_change_check, matches DEF-0194, DEF-0200 (listed_change_check); DEF-0200 (test_listed_change_check). DEF-0200 is closed as done at acceptance only if every AC passes. DEF-0194 (the open list of auto-accept in the product code; Blocks v0.1: yes; it waits for the owner's answer on the exact list, DEF-0195) stays open: its points are the content of the list and the owner's answer, which this change of the module does not settle; the acceptance says so.
+# BATCH (point (6) (c); the running totals owed after the acceptance of TASK-279): batches 15 to 19: 20 (4, 5, 5, 5, 1); batch 13: 3; batch 14: 4; the older series of batches 5 to 9: 2; the first batch of revision 13: 11; the second batch: 0; total 40. Batch 21 holds one accepted task (TASK-279). TASK-280 is a CLEAN-UP task; if it is accepted, it is the second accepted task of batch 21. If it is accepted with every AC passing, DEF-0200 is closed as done and counts toward batch 13's rise (revision 19's order), 3 to 2, and the total owed becomes 39.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-258 to TASK-279; the write set holds no entry of EVIDENCE_DEFINING_PATHS (src/aieos_bootstrap/evaluation_policy.py at the base commit). owner_kept_act is true, fail closed, as for TASK-258, whose contract says that a change of this module is never auto-accepted (docs/tasks/TASK-258.yaml :9); no .github, specification, pre-genesis or .aieos path is in the task commit.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS PREDICTED TO FAIL: none. The unchanged unit and property test modules of the module pass against the changed module in the trial, and no other test module imports the module. Any failing name is a stop.
+task: TASK-280
+contract_version: v1
+task_type: implementation
+objective: >-
+  Make src/aieos_bootstrap/listed_change_check.py keep its own reading R2 for the receiver of a method call (a method
+  call is allowed only on a receiver that holds no import-bound name except as the callee of a pair call; the module
+  accepted def f(): metrics_report.METRIC_NAMES.append(1), the receiver finding of DEF-0200), test it by a test that
+  fails on the unchanged module, and correct the names and docstrings of three tests of
+  tests/unit/test_listed_change_check.py that said more than the module does (departures (d1) to (d3) of the acceptance
+  of TASK-279), so that DEF-0200 is closed as done. gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0200-the-test-gaps-and-two-incomplete-test-names-of-listed-change-check.md
+  - docs/runs/TASK-279-acceptance.md
+  - docs/runs/TASK-278-acceptance.md
+  - docs/runs/TASK-258-acceptance.md
+input_state:
+  base_commit: bb904b1fb4c3cc66dfe5e56bc52af9b916382bd8
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0200-the-test-gaps-and-two-incomplete-test-names-of-listed-change-check.md: 5de86d366e76b47da98843b49710b5d350fb55d9c82dafafbdd15badedfe805f
+    src/aieos_bootstrap/listed_change_check.py: 439723206e0d4b2bc7865ec8ae604df00d8ecb056842a581b73989be14e7a056
+write_set:
+  paths:
+    - src/aieos_bootstrap/listed_change_check.py
+    - tests/unit/test_listed_change_check.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0200-the-test-gaps-and-two-incomplete-test-names-of-listed-change-check.md
+    - docs/runs/TASK-279-acceptance.md
+    - docs/runs/TASK-278-acceptance.md
+    - docs/runs/TASK-258-acceptance.md
+    - src/aieos_bootstrap/listed_change_check.py
+    - tests/unit/test_listed_change_check.py
+    - tests/property/test_listed_change_check_properties.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/metrics_report.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The receiver rule (the receiver finding of DEF-0200). In _Judge.attribute a method call is refused unless its name
+      is in _METHODS and the new method _Judge.receiver_ok holds for its receiver: every Name in the receiver that an
+      import binds is, inside the receiver, the function of a Call or the value of the attribute that is the function of a
+      Call; the pair rules then judge those calls as before. A new test,
+      TASK278Gaps.test_receiver_a_read_module_value_is_safe_and_a_whitelisted_method_on_a_receiver_holding_it_is_refused,
+      uses a base that imports metrics_report, accepts the plain read metrics_report.METRIC_NAMES, and refuses append on
+      that read, append on (x or metrics_report.METRIC_NAMES) and startswith on metrics_report.METRIC_NAMES[0]. VARIANT
+      RUN (released by D-10033): in a second scratch clone, the unchanged module against the changed test module must give
+      "ran 61 failures 1 errors 0" with one FAIL line naming this test, at its first refused input, and the changed module
+      must pass it ("ran 61 failures 0 errors 0").
+  - AC2: >-
+      Departure (d1) of TASK-279. The AC16 test of TASK-278 is renamed
+      TASK278Gaps.test_ac16_six_uses_of_unbound_os_gc_inspect_ctypes_and_subprocess_are_refused_and_a_bare_use_is_not,
+      and its docstring says that it asserts six uses only (five calls whose method name is not in _METHODS and one call on
+      an attribute read whose name is not in _ATTRS), that it does not assert that every call or attribute read on these
+      names is refused, and that the bare-use assertion pins the present behaviour and does not approve it.
+  - AC3: >-
+      Departure (d2) of TASK-279. The old AC3 test of TASK-278 is renamed
+      TASK278Gaps.test_ac3_an_augassign_with_a_module_attribute_as_value_or_target_is_refused_and_a_plain_one_is_safe, and
+      its docstring says that the first refusal (x += records.SOME) is decided by the no-alias rule of an AugAssign, which
+      runs first, and would still be refused without that rule by the value-pair whitelist, and that the second
+      (records.A += 1) is decided by the target rule.
+  - AC4: >-
+      Departure (d3) of TASK-279. The docstring of the AC8 test ascribes the behaviour of ** unpacking to the functions
+      that decide it (_const_display at module level, _Judge.expr inside a function), not to reading R2, and still says
+      that it is intended behaviour, not a limit.
+  - AC5: >-
+      No existing expectation changes and no assertion statement is removed: no removed line of the diff of the task
+      commit starts with self.assert (by command); the test module holds 61 tests (60 before, one new); the unchanged unit
+      and property test modules of the module pass against the changed module in the trial ("ran 60 failures 0 errors 0"
+      and "ran 3 failures 0 errors 0"); the whole suite passes with 4256, 287 and 246 tests in the trial.
+  - AC6: >-
+      Scope and bytes. The task commit modifies the two files of the write_set and no other, with the bytes tried in the
+      scratch clone t280c/c at its tip: src/aieos_bootstrap/listed_change_check.py 25a7077ba8aa3af339fce34245b5913dfbcd9f86903c94de360df15dce558977 (23586 bytes), tests/unit/test_listed_change_check.py 5d8bcc850579b71c97020b0940f7cabef2a43ff4a33c2af018e5e78786b4369d (32635 bytes). The tree of the task commit equals the tree of the contract commit
+      with those two files replaced by the blobs of that tip (the commit script's check). Size by the numstat of that commit
+      (rule 15): src/aieos_bootstrap/listed_change_check.py +11 -1, tests/unit/test_listed_change_check.py +29 -10 (outside tests one file and 12 changed lines, within 8 files and 500 lines; in the test
+      module only name, docstring and new test lines).
+  - AC7: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4256, 287 and 246 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis and lint succeed; the
+      conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003 base tests step runs
+      the tests of the base commit against the src of the task commit and prints 4788 run, 0 failed, with no failing
+      name; the shape file is made before the push, and the lines are compared by a machine command; any departure is
+      brought to the decision agent.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether _Judge.receiver_ok does what reading R2 of the
+      module says and no more (with minimal examples of a receiver it wrongly accepts or wrongly refuses), whether the new
+      test fails on the unchanged module (the variant evidence is cited), whether any base form of the two listed files is
+      refused (the seed-miss test and the base-tests run are cited), whether the three edited docstrings and the two new
+      names say no more than the module does, and whether no existing assertion changes; both reviews of the high profile
+      (an other_model_review and a separate decision_agent_review) are bound to the evaluated commit before any
+      fast-forward of main.
+  - AC9: >-
+      Closing and limits, stated at acceptance, each "Blocks v0.1: no". DEF-0200 is closed as done, with cited evidence,
+      only if every AC passes, the variant result included; it then counts toward batch 13's rise (revision 19's order)
+      and the acceptance states all the running totals and every number of point (6) (d), including the number of open
+      items with "Blocks v0.1: yes" by a command released then. Limits: (a) the variant runs the unchanged module against
+      the changed tests and shows the failure at the first refused input only (the loop of the new test stops there);
+      that the unchanged module also accepts the other two refused inputs rests on reading, not on a run; it is not
+      mutation testing; (b) receiver_ok follows the words of reading R2: inside a receiver an import-bound name is allowed
+      only as AC1 says, so a value pair or an ast node class elsewhere in a receiver (for example as an argument) is now
+      refused; the base forms of the two listed files still pass (the seed-miss test and the base-tests run); (c) a bare
+      use of a name that the base does not bind, and a whitelisted method or attribute on such a name (os.get, os.name),
+      stay accepted: receiver_ok judges import-bound names only, and such a name fails at run time; (d) limits (c'), (g)
+      and (h) of the acceptance of TASK-278 and limit (f) of the acceptance of TASK-279 stay as they are: this task does
+      not reopen them; (e) the trial ran on Windows with Python 3.14 and the CI on ubuntu-24.04; (f) nothing calls the
+      module (D-9693 C3), so the task changes no behaviour of the product.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/listed_change_check.py, tests/unit/test_listed_change_check.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: true
