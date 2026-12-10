@@ -1,0 +1,180 @@
+# Task contract TASK-273 (DEF-0158 task (iii), before the status lines: DEF-0205, the closed-to-open case of the flow function, the held list built without the record checker, the purity denylist and the wording of deferred_flow.flow; specification 2 revision 30 section 6.2 and specification 7 revision 29 section 3 "The flow limit"; session a8e50aac, 2026-12-10; decisions D-9915 and the decision that approves this text; the id TASK-273 is the next free id after docs/tasks/TASK-272.yaml).
+# base_commit and every sha256, size and number below was computed by command (assemble_273.py) from git, from the scratch clone or from the saved trial outputs, never typed. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC6 and the G0 scope check concern the task commit only. The base_commit is 1e21ba0b5ad9cf42c997b578a99f52f0e7602353, the commit of change-set S on main.
+# TRIAL (D-9902 method), in the scratch clone t273c/c of the base_commit with Python 3.14.0 on Windows: the modified test module test_deferred_flow.py alone (17 tests); the whole suite one module per run: unit 4197 in 130 modules, integration 287 in 50, property 246 in 52, no module failing; the tests of the base_commit against the new src: "GOV-003 base tests: 4728 run, 0 failed" (no failing name); the rule steps and the analysers were run on a clone of the scratch commit before this contract.
+# WHAT CHANGES: the existing module src/aieos_bootstrap/deferred_flow.py (built by TASK-268, worded by TASK-271) is MODIFIED in its docstring only (the third case, the finding about the writers of the product, specification 7 revision 29 and specification 2 revision 30); the existing test module tests/unit/test_deferred_flow.py is MODIFIED: two new tests (class TASK273Rise), a wider purity denylist with an honest docstring, the wording of four docstrings. No function body changes. Nothing calls the function yet.
+# OUT OF SCOPE (stated so that it is not lost): deferred_items.py (the held list stays built without the record checker, the rule of specification 2 section 6.2, pinned here as a limit), the DEF-0206 task (the reader flow_limit.py and its tests), the status lines, STATUS_KEYS and cli.py (the status task), the field deferred_items (DEF-0201), any change of a specification or of the decision matrix, and the warning line of `aieos approve` (task (iv)).
+# WRITER SEARCH (D-9915 A5, D-9916 B1, D-9917 B3'), the command is the script below (writer_search_273b.sh) and its output, unedited, is in the acceptance note (sha256 424ca815223c5904471cf4725a969862353cfd43ba262196d80b8767c99d5526, 387 lines). For each of the four record payload types (records.py :148: record.added, violation.detected, decision.acceptance, decision.execution) it prints the lines of src/aieos_bootstrap that name the type as a quoted string, and the lines of record_id in every file that the type search names (31 files at base_commit). The script:
+#   SRC=E:/AIEOS/src/aieos_bootstrap
+#   for ty in record.added violation.detected decision.acceptance decision.execution; do
+#     echo "== type $ty: lines that name it"
+#     grep -n -F "'$ty'" $SRC/*.py | sed "s#$SRC/##" | cut -c1-200
+#   done
+#   echo "== record_id in the files that build such events"
+#   for f in $(grep -l -E "'(record\.added|violation\.detected|decision\.acceptance|decision\.execution)'|^EVENT_TYPE|^_RECORD_EVENT" $SRC/*.py | sed "s#$SRC/##"); do
+#     echo "-- $f"
+#     grep -n "record_id" $SRC/$f | cut -c1-200
+#   done
+# Finding. The writers of the product that this search read give the records they write record_ids derived from their inputs, except three that take the record_id from their caller and check only that it is a non-empty string: claude_code.judge (claude_code.py :274-277, :300-302), execution.execute (execution.py :298-299, :375) and violation.record (violation.py :131-132). A writer of the log can repeat the record_id of a closing's evidence, and records.py does not check that a record_id is unique (:85 of records.py).
+# Per file (line numbers of base_commit): derived ids: deferred_item_record.py :49 ('deferred-<item>-opened' or '-ended'); held_acceptance_record.py :133; held_decision_record.py :58; launcher.py :1614 ('approval/' and a sha256) and :2162 ('intent/' and a sha256); mcp_server.py :323 ('mcp-claim/' and a digest); drift.py :165; read_set_record.py :155; recovery.py :220 and :252; resume_check.py :498; t0.py :138; verification_records.py :82; violation.py :101 (the decision record: decision_ids); reconcile.py :365; evaluate_command.py :276 (the ci_fetch id); writer.py :366 (the refusal record); conformance.py :1358 and :1699. Taken from the caller: claude_code.py, execution.py, violation.py as in the finding. Files of the 31 that read record_ids and give no record one: decision_replay.py, deferred_items.py, derived_facts.py, done.py, evaluation.py, records.py, stale.py. Files of the 31 with no line of record_id: base_inputs.py, deferred_flow.py, handoff_file.py, metrics_report.py, scope_drift.py, scope_reconcile.py. The search does not read adapter.py, claude_code_channel.py, session_violation.py, replay.py or claude_code_pretool_hook.py. Whether a caller passes a closing's evidence id to the three functions is not shown by the search; that is why the case is a stated limit.
+# TOUCH LIST (master plan section 6 point (6) (b)): DEF-0158 is the item of this task. The open items that name a file of the write set at base_commit (the file's name without .py, as a whole word in the item's text) are computed by the command below, whose output, unedited, is the four lines below:
+#   DIR=E:/AIEOS/docs/Deferred
+#   echo "items: $(ls $DIR | grep -c '^DEF-')"
+#   echo "open: $(grep -l '^- Status: open' $DIR/DEF-*.md | wc -l)"
+#   for w in deferred_flow test_deferred_flow; do
+#     echo "word $w matches (open items): $(grep -l '^- Status: open' $DIR/DEF-*.md | xargs grep -l -w -- "$w" | sed 's#.*/##' | cut -d- -f1,2 | tr '\n' ' ')"
+#   done
+# Output:
+#   items: 206
+#   open: 75
+#   word deferred_flow matches (open items): DEF-0158 DEF-0205 DEF-0206
+#   word test_deferred_flow matches (open items): DEF-0205
+# DEF-0206 names the key deferred_flow and not the module, so it is not claimed; this contract claims DEF-0158 and DEF-0205; at acceptance each of them is done, or the acceptance text says why not.
+# BATCH (point (6) (c), revision 18): a PRODUCT task. Running totals of the rises, as stated at TASK-255's acceptance and unchanged by product tasks: batch 13's rise 3 of 6, batch 14's rise 0 of 4. The departure of TASK-257 and TASK-258 stands and is not repaired by this task.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-258 to TASK-272; deferred_flow.py is not an entry of EVIDENCE_DEFINING_PATHS. owner_kept_act is false: no .github, specification, pre-genesis or .aieos path in the task commit.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS PREDICTED TO FAIL: none. The tests of the base_commit run against the changed src must all pass ("GOV-003 base tests: 4728 run, 0 failed"), because no function body changes and no existing test is changed in what it asserts.
+task: TASK-273
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close DEF-0205 in the flow function, so that the flow line is not printed over a function whose third case is
+  unpinned: the case of an item that read as closed at one boundary and reads as open at the next is pinned by a test
+  and stated in the docstring with the finding about the writers of the product; the held list built without the record
+  checker is pinned as a limit of specification 2 section 6.2; the purity denylist is widened and says what it is; the
+  wording of four docstrings is corrected (DEF-0158, specification 2 revision 30, specification 7 revision 29).
+  gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0205-the-closed-to-open-reversal-the-held-list-built-without-the-checker-the-denylist-and-the-wording-of-the-flow-function.md
+  - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 1e21ba0b5ad9cf42c997b578a99f52f0e7602353
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0205-the-closed-to-open-reversal-the-held-list-built-without-the-checker-the-denylist-and-the-wording-of-the-flow-function.md: a8a09969884638fdf41839fef5c97d36b7ccad9f253ffd8f27a6f2ff156219eb
+    docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md: 61f9ddda8dfe50193f5301a4601c692fc54f7027ba78aa8beb986d00ef722a79
+    docs/specs/spec-02-aieos-file-format.md: 922660dea92679ab28c0aea62d10c2dc3aeb3121d7755812c700863fe94f5ec9
+    docs/specs/spec-07-cli-and-zero-friction-path.md: f0c408b2ed8141a773e07d8da7f61ec1eaa8fbc4aaf8c8feb80d1e106a993269
+write_set:
+  paths:
+    - src/aieos_bootstrap/deferred_flow.py
+    - tests/unit/test_deferred_flow.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0205-the-closed-to-open-reversal-the-held-list-built-without-the-checker-the-denylist-and-the-wording-of-the-flow-function.md
+    - docs/Deferred/DEF-0158-the-product-s-controls-against-deferred-work-growth.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/runs/TASK-271-acceptance.md
+    - src/aieos_bootstrap/deferred_flow.py
+    - src/aieos_bootstrap/deferred_items.py
+    - src/aieos_bootstrap/records.py
+    - tests/unit/test_deferred_flow.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/mcp_server.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The third case (DEF-0205 (f)). A test of class TASK273Rise builds the log (opening, proof, closing, T1, proof,
+      T2) with batch 1 and asserts that the item reads closed over the prefix to T1 and open over the whole log, that
+      the first batch is {accepted_tasks 1, start 0, end 0, rise 0} and the second {accepted_tasks 1, start 0, end 1,
+      rise 1}, with no drop in the log. The module docstring states the case and cites specification 7 revision 29.
+  - AC2: >-
+      The held list (DEF-0205 (g)). A test of class TASK273Rise pins that a record.added that repeats the record_id of
+      the closing's evidence and is refused by records.check_record (a required key removed; the test asserts that the
+      checker returns findings) still makes the item read open and counts in the end, with the same log without that
+      record as the control. The test docstring and the module docstring call it a limit of specification 2 section 6.2
+      and state the finding of the writer search: the writers of the product that it read give derived record_ids,
+      except claude_code.judge, execution.execute and violation.record, which take the record_id from their caller; a
+      writer of the log can repeat the record_id of a closing's evidence, and records.py does not check that a
+      record_id is unique.
+  - AC3: >-
+      The purity denylist (DEF-0205 (i)). The list of the purity test is the present 20 names plus exactly: setattr,
+      delattr, hasattr, dir, locals, exit, quit, help, __dict__, __class__, __globals__, __subclasses__, license,
+      copyright, credits, __loader__, __spec__, __getattribute__, replace, rename, mkdir, touch, sleep, kill, readline,
+      readlines, write, get_data, time_ns, process_time, utcnow, urandom (52 names); `read` is not in it, because the
+      module binds a local name `read`. A command over the ASTs of the module and of the test file (its text and output in the acceptance note) prints
+      "intersection: []". The docstring of the test says what the list covers, that it is a denylist and not a proof,
+      that `records` means the module records, that the import check is an exact whitelist, that the list lives in the
+      code, and what the test does not see (assignments into the imported module, calls through returned objects,
+      code run at import).
+  - AC4: >-
+      Wording (DEF-0205 wording items). The docstrings of the tests of TASK-271 say that the logs of the two tests of
+      the drop are logs that the recorder never writes, name limit (c) of docs/runs/TASK-268-acceptance.md in the
+      docstring of the negative-rise test, and say that for the first batch no item read as dropped before it. No
+      function body of deferred_flow.py changes: the numstat of that file is docstring lines only.
+  - AC5: >-
+      Scope and bytes. The task commit modifies the two files of the write_set and no other, with the bytes tried in the
+      scratch clone t273c/c at its tip: src/aieos_bootstrap/deferred_flow.py 72a6199ca69d37a2593b9dff227b3758a36a0c3a7899e098bf0e19eb2728e46a (5777 bytes),
+      tests/unit/test_deferred_flow.py 5077c0067dac55998d755ad7857d1079e87b832c07a12e6a5053b62442fc4b46 (17876 bytes). The tree of the task commit equals the tree of that
+      tip. Size by the numstat of that commit (rule 15): src/aieos_bootstrap/deferred_flow.py +15 -6,
+      tests/unit/test_deferred_flow.py +59 -13 (outside tests one file, under 500 lines; at most 8 files).
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4197, 287 and 246 tests; deterministic_rule and OPS-003 find nothing; static_security_analysis and lint succeed; the
+      conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003 base tests step
+      prints "GOV-003 base tests: 4728 run, 0 failed"; the shape file is made before the push from the local run
+      of the tests of the base_commit against the changed src, and the lines are compared by a machine command; any
+      departure is brought to the decision agent.
+  - AC7: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether the two new tests can pass on a wrong
+      implementation (one that ignores the closed-to-open case, one that counts the refused record differently), whether
+      the denylist and its docstring are honest, whether the docstring of the module says what the code does and no
+      more, and whether the limits are all stated; both reviews of the high profile (an other_model_review and a
+      separate decision_agent_review) are bound to the evaluated commit before any fast-forward of main.
+  - AC8: >-
+      Records and limits, stated at acceptance, each "Blocks v0.1: no". The records commit adds the acceptance note, one
+      Log line to DEF-0158, and closes DEF-0205 (its Status line changes from open to done and one Log line is
+      appended; limits (g) and (i) are stated limits and not open points). Limits: (a) nothing calls the function;
+      (b) the held list is built without the record checker (specification 2 section 6.2); (c) the purity test is a
+      denylist; (d) the base-tests run was made one module per process.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/deferred_flow.py, tests/unit/test_deferred_flow.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
