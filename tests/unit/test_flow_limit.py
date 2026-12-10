@@ -1,8 +1,8 @@
-"""Unit tests of aieos_bootstrap.flow_limit (tasks TASK-269 AC1 to AC5, TASK-270 AC1 to AC5 and TASK-272 AC1 to AC5;
-specification 2 revision 29 section 7, the key deferred_flow). Git is a stand-in `run` passed as the seam argument (no
-real Git and no process); the one file a test reads is the module's own source, found by flow_limit.__file__ and
-parsed with ast. Each test names its criterion ("TASK-269 AC1" to "TASK-269 AC5", "TASK-270 AC1" to "TASK-270 AC5",
-"TASK-272 AC1" to "TASK-272 AC5") in its own docstring."""
+"""Unit tests of aieos_bootstrap.flow_limit (tasks TASK-269 AC1 to AC5, TASK-270 AC1 to AC5, TASK-272 AC1 to AC5 and
+TASK-274 AC1 to AC5; specification 2 revision 30 section 7, the key deferred_flow). Git is a stand-in `run` passed as
+the seam argument (no real Git and no process); the one file a test reads is the module's own source, found by
+flow_limit.__file__ and parsed with ast. Each test names its criterion ("TASK-269 AC1" to "TASK-269 AC5", "TASK-270
+AC1" to "TASK-270 AC5", "TASK-272 AC1" to "TASK-272 AC5", "TASK-274 AC1" to "TASK-274 AC5") in its own docstring."""
 
 import ast
 import pathlib
@@ -247,10 +247,12 @@ class TASK269Purity(unittest.TestCase):
         """TASK-269 AC5 and TASK-270 AC5: the source of the module (found by flow_limit.__file__) imports exactly re and
         aieos_bootstrap.claude_code_shell_allow; holds no global or nonlocal statement; has at module level only its
         docstring, imports, assignments of constants (a tuple of constants or re.compile of constants included) and
-        defs; names none of the builtins and none of the attributes of the two lists below (a denylist: it names what
-        opens or writes a file, runs code, reads input, a clock, an environment or a process, or changes an attribute,
-        it is not a proof of purity, and a name it does not list passes); and its grammar literal is the docstring's
-        own text (read with ast.get_docstring, so that python -OO does not matter); the denylist is TASK-272 AC5."""
+        defs; names none of the builtins and none of the attributes of the two lists below (a denylist: it names only
+        the names of those two lists and is not a proof of purity; a name or an attribute that is not in them passes,
+        for example attribute stores, mutable defaults, __builtins__, __class__, __globals__, a frame or code
+        attribute, reaching through the imported module, time_ns, process_time, utcnow or urandom); and its grammar
+        literal is the docstring's own text (read with ast.get_docstring, so that python -OO does not matter); the
+        denylist is TASK-272 AC5 and is not widened by TASK-274."""
         source = pathlib.Path(flow_limit.__file__).read_text(encoding='utf-8')
         tree = ast.parse(source)
         imports = set()
@@ -354,11 +356,10 @@ class TASK270Shape(unittest.TestCase):
 
 class TASK270Forms(unittest.TestCase):
     def test_the_other_forms_of_the_key_are_out_of_form(self):
-        """TASK-270 AC2: a line that names the key (its text before the first colon, without the quote characters and
-        any whitespace, is deferred_flow) and is not the one exact key line gives error with both defaults and the one
-        finding: a space before the colon, a quoted key, an indented key, a key led by a no-break space, a key line
-        with a CR, a key with no colon, a nested key, a key inside a block scalar of another key and a line
-        "  deferred_flow: 1" after a good block (the case 'after a good block')."""
+        """TASK-270 AC2: a line that names the key (g7) and is not the one exact key line gives error with both
+        defaults and the one finding: a space before the colon, a quoted key, an indented key, a key led by a
+        no-break space, a key line with a CR, a key with no colon, a nested key, a key inside a block scalar of another
+        key and a line "  deferred_flow: 1" after a good block (the case 'after a good block')."""
         tail = '  batch: 7\n  max_rise: 0\n'
         cases = {
             'space before the colon': 'deferred_flow :\n' + tail,
@@ -386,10 +387,12 @@ class TASK270Forms(unittest.TestCase):
 
     def test_the_whitespace_rule(self):
         """TASK-270 AC3 and TASK-272 AC2: only ASCII spaces make a blank or a comment line; any other whitespace
-        character is a line of its own: after the key line and before the next top-level key it belongs to the block
+        character is a line of its own: after the key line and before the next top-level line it belongs to the block
         and gives error (before batch, between the values and after a complete block alike), after another top-level
         key it is ignored (set), and with no key it changes nothing (default); a CR-only line and a tab-only line
-        inside the block give error."""
+        inside the block give error. The cases 'ideographic space line before batch', 'no-break space comment line' and
+        'tab inside a block line' (a line of two spaces and a tab) are named by their labels; only the cases after a
+        complete block give set under the old rule that ended the block at a whitespace-led line."""
         tail = '  batch: 5\n  max_rise: 0\n'
         errors = {
             'no-break space line before batch': 'deferred_flow:\n' + NBSP + '\n' + tail,
@@ -541,6 +544,92 @@ class TASK272Read(unittest.TestCase):
                          ('error', DEFAULTS, FINDING))
         self.assertEqual(triple(read_answering({'result': 'present', 'text': '---\n' + key('8', '2'),
                                                 'findings': []})), ('set', (8, 2), []))
+
+
+class TASK274Marker(unittest.TestCase):
+    def test_the_text_after_a_marker_is_not_a_top_level_line(self):
+        """TASK-274 AC1 (DEF-0206 (d1); (g6) and (g7)): the clause of (g7) for a top-level line that holds a character
+        outside ASCII does not apply to the text after a document marker: it gives default with no finding, as a bare
+        marker does, and a good key after such a marker gives set; the old reading gave error."""
+        for text in ('--- café\n', '... café\n', '--- deferred_flоw:\n', '---\n', '...\n', '--- \n'):
+            with self.subTest(text=text):
+                self.assertEqual(triple(parsed(text)), ('default', DEFAULTS, []))
+        for text in ('--- café\n', '--- deferred_flоw:\n'):
+            with self.subTest(text=text, block=True):
+                self.assertEqual(triple(parsed(text + key('7', '3'))), ('set', (7, 3), []))
+
+    def test_the_clauses_that_name_the_key_still_apply_after_a_marker(self):
+        """TASK-274 AC1: the clauses of (g7) that name the key, the brace clause and the double-quote clause with a
+        backslash still apply to the text after a marker and give error with both defaults and the one finding, so
+        the escape spelling of the key on a marker line is seen; `--- "a\\tb"` and `--- {a: my_deferred_flow_x}` are
+        stated false findings (limit (c))."""
+        for text in ('--- deferred_flow:\n', '... deferred_flow:\n', '--- {deferred_flow: 1}\n',
+                     '--- "deferred\\x5fflow":\n', '--- "a\\tb"\n', '--- {a: my_deferred_flow_x}\n',
+                     '--- ? deferred_flow\n', '--- !!str deferred_flow:\n'):
+            with self.subTest(text=text):
+                self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
+
+
+class TASK274Silent(unittest.TestCase):
+    def test_the_named_silent_forms_give_default(self):
+        """TASK-274 AC2 (DEF-0206 (d2)): the forms that (g7) does not name stay silent and give default with no
+        finding (the finding is advisory): an anchor or a tag before a flow map (also after a marker), an anchor or a
+        shorthand tag that holds a colon, a complex key with a trailing comment, a double-quoted escape spelling that
+        does not begin the line, a marker followed by a tab (direct call), a merge key, a key nested in a flow map
+        after another key and a key given through an alias."""
+        tail = '  batch: 7\n  max_rise: 0\n'
+        cases = {
+            'anchor before a flow map': '&a {deferred_flow: 1}\n',
+            'tag before a flow map': '!!map {deferred_flow: 1}\n',
+            'anchor before a flow map on a marker line': '--- &a {deferred_flow: 1}\n',
+            'tag before a flow map on a marker line': '--- !!map {deferred_flow: 1}\n',
+            'anchor that holds a colon': '&a:b deferred_flow:\n' + tail,
+            'complex key with a trailing comment': '? deferred_flow # c\n',
+            'escape that does not begin the line': '!!str "deferred\\x5fflow":\n' + tail,
+            'marker followed by a tab': '---\tdeferred_flow:\n' + tail,
+            'merge key': '<<: *x\n',
+            'key nested in a flow map after another key': 'x: {deferred_flow: 1}\n',
+            'alias': 'a: &x deferred_flow\n*x : 1\n',
+        }
+        for name, text in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(triple(parsed(text)), ('default', DEFAULTS, []))
+
+    def test_the_stated_false_findings_of_the_list_give_error(self):
+        """TASK-274 AC3 (DEF-0206 (h)): the false findings that the module states (limit (c)) give error with both
+        defaults and the one finding: `deferred_flow:x` (a plain scalar in YAML), a key with doubled single quotes, a
+        %YAML directive before the first marker, a colon-less top-level line with a character outside ASCII, and a
+        repeated leading marker before the key."""
+        for text in ('deferred_flow:x\n', "'deferred''_flow': 1\n", '%YAML 1.2\n---\n' + key(), '- café\n',
+                     '---\n---\n' + key()):
+            with self.subTest(text=text):
+                self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
+
+
+class TASK274Gaps(unittest.TestCase):
+    def test_other_whitespace_led_lines_after_a_complete_block_give_error(self):
+        """TASK-274 AC5 (DEF-0206 (m)): a line led by U+0085, U+001C, U+001D, U+001E or U+2028 after a complete block
+        belongs to the block (str.isspace) and gives error with both defaults and the one finding, as the old rule
+        gave set; the read path refuses them before the grammar, so they are reachable by a direct call only."""
+        for char in ('\x85', '\x1c', '\x1d', '\x1e', ' '):
+            with self.subTest(char=repr(char)):
+                self.assertEqual(triple(parsed(key() + char + '\n')), ('error', DEFAULTS, FINDING))
+
+    def test_an_indented_double_quoted_key_with_a_backslash_and_the_leading_brace_strip(self):
+        """TASK-274 AC5 (DEF-0206 (m)): the double-quote clause applies to indented lines too; a name led by one or
+        more braces names the key (the leading braces of the first clause are removed)."""
+        for text in ('other:\n  "a\\tb": 1\n', '{deferred_flow: 1}\n', '{{deferred_flow: 1}}\n'):
+            with self.subTest(text=text):
+                self.assertEqual(triple(parsed(text)), ('error', DEFAULTS, FINDING))
+
+    def test_a_str_subclass_as_the_result_of_the_read_gives_refused(self):
+        """TASK-274 AC5 (DEF-0206 (m)): a result that is an instance of a str subclass is not a str of the three: the
+        answer gives refused with both defaults and the one finding "read: result shape"."""
+        class Name(str):
+            pass
+
+        answer = {'result': Name('present'), 'text': key(), 'findings': []}
+        self.assertEqual(triple(read_answering(answer)), ('refused', DEFAULTS, ['read: result shape']))
 
 
 if __name__ == '__main__':

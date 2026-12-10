@@ -1,6 +1,6 @@
 """The limit on the rise of open deferred items, read at a base (task TASK-269; DEF-0158 task (iii) step 2;
-amended by task TASK-270, DEF-0203, and task TASK-272, DEF-0204; specification 2 revision 29 section 7, the key
-``deferred_flow``; specification 7 revision 27 section 3, "The flow limit").
+amended by task TASK-270, DEF-0203, task TASK-272, DEF-0204, and task TASK-274, DEF-0206; specification 2 revision 30
+section 7, the key ``deferred_flow``; specification 7 revision 29 section 3, "The flow limit").
 
 ``parse_flow_limit(text)`` PARSES a policy text and returns a mapping with exactly result, batch, max_rise and
 findings: result "set" (the key is in the fixed form below and in range; batch and max_rise are its two values),
@@ -28,8 +28,8 @@ exactly ``deferred_flow:`` up to the next top-level line that is not skipped; a 
 skipped and does not end it; a line led by a whitespace character other than the ASCII space, after the key line
 and before the next top-level line, belongs to the block (g5 gives error); a line that names the key (g7) and is
 not the one exact key line (a trailing space, an inline value, quotes, spaces before the colon, indentation, a CR)
-gives error, as does a second exact key line; top-level lines of any other key are ignored; no line that names the
-key gives default;
+gives error, as does a second exact key line (caught by the seen check); top-level lines of any other key are
+ignored; no line that names the key gives default;
 (g3) the block holds exactly two lines that are not skipped, in this order: ``  batch: N`` and ``  max_rise: N``,
 two spaces, the key, ``: `` and the value; any other, missing, repeated or misordered line gives error;
 (g4) N is ``0`` or a digit 1 to 9 followed by digits, and nothing after it (no sign, no leading zero, no point, no
@@ -37,26 +37,30 @@ quote, no space, no comment, no word such as true); batch must be from 1 to 1000
 else error;
 (g5) a CR, a tab, any whitespace character other than the ASCII space or a character outside printable ASCII in a
 line of the block gives error;
-(g6) a line that is ``---`` or ``...``, or begins with ``--- `` or ``... ``, is a document marker; its text after
-those four characters gives error when it names the key (g7); a marker after any other line that is not skipped
-makes a text that holds the key line give error; a marker as the first such line changes nothing;
+(g6) a line that is ``---`` or ``...`` (a bare marker, which has no text after it), or begins with ``--- `` or
+``... ``, is a document marker; the text after the four characters of the others gives error when it names the key
+(g7); a marker after any other line that is not skipped makes a text that holds the key line give error; a marker as
+the first such line changes nothing;
 (g7) a line NAMES THE KEY when its text before the first colon (the whole line when it has no colon), with the two
 quote characters ``"`` and ``'`` and every character that is not a visible ASCII character removed and then any
 leading ``{`` removed, is deferred_flow; or when its text after leading whitespace begins with ``{`` and the whole
 line, with the same characters removed, holds deferred_flow anywhere; or when the text before the first colon,
-split on whitespace, is two or more words of which the last, without its outer quote characters, is deferred_flow
-and every other begins with ``?``, ``&`` or ``!`` (a complex key, an anchor, a tag); or when the line is top-level
-and the text before its first colon holds a character outside ASCII; or when that text, after leading whitespace,
-begins with a double quote and holds a backslash.
+split on whitespace, is two or more words of which the last, without the quote characters at its two ends, is
+deferred_flow and every other begins with ``?``, ``&`` or ``!`` (a complex key, an anchor, a tag); or when the line
+is top-level and the text before its first colon holds a character outside ASCII (the text after the four
+characters of a document marker is not a top-level line); or when the text before the first colon of any line, after
+leading whitespace, begins with a double quote and holds a backslash.
 GRAMMAR END
 One finding at most, whatever the number of faults. A text that is not a str gives error.
 
 Stated limits:
-- The specification's "a mapping" is read as this block form; the flow-map form is not read.
+- The specification's "a mapping" is read as this block form; the flow-map form is not read as a mapping, and a line
+  that holds the key in one (an inline value included) gives error when it names the key (g7).
 - A refused base read gives both defaults, as an out-of-form key does: nothing is blocked either way (specification
   2 section 7), so the limit is not read as failing closed.
-- A nested key named deferred_flow, or such a line inside a block scalar of another key, names the key and gives
-  error: a false finding with the defaults, never a block.
+- A nested key named deferred_flow on a line of its own, or such a line inside a block scalar of another key, names
+  the key and gives error: a false finding with the defaults, never a block. A key nested in a flow map after another
+  key (``x: {deferred_flow: 1}``) is not seen and gives default.
 - A line led by a whitespace character other than the ASCII space after the key line and before the next top-level
   line belongs to the block and gives error, also after a complete block; str.isspace also accepts U+001C to U+001F
   and U+0085, so a line led by one of them is read so too. After another top-level key such a line is ignored.
@@ -64,12 +68,23 @@ Stated limits:
   looks like the key: a top-level text with a character outside ASCII before its first colon, a double-quoted text
   with a backslash before its first colon, a line led by ``{`` that holds the name anywhere (also inside a longer
   word or a value), a text that is the name only after the removal of every character that is not visible ASCII,
-  and a document marker after other lines in a text that has the key line (a second document is not read).
-- What the line rule cannot see stays silent and gives default: the key given through an alias or a merge key, after
-  another entry on a later line of a flow map written over several lines, after a verbatim tag that holds a colon
-  (``!<tag:yaml.org,2002:str> deferred_flow:``), a look-alike letter in an indented key, or a spelling by an escape
-  outside double quotes; a YAML reader may take the key there, so this reader is not a YAML reader and the finding
-  is advisory (specification 2 section 7).
+  and a document marker after other lines in a text that has the key line (a second document gives error). The brace
+  clause and the double-quote clause of (g7) also apply to the text after a document marker (``--- {a:
+  my_deferred_flow_x}`` and a double-quoted text with a backslash after a marker give error), and the non-ASCII
+  clause does not (``--- café`` gives default). Further false findings that are stated and pinned:
+  ``deferred_flow:x`` (a plain scalar in YAML), ``'deferred''_flow': 1``, a %YAML directive before the first marker,
+  a no-break-space-led top-level line after the block (YAML reads it as a separate key), a colon-less top-level line
+  with a character outside ASCII (``- café``), a repeated leading marker, and the splitting of str.split on a
+  no-break space.
+- What the line rule cannot see stays silent and gives default, and this is a general clause: any YAML form that (g7)
+  does not name may stay silent, and the finding is advisory (specification 2 section 7). Named and pinned: the key
+  given through an alias or a merge key, after another entry on a later line of a flow map written over several
+  lines, after a verbatim tag that holds a colon (``!<tag:yaml.org,2002:str> deferred_flow:``), after an anchor or
+  a shorthand tag that holds a colon (``&a:b deferred_flow:``), behind an anchor or a tag before a flow map
+  (``&a {deferred_flow: 1}``, also after a document marker), a complex key with a trailing comment
+  (``? deferred_flow # c``), a double-quoted spelling by an escape that does not begin the line, a look-alike letter
+  in an indented key or in the text after a document marker, and a marker followed by a tab; a YAML reader may take
+  the key there, so this reader is not a YAML reader.
 - On the read path a CR, a tab or another control character anywhere in the policy file refuses the whole read
   before the grammar (a CRLF file included); those cases give error only when parse_flow_limit is called directly.
 - A BaseException of the base read passes: the wording is "never raises an Exception".
@@ -93,8 +108,8 @@ exactly ``deferred_flow:`` up to the next top-level line that is not skipped; a 
 skipped and does not end it; a line led by a whitespace character other than the ASCII space, after the key line
 and before the next top-level line, belongs to the block (g5 gives error); a line that names the key (g7) and is
 not the one exact key line (a trailing space, an inline value, quotes, spaces before the colon, indentation, a CR)
-gives error, as does a second exact key line; top-level lines of any other key are ignored; no line that names the
-key gives default;
+gives error, as does a second exact key line (caught by the seen check); top-level lines of any other key are
+ignored; no line that names the key gives default;
 (g3) the block holds exactly two lines that are not skipped, in this order: ``  batch: N`` and ``  max_rise: N``,
 two spaces, the key, ``: `` and the value; any other, missing, repeated or misordered line gives error;
 (g4) N is ``0`` or a digit 1 to 9 followed by digits, and nothing after it (no sign, no leading zero, no point, no
@@ -102,17 +117,19 @@ quote, no space, no comment, no word such as true); batch must be from 1 to 1000
 else error;
 (g5) a CR, a tab, any whitespace character other than the ASCII space or a character outside printable ASCII in a
 line of the block gives error;
-(g6) a line that is ``---`` or ``...``, or begins with ``--- `` or ``... ``, is a document marker; its text after
-those four characters gives error when it names the key (g7); a marker after any other line that is not skipped
-makes a text that holds the key line give error; a marker as the first such line changes nothing;
+(g6) a line that is ``---`` or ``...`` (a bare marker, which has no text after it), or begins with ``--- `` or
+``... ``, is a document marker; the text after the four characters of the others gives error when it names the key
+(g7); a marker after any other line that is not skipped makes a text that holds the key line give error; a marker as
+the first such line changes nothing;
 (g7) a line NAMES THE KEY when its text before the first colon (the whole line when it has no colon), with the two
 quote characters ``"`` and ``'`` and every character that is not a visible ASCII character removed and then any
 leading ``{`` removed, is deferred_flow; or when its text after leading whitespace begins with ``{`` and the whole
 line, with the same characters removed, holds deferred_flow anywhere; or when the text before the first colon,
-split on whitespace, is two or more words of which the last, without its outer quote characters, is deferred_flow
-and every other begins with ``?``, ``&`` or ``!`` (a complex key, an anchor, a tag); or when the line is top-level
-and the text before its first colon holds a character outside ASCII; or when that text, after leading whitespace,
-begins with a double quote and holds a backslash."""
+split on whitespace, is two or more words of which the last, without the quote characters at its two ends, is
+deferred_flow and every other begins with ``?``, ``&`` or ``!`` (a complex key, an anchor, a tag); or when the line
+is top-level and the text before its first colon holds a character outside ASCII (the text after the four
+characters of a document marker is not a top-level line); or when the text before the first colon of any line, after
+leading whitespace, begins with a double quote and holds a backslash."""
 
 DEFAULT_BATCH = 5
 DEFAULT_MAX_RISE = 0
@@ -149,7 +166,7 @@ def _visible(text):
     return ''.join(c for c in text if c not in '"\'' and '!' <= c <= '~')
 
 
-def _names_key(raw):
+def _names_key(raw, after_marker=False):
     head = raw.split(':', 1)[0]
     if _visible(head).lstrip('{') == _NAME:
         return True
@@ -158,7 +175,8 @@ def _names_key(raw):
     words = head.split()
     if len(words) > 1 and words[-1].strip('"\'') == _NAME and all(w[0] in '?&!' for w in words[:-1]):
         return True
-    return (not raw[:1].isspace() and not head.isascii()) or (head.lstrip().startswith('"') and '\\' in head)
+    top = not after_marker and not raw[:1].isspace()
+    return (top and not head.isascii()) or (head.lstrip().startswith('"') and '\\' in head)
 
 
 def _marker(raw):
@@ -184,7 +202,7 @@ def _parse(text):
         if _skipped(raw):
             continue
         if _marker(raw):
-            if _names_key(raw[4:]):
+            if _names_key(raw[4:], True):
                 return _error()
             later = later or started
             started, inside = True, False
