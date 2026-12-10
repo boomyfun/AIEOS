@@ -1,6 +1,6 @@
 # DEF-0207: The wording of the finding and of the purity docstring, the wording of the test docstrings and the test gaps of the flow function (TASK-273)
 
-- Status: open
+- Status: done
 - Opened: 2026-12-10 (decision D-9932, the acceptance of TASK-273; the two reviews of TASK-273's code, D-9931)
 - Deferred by: decision agent (A41, A51), D-9932
 - Decision group: A
@@ -32,3 +32,4 @@ TASK-273 (accepted); DEF-0158; DEF-0205 (done); D-9932.
 
 ## Log
 - 2026-12-10: opened, in the records commit of TASK-273.
+- 2026-12-10: done by TASK-275 (D-9961); R1 to R6 and T1 to T2 were applied word for word; the points that its reviews found are stated limits (g) to (q) in docs/runs/TASK-275-acceptance.md, and no new item is opened, by the Method of this item.
