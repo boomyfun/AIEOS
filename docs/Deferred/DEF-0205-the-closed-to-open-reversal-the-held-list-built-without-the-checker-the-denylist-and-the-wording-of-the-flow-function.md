@@ -1,6 +1,6 @@
 # DEF-0205: The closed-to-open reversal, the held list built without the checker, the denylist and the wording of the flow function (TASK-271)
 
-- Status: open
+- Status: done
 - Opened: 2026-12-10 (decision D-9898, the acceptance of TASK-271; the two reviews of TASK-271's code, D-9897)
 - Deferred by: decision agent (A41, A51), D-9898
 - Decision group: A
@@ -27,3 +27,4 @@ TASK-271 (accepted); DEF-0158; DEF-0202 (done); DEF-0204 (the reader of the key,
 
 ## Log
 - 2026-12-10: opened, in the records commit of TASK-271.
+- 2026-12-10: done by TASK-273 (D-9932); limits (g) and (i) are stated limits; the departures and the points its reviews found moved to DEF-0207.
