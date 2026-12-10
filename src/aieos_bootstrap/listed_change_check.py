@@ -170,7 +170,7 @@ class _Judge:
         if e.attr in _FORBIDDEN or (type(v) is ast.Name and v.id in self.names):
             _fail()
         if callee:
-            if e.attr not in _METHODS:
+            if e.attr not in _METHODS or not self.receiver_ok(v):
                 _fail()
         else:
             own = type(v) is ast.Name and v.id == 'self' and ctx['self'] and e.attr in ctx['attrs']
@@ -357,6 +357,16 @@ class _Judge:
         for x in ast.walk(value):
             if type(x) is ast.Attribute and id(x) not in allowed and _rooted(x, self.mods):
                 _fail()
+
+    def receiver_ok(self, v):
+        """Reading R2: the receiver of a method call holds no import-bound name except as the callee of a pair call."""
+        callees = set()
+        for c in ast.walk(v):
+            if type(c) is ast.Call:
+                f = c.func
+                callees.add(id(f.value) if type(f) is ast.Attribute else id(f))
+        return all(id(x) in callees for x in ast.walk(v)
+                   if type(x) is ast.Name and (x.id in self.mods or x.id in self.names))
 
     def funcdef(self, node, in_class, attrs=frozenset()):
         a = node.args

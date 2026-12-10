@@ -359,9 +359,12 @@ class TASK278Gaps(unittest.TestCase):
         self.assertIs(self.safe(ok, base), True)
         self.assertIs(self.safe('class T(unittest.Mock):\n    def m(self):\n        return 1', base), False)
 
-    def test_ac3_an_augassign_cannot_alias_a_module_attribute(self):
-        """TASK-278 AC3, DEF-0200 point 'an AugAssign alias'. Both refusals here are decided by other rules (the value-pair
-        whitelist and the target rule); the no-alias rule of an AugAssign is tested by the TASK-279 test that follows."""
+    def test_ac3_an_augassign_with_a_module_attribute_as_value_or_target_is_refused_and_a_plain_one_is_safe(self):
+        """TASK-278 AC3, DEF-0200 point 'an AugAssign alias'. The first refusal (x += records.SOME) is decided by the
+        no-alias rule of an AugAssign, which runs first, and would still be refused without that rule, by the value-pair
+        whitelist (records.SOME is not in _VALUE_PAIRS); the second (records.A += 1) is decided by the target rule (an
+        attribute store is allowed only on self). The input that the no-alias rule alone decides is tested by the TASK-279
+        test that follows."""
         self.assertIs(self.safe('def f():\n    x = 0\n    x += 1\n    return x'), True)
         self.assertIs(self.safe('def f():\n    x = 0\n    x += records.SOME\n    return x'), False)
         self.assertIs(self.safe('def f():\n    records.A += 1'), False)
@@ -408,9 +411,10 @@ class TASK278Gaps(unittest.TestCase):
         self.assertIs(self.safe('def f():\n    return (lambda *, a={}: a)'), False)
 
     def test_ac8_dict_unpacking_is_refused_at_module_level_and_judged_inside_a_function(self):
-        """TASK-278 AC8, DEF-0200 point 'dict ** unpacking'. This is intended behaviour (reading R2 of the module), not a
-        limit: dict unpacking is refused at module level, and inside a function the unpacked operand is judged like any
-        expression."""
+        """TASK-278 AC8, DEF-0200 point 'dict ** unpacking'. This is intended behaviour, not a limit. In the ast a ** entry
+        of a dict display has the key None; at module level _const_display accepts a dict display only when no key is None,
+        so the Assign is refused; inside a function _Judge.expr judges every key that is not None and every value, the
+        unpacked operand included, like any other expression."""
         self.assertIs(self.safe('Y = {**{"a": 1}}'), False)
         self.assertIs(self.safe('def f():\n    return {**{"a": 1}}'), True)
         self.assertIs(self.safe('def f(x):\n    return {**vars(x)}'), False)
@@ -468,16 +472,31 @@ class TASK278Gaps(unittest.TestCase):
         self.assertIs(lcc.safe(unvetted, unvetted + '\nY = 2\n'), True)
         self.assertIs(lcc.safe(unvetted, unvetted + '\n\ndef g(x):\n    return eval(x)\n'), False)
 
-    def test_ac16_calls_and_attribute_reads_of_os_gc_inspect_ctypes_and_subprocess_are_refused_in_a_changed_body(self):
+    def test_ac16_six_uses_of_unbound_os_gc_inspect_ctypes_and_subprocess_are_refused_and_a_bare_use_is_not(self):
         """TASK-278 AC16, DEF-0200 point 'os, gc, inspect, ctypes and subprocess used in a changed body of a base that does
-        not import them': a call or an attribute read on one of these names is refused by the method and attribute
-        whitelists. The last assertion (TASK-279 AC2) pins the present behaviour and does not approve it: a bare use of
-        such a name, which the base does not bind, is not refused."""
+        not import them'. It asserts six uses only: five calls whose method name is not in _METHODS (os.getcwd, gc.collect,
+        inspect.stack, ctypes.CDLL and subprocess.run) and one call on an attribute read whose attribute name is not in
+        _ATTRS (os.environ) are refused. It does not assert that every call or attribute read on these names is refused
+        (departure (d1) of docs/runs/TASK-279-acceptance.md). The last assertion (TASK-279 AC2) pins the present behaviour
+        and does not approve it: a bare use of such a name, which the base does not bind, is not refused."""
         for use in ('os.getcwd()', 'os.environ.get("a")', 'gc.collect()', 'inspect.stack()', 'ctypes.CDLL(None)',
                     'subprocess.run(["x"])'):
             self.assertIs(self.safe('def f():\n    return %s' % use), False, use)
 
         self.assertIs(self.safe('def f():\n    return os'), True)
+
+    def test_receiver_a_read_module_value_is_safe_and_a_whitelisted_method_on_a_receiver_holding_it_is_refused(self):
+        """TASK-280 AC1, DEF-0200 point 'the receiver finding': reading R2 of the module allows a method call only on a
+        receiver that holds no import-bound name except as the callee of a pair call (_Judge.receiver_ok). The value pair
+        metrics_report.METRIC_NAMES may be read, but a whitelisted method (append, startswith) called on a receiver that
+        holds it is refused: the read itself, a BoolOp that holds it, or a Subscript of it."""
+        base = BASE.replace('from aieos_bootstrap import records', 'from aieos_bootstrap import metrics_report, records')
+        self.assertNotEqual(base, BASE)
+        self.assertIs(self.safe('def f():\n    return metrics_report.METRIC_NAMES', base), True)
+        for src in ('def f():\n    metrics_report.METRIC_NAMES.append(1)',
+                    'def f(x):\n    return (x or metrics_report.METRIC_NAMES).append(1)',
+                    'def f():\n    return metrics_report.METRIC_NAMES[0].startswith("a")'):
+            self.assertIs(self.safe(src, base), False, src)
 
     def test_ac17_the_two_names_state_the_positive_control_and_the_refusal(self):
         """TASK-278 AC17, DEF-0200 point 'the two incomplete names': the two tests are named for what they assert."""
