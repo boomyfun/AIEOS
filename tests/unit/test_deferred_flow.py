@@ -1,6 +1,6 @@
-"""Unit tests of the flow of deferred items (task TASK-268; DEF-0158; specification 7 revision 28 section 3, "The flow
-limit"): deferred_flow.flow over event lists made up for the test. No test runs Git or uses the clock, and only the
-purity test reads a file: the source of the module."""
+"""Unit tests of the flow of deferred items (tasks TASK-268, TASK-271 and TASK-273; DEF-0158; specification 7
+revision 29 section 3, "The flow limit"): deferred_flow.flow over event lists made up for the test. No test runs Git
+or uses the clock, and only the purity test reads a file: the source of the module."""
 
 import ast
 import copy
@@ -8,7 +8,7 @@ import pathlib
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import deferred_flow, deferred_items
+from aieos_bootstrap import deferred_flow, deferred_items, records
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / 'src' / 'aieos_bootstrap' / 'deferred_flow.py'
 KEYS = {'accepted_tasks', 'batch', 'max_rise', 'last_complete', 'so_far', 'exceeded'}
@@ -164,7 +164,8 @@ class TASK271Rise(unittest.TestCase):
     def test_an_item_closed_at_one_boundary_and_dropped_at_the_next_is_a_rise_of_one(self):
         """TASK-271 (DEF-0202; specification 7 revision 28): an item that reads as closed at the previous batch's last
         acceptance and as dropped at this one's, because a second record takes the record_id that its closing names as
-        evidence, counts as a rise of 1 although its drop record lies before the previous boundary."""
+        evidence, counts as a rise of 1 although its drop record lies before the previous boundary. The log is one that
+        the recorder never writes (the second record repeats the record_id of the evidence)."""
         events = log(opening('DEF-1'), proof(), closing('DEF-1'), drop('DEF-1'), 'T1', proof(), 'T2')
         self.assertEqual(deferred_items.read_items(events[:5])['items']['DEF-1']['state'], 'closed')
         self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'dropped')
@@ -176,15 +177,18 @@ class TASK271Rise(unittest.TestCase):
     def test_a_closing_with_its_evidence_in_the_batch_and_a_drop_the_reader_refuses_adds_nothing(self):
         """TASK-271 (DEF-0202; specification 7 revision 28): an item opened in the batch, closed with its evidence
         holding and then dropped by a record that the item reader refuses (the item is not open) is not counted as
-        dropped: the end is 0 and the rise is 0."""
+        dropped: the end is 0 and the rise is 0. The log is one that the recorder never writes (the closing and the
+        drop share the record_id deferred-<item>-ended that the record rule requires, which the recorder writes once
+        for one item)."""
         events = log('T1', opening('DEF-1'), proof(), closing('DEF-1'), drop('DEF-1'), 'T2')
         self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
                          {'accepted_tasks': 1, 'start': 0, 'end': 0, 'rise': 0})
         self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'closed')
 
     def test_a_negative_rise_is_kept_and_never_exceeds(self):
-        """TASK-271 (DEF-0202; TASK-268 limit (c)): an item open at the batch's start and closed inside it gives a rise
-        of -1, which is not clamped to 0 and not compared by its absolute value: the limit is not exceeded."""
+        """TASK-271 (DEF-0202; limit (c) of docs/runs/TASK-268-acceptance.md): an item open at the batch's start and
+        closed inside it gives a rise of -1, which is not clamped to 0 and not compared by its absolute value: the
+        limit is not exceeded."""
         events = log(opening('DEF-1'), 'T1', proof(), closing('DEF-1'), 'T2')
         out = deferred_flow.flow(events, 1, 0)
         self.assertEqual(out['last_complete'], {'accepted_tasks': 1, 'start': 1, 'end': 0, 'rise': -1})
@@ -192,11 +196,45 @@ class TASK271Rise(unittest.TestCase):
 
     def test_an_item_opened_and_dropped_inside_one_batch_adds_one(self):
         """TASK-271 (DEF-0202; specification 7 revision 28): an item opened and dropped between two acceptances is a
-        rise of 1: it did not read as dropped at the previous boundary."""
+        rise of 1: it did not read as dropped at the previous boundary (for the first batch, as here, none did)."""
         events = log('T1', opening('DEF-1'), drop('DEF-1'), 'T2')
         self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
                          {'accepted_tasks': 1, 'start': 0, 'end': 1, 'rise': 1})
         self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'dropped')
+
+
+class TASK273Rise(unittest.TestCase):
+    def test_an_item_closed_at_one_boundary_and_open_at_the_next_is_a_rise_of_one(self):
+        """TASK-273 (DEF-0205 (f); specification 7 revision 29, the third case): an item that read as closed at the
+        previous batch's last acceptance and reads as open at this one, because a second record takes the record_id
+        that its closing names as evidence, is in the number of open items at this boundary: start 0, end 1, rise 1,
+        with no drop at all. The log is one that the recorder never writes (the second record repeats the evidence's
+        record_id)."""
+        events = log(opening('DEF-1'), proof(), closing('DEF-1'), 'T1', proof(), 'T2')
+        self.assertEqual(deferred_items.read_items(events[:4])['items']['DEF-1']['state'], 'closed')
+        self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'open')
+        self.assertEqual(deferred_flow.flow(events[:4], 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 0, 'rise': 0})
+        self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 1, 'rise': 1})
+
+    def test_a_refused_record_that_repeats_the_evidence_id_makes_the_item_open(self):
+        """TASK-273 (DEF-0205 (g); a limit of specification 2 section 6.2): a record.added whose payload repeats the
+        record_id of the closing's evidence and is refused by the record checker (a required key is missing) still
+        takes that record_id, because the held list of the item reader is built from every event of the four record
+        payload types without the checker: the closing no longer holds, the item reads open and is in the end. The
+        same log without that record is the control: the item reads closed and the end is 0."""
+        refused = proof()
+        del refused['fact_kind']
+        self.assertTrue(records.check_record(refused))
+        events = log(opening('DEF-1'), proof(), refused, closing('DEF-1'), 'T1')
+        self.assertEqual(deferred_items.read_items(events)['items']['DEF-1']['state'], 'open')
+        self.assertEqual(deferred_flow.flow(events, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 1, 'rise': 1})
+        control = log(opening('DEF-1'), proof(), closing('DEF-1'), 'T1')
+        self.assertEqual(deferred_items.read_items(control)['items']['DEF-1']['state'], 'closed')
+        self.assertEqual(deferred_flow.flow(control, 1, 0)['last_complete'],
+                         {'accepted_tasks': 1, 'start': 0, 'end': 0, 'rise': 0})
 
 
 class TASK268Cost(unittest.TestCase):
@@ -213,9 +251,13 @@ class TASK268Cost(unittest.TestCase):
 
 class TASK268Purity(unittest.TestCase):
     def test_the_module_imports_only_the_item_reader_and_uses_no_clock_file_or_environment(self):
-        """TASK-268 AC5: the module imports exactly aieos_bootstrap.deferred_items and names none of the names and
-        attributes listed here (a denylist, not a proof of purity: clock, file, process, environment, dynamic access
-        and the item records)."""
+        """TASK-268 AC5 and TASK-273 (DEF-0205 (i)): the module imports exactly aieos_bootstrap.deferred_items (an exact
+        whitelist: one import) and names none of the names and attributes of the list in this code. The list is a
+        denylist and not a proof of purity: it names what opens or writes a file, runs code, reads input, a clock, an
+        environment or a process, reaches the interpreter's own objects or changes an attribute, and `records` (the
+        module records, which holds the record checker that the module must not use). The test does not see
+        assignments into the imported module, calls through the objects that read_items returns, or code run at
+        import."""
         tree = ast.parse(SRC.read_bytes().decode('utf-8'))
         imported = set()
         for node in ast.walk(tree):
@@ -228,7 +270,11 @@ class TASK268Purity(unittest.TestCase):
                                                                            if isinstance(n, ast.Attribute)}
         for forbidden in ('open', 'os', 'sys', 'time', 'datetime', 'subprocess', 'environ', 'getenv', 'print', 'exec',
                           'eval', '__import__', 'getattr', 'globals', '__builtins__', 'compile', 'input',
-                          'breakpoint', 'vars', 'records'):
+                          'breakpoint', 'vars', 'records', 'setattr', 'delattr', 'hasattr', 'dir', 'locals', 'exit',
+                          'quit', 'help', '__dict__', '__class__', '__globals__', '__subclasses__', 'license',
+                          'copyright', 'credits', '__loader__', '__spec__', '__getattribute__', 'replace', 'rename',
+                          'mkdir', 'touch', 'sleep', 'kill', 'readline', 'readlines', 'write', 'get_data',
+                          'time_ns', 'process_time', 'utcnow', 'urandom'):
             self.assertNotIn(forbidden, names)
 
 

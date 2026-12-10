@@ -1,7 +1,8 @@
-"""The flow of deferred items over the accepted tasks of a log (task TASK-268, its wording by TASK-271; DEF-0158;
-specification 7 revision 28 section 3, "The flow limit"; specification 2 revision 29 section 7). One pure function over
-the events of a log, a batch size and a limit. It reads no file, no clock and no environment, writes nothing and appends
-nothing, and it imports only the item reader. Nothing calls it yet: the status lines are a later task.
+"""The flow of deferred items over the accepted tasks of a log (task TASK-268, its wording by TASK-271 and TASK-273;
+DEF-0158; specification 7 revision 29 section 3, "The flow limit"; specification 2 revision 30 section 7). One pure
+function over the events of a log, a batch size and a limit. It reads no file, no clock and no environment, writes
+nothing and appends nothing, and it imports only the item reader. Nothing calls it yet: the status lines and the line
+of `aieos approve` are a later task.
 
 An accepted task is a task id, a non-empty str, for which the log holds a ``decision.acceptance`` event whose payload
 ``next_task_state`` is 'ACCEPTED'; it is counted once, at its first such event. An event whose event_id is a str that
@@ -14,8 +15,16 @@ of item ids, so that a drop never lowers the rise (for the first batch none did)
 not from the records between two boundaries: an item that read as closed at the previous boundary and reads as dropped
 at this one counts as a rise of 1, even when its drop record lies before that boundary, and an item whose closing's
 evidence lies inside the batch and which is then dropped by a record that the item reader refuses adds nothing to the
-end. Only the last complete batch and the incomplete batch after it ("so far") are computed: at most three prefixes
-are read."""
+end; and an item that read as closed at the previous boundary and reads as open at this one is in the number of open
+items at this boundary and counts as a rise of 1 (a record of one of the four record payload types, refused by the
+record checker or not, takes the record_id that its closing names as evidence, so that the evidence stops holding and
+the reader gives the item as open again). The writers of the product that the writer search of TASK-273 read give the
+records they write record_ids derived from their inputs, except three that take the record_id from their caller and
+check only that it is a non-empty string: claude_code.judge, execution.execute (the record_id of the Resume Check's
+record) and violation.record (the observation's record_id). A writer of the log can repeat the record_id of a closing's
+evidence, and the product does not forbid it (records.py does not check that a record_id is unique), so the case is a
+stated limit. Only the last complete batch and the incomplete batch after it ("so far") are computed: at most three
+prefixes are read."""
 
 from aieos_bootstrap import deferred_items
 
