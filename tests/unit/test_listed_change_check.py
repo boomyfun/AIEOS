@@ -360,10 +360,20 @@ class TASK278Gaps(unittest.TestCase):
         self.assertIs(self.safe('class T(unittest.Mock):\n    def m(self):\n        return 1', base), False)
 
     def test_ac3_an_augassign_cannot_alias_a_module_attribute(self):
-        """TASK-278 AC3, DEF-0200 point 'an AugAssign alias'."""
+        """TASK-278 AC3, DEF-0200 point 'an AugAssign alias'. Both refusals here are decided by other rules (the value-pair
+        whitelist and the target rule); the no-alias rule of an AugAssign is tested by the TASK-279 test that follows."""
         self.assertIs(self.safe('def f():\n    x = 0\n    x += 1\n    return x'), True)
         self.assertIs(self.safe('def f():\n    x = 0\n    x += records.SOME\n    return x'), False)
         self.assertIs(self.safe('def f():\n    records.A += 1'), False)
+
+    def test_ac3_an_augassign_of_a_read_module_value_is_refused_by_the_no_alias_rule(self):
+        """TASK-279 AC1, DEF-0200 point 'an AugAssign alias' (departure (d1) of the acceptance of TASK-278): the value pair
+        metrics_report.METRIC_NAMES may be read, so only the no-alias rule of an AugAssign refuses binding it by +=."""
+        base = BASE.replace('from aieos_bootstrap import records', 'from aieos_bootstrap import metrics_report, records')
+        self.assertNotEqual(base, BASE)
+        self.assertIs(self.safe('def f():\n    return metrics_report.METRIC_NAMES', base), True)
+        self.assertIs(self.safe('def f():\n    x = ()\n    x += (1,)\n    return x', base), True)
+        self.assertIs(self.safe('def f():\n    x = ()\n    x += metrics_report.METRIC_NAMES\n    return x', base), False)
 
     def test_ac4_the_names_of_try_handlers_are_judged(self):
         """TASK-278 AC4, DEF-0200 point 'try-handler names'."""
@@ -398,8 +408,9 @@ class TASK278Gaps(unittest.TestCase):
         self.assertIs(self.safe('def f():\n    return (lambda *, a={}: a)'), False)
 
     def test_ac8_dict_unpacking_is_refused_at_module_level_and_judged_inside_a_function(self):
-        """TASK-278 AC8, DEF-0200 point 'dict ** unpacking'. The second assertion pins the present behaviour: inside a
-        function the unpacked operand is judged like any expression."""
+        """TASK-278 AC8, DEF-0200 point 'dict ** unpacking'. This is intended behaviour (reading R2 of the module), not a
+        limit: dict unpacking is refused at module level, and inside a function the unpacked operand is judged like any
+        expression."""
         self.assertIs(self.safe('Y = {**{"a": 1}}'), False)
         self.assertIs(self.safe('def f():\n    return {**{"a": 1}}'), True)
         self.assertIs(self.safe('def f(x):\n    return {**vars(x)}'), False)
@@ -434,8 +445,8 @@ class TASK278Gaps(unittest.TestCase):
 
     def test_ac13_the_names_of_defs_dunder_or_forbidden(self):
         """TASK-278 AC13, DEF-0200 point 'dunder or forbidden names of defs inside a class body'. A def at module level or
-        inside a function is refused by such a name; the third assertion pins the present behaviour: a method of that name is
-        not refused by its name."""
+        inside a function is refused by such a name. The third assertion pins limit (6) of docs/runs/TASK-258-acceptance.md,
+        an accepted limit, and does not approve it: a method of such a name is not refused by its name."""
         self.assertIs(self.safe('def getattr(x):\n    return 1'), False)
         self.assertIs(self.safe('def f():\n    def getattr():\n        return 1\n    return 1'), False)
         self.assertIs(self.safe('class D:\n    def getattr(self):\n        return 1\n\n    def __class__(self):\n        return 1'),
@@ -449,20 +460,24 @@ class TASK278Gaps(unittest.TestCase):
             self.assertIs(self.safe('def f():\n    d = json.loads("{}")\n    %s\n    return d' % call), True, call)
 
     def test_ac15_an_unvetted_base_is_not_judged_again(self):
-        """TASK-278 AC15, DEF-0200 point 'an unvetted base' (by design, limit 1 of the acceptance of TASK-258): a base
-        statement that the grammar would refuse is inherited, so an unchanged or lightly changed text is safe; a changed
-        statement is judged in full."""
+        """TASK-278 AC15, DEF-0200 point 'an unvetted base'. It pins limit (1) of docs/runs/TASK-258-acceptance.md, by
+        design, and does not approve it: a base statement that the grammar would refuse is inherited and not judged again,
+        while a new or changed statement is judged in full."""
         unvetted = BASE + '\n\nX = helper(1)\n\n\ndef risky(x):\n    return eval(x)\n'
         self.assertIs(lcc.safe(unvetted, unvetted), True)
         self.assertIs(lcc.safe(unvetted, unvetted + '\nY = 2\n'), True)
         self.assertIs(lcc.safe(unvetted, unvetted + '\n\ndef g(x):\n    return eval(x)\n'), False)
 
-    def test_ac16_os_gc_inspect_ctypes_and_subprocess_are_refused_in_a_changed_body(self):
+    def test_ac16_calls_and_attribute_reads_of_os_gc_inspect_ctypes_and_subprocess_are_refused_in_a_changed_body(self):
         """TASK-278 AC16, DEF-0200 point 'os, gc, inspect, ctypes and subprocess used in a changed body of a base that does
-        not import them': the method and attribute whitelists refuse them."""
+        not import them': a call or an attribute read on one of these names is refused by the method and attribute
+        whitelists. The last assertion (TASK-279 AC2) pins the present behaviour and does not approve it: a bare use of
+        such a name, which the base does not bind, is not refused."""
         for use in ('os.getcwd()', 'os.environ.get("a")', 'gc.collect()', 'inspect.stack()', 'ctypes.CDLL(None)',
                     'subprocess.run(["x"])'):
             self.assertIs(self.safe('def f():\n    return %s' % use), False, use)
+
+        self.assertIs(self.safe('def f():\n    return os'), True)
 
     def test_ac17_the_two_names_state_the_positive_control_and_the_refusal(self):
         """TASK-278 AC17, DEF-0200 point 'the two incomplete names': the two tests are named for what they assert."""
