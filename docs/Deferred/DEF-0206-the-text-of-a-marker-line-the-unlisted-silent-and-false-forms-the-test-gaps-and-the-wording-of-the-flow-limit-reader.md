@@ -1,6 +1,6 @@
 # DEF-0206: The text of a marker line, the unlisted silent and false forms, the test gaps and the wording of the flow-limit reader (TASK-272)
 
-- Status: open
+- Status: done
 - Opened: 2026-12-10 (decision D-9908, the acceptance of TASK-272; the two reviews of TASK-272's code, D-9907)
 - Deferred by: decision agent (A41, A51), D-9908
 - Decision group: A
@@ -31,3 +31,4 @@ TASK-272 (accepted); DEF-0158; DEF-0204 (done); D-9908.
 
 ## Log
 - 2026-12-10: opened, in the records commit of TASK-272.
+- 2026-12-10: done by TASK-274 (D-9952); the points that its reviews found are stated limits in docs/runs/TASK-274-acceptance.md, except the departures (d1) to (d4), which moved to DEF-0208; (m) the leading-brace strip and (h) the str.split on a no-break space are pinned in name only (DEF-0208).
