@@ -1,0 +1,220 @@
+# Task contract TASK-284 (revision 19's clean-up task after TASK-283: the three readers of a git tree, base_files, task_contract and claude_code_shell_allow, stop refusing a name beside the one they seek, and base_files reads each tree raw after its type; DEF-0193, "Blocks v0.1: no"; session a8e50aac, 2026-12-11; decisions D-10115 to D-10124, D-10124 approving this text; the id TASK-284 is the next free id after docs/tasks/TASK-283.yaml).
+# every sha256 and size below, and every figure filled in from the trial (the TRIAL line, the MEASUREMENT line and its sha256 values in AC7, the TOUCH LIST search, intent_versions, AC11, AC12 and the test counts of AC13), was computed by command (assemble_284.py) from git, from the scratch clone or from the saved trial outputs, never typed; the other figures (the variant results of AC10, which the assembler also checks, the counts of AC7, the rule and GOV-003 figures of AC13 and the totals of BATCH) were derived by hand from the saved outputs and from docs/runs/TASK-283-acceptance.md, and are checked again at acceptance. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC12 and the G0 scope check concern the task commit only. The base_commit is 5df62ced47d931a04a048857ac09d71bda6dbb40, the records commit of TASK-283 (local until push 1); this contract commit goes to main in push 1 (rule 15), together with the records of TASK-283. The trial base is the same commit: the scratch commit of the trial has it as its one parent.
+# TRIAL (D-9902 method), in the scratch clone t284e/c with Python 3.14.0 on Windows: the whole suite one module per run on the working tree: unit 4286 in 133 modules, integration 287 in 50, property 248 in 53, no module failing (trial_full_284b.txt sha256 4fdd427380f3b2585558ef6096eeaed1d38f4db41a51d8a230737e10a5fd67ea); the variant runs, in another scratch clone: the three changed unit test modules on the base code: test_base_files.py 42 tests, failures 14, errors 4 (v0_bf.txt sha256 104255f47b6a45e79878ea0377609b2fe6772f32856e611cd0c0c267b44efa34); test_task_contract.py 30 tests, failures 7, errors 0 (v0_tc.txt sha256 312bb7b7677fd0142cda31ed2b89ccb2c92d1ce5f404f70be7fd6135711f2ae7); test_claude_code_shell_allow.py 19 tests, failures 4, errors 0 (v0_sa.txt sha256 cdc60336a970fcc50fbd82a0d837eec28884af1ddb75794277d9d420f5fa716a); five mutants, each run with its whole unit module: M1 test_base_files.py 42 tests, failures 1, errors 1 (m1.txt sha256 3d10f9a4feb0f99df2337520175e67c52a833601891b828a70e6f6385c497003); M2 test_base_files.py 42 tests, failures 1, errors 0 (m2.txt sha256 45296906fb42274b40ebb7bbfaf95bd247839477a4032af128607173268c0ac6); M3 test_base_files.py 42 tests, failures 2, errors 0 (m3.txt sha256 7eb5e4edcc08b79a0a3c783530293bf4bbcfbd4b401d9ac2b759f346a3f6bcb8); M4 test_task_contract.py 30 tests, failures 7, errors 0 (m4.txt sha256 af9f50956871cfbb7692cf0d9a774c61b7101df7eb7831aaa14c3400feb4e431); M5 test_claude_code_shell_allow.py 19 tests, failures 4, errors 0 (m5.txt sha256 abfdc4942bef5a22aea576dcaa27f2c283680c020c4d185ccc1bd760ec215b75); the analysers (bandit over src and tests, pyflakes) on the working tree: no issue, both exit 0 (analysers_284b.txt sha256 8136a78b960525445e6da4a649ecf733c663856690be20e8525fde288df6f8ff); the rule steps on a clone of the scratch commit: deterministic_rule files 349, changed paths 15, findings 0, and OPS-003 files 349, findings 0 (rules_284.txt sha256 8668685accb4bc711b4d32f8d0190066d3d8c69f4899ff39a3984d453a94987e); the diff of the fifteen files: code_284b.diff sha256 ab72cf5201dcd817be1907f4a53cad14876afa453542bdf3cfabcbf91be99cff; all before this contract, under decisions D-10116 to D-10124.
+# MEASUREMENT (decisions D-10116 and D-10121): the script of D-10116, run on two new scratch repositories, core.quotePath at git's default and false, each made with one name beside docs/a.txt in the root, docs and docs/tasks trees (no such name, or one that is UTF-8 beyond ASCII, holds a quote, a backslash or a tab, or is not UTF-8), once with the readers of the base commit and once with those of the scratch commit: t284m_before.txt sha256 9bb72f019d150e01c2ac8674baa645d72d26fad70fc5d6583e91e5275cc02fee and t284m_after.txt sha256 b5b34eb0ee5838f5f8efac45244e43a73294eaaba3b8fef18ecdc068d89ff046. It is scratch evidence that the worker ran, not a test that the CI runs (AC7).
+# WHAT CHANGES: fifteen existing files and no new one. src/aieos_bootstrap/base_files.py: _listing reads each tree by cat-file -t, which must answer "tree", and then cat-file tree, and parses the raw bytes as scope_reconcile._listing does, a name decoded as UTF-8 with surrogateescape; it checks no name against the path-name form, which _list_paths now checks for every name it lists; the docstring states the forms and the narrowed limit. src/aieos_bootstrap/task_contract.py and src/aieos_bootstrap/claude_code_shell_allow.py: _look decodes a tree's text with surrogateescape, so the refusal "tree: tree text not UTF-8" goes, and the docstrings say so. The twelve test modules: test_base_files.py, test_task_contract.py and test_claude_code_shell_allow.py gain the tests of AC1 to AC6, and the stand-ins of the nine others answer cat-file tree (AC8). src/aieos_bootstrap/__init__.py is not changed.
+# OUT OF SCOPE (stated so that it is not lost): a test that the CI runs on real git trees for these readers (the CI step deterministic_rule refuses tempfile, os.makedirs and open under tests/, decision D-10121); widening the path-name form of base_files; list_paths skipping a name out of that form; a raw tree read in task_contract and claude_code_shell_allow, which keep the text of cat-file -p; the wording of specification 7 section 6 that names cat-file -p of each tree; DEF-0152 and every other item.
+# TOUCH LIST (master plan section 6 point (6) (b)): the item of this task is DEF-0193, closed as done at acceptance (AC15). The open items that name a file or a module of the write set at the base commit (the fifteen basenames and the module names base_files, task_contract and claude_code_shell_allow, as whole words in the item's text), computed by command at the base commit: items read at the base commit 209, open 70, words base_files.py, claude_code_shell_allow.py, task_contract.py, test_base_files_repo.py, test_base_files_properties.py, test_base_files.py, test_base_inputs.py, test_claude_code_shell_allow.py, test_cli_run.py, test_deferred_touch.py, test_intent_layer.py, test_launcher.py, test_resume_inputs.py, test_resume_log_inputs.py, test_task_contract.py, base_files, task_contract, claude_code_shell_allow, matches DEF-0193 (base_files.py); DEF-0193 (claude_code_shell_allow.py); DEF-0152, DEF-0193 (task_contract.py); none (test_base_files_repo.py); none (test_base_files_properties.py); none (test_base_files.py); none (test_base_inputs.py); none (test_claude_code_shell_allow.py); none (test_cli_run.py); none (test_deferred_touch.py); none (test_intent_layer.py); none (test_launcher.py); none (test_resume_inputs.py); none (test_resume_log_inputs.py); none (test_task_contract.py); DEF-0030, DEF-0100, DEF-0142, DEF-0193 (base_files); DEF-0065, DEF-0077, DEF-0078, DEF-0084, DEF-0090, DEF-0092, DEF-0093, DEF-0105, DEF-0152, DEF-0193 (task_contract); DEF-0065, DEF-0077, DEF-0078, DEF-0084, DEF-0090, DEF-0092, DEF-0093, DEF-0193 (claude_code_shell_allow). Each matched open item other than DEF-0193 gets one line in the acceptance record that says why this task does not do it (decision D-10121 REASONS 5); none is closed or scheduled by this task.
+# BATCH (point (6) (c); the running totals owed after the acceptance of TASK-283): batches 15 to 19: 20 (4, 5, 5, 5, 1); batch 13: 0; batch 14: 4; the older series of batches 5 to 9: 2; the first batch of revision 13: 11; the second batch: 0; total 37. Batch 21 ended at the records commit of TASK-283 with no rise. TASK-284 is a CLEAN-UP task of revision 19; if it is accepted, it is the first accepted task of batch 22, which starts with 70 items open (decision D-10116; re-derived at the batch's end by records-route/count_batches.py), and DEF-0193, closed as done, counts toward batch 14's rise, since batch 13's is reached: batch 14 goes to 3 and the total to 36. After this task alone batch 22 would hold 69 items open against its start of 70, so its rise would be -1 plus its counted entries.
+# CHANGE CLASS: critical_cr; src/aieos_bootstrap/base_files.py is an evidence-defining path (evaluation_policy.EVIDENCE_DEFINING_PATHS at the base commit) and, with every path of the write set, a GOV-003 evaluator path, as for TASK-250. owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the task commit; the readers read the same sought files, each blob hash-checked, and refuse less only where the refusal came from the name of a sibling, so no change weakens evidence.
+# WHO ACCEPTS: the decision agent (A41, A51), with the critical evidence profile (AC14), by its own decision at L1; never a governor result.
+# BASE TESTS PREDICTED TO FAIL: the tests of the base commit, run against the src of the task commit, fail in eleven of the twelve changed test modules, all but test_claude_code_shell_allow.py, since their stand-ins do not answer cat-file tree (lesson L-0061; the trial's run, t284d/l0061.txt); the CI step reports the figure only (AC13). A failing name outside those eleven modules is a stop.
+# DEPARTURE: none from the plan. The new real-git integration module of decision D-10116 was dropped (decision D-10121: the CI step deterministic_rule refuses it), and its evidence is the measurement of AC7.
+task: TASK-284
+contract_version: v1
+task_type: implementation
+objective: >-
+  The three readers of a git tree stop refusing a name beside the one they seek (DEF-0193): base_files reads each
+  tree by cat-file -t and then cat-file tree and parses its raw bytes, checking the path-name form only for the names
+  that list_paths lists; task_contract and claude_code_shell_allow decode a tree's text with surrogateescape. Every
+  sought file is read as before, each blob hash-checked. gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0193-three-readers-still-read-a-git-tree-as-text.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 5df62ced47d931a04a048857ac09d71bda6dbb40
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0193-three-readers-still-read-a-git-tree-as-text.md: 2f40bd805db4833859c95739bfa9be03a30aed657e5f4b65b9633ab3a5b1ffbc
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 6a17b736668700c371936832ec740e74cceb4deecc5feb8a99f5ce2db0aa90dc
+write_set:
+  paths:
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/claude_code_shell_allow.py
+    - src/aieos_bootstrap/task_contract.py
+    - tests/integration/test_base_files_repo.py
+    - tests/property/test_base_files_properties.py
+    - tests/unit/test_base_files.py
+    - tests/unit/test_base_inputs.py
+    - tests/unit/test_claude_code_shell_allow.py
+    - tests/unit/test_cli_run.py
+    - tests/unit/test_deferred_touch.py
+    - tests/unit/test_intent_layer.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_resume_inputs.py
+    - tests/unit/test_resume_log_inputs.py
+    - tests/unit/test_task_contract.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0092-the-findings-and-limits-carried-from-task-072.md
+    - docs/Deferred/DEF-0152-the-caller-of-the-gate-maker-must-bind-the-steps-to-the-task-and-the-commit-and-give-plain-data.md
+    - docs/Deferred/DEF-0193-three-readers-still-read-a-git-tree-as-text.md
+    - docs/specs/spec-05-adapter-contract.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/evaluation_sources.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - tests/integration/test_ci_real_git_step.py
+    - tests/unit/test_evaluation_sources.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The forms. TASK284RawTrees.test_trees_are_read_by_type_then_raw and TASK081AC4Calls.test_fixed_forms_and_timeout
+      (test_base_files.py): base_files reads each distinct tree by cat-file -t and then cat-file tree, the -t read just
+      before, and never by cat-file -p; a tree id that cat-file -t does not call exactly "tree" (commit, tag, blob, no
+      newline, two newlines, a leading space or upper case), a commit id named as a tree among them, gives findings
+      that hold "is not a tree", and that tree is not read; every read is one of gitread's fixed forms.
+  - AC2: >-
+      The raw parse. TASK081AC2ReadFile.test_listing_lines and TASK284RawTrees.test_the_mode_gives_the_kind: an entry
+      of a tree's raw bytes out of form (no space, no NUL, a short id, a mode not of five or six octal digits, an empty
+      name, ".", ".." or a name with "/") gives findings that hold "out of form", and a name listed twice findings that
+      hold "twice", for SHA-1 and SHA-256 ids; the mode, read as six digits, gives the kind: 040000 a tree, 160000 a
+      submodule, any other a blob, whose mode must then be 100644 or 100755.
+  - AC3: >-
+      A name beside the sought one. TASK081AC2ReadFile.test_sibling_names_out_of_form: read_file reads a.txt when the
+      root also holds a name with a quote, a space, a tab, a backslash, a control character, UTF-8 beyond ASCII or
+      bytes that are not UTF-8, and reads dir/c.txt when such a name is in the root and in dir; the names "." and ".."
+      still give findings. TASK081AC5History.test_conformance_on_hostile_listings (test_base_files_repo.py): on the same
+      raw trees read_file and scope_reconcile._blob_at now agree. A sought path out of the path-name form is still
+      refused with no read (TASK081AC1Inputs.test_path_forms, unchanged).
+  - AC4: >-
+      list_paths. TASK284RawTrees.test_list_paths_checks_every_name_it_lists: list_paths refuses, naming the tree, a
+      name out of the path-name form under its prefix at any depth, bytes that are not UTF-8 among them, with findings
+      that hold "out of the path-name form"; beside its prefix, or in a tree walked on the way to it, such a name is no
+      refusal; TASK081AC3ListPaths.test_links_submodules_and_names_below, unchanged, still passes.
+  - AC5: >-
+      Reader 2. AC2NamesAndOrder.test_a_sibling_name_not_utf8_or_quoted_reads (test_task_contract.py):
+      task_contract.read_contract gives "read" with no findings when the root, docs or tasks tree also holds a line
+      whose name is bytes that are not UTF-8, raw UTF-8 or a name git C-quotes; the finding "tree: tree text not UTF-8"
+      is gone, and AC2GitReads.test_tree_faults_at_each_tree and AC2NamesAndOrder.test_the_order_of_each_pair now
+      expect "tree: line out of form" for their bytes that are not UTF-8; every other finding is unchanged.
+  - AC6: >-
+      Reader 3. AC1TheReader.test_a_sibling_name_not_utf8_or_quoted_reads (test_claude_code_shell_allow.py):
+      claude_code_shell_allow.read_allowlist and read_policy_text give what they give with no such line when the root,
+      policy, docs or tasks tree also holds a line whose name is bytes that are not UTF-8, raw UTF-8 or a name git
+      C-quotes; the docstring states the decode, and the hand-kept copy of task_contract's tree reads stays in step
+      (DEF-0092 R-4).
+  - AC7: >-
+      Real git, before and after (scratch evidence that the worker ran, not a test that the CI runs): the measurement
+      of the MEASUREMENT line, t284m_before.txt sha256 9bb72f019d150e01c2ac8674baa645d72d26fad70fc5d6583e91e5275cc02fee and t284m_after.txt sha256 b5b34eb0ee5838f5f8efac45244e43a73294eaaba3b8fef18ecdc068d89ff046. Before the change, base_files refuses read_file of docs/a.txt in each
+      of the ten cases with such a name and reads it in the two without; task_contract and claude_code_shell_allow
+      fail to read only with core.quotePath false and the name not UTF-8. After it, read_file reads docs/a.txt in all
+      twelve cases, both other readers give in all twelve what they give with no such name, a sought name out of form
+      is still refused in the eight cases that ask it, and list_paths of docs/tasks and of the root refuses in the ten.
+  - AC8: >-
+      The stand-ins. The stand-ins of the nine other changed test modules (test_base_files_repo.py,
+      test_base_files_properties.py, test_base_inputs.py, test_cli_run.py, test_deferred_touch.py, test_intent_layer.py,
+      test_launcher.py, test_resume_inputs.py and test_resume_log_inputs.py) answer cat-file tree with a raw tree built
+      from the same entries; besides that, the changed assertions are forms and call counts only (test_base_inputs'
+      bound on added reads from 3 to 5, test_cli_run's call count from 20 to 27 with the indexes it reads), the
+      property reference reading raw trees and checking the path-name form of the names it lists, and the test of
+      AC3 in test_base_files_repo.py.
+  - AC9: >-
+      Purity and imports. TASK081AC7Touch.test_import_set and test_gitread_attributes and
+      TASK081AC6Purity.test_no_open_clock_or_environment, unchanged, still pass; no import of the three source modules
+      changes, and task_contract and claude_code_shell_allow change their decode and their docstrings only.
+  - AC10: >-
+      The tests fail where they should (the variant runs of the trial, in scratch clones). V0, the three changed unit
+      test modules on the base code: test_base_files.py "ran 42 failures 14 errors 4", test_task_contract.py "ran 30
+      failures 7 errors 0" and test_claude_code_shell_allow.py "ran 19 failures 4 errors 0", the failing names
+      including test_trees_are_read_by_type_then_raw, test_listing_lines, test_the_mode_gives_the_kind,
+      test_sibling_names_out_of_form, test_list_paths_checks_every_name_it_lists and, in each of the other two modules,
+      test_a_sibling_name_not_utf8_or_quoted_reads. Five mutants, each reverted after its run, with the whole unit
+      module run: M1, _listing refusing a sibling out of the path-name form again, fails
+      TASK081AC2ReadFile.test_sibling_names_out_of_form and TASK284RawTrees.test_list_paths_checks_every_name_it_lists
+      (failures 1, errors 1); M2, no cat-file -t check, fails TASK284RawTrees.test_trees_are_read_by_type_then_raw
+      (failures 1); M3, _list_paths without its name check, fails
+      TASK081AC3ListPaths.test_links_submodules_and_names_below and the same list_paths test (failures 2); M4, the
+      strict decode in task_contract, fails the three tests of AC5 in 7 lines (failures 7); M5, the strict decode in
+      claude_code_shell_allow, fails the test of AC6 in 4 subtests (failures 4).
+  - AC11: >-
+      The whole suite passes with 4286, 287 and 248 tests in the trial, one module per run, no module failing; the counts
+      are those of the trial of TASK-283 with 5 tests more in unit (three in test_base_files.py and one in each of the
+      other two changed unit modules), and integration and property the same.
+  - AC12: >-
+      Scope and bytes. The task commit changes the fifteen files of the write set and no other, and adds none, with
+      the bytes tried in the scratch clone t284e/c at its tip: src/aieos_bootstrap/base_files.py 646662dda5c8472a4a4a719be6de5598496e1226c7abb6f3e85aaa2f174e9039 (13563 bytes), src/aieos_bootstrap/claude_code_shell_allow.py 138e294e67a780511678fc47927aea4b80a21a2f50f7eeec81e398dbdd09d2d5 (19562 bytes), src/aieos_bootstrap/task_contract.py c3f86ca01c28de419539993a2f74fe6df9ff689bfed293c3e13226e68b54f517 (16221 bytes), tests/integration/test_base_files_repo.py b2fa58c911d6e8ebe9b972145f2e76ee56c556b9f705eaffb1e9a34debe3a58e (6789 bytes), tests/property/test_base_files_properties.py deae959d65f96dcabb1d289e8b69f6f6a94db0d8bdacb891625152e9f8172cd6 (10121 bytes), tests/unit/test_base_files.py 0331e82fb06d1abdac1133e6d6d8a0c61734739dda7eed2e2f59f2ef7cd3c8fa (30775 bytes), tests/unit/test_base_inputs.py f626662a4bad51491a1a8321a5a4d671d74dd53aecbc1e5058cba5757a13e1b3 (45457 bytes), tests/unit/test_claude_code_shell_allow.py 228e2952f62e6a09cc3d2f08863ea460449ffce5243a21f1eaf7a1f2d2be809d (23231 bytes), tests/unit/test_cli_run.py fa58320c50ae0abed69fe1dc13c74b4c02348b8d7dcf7230b901ba360e401b93 (94495 bytes), tests/unit/test_deferred_touch.py 0d82cbbaf8fa8fce6b94447ae4e23152f58324353730a0d93c685dcde734cb56 (25668 bytes), tests/unit/test_intent_layer.py 70e6744e389b267575167faa4a2025980c2629e9de36dc3efc6914ca5259ec5e (13213 bytes), tests/unit/test_launcher.py 10c5df7e2ba3e1c7a0bde012039a8f24d702527c9802a1e7aa55830dfecd3ce1 (86491 bytes), tests/unit/test_resume_inputs.py 05af813ac2e72d658c73c4674f2f7525889ddee2def902a5b8e5db8817ad8f9d (30208 bytes), tests/unit/test_resume_log_inputs.py 70c580cff9809e2616261fd7d62ee3d4df24d43749aee0b0636c37c2aa867e25 (28678 bytes), tests/unit/test_task_contract.py f41d8cc7ca5990e9efc716fd0ffda057fc28d8d7e63be10be03c15229be0e636 (31278 bytes). The tree of the task commit equals the
+      tree of the contract commit with those fifteen files replaced by the blobs of that tip (the commit script's
+      check). Size by the numstat of that commit (rule 15): src/aieos_bootstrap/base_files.py +49 -35, src/aieos_bootstrap/claude_code_shell_allow.py +3 -4, src/aieos_bootstrap/task_contract.py +5 -5, tests/integration/test_base_files_repo.py +15 -15, tests/property/test_base_files_properties.py +27 -21, tests/unit/test_base_files.py +98 -14, tests/unit/test_base_inputs.py +13 -1, tests/unit/test_claude_code_shell_allow.py +15 -0, tests/unit/test_cli_run.py +20 -6, tests/unit/test_deferred_touch.py +12 -0, tests/unit/test_intent_layer.py +12 -0, tests/unit/test_launcher.py +12 -0, tests/unit/test_resume_inputs.py +12 -0, tests/unit/test_resume_log_inputs.py +12 -0, tests/unit/test_task_contract.py +13 -2 (outside tests three files and
+      101 changed lines, within 8 files and 500 lines); no added line is longer than 120 characters, and no
+      line ends with a carriage return (both checked by the assembler on the diff, and again by command).
+  - AC13: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4286, 287 and 248 tests; deterministic_rule prints files 349, changed paths 15, findings 0, and OPS-003 files 349,
+      findings 0; static_security_analysis and lint succeed; the conformance base run passes; the INV-010 step prints
+      the counts of the shape file; the GOV-003 evaluator paths step prints "GOV-003 evaluator change: yes (15 of 15
+      changed paths)" and one path line for each of the fifteen files, and OPS-002 prints "0 of 15 changed paths are
+      owner-kept"; the GOV-003 base tests step runs the tests of the base commit against the src of the task commit
+      and prints 4816 run, its failed figure reported only, every failing name in one of the eleven changed test
+      modules other than test_claude_code_shell_allow.py (BASE TESTS above), the figure stated before push 2; the
+      shape file is made before the push, and the lines are compared by a machine command; any departure is brought to
+      the decision agent.
+  - AC14: >-
+      Reviews (the critical evidence profile, as for TASK-250). The review prompt of the Haiku 5.5 reviewer asks
+      whether each test checks what its docstring and this contract say and fails on the defect it names (the variant
+      runs of AC10 as evidence); whether the raw parse of base_files gives what scope_reconcile._listing gives on the
+      same bytes, and cat-file -t is asked before every cat-file tree; whether any refusal that guards evidence was lost
+      beyond those that the name of a sibling caused; whether the changed stand-ins of AC8 can hide a defect of the real
+      readers; and whether the limits of AC15 are stated. The other_model_review (Haiku 5.5) and a
+      decision_agent_review are the cross-model pair, and a second decision_agent_review stands for human_review and
+      checks that the CI property_test covers the related invariants; all are bound to the evaluated commit before any
+      fast-forward of main.
+  - AC15: >-
+      Closing and limits, stated at acceptance. DEF-0193 is closed as done, with evidence for all three readers (AC3 to
+      AC7). Each other open item that the TOUCH LIST search matches gets one line in the acceptance record that says
+      why this task does not do it; DEF-0152 stays open, since parse_contract is not changed. This task is the first
+      accepted task of batch 22: the acceptance states all the running totals, DEF-0193 counted toward batch 14, and
+      every number of point (6) (d), including the number of open items with "Blocks v0.1: yes" by a command released
+      then. Limits, each "Blocks v0.1: no": (a) no test that the CI runs reads real git trees for these three readers,
+      and the real-git evidence is the measurement of AC7; (b) a path with a name outside the path-name form still
+      cannot be read or listed by base_files, and list_paths refuses when such a name lies under its prefix; (c)
+      specification 7 section 6 still names cat-file -p of each tree as the walk's form; (d) task_contract and
+      claude_code_shell_allow still read the text of cat-file -p, so a name that git quotes is a line that never equals
+      a sought one; (e) the stand-ins of the unit tests build raw trees from their own entries, not from git; (f) each
+      distinct tree now costs two read calls; (g) the trial ran on Windows with Python 3.14.0 and the CI on
+      ubuntu-24.04.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/base_files.py, src/aieos_bootstrap/claude_code_shell_allow.py, src/aieos_bootstrap/task_contract.py, tests/integration/test_base_files_repo.py, tests/property/test_base_files_properties.py, tests/unit/test_base_files.py, tests/unit/test_base_inputs.py, tests/unit/test_claude_code_shell_allow.py, tests/unit/test_cli_run.py, tests/unit/test_deferred_touch.py, tests/unit/test_intent_layer.py, tests/unit/test_launcher.py, tests/unit/test_resume_inputs.py, tests/unit/test_resume_log_inputs.py, tests/unit/test_task_contract.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12]}
+  - {gate: G3, check: constitution, args: [AC13, AC14, AC15, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review and checks that the CI property_test covers the related invariants, and the CI's property_test (all bound to the evaluated commit, the contract and the pins, before any fast-forward of main) AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
