@@ -276,6 +276,16 @@
 # pushed commit, after the evaluator lists step. It grants no write access, uses no secret or token, changes no setting
 # and writes nothing in the checkout; the EVALUATOR lists are unchanged. Limits: it calls one private function, not a
 # whole evaluation; the code under test runs in the step's own process; it shows the git of the runner image only.
+# Revision 49 (TASK-286; DEF-0180, its second layer; decisions D-10198, D-10199 and the decision that approves this exact
+# diff; the decision agent's own decision under DM A66) changes the starter rule of revision 20: the one call of
+# src/aieos_runtime/claude_starter.py takes two more elements, last: the constant '--disallowed-tools' and the starred
+# name DISALLOWED_TOOLS, which must be bound once, at module level, to the exact tuple ('Agent', 'CronCreate',
+# 'RemoteTrigger', 'SendMessage', 'PushNotification'); the name joins the pinned names, so every refusal of another
+# binding holds for it. It LOOSENS the rule by one point only: one starred element, of that one name, is accepted, in the
+# last place; any other starred element is still refused. Every other element and refusal of the rule holds. It grants no
+# write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: until the task
+# that changes the starter lands, the starter on main does not satisfy the rule; only the step deterministic_rule bound to
+# a task applies it. The rule pins the names the starter asks the runtime to deny, not what the runtime then denies.
 name: aieos-checks
 
 on:
@@ -2029,10 +2039,12 @@ jobs:
               'SETTINGS_SHA256': 'c0f2e19246889ac12dcc08e64c0c3edf281ffcdbc318ee2ba05e5be60c0094e1',
           }
           FORMS = {'EXE_SHA256': HEX64}
-          STARTER_NAMES = ('EXE_PATH', 'EXE_SHA256', 'PROMPT', 'MODEL', 'MCP_FILE', 'MCP_SHA256', 'SETTINGS_FILE', 'SETTINGS_SHA256')
-          # the argument list of the one call (contract AC3): a name is written NAME, a constant is written as its text
+          PINNED_TOOLS = ('Agent', 'CronCreate', 'RemoteTrigger', 'SendMessage', 'PushNotification')  # revision 49 (TASK-286)
+          STARTER_NAMES = ('EXE_PATH', 'EXE_SHA256', 'PROMPT', 'MODEL', 'MCP_FILE', 'MCP_SHA256', 'SETTINGS_FILE', 'SETTINGS_SHA256', 'DISALLOWED_TOOLS')
+          # the argument list of the one call (contract AC3): a name is written NAME, a constant is written as its text; kind S is a starred name (revision 49)
           STARTER_ARGS = (('N', 'EXE_PATH'), ('C', '-p'), ('N', 'PROMPT'), ('C', '--model'), ('N', 'MODEL'),
-                          ('C', '--permission-prompts'), ('C', 'none'), ('C', '--strict-mcp-config'), ('C', '--mcp-config'), ('N', 'MCP_FILE'), ('C', '--settings'), ('N', 'SETTINGS_FILE'))
+                          ('C', '--permission-prompts'), ('C', 'none'), ('C', '--strict-mcp-config'), ('C', '--mcp-config'), ('N', 'MCP_FILE'), ('C', '--settings'), ('N', 'SETTINGS_FILE'),
+                          ('C', '--disallowed-tools'), ('S', 'DISALLOWED_TOOLS'))
           STARTER_KEYWORDS = {'shell', 'stdin', 'cwd', 'timeout', 'env', 'check'}
           STARTER_REQUIRED = {'shell', 'stdin', 'timeout'}
 
@@ -2082,11 +2094,15 @@ jobs:
                       findings.append('%s:%d: subprocess.run must take one list of exactly %d elements (revision 20)' % (path, call.lineno, len(STARTER_ARGS)))
                   else:
                       for k, (elt, (kind, want)) in enumerate(zip(call.args[0].elts, STARTER_ARGS)):
-                          ok = (isinstance(elt, ast.Name) and elt.id == want) if kind == 'N' else (
-                              isinstance(elt, ast.Constant) and isinstance(elt.value, str) and elt.value == want)
+                          if kind == 'N':
+                              ok = isinstance(elt, ast.Name) and elt.id == want
+                          elif kind == 'S':  # revision 49: a starred name, of the one pinned name
+                              ok = isinstance(elt, ast.Starred) and isinstance(elt.value, ast.Name) and elt.value.id == want
+                          else:
+                              ok = isinstance(elt, ast.Constant) and isinstance(elt.value, str) and elt.value == want
                           if not ok:
                               findings.append('%s:%d: element %d of the argument list is not the pinned %s %s (revision 20)' % (
-                                  path, call.lineno, k + 1, 'name' if kind == 'N' else 'constant', want))
+                                  path, call.lineno, k + 1, {'N': 'name', 'S': 'starred name'}.get(kind, 'constant'), want))
                   names = [kw.arg for kw in call.keywords]
                   if None in names or len(set(names)) != len(names) or not set(names) <= STARTER_KEYWORDS:
                       findings.append('%s:%d: subprocess.run keyword refused: %s (revision 20)' % (
@@ -2128,7 +2144,12 @@ jobs:
                       findings.append('%s: %s must be bound exactly once, at module level (revision 20)' % (path, name))
                       continue
                   v = vals[0]
-                  if not (isinstance(v, ast.Constant) and isinstance(v.value, str)):
+                  if name == 'DISALLOWED_TOOLS':  # revision 49: the exact tuple of five constant strings
+                      if not (isinstance(v, ast.Tuple) and len(v.elts) == len(PINNED_TOOLS) and all(
+                              isinstance(e, ast.Constant) and isinstance(e.value, str) for e in v.elts)
+                              and tuple(e.value for e in v.elts) == PINNED_TOOLS):
+                          findings.append('%s: DISALLOWED_TOOLS is not the pinned tuple (revision 49)' % path)
+                  elif not (isinstance(v, ast.Constant) and isinstance(v.value, str)):
                       findings.append('%s: %s is not bound to a constant string (revision 20)' % (path, name))
                   elif name == 'EXE_PATH':
                       if not EXE_RE.fullmatch(v.value):
