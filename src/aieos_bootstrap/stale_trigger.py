@@ -1,0 +1,139 @@
+"""The composing step of the stale-evidence trigger (task TASK-285; DEF-0030 and DEF-0058): one function that gives
+reconcile.reconcile the values of reconcile_values.values_at, on one log and one trigger commit.
+
+``run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=None, append=None, max_tasks=1000,
+max_commits=1000)`` returns a mapping with exactly the keys result ("reconciled" or "refused"), step (None, or the
+step that refused: "argument", "log", "values", "articles", "bound" or "reconcile"), findings (a list of strs),
+values_uncovered (a list: what values_at could not give) and reconcile (reconcile's own mapping, or None). It never
+raises. In order:
+
+1. Arguments: every one is checked before anything is read; a wrong one gives "refused" with step "argument".
+2. The log: read_log(root) is called once, with the default writer.read_log looked up at call time. A call that raises,
+   or gives a value that is not bytes, gives step "log".
+3. One counting read wraps the given read (default gitread.run, looked up at call time) and is given to both callees.
+   It counts the calls and the bytes of each result's out. Once MAX_TRIGGER_READS calls have been made or more than
+   MAX_TRIGGER_BYTES bytes counted, every later call is refused with a fixed result and the given read is not called.
+4. reconcile_values.values_at(repo, trigger_commit, log, read=<the counting read>, max_tasks=max_tasks). A refusal of
+   it is passed on unchanged with step "values"; a refused read gives step "bound"; an explicit empty list of articles
+   gives step "articles", since it would make the drift check silent.
+5. reconcile.reconcile(root, repo, trigger_commit, <the values>, [], recorder, now, max_commits, read=<the counting
+   read>, read_log=<a stand-in that gives the same log bytes>, append=<the given one>). It reads all of its Git facts
+   before it appends, so a read refused for the bound makes it refuse before any append.
+
+What it does not do: it has no caller; it gives no rule results (every applicable article stays uncovered "no rule
+result"); it appends nothing itself; it reads no clock and no environment, opens no file but through the default
+read_log, and starts no process but through the read.
+
+Limits: the bound counts calls and the bytes of out, not time or the bytes of err, and the read that reaches the byte
+bound keeps its bytes; values_at keeps every result it reads until it returns, so the byte bound is also about the
+bound of that memory; the log is read once, but another writer may append before reconcile's appends (reconcile's own
+limit); the articles come from values_at (the self-build's policy path only). The bounds were sized from a measurement
+on real git with two DONE tasks (decision D-10148), not at the self-build's full count.
+"""
+import datetime
+import re
+
+from aieos_bootstrap import gitread
+from aieos_bootstrap import reconcile
+from aieos_bootstrap import reconcile_values
+from aieos_bootstrap import writer
+
+MAX_TRIGGER_READS = 50000
+MAX_TRIGGER_BYTES = 335544320
+BOUND_ERROR = 'bound: the call crossed the bound of the trigger on reads or bytes'
+BOUND_FINDING = 'bound: the reads or the bytes of the call crossed MAX_TRIGGER_READS or MAX_TRIGGER_BYTES'
+EMPTY_ARTICLES = 'articles: the policy gives an empty list of articles, so the drift check would be silent'
+
+_COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
+_ZERO = datetime.timedelta(0)
+
+
+class _Counter:
+    """The given read behind a count of calls and of the bytes of out, in gitread.run's form."""
+
+    def __init__(self, read):
+        self.read = read
+        self.reads = 0
+        self.bytes = 0
+        self.crossed = False
+
+    def __call__(self, repo, args, timeout=30):
+        if self.reads >= MAX_TRIGGER_READS or self.bytes > MAX_TRIGGER_BYTES:
+            self.crossed = True
+            return {'exit': None, 'out': b'', 'err': b'', 'error': BOUND_ERROR}
+        self.reads += 1
+        got = self.read(repo, args, timeout)
+        out = got.get('out') if isinstance(got, dict) else None
+        if isinstance(out, bytes):
+            self.bytes += len(out)
+        return got
+
+
+def _result(result, step, findings, uncovered=(), recon=None):
+    return {'result': result, 'step': step, 'findings': list(findings), 'values_uncovered': list(uncovered),
+            'reconcile': recon}
+
+
+def _argument_findings(root, repo, trigger_commit, recorder, now, read, read_log, append, max_tasks, max_commits):
+    found = []
+    for name, value in (('root', root), ('repo', repo), ('recorder', recorder)):
+        if type(value) is not str or value == '':
+            found.append('argument: %s is not a non-empty str' % name)
+    if type(trigger_commit) is not str or _COMMIT.fullmatch(trigger_commit) is None:
+        found.append('argument: trigger_commit is not 40 or 64 lowercase hexadecimal characters')
+    if not (isinstance(now, datetime.datetime) and now.tzinfo is not None and now.utcoffset() == _ZERO):
+        found.append('argument: now is not a timezone-aware datetime in UTC')
+    for name, value in (('read', read), ('read_log', read_log), ('append', append)):
+        if value is not None and not callable(value):
+            found.append('argument: %s is neither None nor callable' % name)
+    for name, value in (('max_tasks', max_tasks), ('max_commits', max_commits)):
+        if type(value) is not int or not 1 <= value <= 10000:
+            found.append('argument: %s is not an int from 1 to 10000' % name)
+    return found
+
+
+def run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=None, append=None, max_tasks=1000,
+                max_commits=1000):
+    """The composing step of the stale-evidence trigger; a mapping with exactly the keys of _result."""
+    step = 'argument'
+    try:
+        found = _argument_findings(root, repo, trigger_commit, recorder, now, read, read_log, append, max_tasks,
+                                   max_commits)
+        if found:
+            return _result('refused', 'argument', found)
+        step = 'log'
+        reader = writer.read_log if read_log is None else read_log
+        try:
+            log = reader(root)
+        except Exception as exc:
+            return _result('refused', 'log', ['log: read_log raised %s' % type(exc).__name__])
+        if type(log) is not bytes:
+            return _result('refused', 'log', ['log: read_log gave %s, not bytes' % type(log).__name__])
+        step = 'values'
+        counter = _Counter(gitread.run if read is None else read)
+        got = reconcile_values.values_at(repo, trigger_commit, log, read=counter, max_tasks=max_tasks)
+        if counter.crossed:
+            return _result('refused', 'bound', [BOUND_FINDING])
+        if type(got) is not dict or got.get('result') not in ('present', 'refused'):
+            return _result('refused', 'values', ['values: values_at gave an answer out of form'])
+        if got['result'] == 'refused':
+            return _result('refused', 'values', got['findings'])
+        values = got['values']
+        uncovered = got['uncovered']
+        if type(values) is not dict or type(values.get('articles')) is not list:
+            return _result('refused', 'values', ['values: values_at gave values out of form'], uncovered)
+        step = 'articles'
+        if values['articles'] == []:
+            return _result('refused', 'articles', [EMPTY_ARTICLES], uncovered)
+        step = 'reconcile'
+        out = reconcile.reconcile(root, repo, trigger_commit, values, [], recorder, now, max_commits, read=counter,
+                                  read_log=lambda _root: log, append=append)
+        if type(out) is not dict:
+            return _result('refused', 'reconcile', ['reconcile: reconcile gave an answer out of form'], uncovered)
+        if counter.crossed:
+            return _result('refused', 'bound', [BOUND_FINDING] + list(out['findings']), uncovered, out)
+        if out['result'] == 'reconciled':
+            return _result('reconciled', None, [], uncovered, out)
+        return _result('refused', 'reconcile', out['findings'], uncovered, out)
+    except Exception as exc:
+        return _result('refused', step, ['run_trigger: an unexpected %s' % type(exc).__name__])
