@@ -41,6 +41,16 @@ def contract(base, schemas=None, task=TASK, extra=''):
     return '\n'.join(lines) + '\n' + extra
 
 
+def raw_tree(text):
+    """The cat-file tree bytes of a tree held as its cat-file -p text (TASK-284)."""
+    raw = b''
+    for line in text.split(b'\n')[:-1]:
+        head, name = line.split(b'\t', 1)
+        mode, _, oid = head.split(b' ')
+        raw += mode.lstrip(b'0') + b' ' + name + b'\x00' + bytes.fromhex(oid.decode('ascii'))
+    return raw
+
+
 def gid(kind, data):
     return hashlib.sha1(b'%s %d\x00' % (kind.encode('ascii'), len(data)) + data, usedforsecurity=False).hexdigest()
 
@@ -112,6 +122,8 @@ class Repo:
             return ok(b''.join(p.encode('utf-8') + b'\x00' for p in self._changed(oid)))
         if args[1] == '-t':
             return ok((self.objects[oid][0] + '\n').encode('ascii'))
+        if args[1] == 'tree':
+            return ok(raw_tree(self.objects[oid][1]))
         return ok(self.objects[oid][1])
 
 

@@ -6,30 +6,36 @@ findings); ``list_paths(repo, commit, prefix, read=None)`` returns (<the sorted 
 or (None, findings). Findings are a non-empty list of strs; on findings there is no value.
 
 The module reads through gitread.run only, with gitread's fixed forms: rev-parse --verify --end-of-options of the
-commit, cat-file -t of the commit, and cat-file -p of the commit, of each tree and of the blob. read is injectable: it
-defaults, at call time, to gitread.run, and tests pass a stand-in with the same signature and result. Before any read,
-every argument is checked, and gitread.form_error checks the repository path; a refused input makes no read call. The
-module never raises: every failure, a raising read among them, gives findings. It writes nothing, opens no file, reads
-no clock and no environment, and starts no process but through read.
+commit, cat-file -t and cat-file -p of the commit, cat-file -t and then cat-file tree of each tree (its raw bytes;
+TASK-284, DEF-0193), and cat-file -p of the blob. read is injectable: it defaults, at call time, to gitread.run, and
+tests pass a stand-in with the same signature and result. Before any read, every argument is checked, and
+gitread.form_error checks the repository path; a refused input makes no read call. The module never raises: every
+failure, a raising read among them, gives findings. It writes nothing, opens no file, reads no clock and no
+environment, and starts no process but through read.
 
 The walk is modelled on scope_reconcile._blob_at (TASK-035), not imported from it: this task's choice (option (a) of
 TASK-081's contract), a departure from specification 7's "reuse that walk", listed for its next revision. It differs
 from _blob_at in: the commit's rev-parse and cat-file -t checks; gitread.form_error first; the name form of every
-listed name; the bounds; the refusal of symbolic links, submodules and quoted names; the blob hash check; TIMEOUT; and
-findings in place of a raised stop.
+name that list_paths lists; the bounds; the refusal of symbolic links and submodules; the blob hash check; TIMEOUT;
+and findings in place of a raised stop. A tree's raw bytes are parsed as scope_reconcile._listing parses them
+(TASK-229): a name is decoded as UTF-8 with surrogateescape, so a name of any bytes is an entry, which never equals a
+sought name, since every sought name is in the path-name form.
 
 Listings are cached by tree id: each distinct tree id is read once, and every place it appears gives its paths. The
-walk fails closed: a listed name outside the path-name form (unquoted printable ASCII, no "." or ".."), a symbolic
-link or a submodule anywhere under a listed prefix, a mode that does not fit its type, or a crossed bound gives
-findings, never a partial value. The bounds are module constants, read at call time: MAX_BYTES per blob and per
-listing, MAX_TOTAL_BYTES per call, MAX_ENTRIES paths, MAX_TREES distinct trees (the root counted), MAX_PLACES tree
-places, MAX_DEPTH names counted from the root, and TIMEOUT seconds per read.
+walk fails closed: an id that cat-file -t does not call a tree; an entry of a tree's raw bytes out of form, the name
+"." or ".." among them, or a name listed twice; a name outside the path-name form (unquoted printable ASCII, no "."
+or "..") in a tree that list_paths lists; a symbolic link or a submodule anywhere under a listed prefix; a mode that
+does not fit its type; or a crossed bound gives findings, never a partial value. The bounds are module constants,
+read at call time: MAX_BYTES per blob and per listing, MAX_TOTAL_BYTES per call, MAX_ENTRIES paths, MAX_TREES
+distinct trees (the root counted), MAX_PLACES tree places, MAX_DEPTH names counted from the root, and TIMEOUT seconds
+per read.
 
 Limits: Git is trusted as the contract reader trusts it (specification 5 :121); gitread's output is not capped, so a
-size bound is checked after a read returns; a path with a non-ASCII or other quoted name cannot be read or listed; a
-raw newline inside a name, from a stand-in or a Git that does not quote, can make a listing line that is in form and
-wrong (scope_reconcile's limit L2); cat-file honours refs/replace, so a tree read may not be the commit's own, while a
-blob is checked by its hash; and that the commit is the base the launcher passed is the caller's.
+size bound is checked after a read returns; a path with a name outside the path-name form cannot be read or listed,
+and list_paths refuses when such a name lies under its prefix, but such a name beside a sought path, or in a tree
+walked on the way to the prefix, is not refused (TASK-284); each distinct tree costs two read calls, cat-file -t and
+cat-file tree; cat-file honours refs/replace, so a tree read may not be the commit's own, while a blob is checked by
+its hash; and that the commit is the base the launcher passed is the caller's.
 """
 
 import hashlib
@@ -48,7 +54,7 @@ MAX_PATH = 4096
 
 _COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 _NAME = re.compile(r'[!#-\[\]-~]+')
-_LISTING = re.compile(r'([0-7]+) (blob|tree|commit) ([0-9a-f]{40}|[0-9a-f]{64})\t([^/\x00-\x1f\x7f]+)')
+_RAW_MODE = re.compile(rb'[0-7]{5,6}')
 _TREE_MODE = '040000'
 _BLOB_MODES = ('100644', '100755')
 _LINK_MODE = '120000'
@@ -142,31 +148,37 @@ def _root(state, commit):
 
 
 def _listing(state, tree):
-    """{name: (mode, kind, id)} of a tree, read once per tree id."""
+    """{name: (mode, kind, id)} of a tree, read once per tree id (TASK-284, DEF-0193): cat-file -t must answer
+    "tree", then the raw bytes of cat-file tree are parsed as scope_reconcile._listing parses them (an entry is the
+    mode, a space, the name, NUL and the id in binary). No name is checked against the path-name form here: a name
+    beside a sought one is never a refusal, and _list_paths checks every name it lists."""
     if tree in state['trees']:
         return state['trees'][tree]
     if len(state['trees']) >= MAX_TREES:
         raise _Stop(['more than MAX_TREES (%d) distinct trees' % MAX_TREES])
-    out = _call(state, ['cat-file', '-p', tree])
-    _counted(state, out, 'the listing of tree %s' % tree)
-    try:
-        text = out.decode('utf-8')
-    except UnicodeDecodeError:
-        raise _Stop(['the listing of tree %s is not UTF-8' % tree])
-    lines = text.split('\n')
-    if lines and lines[-1] == '':
-        lines = lines[:-1]
+    if _call(state, ['cat-file', '-t', tree]) != b'tree\n':
+        raise _Stop(['cat-file -t: %s is not a tree' % tree])
+    data = _call(state, ['cat-file', 'tree', tree])
+    _counted(state, data, 'the listing of tree %s' % tree)
+    width = len(tree) // 2
     entries = {}
-    for line in lines:
-        m = _LISTING.fullmatch(line)
-        if m is None:
-            raise _Stop(['the listing of tree %s has a line out of form' % tree])
-        mode, kind, oid, name = m.groups()
-        if _NAME.fullmatch(name) is None or name in ('.', '..'):
-            raise _Stop(['the listing of tree %s has a name out of the path-name form: %r' % (tree, name)])
+    pos = 0
+    while pos < len(data):
+        space = data.find(b' ', pos)
+        nul = data.find(b'\x00', space + 1) if space >= 0 else -1
+        end = nul + 1 + width
+        if space < 0 or nul < 0 or end > len(data) or _RAW_MODE.fullmatch(data[pos:space]) is None:
+            raise _Stop(['an entry of the listing of tree %s is out of form' % tree])
+        raw = data[space + 1:nul]
+        if raw in (b'', b'.', b'..') or b'/' in raw:
+            raise _Stop(['an entry of the listing of tree %s is out of form' % tree])
+        name = raw.decode('utf-8', 'surrogateescape')
+        mode = data[pos:space].decode('ascii').rjust(6, '0')
+        kind = 'tree' if mode == _TREE_MODE else 'commit' if mode == '160000' else 'blob'
         if name in entries:
             raise _Stop(['the listing of tree %s names %r twice' % (tree, name)])
-        entries[name] = (mode, kind, oid)
+        entries[name] = (mode, kind, data[nul + 1:end].hex())
+        pos = end
     state['trees'][tree] = entries
     return entries
 
@@ -241,6 +253,8 @@ def _list_paths(repo, commit, prefix, read):
         if places > MAX_PLACES:
             raise _Stop(['more than MAX_PLACES (%d) tree places' % MAX_PLACES])
         for name, (mode, kind, oid) in _listing(state, tree).items():
+            if _NAME.fullmatch(name) is None:
+                raise _Stop(['the listing of tree %s has a name out of the path-name form: %r' % (tree, name)])
             below = at + [name]
             here = '/'.join(below)
             if len(below) > MAX_DEPTH:

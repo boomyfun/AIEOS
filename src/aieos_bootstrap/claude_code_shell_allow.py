@@ -41,6 +41,8 @@ Stated limits:
 - The tree reads (_look and _bytes_text) are copies of task_contract's, kept in step by hand, as R-4 of DEF-0092 states
   for the hook's other copies; native takeover (A11) retires it. A contract that read_contract refuses only at its parse
   or task step may still give a shell list here; harmless, since the hook stops at its step 3 first.
+- A tree's text is decoded as UTF-8 with surrogateescape, as task_contract's is (TASK-284, DEF-0193):
+  a name that is not UTF-8 is a line that never equals a sought name, not a refusal.
 - Each existing contract's capabilities.shell.allow reads as empty, by no entries or by entries outside the form; only
   a contract written later with entries in the form gains any.
 - No policy file exists: the policy list reads as empty, so every leased shell call stays refused, and by
@@ -141,10 +143,7 @@ def _look(out, name, mode, kind, what):
     for a listing error or an entry of the wrong kind or mode (task_contract's _look)."""
     if len(out) > _CAP:
         raise _Refused('tree: tree text over the cap')
-    try:
-        text = out.decode('utf-8')
-    except UnicodeDecodeError:
-        raise _Refused('tree: tree text not UTF-8')
+    text = out.decode('utf-8', 'surrogateescape')
     if text and not text.endswith('\n'):
         raise _Refused('tree: line out of form')
     entries = []

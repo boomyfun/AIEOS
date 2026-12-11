@@ -204,6 +204,21 @@ class AC1TheReader(unittest.TestCase):
                                  'git')
                 self.assertEqual(read(failing=failing)[0]['contract'], [])
 
+    def test_a_sibling_name_not_utf8_or_quoted_reads(self):
+        """TASK-076 AC1 (TASK-284, DEF-0193): a sibling line whose name is raw bytes that are not UTF-8, raw UTF-8 or
+        a name git C-quotes, in the root, policy, docs or tasks tree, leaves both lists and the policy text read, as
+        with no such line."""
+        want, _ = read()
+        text = sa.read_policy_text(REPO, BASE, Runner(store()))
+        self.assertEqual((text['result'], text['text']), ('present', POLICY.decode('utf-8')))
+        for tid in (I['a'], I['b'], I['d'], I['e']):
+            for name in (b'\xff\xfe', b'\xc3\xa9', b'"\\303\\251"', b'"a\\tb"'):
+                with self.subTest(tree=tid[0], name=name):
+                    objects = store()
+                    objects[tid] = objects[tid] + b'100644 blob ' + I['1'].encode('ascii') + b'\t' + name + b'\n'
+                    self.assertEqual(read(objects)[0], want)
+                    self.assertEqual(sa.read_policy_text(REPO, BASE, Runner(objects)), text)
+
     def test_no_file_is_opened(self):
         """TASK-076 AC1: reading opens no file (open replaced by one that raises gives the same result)."""
         want, _ = read()

@@ -87,6 +87,16 @@ FILES = {
 }
 
 
+def raw_tree(text):
+    """The cat-file tree bytes of a tree held as its cat-file -p text (TASK-284)."""
+    raw = b''
+    for line in text.split(b'\n')[:-1]:
+        head, name = line.split(b'\t', 1)
+        mode, _, oid = head.split(b' ')
+        raw += mode.lstrip(b'0') + b' ' + name + b'\x00' + bytes.fromhex(oid.decode('ascii'))
+    return raw
+
+
 def gid(kind, data):
     return hashlib.sha1(b'%s %d\x00' % (kind.encode('ascii'), len(data)) + data, usedforsecurity=False).hexdigest()
 
@@ -142,6 +152,8 @@ class Git:
             return ok((oid + '\n').encode('ascii'))
         if args[1] == '-t':
             return ok((self.objects[oid][0] + '\n').encode('ascii'))
+        if args[1] == 'tree':
+            return ok(raw_tree(self.objects[oid][1]))
         return ok(self.objects[oid][1])
 
 
@@ -651,7 +663,7 @@ class TASK082AC7HandoffOrder(Base):
         value, found = call(files, git=git)[0]
         self.assertIsNone(found, found)
         self.assertEqual(len(git.calls), len({tuple(c) for c in git.calls}))
-        self.assertLessEqual(len(git.calls) - len(base.calls), 3)
+        self.assertLessEqual(len(git.calls) - len(base.calls), 5)
 
     def test_random_claim_orders_choose_the_newest(self):
         """TASK-082 AC7 (amended by TASK-108): over seeded random orders of the claims of three sessions (each with a file, in either folder), the chosen file is

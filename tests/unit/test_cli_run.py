@@ -1298,14 +1298,25 @@ TRACE_FINDING = ('argument: trace is not up to 100 distinct file paths that the 
                  'written')
 
 
+def raw_tree(text):
+    """The cat-file tree bytes of a tree held as its cat-file -p text (TASK-284)."""
+    raw = b''
+    for line in text.split(b'\n')[:-1]:
+        head, name = line.split(b'\t', 1)
+        mode, _, oid = head.split(b' ')
+        raw += mode.lstrip(b'0') + b' ' + name + b'\x00' + bytes.fromhex(oid.decode('ascii'))
+    return raw
+
+
 class GitStore:
     """A stand-in Git read over one commit, HEAD, whose files are given as {path: bytes}: it answers in memory the
     forms base_files, base_inputs and task_contract ask (rev-parse, cat-file -t and cat-file -p of the commit, its
-    trees and its blobs) and records each call."""
+    trees and its blobs, and cat-file tree of its trees, TASK-284) and records each call."""
 
     def __init__(self, files):
         self.calls = []
         self.objects = {}
+        self.trees = set()
         root = {}
         for path, data in files.items():
             node = root
@@ -1332,6 +1343,7 @@ class GitStore:
         data = ''.join(lines).encode('utf-8')
         oid = hashlib.sha1(b'tree %d\x00' % len(data) + data, usedforsecurity=False).hexdigest()
         self.objects[oid] = data
+        self.trees.add(oid)
         return oid
 
     def read(self, repo, args, timeout=30):
@@ -1339,7 +1351,9 @@ class GitStore:
         if args[0] == 'rev-parse':
             out = (HEAD + '\n').encode('ascii')
         elif list(args[:2]) == ['cat-file', '-t']:
-            out = b'commit\n'
+            out = b'tree\n' if args[2] in self.trees else b'commit\n'
+        elif list(args[:2]) == ['cat-file', 'tree']:
+            out = raw_tree(self.objects[args[2]])
         else:
             out = self.objects[args[2]]
         return {'exit': 0, 'out': out, 'err': b'', 'error': None}
@@ -1399,10 +1413,10 @@ class TASK163Trace(unittest.TestCase):
         self.assertEqual(w.names(), ['read_log', 'read_base', 'write_contract', 'append', 'append'])
         commit = [('rev-parse', '--verify', '--end-of-options', HEAD), ('cat-file', '-t', HEAD),
                   ('cat-file', '-p', HEAD)]
-        self.assertEqual(len(store.calls), 20)
-        self.assertEqual([store.calls[1:4], store.calls[7:10], store.calls[13:16]], [commit, commit, commit])
-        self.assertEqual([store.objects[store.calls[6][2]], store.objects[store.calls[12][2]]], [b'two\n', b'one\n'])
-        self.assertEqual(store.objects[store.calls[19][2]],
+        self.assertEqual(len(store.calls), 27)
+        self.assertEqual([store.calls[1:4], store.calls[9:12], store.calls[17:20]], [commit, commit, commit])
+        self.assertEqual([store.objects[store.calls[8][2]], store.objects[store.calls[16][2]]], [b'two\n', b'one\n'])
+        self.assertEqual(store.objects[store.calls[26][2]],
                          ''.join(row(path, data) for path, data in FILES.items()).encode('utf-8'))
 
     def test_the_contract_readers_take_a_traced_contract(self):

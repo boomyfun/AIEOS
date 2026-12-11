@@ -39,6 +39,16 @@ FILES = {
 }
 
 
+def raw_tree(text):
+    """The cat-file tree bytes of a tree held as its cat-file -p text (TASK-284)."""
+    raw = b''
+    for line in text.split(b'\n')[:-1]:
+        head, name = line.split(b'\t', 1)
+        mode, _, oid = head.split(b' ')
+        raw += mode.lstrip(b'0') + b' ' + name + b'\x00' + bytes.fromhex(oid.decode('ascii'))
+    return raw
+
+
 def gid(kind, data):
     return hashlib.sha1(b'%s %d\x00' % (kind.encode('ascii'), len(data)) + data, usedforsecurity=False).hexdigest()
 
@@ -81,6 +91,8 @@ class Git:
             out = (oid + '\n').encode('ascii')
         elif args[1] == '-t':
             out = (self.objects[oid][0] + '\n').encode('ascii')
+        elif args[1] == 'tree':
+            out = raw_tree(self.objects[oid][1])
         else:
             out = self.objects[oid][1]
         return {'exit': 0, 'out': out, 'err': b'', 'error': None}

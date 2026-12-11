@@ -1,6 +1,6 @@
 """Property tests of aieos_bootstrap.base_files (TASK-081 AC8): over seeded random trees given by a stand-in read,
 list_paths and read_file agree with a reference walk in this module; over seeded random byte changes of a listing
-they never raise and give either findings or the reference's value. The reference models the listing form, the name
+they never raise and give either findings or the reference's value. The reference models the raw tree form, the name
 form, duplicate names, modes and types, caching by tree id (the reads counted), MAX_ENTRIES and MAX_DEPTH (lowered in
 one test) and the blob hash (blob bytes changed in that test). Each test names its criteria in its own docstring."""
 
@@ -16,7 +16,7 @@ from aieos_bootstrap import base_files
 
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 NAMES = ['a', 'b', 'c.txt', 'd-e', 'F_9', 'x.y', 'zz']
-LINE = re.compile(r'([0-7]+) (blob|tree|commit) ([0-9a-f]{40}|[0-9a-f]{64})\t([^/\x00-\x1f\x7f]+)')
+RAW_MODE = re.compile(rb'[0-7]{5,6}')
 NAME = re.compile(r'[!#-\[\]-~]+')
 
 
@@ -47,14 +47,14 @@ class Store:
 
 
 class Counting:
-    """A stand-in that passes every call to a Store and counts the cat-file -p reads of each id."""
+    """A stand-in that passes every call to a Store and counts the cat-file tree reads of each id (TASK-284)."""
 
     def __init__(self, store):
         self.store = store
         self.reads = collections.Counter()
 
     def __call__(self, repo, args, timeout=30):
-        if args[:2] == ['cat-file', '-p']:
+        if args[:2] == ['cat-file', 'tree']:
             self.reads[args[-1]] += 1
         return self.store(repo, args, timeout)
 
@@ -68,7 +68,10 @@ def make_tree(store, rng, depth):
             mode = rng.choice(['100644', '100755'])
             entries.append((mode, 'blob', store.put('blob', ('text %d\n' % rng.randint(0, 99)).encode('ascii')), name))
     rng.shuffle(entries)
-    return store.put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('ascii'))
+    data = b''
+    for mode, _, oid, name in entries:
+        data += mode.lstrip('0').encode('ascii') + b' ' + name.encode('ascii') + b'\x00' + bytes.fromhex(oid)
+    return store.put('tree', data)
 
 
 def make_commit(store, tree):
@@ -76,25 +79,28 @@ def make_commit(store, tree):
 
 
 def ref_listing(store, tree):
-    """The entries of a tree as the reference reads them, or None."""
-    if tree not in store.objects or store.objects[tree][0] not in ('tree', 'blob', 'commit'):
+    """The entries of a tree's raw bytes as the reference reads them (TASK-284), or None: an entry is a mode of
+    five or six octal digits, a space, a name that is not empty, "." or ".." and holds no "/", NUL and a 20-byte
+    id; the name is decoded with surrogateescape, the mode read as six digits gives the kind, and a name listed
+    twice gives None."""
+    if tree not in store.objects or store.objects[tree][0] != 'tree':
         return None
-    try:
-        text = store.objects[tree][1].decode('utf-8')
-    except UnicodeDecodeError:
-        return None
-    lines = text.split('\n')
-    if lines and lines[-1] == '':
-        lines = lines[:-1]
+    data = store.objects[tree][1]
     entries = {}
-    for line in lines:
-        m = LINE.fullmatch(line)
-        if m is None:
+    pos = 0
+    while pos < len(data):
+        space = data.find(b' ', pos)
+        nul = data.find(b'\x00', space + 1)
+        if space < 0 or nul < 0 or nul + 21 > len(data) or RAW_MODE.fullmatch(data[pos:space]) is None:
             return None
-        mode, kind, oid, name = m.groups()
-        if NAME.fullmatch(name) is None or name in ('.', '..') or name in entries:
+        raw = data[space + 1:nul]
+        name = raw.decode('utf-8', 'surrogateescape')
+        mode = data[pos:space].decode('ascii').rjust(6, '0')
+        if raw in (b'', b'.', b'..') or b'/' in raw or name in entries:
             return None
-        entries[name] = (mode, kind, oid)
+        kind = 'tree' if mode == '040000' else 'commit' if mode == '160000' else 'blob'
+        entries[name] = (mode, kind, data[nul + 1:nul + 21].hex())
+        pos = nul + 21
     return entries
 
 
@@ -108,7 +114,7 @@ def ref_paths(store, tree, at=''):
         return None
     out = []
     for name, (mode, kind, oid) in entries.items():
-        if not ref_fits(mode, kind):
+        if NAME.fullmatch(name) is None or not ref_fits(mode, kind):
             return None
         here = at + name
         if kind == 'tree':

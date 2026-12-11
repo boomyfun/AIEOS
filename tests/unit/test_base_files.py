@@ -49,7 +49,13 @@ class Git:
         return self.put('blob', data.encode('utf-8') if isinstance(data, str) else data)
 
     def tree(self, entries):
-        return self.put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('utf-8'))
+        """A tree in git's raw form (TASK-284): the mode without a leading 0, a space, the name (a str or bytes), NUL
+        and the id in binary; an entry's kind is not stored, since the mode gives it."""
+        data = b''
+        for mode, _, oid, name in entries:
+            name = name if isinstance(name, bytes) else name.encode('utf-8')
+            data += mode.lstrip('0').encode('ascii') + b' ' + name + b'\x00' + bytes.fromhex(oid)
+        return self.put('tree', data)
 
     def raw_tree(self, data):
         oid = gid('tree', data, self.long)
@@ -70,12 +76,15 @@ class Git:
             return ok((oid + '\n').encode('ascii')) if oid in self.objects else failed(128)
         if args[:2] == ['cat-file', '-t'] and oid in self.objects:
             return ok((self.objects[oid][0] + '\n').encode('ascii'))
-        if args[:2] == ['cat-file', '-p'] and oid in self.objects:
+        if args[:2] == ['cat-file', 'tree'] and oid in self.objects and self.objects[oid][0] == 'tree':
+            return ok(self.objects[oid][1])
+        if args[:2] == ['cat-file', '-p'] and oid in self.objects and self.objects[oid][0] != 'tree':
             return ok(self.objects[oid][1])
         return failed(128)
 
     def reads_of(self, oid):
-        return sum(1 for _, a, _ in self.calls if a == ['cat-file', '-p', oid])
+        """The cat-file tree reads of a tree id, or the cat-file -p reads of any other id."""
+        return sum(1 for _, a, _ in self.calls if a[1:] in (['tree', oid], ['-p', oid]))
 
 
 def sample(long=False):
@@ -216,19 +225,41 @@ class TASK081AC2ReadFile(Base):
         self.refused(base_files.read_file(ROOT, head, 'd/y', g))
 
     def test_listing_lines(self):
-        """TASK-081 AC2: a listing line out of form and a name listed twice give findings."""
-        for data in [b'garbage\n', b'100644 blob ' + b'1' * 40 + b' a.txt\n', b'100644 blob ' + b'1' * 39 + b'\ta.txt\n']:
-            g = Git()
-            head = g.commit(g.raw_tree(data))
-            self.refused(base_files.read_file(ROOT, head, 'a.txt', g))
-        g, head = with_root(lambda g: [('100644', 'blob', g.blob('other'), 'a.txt')])
-        self.refused(base_files.read_file(ROOT, head, 'a.txt', g))
+        """TASK-081 AC2 (TASK-284 AC2): an entry of a tree's raw bytes out of form (no space, no NUL, a short id, a
+        mode not of five or six octal digits, an empty name, ".", ".." or a name with "/") and a name listed twice
+        give findings, for SHA-1 and SHA-256 ids."""
+        for long in (False, True):
+            g = Git(long)
+            good = b'100644 a.txt\x00' + bytes.fromhex(g.blob('alpha\n'))
+            width = len(good) - len(b'100644 a.txt\x00')
+            pad = b'\x11' * width
+            cases = [b'garbage', b'100644 b', b'100644 b\x00' + pad[1:], b'1006440 b\x00' + pad]
+            cases += [b'1064 b\x00' + pad, b'100648 b\x00' + pad, b' b\x00' + pad, b'100644 \x00' + pad]
+            cases += [b'100644 .\x00' + pad, b'100644 ..\x00' + pad, b'100644 b/c\x00' + pad]
+            for bad in cases:
+                head = g.commit(g.raw_tree(good + bad))
+                self.assertIn('out of form', self.refused(base_files.read_file(ROOT, head, 'a.txt', g))[0], bad)
+            head = g.commit(g.raw_tree(good + good))
+            self.assertIn('twice', self.refused(base_files.read_file(ROOT, head, 'a.txt', g))[0])
 
     def test_sibling_names_out_of_form(self):
-        """TASK-081 AC2: a sibling of the walked element named out of the path-name form gives findings."""
+        """TASK-081 AC2 (TASK-284 AC3): a sibling of the walked element named out of the path-name form (a quote, a
+        space, a tab, a backslash, a control character, UTF-8 beyond ASCII or bytes that are not UTF-8) is no
+        refusal, in the root and in a tree walked through; the names "." and ".." are entries out of form and give
+        findings."""
         for name in ['"q"', 'a b', 'é', '.', '..', 'a\\b']:
             g, head = with_root(lambda g: [('100644', 'blob', g.blob('z'), name)])
-            self.refused(base_files.read_file(ROOT, head, 'a.txt', g))
+            if name in ('.', '..'):
+                self.assertIn('out of form', self.refused(base_files.read_file(ROOT, head, 'a.txt', g))[0])
+            else:
+                self.assertEqual(base_files.read_file(ROOT, head, 'a.txt', g)[0]['text'], 'alpha\n', name)
+        for name in [b'"q"', b'a b', b'a\tb', b'a\\b', b'a\x01b', b'\xc3\xa9', b'\xff\xfe']:
+            g, head = with_root(lambda g: [('100644', 'blob', g.blob('z'), name)])
+            self.assertEqual(base_files.read_file(ROOT, head, 'a.txt', g)[0]['text'], 'alpha\n', name)
+            g = Git()
+            sub = g.tree([('100644', 'blob', g.blob('gamma\n'), 'c.txt'), ('100644', 'blob', g.blob('z'), name)])
+            head = g.commit(g.tree([('040000', 'tree', sub, 'dir'), ('100644', 'blob', g.blob('y'), name)]))
+            self.assertEqual(base_files.read_file(ROOT, head, 'dir/c.txt', g)[0]['text'], 'gamma\n', name)
 
     def test_sizes(self):
         """TASK-081 AC2: a listing or a blob over MAX_BYTES gives findings."""
@@ -325,7 +356,7 @@ class TASK081AC3ListPaths(Base):
         with mock.patch.object(base_files, 'MAX_PLACES', 1000):
             findings = self.refused(base_files.list_paths(ROOT, head, '', g))
         self.assertIn('MAX_PLACES', findings[0])
-        self.assertLessEqual(sum(1 for _, a, _ in g.calls if a[:2] == ['cat-file', '-p']), 32)
+        self.assertLessEqual(sum(1 for _, a, _ in g.calls if a[:2] == ['cat-file', 'tree']), 32)
 
     def test_depth_bound(self):
         """TASK-081 AC3: a path deeper than MAX_DEPTH names from the root gives findings; one of exactly MAX_DEPTH
@@ -353,9 +384,13 @@ class TASK081AC4Calls(Base):
             self.assertEqual(repo, ROOT)
             self.assertEqual(timeout, base_files.TIMEOUT)
             self.assertIsNone(gitread.form_error(ROOT, args, timeout), args)
-            self.assertIn(args[:2], (['rev-parse', '--verify'], ['cat-file', '-t'], ['cat-file', '-p']))
+            self.assertIn(args[:2], (['rev-parse', '--verify'], ['cat-file', '-t'], ['cat-file', '-p'],
+                                     ['cat-file', 'tree']))
         self.assertEqual([a[:2] for _, a, _ in g.calls[:3]],
                          [['rev-parse', '--verify'], ['cat-file', '-t'], ['cat-file', '-p']])
+        for k, (_, args, _) in enumerate(g.calls):
+            if args[:2] == ['cat-file', 'tree']:
+                self.assertEqual(g.calls[k - 1][1], ['cat-file', '-t', args[2]])
 
     def test_failed_reads(self):
         """TASK-081 AC4: a raising read, a non-dict, a missing key, an error, a nonzero exit, a timeout or non-bytes out
@@ -390,6 +425,55 @@ class TASK081AC6Purity(Base):
                 mock.patch.object(gitread, 'run', side_effect=AssertionError('run')):
             self.assertEqual(base_files.read_file(ROOT, head, 'a.txt', g)[0]['text'], 'alpha\n')
             self.assertEqual(base_files.list_paths(ROOT, head, '', g)[0], ['a.txt', 'b.sh', 'dir/c.txt'])
+
+
+class TASK284RawTrees(Base):
+    def test_trees_are_read_by_type_then_raw(self):
+        """TASK-081 AC4 (TASK-284 AC1): each distinct tree is read by cat-file -t and then cat-file tree, never by
+        cat-file -p; a tree id that cat-file -t does not call exactly "tree", a commit id named as a tree among them,
+        gives findings, and that tree is not read."""
+        g, head = sample()
+        self.assertEqual(base_files.read_file(ROOT, head, 'dir/c.txt', g)[0]['text'], 'gamma\n')
+        trees = [a[2] for _, a, _ in g.calls if a[:2] == ['cat-file', 'tree']]
+        self.assertEqual(trees, [g.ids['root'], g.ids['sub']])
+        self.assertFalse([a for _, a, _ in g.calls if a[:2] == ['cat-file', '-p'] and a[2] in trees])
+        for answer in [b'commit\n', b'tag\n', b'blob\n', b'tree', b'tree\n\n', b' tree\n', b'TREE\n']:
+            g, head = sample()
+            g.override[('cat-file', '-t', g.ids['sub'])] = ok(answer)
+            self.assertIn('is not a tree', self.refused(base_files.read_file(ROOT, head, 'dir/c.txt', g))[0], answer)
+            self.assertNotIn(['cat-file', 'tree', g.ids['sub']], [a for _, a, _ in g.calls])
+        g = Git()
+        inner = g.commit(g.tree([('100644', 'blob', g.blob('x'), 'f')]))
+        head = g.commit(g.tree([('040000', 'tree', inner, 'd')]))
+        self.assertIn('is not a tree', self.refused(base_files.read_file(ROOT, head, 'd/f', g))[0])
+        self.assertIn('is not a tree', self.refused(base_files.list_paths(ROOT, head, '', g))[0])
+
+    def test_the_mode_gives_the_kind(self):
+        """TASK-081 AC3 (TASK-284 AC2): the raw mode, five or six octal digits read as six, gives the kind: 040000 a
+        tree, 160000 a submodule, any other a blob, whose mode must then be 100644 or 100755."""
+        g = Git()
+        sub = g.tree([('100755', 'blob', g.blob('x'), 'x')])
+        for mode, want in [(b'40000', ['d/x']), (b'040000', ['d/x']), (b'100664', None), (b'160000', None),
+                           (b'120000', None), (b'100644', ['d'])]:
+            head = g.commit(g.raw_tree(mode + b' d\x00' + bytes.fromhex(sub)))
+            self.assertEqual(base_files.list_paths(ROOT, head, '', g)[0], want, mode)
+
+    def test_list_paths_checks_every_name_it_lists(self):
+        """TASK-081 AC3 (TASK-284 AC4): list_paths refuses, naming the tree, a name out of the path-name form under its
+        prefix at any depth, raw bytes that are not UTF-8 among them; beside its prefix, or in a tree walked on the
+        way to it, such a name is no refusal."""
+        for name in [b'"q"', b'a b', b'a\tb', b'a\\b', b'\xc3\xa9', b'\xff\xfe']:
+            g = Git()
+            clean = g.tree([('100644', 'blob', g.blob('c'), 'c.txt')])
+            odd = g.tree([('100644', 'blob', g.blob('z'), name)])
+            deep = g.tree([('040000', 'tree', odd, 'e')])
+            head = g.commit(g.tree([('040000', 'tree', clean, 'clean'), ('040000', 'tree', deep, 'deep'),
+                                    ('100644', 'blob', g.blob('y'), name)]))
+            self.assertEqual(base_files.list_paths(ROOT, head, 'clean', g), (['clean/c.txt'], None), name)
+            findings = self.refused(base_files.list_paths(ROOT, head, 'deep', g))
+            self.assertIn('out of the path-name form', findings[0], name)
+            self.assertIn(odd, findings[0], name)
+            self.assertIn('out of the path-name form', self.refused(base_files.list_paths(ROOT, head, '', g))[0])
 
 
 class Source(Base):

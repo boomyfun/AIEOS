@@ -29,7 +29,7 @@ The flow, in this order, the first step that ends giving the result, one finding
 
 The reason table: "argument" (argument: root, commit, task_id, text); "git" (git: run raised <type name>, result
 shape, error, exit <n>, exit not an int, out not bytes, commit text over the cap, commit text not UTF-8, commit out of
-form); "tree" (tree: tree text over the cap, tree text not UTF-8, line out of form, repeated name, docs missing, tasks
+form); "tree" (tree: tree text over the cap, line out of form, repeated name, docs missing, tasks
 missing, contract missing, docs not a tree, tasks not a tree, contract not a 100644 blob, state not a tree, state
 tasks not a tree, state contract not a blob, contract in both folders); "bytes" (bytes: over the cap,
 not UTF-8, byte-order mark, control character); "parse" (parse: top-level line out of form, base_commit line out of
@@ -56,6 +56,9 @@ Stated limits:
 - git is trusted as gitread trusts it: replace refs, grafts and alternates can change what a commit reads as (the
   replace-refs limit); an existing folder inside another repository is read as that outer repository (the
   outer-repository limit).
+- A tree's text is decoded as UTF-8 with surrogateescape (TASK-284, DEF-0193): a name that
+  is not UTF-8, which git prints raw when the repository sets core.quotePath false, is a line
+  that never equals a sought name, not a refusal.
 - Its one hook-side caller is claude_code_pretool_hook (TASK-072).
 """
 import re
@@ -124,10 +127,7 @@ def _look(out, name, mode, kind, what):
     finding for a listing error or an entry of the wrong kind or mode."""
     if len(out) > _CAP:
         raise _Refused('tree', 'tree: tree text over the cap')
-    try:
-        text = out.decode('utf-8')
-    except UnicodeDecodeError:
-        raise _Refused('tree', 'tree: tree text not UTF-8')
+    text = out.decode('utf-8', 'surrogateescape')
     if text and not text.endswith('\n'):
         raise _Refused('tree', 'tree: line out of form')
     entries = []

@@ -29,8 +29,9 @@ def gid(kind, data):
 
 
 class Hostile:
-    """A stand-in read over a root listing given as bytes, for both walks: the text listing of "cat-file -p" for
-    base_files and the raw tree of "cat-file tree" for scope_reconcile (TASK-229), built from the same entries."""
+    """A stand-in read over a root listing given as bytes, for both walks: the text listing of "cat-file -p", which
+    no walk asks since TASK-284, and the raw tree of "cat-file tree", which both read (scope_reconcile since
+    TASK-229), built from the same entries."""
 
     def __init__(self, listing, entries):
         self.blob = b'alpha\n'
@@ -86,30 +87,29 @@ class TASK081AC5History(unittest.TestCase):
             self.assertEqual(base_files.read_file(ROOT, BASE, path), ({'blob': oid, 'text': text}, None), path)
 
     def test_conformance_on_hostile_listings(self):
-        """TASK-081 AC5 (as amended by TASK-229 AC4): on hostile listings read_file gives findings; _blob_at stops on
-        the two it can judge from the raw tree (a name listed twice and a mode that does not fit the blob); on a sibling
-        whose name holds a control character, bytes that are not UTF-8 or a space, _blob_at keeps the entry (a name
-        never equals the walked element, TASK-229 AC2) where read_file, with its own stricter name form (base_files
-        _NAME: no space, quote, backslash or character outside printable ASCII), still refuses: the divergences of the
-        two walks on a sibling; the space one is older than TASK-229."""
+        """TASK-081 AC5 (as amended by TASK-229 AC4 and by TASK-284): on hostile raw trees read_file and
+        scope_reconcile._blob_at agree, since both read the raw tree: both stop on a name listed twice and on a mode
+        that does not fit the blob, and both read a.txt beside a sibling whose name holds a control character, bytes
+        that are not UTF-8 or a space (a name never equals the walked element, TASK-229 AC2); the divergence that
+        base_files' stricter name form made on such a sibling is gone."""
         line = b'100644 blob @BLOB@\ta.txt\n'
         a = (b'100644', b'a.txt')
         both = [(line + line, [a, a]), (b'100600 blob @BLOB@\ta.txt\n', [(b'100600', b'a.txt')])]
-        divergent = [(line + b'100644 blob @BLOB@\tb\x01c\n', [a, (b'100644', b'b\x01c')]),
-                     (line + b'100644 blob @BLOB@\t\xff\xfe\n', [a, (b'100644', b'\xff\xfe')]),
-                     (line + b'100644 blob @BLOB@\tb c\n', [a, (b'100644', b'b c')])]
-        for listing, entries in both + divergent:
+        beside = [(line + b'100644 blob @BLOB@\tb\x01c\n', [a, (b'100644', b'b\x01c')]),
+                  (line + b'100644 blob @BLOB@\t\xff\xfe\n', [a, (b'100644', b'\xff\xfe')]),
+                  (line + b'100644 blob @BLOB@\tb c\n', [a, (b'100644', b'b c')])]
+        for listing, entries in both:
             g = Hostile(listing, entries)
             value, findings = base_files.read_file(ROOT, g.commit, 'a.txt', g)
             self.assertIsNone(value, listing)
             self.assertTrue(findings, listing)
-        for listing, entries in both:
-            g = Hostile(listing, entries)
             with self.assertRaises(scope_reconcile._Stop, msg=listing):
                 scope_reconcile._blob_at(g, ROOT, g.tree, 'a.txt')
-        for listing, entries in divergent:
+        for listing, entries in beside:
             g = Hostile(listing, entries)
             self.assertEqual(scope_reconcile._blob_at(g, ROOT, g.tree, 'a.txt'), (g.blob_id, 'alpha\n'), listing)
+            want = ({'blob': g.blob_id, 'text': 'alpha\n'}, None)
+            self.assertEqual(base_files.read_file(ROOT, g.commit, 'a.txt', g), want, listing)
 
     def test_naming(self):
         """TASK-081 AC9: every test of this module names "TASK-081 ACn" at the start of its docstring."""

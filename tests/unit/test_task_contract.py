@@ -193,7 +193,7 @@ class AC2GitReads(unittest.TestCase):
         for tid in (TREE, DOCS, TASKS):
             good = objects()[tid]
             big = good + b'x' * (MIB + 1 - len(good))
-            for out, finding in [(big, 'tree: tree text over the cap'), (good + b'\xff', 'tree: tree text not UTF-8'),
+            for out, finding in [(big, 'tree: tree text over the cap'), (good + b'\xff', 'tree: line out of form'),
                                  (good[:-1], 'tree: line out of form'),
                                  (good + b'100644 blob ' + b'9' * 40 + b' MARKER\n', 'tree: line out of form'),
                                  (good + b'10064 blob ' + b'9' * 40 + b'\tm\n', 'tree: line out of form'),
@@ -297,13 +297,24 @@ class AC2NamesAndOrder(unittest.TestCase):
         self.assertEqual(r['findings'], ['git: error'])
         self.assertEqual(read(**{COMMIT: b'\xff' * (MIB + 1)})['findings'], ['git: commit text over the cap'])
         self.assertEqual(read(**{TREE: b'\xff' * (MIB + 1)})['findings'], ['tree: tree text over the cap'])
-        self.assertEqual(read(**{TREE: b'\xff bad\n'})['findings'], ['tree: tree text not UTF-8'])
+        self.assertEqual(read(**{TREE: b'\xff bad\n'})['findings'], ['tree: line out of form'])
         good = objects()[TREE]
         self.assertEqual(read(**{TREE: good + good + b'bad\n'})['findings'], ['tree: line out of form'])
         dup = tree_text(('100644', 'blob', '1' * 40, 'x'), ('100644', 'blob', '2' * 40, 'x'))
         self.assertEqual(read(**{TREE: dup})['findings'], ['tree: repeated name'])
         self.assertEqual(read(b'\xff' * (MIB + 1))['findings'], ['bytes: over the cap'])
         self.assertEqual(read(b'\xff' + '\ufeff'.encode('utf-8') + VALID.encode())['findings'], ['bytes: not UTF-8'])
+
+    def test_a_sibling_name_not_utf8_or_quoted_reads(self):
+        """TASK-071 AC2 (TASK-284, DEF-0193): a sibling line whose name is raw bytes that are not UTF-8, raw UTF-8, or
+        a name git C-quotes, at each of the three trees, leaves the contract read; the tree text is decoded with
+        surrogateescape, so such a name never equals a sought one."""
+        for tid in (TREE, DOCS, TASKS):
+            good = objects()[tid]
+            for name in (b'\xff\xfe', b'\xc3\xa9', b'"\\303\\251"', b'"a\\"b"', b'"a\\\\b"', b'"a\\tb"'):
+                with self.subTest(tree=tid[0], name=name):
+                    r = read(**{tid: good + b'100644 blob ' + b'9' * 40 + b'\t' + name + b'\n'})
+                    self.assertEqual((r['result'], r['findings']), ('read', []))
 
     def test_the_line_id_behaves_as_gitreads(self):
         """TASK-071 AC2: a tree line's id is accepted exactly when gitread.OBJECT_ID fullmatches it."""
