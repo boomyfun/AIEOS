@@ -1,0 +1,139 @@
+# Task contract TASK-286 (revision 19's clean-up task after the product task TASK-285: the second layer of DEF-0180 in the runtime starter, src/aieos_runtime/claude_starter.py passes --disallowed-tools with five tool names; session a8e50aac, 2026-12-11; decisions D-10185 to D-10207, D-10211 approving this text; the id TASK-286 is the next free id after docs/tasks/TASK-285.yaml).
+# every sha256 and size below, and every figure filled in from the trial, the re-run and the saved outputs (the TRIAL line, the BYTES, the NUMSTAT, the VARIANT figures, the TOUCH LIST search, intent_versions, the counts), was computed by command (assemble_286.py) from git, from the scratch clones or from the saved outputs, never typed; the other figures were derived by hand from the saved outputs and are checked again at acceptance. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below, the CI revision 49 commit of the starter rule (e5f90ec513a98befb0a5ea2fb718caf88b1e1b07). That commit holds this file alone and comes before the task commit; AC4 and the G0 scope check concern the task commit only. The contract commit and the revision 49 commit go to main in push 1 (rule 15), after the records commits of TASK-285 (4fbbbcca) and of D-10185 and D-10186 (f343fa0f), none of which is on GitHub yet.
+# TRIAL (D-9902 method): the variant runs and the analysers ran in the scratch clone t286c/c on the commit f343fa0f (the three files below as the trial tip), before the CI revision 49 commit existed; the whole suite, the GOV-003 base tests and the scratch commit ran again in the scratch clone t286g/c at the revision 49 commit, because 31 test files read the workflow, which revision 49 changed (decision D-10207); the three blobs of the two clones are equal by command; the figures: the variant runs (V0 on the base src in another scratch clone, five mutants on the working tree, each reverted and compared after its run), the analysers (bandit over src and tests, pyflakes: no issue, both exit 0; analysers_286.txt sha256 e95694216c0001151cd99db2bc1b61413870a401dd4538dfc40e63679ca2cbb4) with the unit module of 28 tests, at f343fa0f, in the trial clone at commit 29604f4f6e3f69d4eae9a116d9a991cc23b488f8;the whole suite one module per run at the revision 49 commit on the working tree of the clone t286g/c: unit 4320 in 134 modules, integration 287 in 50, property 248 in 53, no module failing (trial_full_286g.txt sha256 29312c6860f688d956a752a6317342294ec21aaba006ef125a2ee14f28548f02); the GOV-003 base tests, the tests of the base commit against the src of the re-run commit: 4854 run, 2 failed (base_tests_286g_out.txt sha256 d964d6cd9511c5b7a1cb983ef1850b9a70e732f6e3f98cdcff385dfc8b0c7f20); the rule steps at the revision 49 commit on a clone of the re-run commit: deterministic_rule files 351, changed paths 3, findings 0, and OPS-003 files 351, findings 0 (rules49.txt sha256 0afb3695eeb4290e4c27bee10fb8964402e058f1dc09a7c57b959ab546ea15cc); the diff of the three files: code_286c.diff sha256 650bc89ccfabdf59a007d71bc69ba45b643dcaf367df9c19bb10e26556431ff1
+# WHAT CHANGES: three files and no other. src/aieos_runtime/claude_starter.py: a new constant DISALLOWED_TOOLS, the tuple ('Agent', 'CronCreate', 'RemoteTrigger', 'SendMessage', 'PushNotification'), and two more elements at the end of the one subprocess.run list: the constant '--disallowed-tools' and the starred name DISALLOWED_TOOLS (five separate arguments, as the help of build 2.1.334 shows the option as a list); a sentence in the module docstring. tests/unit/test_claude_starter.py: ARGS gets the eighteen elements, the "twelve-element" docstring is corrected, one new test pins the switch last and its five names in order. tests/property/test_claude_starter_properties.py: the length 12 becomes 18 and its docstring says eighteen. No other file changes.
+# OUT OF SCOPE (stated so that it is not lost): the CI rule that pins the starter's list (revision 49, its own commit before this contract); the trial launch (its own A73 decision after the task branch's CI and before the acceptance); the claude-settings.json and claude-mcp.json files and their pins; every other item of the touch list.
+# TOUCH LIST (master plan section 6 point (6) (b)): the item of this task is DEF-0180 (Scheduled in: the next task that changes claude_starter.py, which adds the second layer). The open items that name a file of the write set at the base commit, as whole words, computed by command from the saved touch list: items read at the base commit 210, open, resumed or waiting-owner 70, words claude_starter.py, test_claude_starter_properties.py, test_claude_starter.py, matches DEF-0139, DEF-0149, DEF-0178, DEF-0180, DEF-0187 (claude_starter.py); none (test_claude_starter_properties.py); DEF-0139 (test_claude_starter.py). At acceptance each is done or the acceptance says why not.
+# BATCH (point (6) (c)): this is a CLEAN-UP task and the third accepted task of batch 22 if accepted (TASK-284, TASK-285 a product task, TASK-286): open items now 70 at the base commit. It closes DEF-0180 as done only if the trial criterion of AC7 is met after the trial launch; otherwise DEF-0180 stays open with the finding and the clean-up counts nothing.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches), as for TASK-285; both src and tests paths are GOV-003 evaluator paths; the starter is a module of the package aieos_runtime, not of aieos_bootstrap, so the closure of EVIDENCE_DEFINING_PATHS, which follows the modules of aieos_bootstrap, does not hold it (the CI's printed lists are the check); src/aieos_bootstrap/cli.py imports it only under its __main__ entry (:1122-:1126 at the base commit). owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the task commit (the .github change is the revision 49 commit, its own A66 decision before this contract).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS PREDICTED TO FAIL: exactly two, test_the_argument_list_is_exact and test_the_argument_list_does_not_depend_on_the_env: the base tests of the base commit pin the old twelve-element list. The GOV-003 base tests step prints "4854 run, 2 failed". Any other failing name is a stop.
+# DEPARTURE: none from the plan. The first draft of this task (D-10187) lacked the property test and missed the CI starter rule; the trial found both (D-10193, D-10198) and the starter rule was changed by its own A66 commit (D-10199 to D-10205).
+task: TASK-286
+contract_version: v1
+task_type: implementation
+objective: >-
+  Add the second layer of DEF-0180 to the runtime starter: the one subprocess.run call of
+  src/aieos_runtime/claude_starter.py takes the constant '--disallowed-tools' and the starred name DISALLOWED_TOOLS as
+  its last two elements, the constant being the tuple of the five tools Agent, CronCreate, RemoteTrigger, SendMessage
+  and PushNotification, and pin it with tests. Nothing else in the starter changes.
+traces_to:
+  - docs/Deferred/DEF-0180-a-launched-session-sees-the-users-agent-definitions-and-hooks-and-its-transcript-shares-the-owner-words-folder.md
+input_state:
+  base_commit: e5f90ec513a98befb0a5ea2fb718caf88b1e1b07
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0180-a-launched-session-sees-the-users-agent-definitions-and-hooks-and-its-transcript-shares-the-owner-words-folder.md: 7cad94bb46a7a1322a75fe83e6e47c290853da3e07d605be8240f831b5cd86f4
+write_set:
+  paths:
+    - src/aieos_runtime/claude_starter.py
+    - tests/property/test_claude_starter_properties.py
+    - tests/unit/test_claude_starter.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0180-a-launched-session-sees-the-users-agent-definitions-and-hooks-and-its-transcript-shares-the-owner-words-folder.md
+    - docs/plan/master-plan.md
+    - .github/workflows/aieos-checks.yml
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/**
+  - src/aieos_runtime/__init__.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The argument list. S1Arguments: the process is started with exactly the eighteen-element list, in order: the twelve
+      elements that the starter passed before (executable, '-p', the prompt, '--model', the model,
+      '--permission-prompts', 'none', '--strict-mcp-config', '--mcp-config', the MCP file, '--settings', the settings
+      file), then the constant '--disallowed-tools', then the five names of DISALLOWED_TOOLS as five separate arguments,
+      in the order Agent, CronCreate, RemoteTrigger, SendMessage, PushNotification (src/aieos_runtime/claude_starter.py
+      :44 and :113-115 of the trial tip); the switch is the last option, so no list-taking option precedes the prompt
+      wrongly; DISALLOWED_TOOLS is bound once, at module level, to that tuple.
+  - AC2: >-
+      The tests. S2Tests: the unit test of the argument list (TASK-134 AC3) compares the list with the eighteen elements
+      of ARGS; a new unit test names "TASK-286 AC1 (TASK-134 AC3)" and checks that "--disallowed-tools" occurs once, that
+      the elements after it are exactly the five names, that it is last, and that the constant equals the tuple; the
+      property test of the argument list asserts the length 18; every test of the unit module still names "TASK-134 AC"
+      in its docstring. No test that cannot fail is added.
+  - AC3: >-
+      The tests fail where they should (the variant runs, at f343fa0f, on blobs equal to those of the re-run commit). V0 is the new unit and property test modules on the base src in
+      another scratch clone; M1 to M5 are mutants of the starter on the working tree, each reverted and compared after its
+      run of the unit module: M1 the switch before '--settings', M2 one name dropped, M3 a name misspelled, M4 the switch missing with the
+      names kept, M5 two names reordered. The figures: V0 on the base src: unit 28 tests, failures 2, errors 0, failing test_the_argument_list_is_exact and test_the_disallowed_tools_are_last_and_exactly_five (v0.txt sha256 0ca46a5e42fbf326d40491fbeb7d114eeb6bc0a561b77ddbfce90ca01b12748b), property 11 tests, failures 1, errors 0, failing test_the_argument_list_does_not_depend_on_the_env (v0p.txt sha256 161958eeaa517f52c2b86460fb5d2b8ae22fc70a377314e18cd8aa7faa54781d); M1 28 tests, failures 2, errors 0, failing test_the_argument_list_is_exact and test_the_disallowed_tools_are_last_and_exactly_five (m1.txt sha256 c4067c028928f3ee4be35f0e8c037c13e240da2827102b20589a17fd07f9f748); M2 28 tests, failures 2, errors 0, failing test_the_argument_list_is_exact and test_the_disallowed_tools_are_last_and_exactly_five (m2.txt sha256 9e7679cab7639a974900da65156b8ab7aa6b770defaf524b02d2acad48c97a1f); M3 28 tests, failures 2, errors 0, failing test_the_argument_list_is_exact and test_the_disallowed_tools_are_last_and_exactly_five (m3.txt sha256 894bfd7f4e0958686a12d17e76765bd5f385118eb88f4e43a49a290b669810d6); M4 28 tests, failures 2, errors 0, failing test_the_argument_list_is_exact and test_the_disallowed_tools_are_last_and_exactly_five (m4.txt sha256 1b730e03411bf2aef39912c859587c3fe08edc13dd8aef217656de4c7747caea); M5 28 tests, failures 2, errors 0, failing test_the_argument_list_is_exact and test_the_disallowed_tools_are_last_and_exactly_five (m5.txt sha256 e47c75bc693adec09cb2aa3b04fafac41eb3b56553f52869cf4ae68294a9b4b8).
+  - AC4: >-
+      Scope and bytes. The task commit changes the three paths and no other file, with the bytes tried in the scratch
+      clone: src/aieos_runtime/claude_starter.py 6e83940b783455a44179c53d7a05ab5636e904771f614ccf91058e9a1b49cc53 (7181 bytes), tests/property/test_claude_starter_properties.py cbe51fd162f6d2c93da8393af6d86870194b24200b0e456f2e13a740e5717415 (20672 bytes), tests/unit/test_claude_starter.py 6403970773656617de4fa3d0180aec5ccfcb5620b5085584ba6568f1bcd7bdd4 (23025 bytes). The tree of the task commit equals the tree of the contract commit with those three files
+      changed to those blobs (the commit script's check). Size by the numstat of that commit (rule 15): src/aieos_runtime/claude_starter.py +6 -1, tests/property/test_claude_starter_properties.py +2 -2, tests/unit/test_claude_starter.py +14 -2
+      (outside tests one file and 7 changed lines, within 8 files and 500 lines); no added line is longer than
+      120 characters, none holds a CR or a non-ASCII character, by command.
+  - AC5: >-
+      The whole suite passes with 4320, 287 and 248 tests in the re-run at the revision 49 commit, one module per run, no module
+      failing: the counts of the trial of TASK-285 with one unit test more (the new test of AC2 and no other change of
+      count), and integration and property the same.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      the counts of AC5; deterministic_rule prints files 351, changed paths 3, findings 0 (the starter rule of
+      revision 49 accepts the new list), and OPS-003 files 351, findings 0; static_security_analysis and lint
+      succeed; the conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003
+      evaluator paths step prints "GOV-003 evaluator change: yes (3 of 3 changed paths)" and one path line for each of the
+      three files, and OPS-002 prints "0 of 3 changed paths are owner-kept"; the GOV-003 base tests step prints
+      "4854 run, 2 failed" with exactly the two failing names of the BASE TESTS line; the shape file is made before
+      the push and its lines are compared by a machine command; any departure is brought to the decision agent.
+  - AC7: >-
+      The trial criterion of DEF-0180 point 3, by its own launch decision (an A73 act) made after the task branch's CI
+      succeeds and before the acceptance, in one launch of the pinned build: (a) none of the five tools is offered to or
+      called successfully by the session, and (b) any Agent listing the session shows is recorded as seen or not seen;
+      (b) only reports (decision D-8918 point 3). If no valid sign-in exists the launch fails as a finding, DEF-0180 stays
+      open with that finding and nothing else is attempted: no login, no token, no retry; the owner is told that the
+      sign-in is theirs to renew.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether each test checks what its docstring and this
+      contract say and fails on the defect it names (the variant runs of AC3 as evidence); whether the list has the switch
+      last and the five names in order; whether the starter rule of revision 49 and the task agree; whether the limits of
+      AC9 are stated; both reviews of the high profile (an other_model_review and a separate decision_agent_review) are
+      bound to the evaluated commit before any fast-forward of main.
+  - AC9: >-
+      Closing and limits, stated at acceptance. DEF-0180 is closed as done only if AC7 is met, with a dated Log line and
+      Status closed; each other item of the touch list is done or the acceptance says why not. The acceptance states all
+      the running totals and every number of point (6) (d), including the number of open items with "Blocks v0.1: yes" by
+      a command released then. Limits, each "Blocks v0.1: no": (a) the CI rule pins the five names the starter asks the
+      runtime to deny, not what the runtime then denies; the effect of the switch on the pinned program is shown only by
+      the launch of AC7; (b) review finding 1 of revision 49: the element-mismatch message of the starter rule still ends
+      "(revision 20)" for the starred element; (c) review finding 2 of revision 49, inherited: the starter rule is static;
+      a star import other than from os, or a runtime rebinding through globals, setattr or vars, is not refused by it;
+      (d) one new Deferred item for (b) and (c), whose number is the next free number found by command at the records
+      commit (DEF-0211 is expected), opened by the records commit after the acceptance; (e) the variant runs and the
+      analysers ran at f343fa0f on blobs equal to those of the re-run; (f) the trial ran on Windows with Python 3.14.0 and
+      the CI on ubuntu-24.04; (g) the GOV-003 base tests fail two tests by design, as predicted.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_runtime/claude_starter.py, tests/property/test_claude_starter_properties.py, tests/unit/test_claude_starter.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the trial launch of AC7 AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
