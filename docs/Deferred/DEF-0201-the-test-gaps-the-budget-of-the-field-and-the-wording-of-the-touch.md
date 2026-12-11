@@ -1,6 +1,6 @@
 # DEF-0201: The test gaps, the budget of the field and the wording of the touch (TASK-267)
 
-- Status: open
+- Status: closed (done; 2026-12-11, by the clean-up task TASK-282, the commit dabe07836e9c3f16f2af7dd4f7cc0b7a07298c5a on main; the acceptance text docs/runs/TASK-282-acceptance.md, decided at D-10076; landed at D-10081)
 - Opened: 2026-12-10 (decision D-9855, the acceptance of TASK-267; the three reviews of TASK-267's code, D-9853 and D-9854)
 - Deferred by: decision agent (A41, A51), D-9855
 - Decision group: A
@@ -31,3 +31,4 @@ TASK-267 (accepted); DEF-0158; DEF-0142 (the budget); D-9853; D-9854.
 
 ## Log
 - 2026-12-10: opened, in the records commit of TASK-267.
+- 2026-12-11 (session a8e50aac; TASK-282, task commit dabe07836e9c3f16f2af7dd4f7cc0b7a07298c5a, accepted at D-10076 after the reviews of D-10074 and D-10075 and landed on main at D-10081, docs/runs/TASK-282-acceptance.md; decided by: decision agent (A41, A51), D-10076): closed as done. Done by TASK-282: a property test of the field deferred_items and one of deferred_touch.touched (point 1); a purity test of deferred_touch.py (point 2); the exact findings of the malformed-field test, None included (point 3, first half); a fixed pin of the bytes of a Work Order with no touched item (point 4); tests of the ties, of a write_set that is not a map of paths, of a lone surrogate and of a name that ends with "/" (points 5 and 9); the used-attribute pins name deferred_touch (point 6); the size of the field is closed by a stated choice in context_compiler.py and stays with DEF-0142 (point 7); the docstrings of context_compiler.py and mcp_server.py say what specification 6 revision 11 says (point 8). Point 3's second half (TASK267Touched) is served by the property test of touched, not by a change of TASK267Touched (limit (g) of the acceptance). Departure, restated from the contract: the Resume when of this item said "or before DEF-0158 is closed"; DEF-0158 was closed on 2026-12-10 and no task took this item up then, nor did a Log line say why (D-10063); TASK-282 closes that gap. It counts toward batch 13's rise (revision 19's order): 1 -> 0.
