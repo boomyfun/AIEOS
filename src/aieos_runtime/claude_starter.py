@@ -20,6 +20,9 @@ submission when capture and restore are given. That is the model asked for, not 
 The process also gets the three fixed switches of ENV_FIXED (tasks TASK-211 and TASK-213), which ask the runtime to
 turn off its auto memory, its advisor tool and its auto updater; their effect on the pinned program is not measured
 here.
+The runtime is also told to deny five tools with --disallowed-tools, the second layer of DEF-0180 (task TASK-286): the
+tools that start another agent or reach outward; the switch is the last of the list, and its effect on the pinned
+program is not measured here.
 Each pinned name below is bound once, to a constant string."""
 
 import hashlib
@@ -38,6 +41,7 @@ MCP_FILE = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-mcp.json'
 MCP_SHA256 = 'cbfc039cd668ca362c5713ad5498a3c18eeca7a59505363756e303c81035f882'
 SETTINGS_FILE = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-settings.json'
 SETTINGS_SHA256 = 'c0f2e19246889ac12dcc08e64c0c3edf281ffcdbc318ee2ba05e5be60c0094e1'
+DISALLOWED_TOOLS = ('Agent', 'CronCreate', 'RemoteTrigger', 'SendMessage', 'PushNotification')
 
 # the environment of the process (AC6): the three variables of the launcher's copy, then the listed variables of the
 # starter's own environment that are present, then the fixed switches of ENV_FIXED; nothing else is passed
@@ -107,7 +111,8 @@ def starter(env):
     child = _child_environment(values)
     try:
         result = subprocess.run([EXE_PATH, '-p', PROMPT, '--model', MODEL, '--permission-prompts', 'none',
-                                 '--strict-mcp-config', '--mcp-config', MCP_FILE, '--settings', SETTINGS_FILE],
+                                 '--strict-mcp-config', '--mcp-config', MCP_FILE, '--settings', SETTINGS_FILE,
+                                 '--disallowed-tools', *DISALLOWED_TOOLS],
                                 shell=False, stdin=subprocess.DEVNULL, cwd=values['AIEOS_ROOT'], env=child,
                                 timeout=6600, check=False)
     except subprocess.TimeoutExpired:

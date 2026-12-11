@@ -251,7 +251,7 @@ class TASK132PropertiesFiles(unittest.TestCase):
                 self.assertEqual((value, sub.calls), (None, []), (seed, path))
 
     def test_the_argument_list_does_not_depend_on_the_env(self):
-        """TASK-134 AC3: for random env values in form, the list passed to the process is the same twelve elements."""
+        """TASK-134 AC3: for random env values in form, the list passed to the process is the same eighteen elements."""
         first = None
         for seed in SEEDS:
             rng = random.Random(seed)
@@ -259,7 +259,7 @@ class TASK132PropertiesFiles(unittest.TestCase):
                 sub, _, error = launch(good_env(rng), good_environ(rng))
                 self.assertIsNone(error)
                 args = sub.calls[0][0]
-                self.assertEqual(len(args), 12)
+                self.assertEqual(len(args), 18)
                 self.assertEqual(args[3:5], ['--model', claude_starter.MODEL])
                 first = args if first is None else first
                 self.assertEqual(args, first)

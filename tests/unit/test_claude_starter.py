@@ -41,7 +41,9 @@ FIXED = {'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1', 'CLAUDE_CODE_DISABLE_ADVISOR_TO
 # credential-like name with a string value (bandit B105 refuses such a pair in a test file)
 REFUSED_VARS = ('PYTHONPATH', 'HOME', 'ANTHROPIC_API_KEY', 'GITHUB_TOKEN', 'OTHER')
 ARGS = [EXE, '-p', PROMPT, '--model', 'claude-sonnet-5-5', '--permission-prompts', 'none', '--strict-mcp-config',
-        '--mcp-config', MCP, '--settings', SETTINGS]
+        '--mcp-config', MCP, '--settings', SETTINGS, '--disallowed-tools', 'Agent', 'CronCreate', 'RemoteTrigger',
+        'SendMessage', 'PushNotification']
+DISALLOWED = ('Agent', 'CronCreate', 'RemoteTrigger', 'SendMessage', 'PushNotification')
 FORBIDDEN_FLAGS = ('--dangerously-skip-permissions', '--allow-dangerously-skip-permissions', '--permission-mode',
                    '--allowedTools', '--tools', '--add-dir', '--setting-sources')
 
@@ -220,7 +222,8 @@ class TASK132AC2Executable(unittest.TestCase):
 
 class TASK132AC3Arguments(unittest.TestCase):
     def test_the_argument_list_is_exact(self):
-        """TASK-134 AC3: the process is started with exactly the twelve-element list of the contract (TASK-206), in order."""
+        """TASK-134 AC3: the process is started with exactly the eighteen-element list of the contract (TASK-206,
+        TASK-286), in order."""
         w, _, error = run_starter()
         self.assertIsNone(error)
         self.assertEqual(w.sub.calls[0][0], ARGS)
@@ -235,6 +238,15 @@ class TASK132AC3Arguments(unittest.TestCase):
         self.assertEqual(args[args.index('--mcp-config') + 1], MCP)
         self.assertEqual(args[args.index('--settings') + 1], SETTINGS)
         self.assertNotEqual(args[args.index('--mcp-config') + 2:][:1], [claude_starter.PROMPT])
+
+    def test_the_disallowed_tools_are_last_and_exactly_five(self):
+        """TASK-286 AC1 (TASK-134 AC3): "--disallowed-tools" is the last option of the list, once, and the five
+        elements after it are exactly the five tool names, in order; the constant is that tuple."""
+        args = run_starter()[0].sub.calls[0][0]
+        self.assertEqual(args.count('--disallowed-tools'), 1)
+        self.assertEqual(args[args.index('--disallowed-tools') + 1:], list(DISALLOWED))
+        self.assertEqual(args.index('--disallowed-tools') + 1 + len(DISALLOWED), len(args))
+        self.assertEqual(claude_starter.DISALLOWED_TOOLS, DISALLOWED)
 
     def test_no_option_that_widens_permissions(self):
         """TASK-134 AC3: none of --dangerously-skip-permissions, --allow-dangerously-skip-permissions,
