@@ -1,0 +1,219 @@
+# Task contract TASK-285 (revision 19's one product task after the clean-up task TASK-284: the composing step of the stale-evidence trigger, a new module src/aieos_bootstrap/stale_trigger.py with one function run_trigger, and its new unit test module; the second part of the stale-evidence trigger that DEF-0030 and DEF-0058 carry, both "Blocks v0.1: yes"; session a8e50aac, 2026-12-11; decisions D-10145 to D-10154, D-10154 approving this text; the id TASK-285 is the next free id after docs/tasks/TASK-284.yaml).
+# every sha256 and size below, and every figure filled in from the trial or the measurement (the TRIAL line, the MEASUREMENT line, the constants of AC7, the variant figures of AC10, the TOUCH LIST search, intent_versions, AC11, AC12 and the test counts of AC13), was computed by command (assemble_285.py) from git, from the scratch clone or from the saved outputs, never typed; the other figures (the sizing of the constants of AC7, the rule and GOV-003 figures of AC13 and the totals of BATCH) were derived by hand from the saved outputs and from docs/runs/TASK-284-acceptance.md, and are checked again at acceptance. Whether it is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base_commit below. That commit holds this file alone and comes before the task commit; AC12 and the G0 scope check concern the task commit only. The base_commit is 0dbf8db07c7f621095b04b19bc4d3e48b351eedd, the records commit of TASK-284 (local until push 1); this contract commit goes to main in push 1 (rule 15), together with the records of TASK-284. The trial base is the same commit: the scratch commit of the trial has it as its one parent.
+# TRIAL (D-9902 method), in the scratch clone t285c/c with Python 3.14.0 on Windows: the new unit test module alone (33 tests, failures 0, errors 0; trial_st.txt sha256 72f9c1d8608d93aa168716f131417c3abb4330522273fa7cffe81339eb38cbb6); the whole suite one module per run on the working tree: unit 4319 in 134 modules, integration 287 in 50, property 248 in 53, no module failing (trial_full_285.txt sha256 46c4c66aec4c0e6333aa35bcdf34a3a286204b101a3a4959e21ec049a58fa7f0); the variant runs of AC10, V0 in another scratch clone and the six mutants on the working tree, each reverted and compared after its run; the analysers (bandit over src and tests, pyflakes) on the working tree: no issue, both exit 0 (analysers_285.txt sha256 b14d39d52f885eb09a2be53263923dcf29fa49965d9c13964cec5387f6f9b5d8); the GOV-003 base tests, the tests of the base commit against the src of the scratch commit: 4821 run, 0 failed (base_tests_285_out.txt sha256 3ad88ebb80614b6185e29240f6d0e92f9991f9e72fd6cfdf82193d31dc9ee8b5); the rule steps on a clone of the scratch commit: deterministic_rule files 351, changed paths 2, findings 0, and OPS-003 files 351, findings 0 (rules_285.txt sha256 59eb6d9a91242354ccbaf0017b5810dbaac606f291cdc8b85232f5415251a371); the diff of the two new files: code_285.diff sha256 e62893f5f616f412d3e54075d38257d47d2f56c97eca11261c44f2e16f547434; all before this contract, under decisions D-10149 to D-10153.
+# MEASUREMENT (decisions D-10146 and D-10147): the script m285.py of D-10147, run on real git in E:/AIEOS at the commit that refs/heads/main named, the base commit, with the library of that commit and before this task's code existed: reconcile_values.values_at and reconcile.reconcile, each through its own counting read, on an empty log and on a log with decision.acceptance and task.done for TASK-283 and TASK-284 at the commits that their task branches named, both logs built by writer.append_event in a new scratch folder that was reconcile's root: on the empty log (0 bytes) values_at made 13 reads of 635724 bytes and reconcile 2 reads of 637 bytes, 15 reads and 636361 bytes in all; on the log of two DONE tasks (1038 bytes) values_at made 34 reads of 944602 bytes and reconcile 10 reads of 5394 bytes, 44 reads and 949996 bytes in all; on both logs values_at gave "present" and reconcile "reconciled", with no finding; nothing was appended and each log kept its sha256 (t285m.txt sha256 f09b40f29c5c80f00297933dd49af91859066bc4f832f4bb5a2385cb0f999ee7). A second run, the script m285a.py of decision D-10148, of run_trigger with the library of the scratch clone t285c/c, on real git at the same commit and on the same two logs rebuilt in the same way in a new scratch folder, through one counting read: run_trigger gave "reconciled" with step None and no finding on both logs, 15 reads and 636361 bytes on the empty log and 44 reads and 949996 bytes on the log of two DONE tasks, the totals of the first run case by case (CHECK empty SAME and done2 SAME), each log at the sha256 of the first run and nothing appended, below the bounds of AC7 (t285a.txt sha256 9ea20d7c2fb89fe8f7802a578568d41e7c84053619c5ef45e892c120d59c9a37). Both are scratch evidence that the worker ran, not tests that the CI runs (AC8).
+# WHAT CHANGES: two new files and no other. src/aieos_bootstrap/stale_trigger.py: a new module with one public function, run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=None, append=None, max_tasks=1000, max_commits=1000), and the constants MAX_TRIGGER_READS, MAX_TRIGGER_BYTES, BOUND_ERROR, BOUND_FINDING and EMPTY_ARTICLES. It reads the log once, gives those bytes to reconcile_values.values_at and, through a stand-in read_log, to reconcile.reconcile, at the same trigger_commit, with rule_results [] and one counting read passed to both; it refuses an explicit empty list of articles and a reached bound before reconcile appends anything, and it never raises. tests/unit/test_stale_trigger.py: a new module whose classes stand for AC1 to AC7 and AC9 and name them in their docstrings. No existing file changes: no module imports the new one, and src/aieos_bootstrap/__init__.py is not changed.
+# OUT OF SCOPE (stated so that it is not lost): the call site of run_trigger, so the trigger still never runs. Where it runs is not settled: docs/specs/spec-04-verification-and-evidence.md :83 (section 7 item 4) says the core runs it "when a task is submitted", while docs/plan/master-plan.md :182 and DEF-0030's Log (:40, :41) say the session start of specification 3 section 1; decision D-10086 requires the call-site task to rule between them, and that task needs a revision of specification 7 first. So any change of src/aieos_bootstrap/launcher.py, startup.py, cli.py, adapter.py, reconcile.py, reconcile_values.py, stale.py, drift.py or writer.py is out; so are the re-verify scheduler, the READY -> STALE alignment (decision D-683 point (i)), rule results at the core, an articles source for a product project, the points of DEF-0058 and every other item.
+# TOUCH LIST (master plan section 6 point (6) (b)): the items of this task are DEF-0030 and DEF-0058, whose Scheduled in names the stale-evidence trigger and re-verify task. The open items that name a file of the write set at the base commit (the words stale_trigger.py and test_stale_trigger.py, as whole words in the item's text), computed by command at the base commit: items read at the base commit 209, open, resumed or waiting-owner 69, words stale_trigger.py, test_stale_trigger.py, matches none (stale_trigger.py); none (test_stale_trigger.py). Both files are new, so no item is expected to name them; DEF-0030 and DEF-0058 are each scheduled again at acceptance (AC15).
+# BATCH (point (6) (c); the running totals owed after the acceptance of TASK-284, docs/runs/TASK-284-acceptance.md :110): the first batch 11; the second batch 0; the older series of batches 5 to 9: 2; batch 13: 0; batch 14: 3; batches 15 to 19: 20 (4, 5, 5, 5, 1); total 36. Batch 22 is in progress: 1 of 5 accepted tasks (TASK-284), started with 70 items open, counted entries 0, running total of limits 20. TASK-285 is a PRODUCT task, not a clean-up task: revision 19 allows at most one product task accepted between two clean-up tasks while a planned item remains (master plan section 6 point (6) (c)), and this task sits after the clean-up task TASK-284. If it is accepted, it is the second accepted task of batch 22, and the next accepted task is a clean-up task while a planned item remains. It closes no item and counts toward no rise.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches until an architecture entity names the components), as for TASK-283; the new src module is not an entry of EVIDENCE_DEFINING_PATHS (src/aieos_bootstrap/evaluation_policy.py at the base commit), and no module of that list imports it, so it is outside the list's closure (the CI's printed lists are the check); both paths are GOV-003 evaluator paths. owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the task commit; the task adds a function that nothing calls, and performs no act that A51 item (4) keeps.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS PREDICTED TO FAIL: none. The task changes no existing file, so the tests of the base commit run against the src of the task commit as they ran at the base. Any failing name is a stop.
+# DEPARTURE: none from the plan. The stale-evidence trigger is split (decisions D-10086 and D-10146): TASK-283 gave its producer, this task its composing step, and the call site is a later product task after the next clean-up task, with its own ruling and a revision of specification 7; the split is stated here so that it is not read as the whole trigger.
+task: TASK-285
+contract_version: v1
+task_type: implementation
+objective: >-
+  Build the composing step of the stale-evidence trigger: one new function, stale_trigger.run_trigger, which reads
+  the event log once, calls reconcile_values.values_at (TASK-283) and reconcile.reconcile (TASK-031) on those same
+  bytes and the same trigger commit through one counting read with a bound on the total reads and bytes, refuses an
+  explicit empty list of articles, and returns one fixed result form; it settles in code the three conditions of
+  DEF-0030's entry under point (6) (a). It has no call site, so the trigger still never runs; it gives no rule
+  results and changes no existing file. gov-AIEOS stays at L1.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+  - docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md
+  - docs/specs/spec-04-verification-and-evidence.md
+input_state:
+  base_commit: 0dbf8db07c7f621095b04b19bc4d3e48b351eedd
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: f75013fe22c9df3d33da5b8a16f289edab330c13d8b1b4e0ea64190954000da0
+    docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md: a4d8072d663127e6dda8f7120fce6ae5e17eee2c2172b22ce79026a3b2701cd0
+    docs/specs/spec-04-verification-and-evidence.md: 9ca7b730c73df5d965253e0197bc14397e3c82a859b618cfbf1ba43816b25c0d
+write_set:
+  paths:
+    - src/aieos_bootstrap/stale_trigger.py
+    - tests/unit/test_stale_trigger.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md
+    - docs/plan/master-plan.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/evaluation_policy.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/reconcile.py
+    - src/aieos_bootstrap/reconcile_values.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/writer.py
+    - tests/unit/test_reconcile.py
+    - tests/unit/test_reconcile_values.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/writer.py
+  - tests/unit/test_reconcile.py
+  - tests/unit/test_reconcile_values.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The arguments. S1Arguments: a root, repo or recorder that is not a non-empty str, a trigger_commit that is not
+      40 or 64 lowercase hexadecimal characters, a now that is not a timezone-aware datetime in UTC, a read, read_log
+      or append that is neither None nor callable, and a max_tasks or max_commits that is not an int from 1 to 10000
+      (a bool and a float included) each give "refused" with step "argument", values_uncovered [], reconcile None and
+      a finding that begins "argument: "; every argument is checked before any read, and read_log, read,
+      values_at and reconcile are not called.
+  - AC2: >-
+      The log. S2Log: read_log is called exactly once, with root; one that raises gives "refused" with step "log" and
+      a finding that begins "log: " and names the exception's type, and one that gives a value that is not bytes gives
+      step "log" and a finding that begins "log: "; in both, values_at and reconcile are not called. With bytes,
+      values_at gets exactly those bytes, reconcile's read_log is a stand-in that returns exactly those bytes, and the
+      given read_log is not called again (DEF-0030 point (6) (a) entry, condition (1)).
+  - AC3: >-
+      The values. S3Values: values_at is called once, with repo, trigger_commit, the log bytes, the counting read and
+      max_tasks; a "refused" result of values_at gives "refused" with step "values", values_at's findings unchanged,
+      values_uncovered [] and reconcile None, and reconcile is not called.
+  - AC4: >-
+      The articles. S4Articles: when values_at gives "present" with an empty list of articles, the call gives
+      "refused" with step "articles" and one finding that begins "articles: ", and reconcile is not called (DEF-0030
+      point (6) (a) entry, condition (3)); a non-empty list goes on to reconcile.
+  - AC5: >-
+      The reconcile call. S5Reconcile: reconcile.reconcile is called once, with root, repo, trigger_commit, values_at's
+      values unchanged, rule_results [], recorder, now and max_commits unchanged, read the same counting read that
+      values_at got, read_log the stand-in of AC2, and append the given append unchanged (None when None, so that
+      reconcile's own default, writer.append_event, applies).
+  - AC6: >-
+      The result. S6Result: the result is a mapping with exactly the keys result, step, findings, values_uncovered and
+      reconcile; when reconcile gives "reconciled", it is "reconciled" with step None, findings [], values_uncovered
+      values_at's uncovered list unchanged and reconcile reconcile's mapping; when reconcile gives "refused" and no bound
+      was reached, it is "refused" with step "reconcile", reconcile's findings unchanged and reconcile its mapping; an
+      exception inside a step gives "refused" with a finding "run_trigger: an unexpected <type>"; the function never
+      raises.
+  - AC7: >-
+      The bound. S7Bound and S5RealReconcile: MAX_TRIGGER_READS is 50000 and MAX_TRIGGER_BYTES is 335544320
+      (read by command from the module at the tip of the trial). They were sized in decision D-10148 from the first run
+      of the MEASUREMENT line: values_at made 13 reads, one of them 627114 bytes, with no DONE task, and about 10.5
+      reads and 154 KB more for each DONE task, and reconcile reads twice for each commit it walks, at most
+      max_commits; at 1000 DONE tasks and 1000 commits that is about 12500 reads and 156 MB, and each bound is at least
+      twice that. The counting read counts each call and the length of out of each result in gitread.run's form; once
+      MAX_TRIGGER_READS calls have been made, or more than MAX_TRIGGER_BYTES bytes counted, every later call returns
+      {exit None, out b"", err b"", error a fixed text that begins "bound: "} without calling the given read, and that
+      refusal never raises. The bound is checked before values_at's result: a bound reached inside values_at gives
+      "refused" with step "bound", a first finding that begins "bound: ", and reconcile is not called; a bound reached
+      inside reconcile gives step "bound", the same first finding followed by reconcile's findings, and reconcile its
+      mapping. Reconcile then appends nothing, since it reads every Git fact before its first append and a refused read
+      makes it refuse with reason "git" (S5RealReconcile shows that refusal with the real reconcile) (DEF-0030 point
+      (6) (a) entry, condition (2)). The tests set the bound by patching the module's constants.
+  - AC8: >-
+      Real git (scratch evidence that the worker ran, not a test that the CI runs): the two runs of the MEASUREMENT
+      line, before the code and after it. In the second run, run_trigger gives "reconciled" with step None on both
+      logs; its logs are the same bytes as those of the first run (the same sha256, compared by command); neither run
+      appends to its log, and neither writes in E:/AIEOS; the reads and bytes that the second run counts equal the
+      totals of the first, case by case (compared by command), and stay below the bounds of AC7.
+  - AC9: >-
+      Purity. S9Purity: the module imports, from aieos_bootstrap, exactly gitread, reconcile, reconcile_values and
+      writer, and from the standard library exactly datetime and re; it names no open, exec, eval, compile or __import__,
+      holds no string ".aieos", reads no clock and no environment, opens a file only through the default read_log
+      (writer.read_log) and appends only through reconcile's append; the defaults of read and read_log are looked up
+      at call time.
+  - AC10: >-
+      The tests fail where they should (the variant runs of the trial, in scratch clones). V0: the new test module on
+      the base code gives "ran 1 failures 0 errors 1", an import error, since the module does not exist there. Six
+      mutants of stale_trigger.py, each reverted and compared after its run, with the whole new module run: M1,
+      reconcile given the caller's read_log instead of the stand-in, fails S2Log; M2, reconcile given read None instead
+      of the counting read, fails S5Reconcile and S7Bound; M3, no articles check, fails S4Articles; M4, a counting read
+      that never refuses, fails S7Bound; M5, the bound check right after values_at removed, fails S7Bound; M6,
+      the byte check "more than" made "at least", fails S7Bound; the figures of each run: V0 1 test, failures 0, errors 1, an import error (v0.txt sha256 38c1f9aada34b5a813889ae82414f6ea13032b0c12f5f7d18dcc01bed2bcc1ee); M1 33 tests, failures 2, errors 0, failing in S2Log and S5RealReconcile (m1.txt sha256 a7bc04c1c37bd78639955207161019343dd74406af0fbb7d9ee3f2948a5a344b); M2 33 tests, failures 4, errors 0, failing in S5RealReconcile, S5Reconcile and S7Bound (m2.txt sha256 e2056013353e7d9c65142283a7fc6f032f8c305f71bd23b5dbd3f2b7919e2726); M3 33 tests, failures 1, errors 0, failing in S4Articles (m3.txt sha256 c2ba002686ab609782eb480d9911d92978000db814a9feee1b8aae9873e45685); M4 33 tests, failures 4, errors 2, failing in S5RealReconcile and S7Bound (m4.txt sha256 bf7953a3de77663bfad4a4a598c1861a8cf043efef79d0154670c3341c51a3a6); M5 33 tests, failures 1, errors 0, failing in S7Bound (m5.txt sha256 163f0a35a21976db3576bf8d774374fe5fa9801d43a657fef237b6ca1d848982); M6 33 tests, failures 1, errors 0, failing in S7Bound (m6.txt sha256 c687d8971e6ac6a70c1561549943f5733cb5823cf068783bdd5b56dc0ec28c72).
+  - AC11: >-
+      The whole suite passes with 4319, 287 and 248 tests in the trial, one module per run, no module failing; the counts
+      are those of the trial of TASK-284 with one module and 33 tests more in unit, and integration and
+      property the same.
+  - AC12: >-
+      Scope and bytes. The task commit adds src/aieos_bootstrap/stale_trigger.py and tests/unit/test_stale_trigger.py
+      and changes no other file, with the bytes tried in the scratch clone t285c/c at its tip: src/aieos_bootstrap/stale_trigger.py 63c8e72a233cb2ed7b345cfe419fb405f6308b8e4bc0e10b6f4dc331d3a19846 (8193 bytes), tests/unit/test_stale_trigger.py e410ede11ed47978e8f3de79ef163724f32c4ca0a227f0e881dbc91741f8d894 (21068 bytes). The
+      tree of the task commit equals the tree of the contract commit with those two files added as the blobs of that
+      tip (the commit script's check). Size by the numstat of that commit (rule 15): src/aieos_bootstrap/stale_trigger.py +139 -0, tests/unit/test_stale_trigger.py +463 -0 (outside tests
+      one file and 139 changed lines, within 8 files and 500 lines); no added line is longer than 120
+      characters, and no line ends with a carriage return (by command).
+  - AC13: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with
+      4319, 287 and 248 tests; deterministic_rule prints files 351, changed paths 2, findings 0, and OPS-003 files
+      351, findings 0; static_security_analysis and lint succeed; the conformance base run passes; the INV-010
+      step prints the counts of the shape file; the GOV-003 evaluator paths step prints "GOV-003 evaluator change: yes
+      (2 of 2 changed paths)" and one path line for each of the two files, and OPS-002 prints "0 of 2 changed paths are
+      owner-kept"; the GOV-003 base tests step runs the tests of the base commit against the src of the task commit
+      and prints 4821 run, 0 failed, with no failing name; the shape file is made before the push, and the
+      lines are compared by a machine command; any departure is brought to the decision agent.
+  - AC14: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether each test checks what its docstring and this
+      contract say and fails on the defect it names (the variant runs of AC10 as evidence); whether values_at and
+      reconcile get the same log bytes and the same trigger commit; whether every read of both goes through the one
+      counting read, which refuses after the bound and cannot be bypassed by reconcile's default read; whether an empty
+      list of articles is refused before reconcile; whether the function refuses, never raises; whether the stand-ins
+      of the unit tests can hide a defect of the real values_at or reconcile; and whether the limits of AC15 are
+      stated; both reviews of the high profile (an other_model_review and a separate decision_agent_review) are bound to
+      the evaluated commit before any fast-forward of main.
+  - AC15: >-
+      Closing and limits, stated at acceptance. DEF-0030 and DEF-0058 are not closed: each is scheduled again under
+      point (5) (c) and gets one dated Log line that says what this task gave and what remains: for DEF-0030, that
+      run_trigger settles in code the three conditions of its point (6) (a) entry for its caller, and that the call
+      site of the trigger (with its ruling between specification 4 section 7 item 4 and master plan :182, and a
+      revision of specification 7), the re-verify scheduler, the READY -> STALE alignment and rule results at the core
+      remain, so the trigger still never runs and "Blocks v0.1: yes" is unchanged; for DEF-0058, that its points are
+      unchanged. This task is the second accepted task of batch 22: the acceptance states all the running totals and
+      every number of point (6) (d), including the number of open items with "Blocks v0.1: yes" by a command released
+      then. Limits, each "Blocks v0.1: no": (a) the bound counts calls and the bytes of out, not time or the bytes of
+      err, and the read that reaches the byte bound keeps its bytes; values_at keeps every result it reads in memory until it returns, so the byte bound is also about a bound on that memory; (b) the log is read once, but another writer may
+      append between that read and reconcile's appends (reconcile's limit "one run at a time", inherited); (c)
+      rule_results is always [], so every applicable article stays uncovered "no rule result" and the CI channel stays
+      the drift source; (d) the measurement ran at one commit with two DONE tasks, not at the self-build's full count, so the sizing of the bounds of AC7 is an estimate from two tasks;
+      (e) the unit tests replace values_at and reconcile with stand-ins except where a test says otherwise; (f) the
+      trial ran on Windows with Python 3.14.0 and the CI on ubuntu-24.04.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/stale_trigger.py, tests/unit/test_stale_trigger.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9, AC10, AC11, AC12]}
+  - {gate: G3, check: constitution, args: [AC13, AC14, AC15, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
