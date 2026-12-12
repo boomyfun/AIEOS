@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41, A51), D-10362 and the decision that approves the records commit (D-10366)
 - Decision group: A (docstrings and finding texts of src/aieos_bootstrap/evaluation.py, class high)
 - Blocks v0.1: no (texts and a diagnosis gap; no wrong result)
-- Scheduled in: a clean-up task under rule 18 B1, with DEF-0217
+- Scheduled in: v0.2 or later (concept section 16)
 
 ## What
 - (1) The module text of evaluation.py left at :138-140 at the task commit (:134-136 at the base) says only the first commit below the task's commits is read by the trailer rule; since TASK-288 every commit down to the base is (R1 3, R2 F3).
@@ -33,3 +33,4 @@ docs/Deferred/DEF-0215-the-evaluators-walk-end-check-does-not-read-the-trailers-
 
 ## Log
 - 2026-12-12: opened (docs/runs/TASK-288-acceptance.md, D-10362).
+- 2026-12-12 (session a8e50aac; decided by: decision agent (A41, A51), D-10367): moved to "v0.2 or later (concept section 16)" under master plan section 6 point (6) (f): the item names no concrete wrong result of the kind of point (6) (a) (its Blocks line: "texts and a diagnosis gap; no wrong result"); this is the recorded why-not of point (2) and replaces the schedule set by D-10362 point (ix); when taken up it stays grouped with DEF-0217 under rule 18 B1. Status, Blocks v0.1 and Resume when unchanged (docs/runs/TASK-288-acceptance.md, section "Point (6) (f) and the running totals").

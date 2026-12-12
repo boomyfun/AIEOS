@@ -215,3 +215,52 @@ PASS: 4 (want 4)
 ok: 4 (want 4)
 mismatches: 0
 ```
+
+## The count of batch 22 (master plan section 6 point (6) (c), revision 19; decided by: decision agent (A41, A51), D-10367)
+This section is appended by the commit after the records commit of this acceptance, before any push (D-10366 (c)): the count script reads the records commit itself, so the end state of batch 22 could be counted only after that commit.
+- The command, with its lasting path: `timeout 110 python C:/Users/Admin/AIEOS-REG0-lite/records-route/count_batches.py < /dev/null`, run read-only on the repository after the records commit (D-10366 (14)). The script's sha256 is stated in docs/runs/batches-15-to-19-count.md :25 and was checked by `sha256sum -c` before the run. No twin and no trial commit were used.
+- The output for batch 22 is quoted at the end of this section: lines 101 to 123 of the run's output (the lines of batch 22 and the script's end line), unedited but for the removal of the CR bytes that a Windows run prints. Lines 1 to 100, for batches 15 to 21, are not repeated here (rule 18 B4).
+- The counts: at the start of batch 22, 70 items open, resumed or waiting-owner (the end state of batch 21, the records commit of TASK-283; docs/runs/TASK-283-acceptance.md :94); at its end 84 by the script's raw reading (74 open + 10 entries + 0 dropped), a raw rise of 14; without entries, 4.
+- Which entries count, and why (D-10002 REASONS 5, D-10003 REASONS 3 and 5): an entry counts only if it is a finding or a limit added to an existing item, or if there is doubt; a closing, a task-acceptance progress line, a touch-list status line, a triage, planning or scheduling line, a point opened as its own item and a wording line count nothing; accepted limits are left out under revision 14. The ten listed entries, by the item's Log line:
+  - DEF-0030 :51 (TASK-285): a scheduling line ("scheduled again"; it settles the conditions of the entry above it for the trigger's caller and restates what remains); counts nothing (docs/runs/TASK-285-acceptance.md :81).
+  - DEF-0030 :52 (REPRO A1) and DEF-0030 :53 (REPRO A6F2): findings verified by run and added to an existing item under point (6) (a) and rule 19 B5a (a) (D-10250, D-10254); they COUNT ONE EACH.
+  - DEF-0035 :40 (D-10185, D-10186): a planning line (no longer a planned clean-up item of revision 19; it closes, drops or moves nothing); the condition it records, that the item's engine points wait on a historical-engine loader, was opened as its own item, DEF-0210, which is in the open count; counts nothing.
+  - DEF-0058 :36 (TASK-285): a scheduling line, its six points unchanged; counts nothing (docs/runs/TASK-285-acceptance.md :81).
+  - DEF-0077 :22 (REPRO A2): a finding verified by run and added under point (6) (a) and rule 19 B5a (a); COUNTS ONE.
+  - DEF-0100 :58 (REPRO A4): a finding verified by run and added under point (6) (a) and rule 19 B5a (a) and (c), which raises its 'Blocks v0.1' to yes; COUNTS ONE.
+  - DEF-0139 :39 (TASK-286): a touch-list status line ("none of items 1 to 11 is done"); counts nothing (docs/runs/TASK-286-acceptance.md :66).
+  - DEF-0180 :32 (TASK-286) and DEF-0193 :32 (TASK-284): closings; they count nothing (docs/runs/TASK-284-acceptance.md :106 for DEF-0193).
+  - Listed entries counted: 4 (DEF-0030 twice, DEF-0077 and DEF-0100).
+- The entry the script does not list: the script compares the Log lines only of items that existed at the batch's start (records-route/count_batches.py :88-94), while point (6) (c) counts every entry added under (a) to an existing item since the batch began. Read by hand (D-10367), the dated Log lines of the nine items opened in batch 22, DEF-0210 to DEF-0218, are their opening lines, the closings of DEF-0212 (:28), DEF-0215 (:32) and DEF-0216 (:32), and one entry: DEF-0217 :33, added by the records commit of this acceptance, which adds to an existing item the findings R2 F1, F6 and F9 of TASK-288's reviews besides its progress; it COUNTS ONE (section "Numbers" above). Counted entries in all: 5.
+- The rise of batch 22: open 74 + dropped 0 - start 70 + counted entries 5 = 9. Batch 22 has a rise of 9: under point (6) (c) the next task is a clean-up task that closes as done, with cited evidence, at least 9 items before new feature work (a series of clean-up tasks, one after another, is allowed), unless the one deferral that point (6) (c) allows is used, with its reason, and the owner is told.
+- The output of the count script for batch 22 (lines 101 to 123, as above):
+```
+batch 22 (ended): tasks TASK-284 TASK-285 TASK-286 TASK-287 TASK-288
+  start 5df62ced47d9 end 0ac797c38749
+  count at start 70; count at end 84 (open 74 + entries 10 + dropped 0); rise 14; rise without entries 4
+    new: DEF-0210-a-p (open)
+    new: DEF-0211-the (open)
+    new: DEF-0212-the (done)
+    new: DEF-0213-a-h (open)
+    new: DEF-0214-a-f (open)
+    new: DEF-0215-the (done)
+    new: DEF-0216-two (done)
+    new: DEF-0217-the (open)
+    new: DEF-0218-the (open)
+    entry: DEF-0030-eve: - 2026-12-11 (session a8e50aac; TASK-285 accepted, task commit 25daa333ad1d7e89646dd0335868a49463d7d
+    entry: DEF-0030-eve: - 2026-12-12 (session a8e50aac; entry under master plan section 6 point (6) (a), rule 19 B5a (a); de
+    entry: DEF-0030-eve: - 2026-12-12 (session a8e50aac; entry under master plan section 6 point (6) (a), rule 19 B5a (a); de
+    entry: DEF-0035-the: - 2026-12-11 (session a8e50aac; decided by: decision agent (A41, A51), D-10185 and D-10186): no long
+    entry: DEF-0058-the: - 2026-12-11 (session a8e50aac; TASK-285 accepted, task commit 25daa333ad1d7e89646dd0335868a49463d7d
+    entry: DEF-0077-int: - 2026-12-12 (session a8e50aac; entry under master plan section 6 point (6) (a), rule 19 B5a (a); de
+    entry: DEF-0100-the: - 2026-12-12 (session a8e50aac; entry under master plan section 6 point (6) (a), rule 19 B5a (a) and
+    entry: DEF-0139-the: - 2026-12-12 (session a8e50aac; TASK-286, accepted at D-10251, commit e507345d53bf9fe7f4e820c6697cac
+    entry: DEF-0180-a-l: - 2026-12-12 (session a8e50aac; decided by: decision agent (A41, A51), D-10251 and the decision that
+    entry: DEF-0193-thr: - 2026-12-11 (session a8e50aac; TASK-284, task commit 70b3ddc9b05025bc8ae3cebf978afd571c43004a, acce
+DONE count
+```
+
+## Point (6) (f) and the running totals (D-10367)
+- Point (6) (f), M8's load: DEF-0217 and DEF-0218 do not block v0.1 and were scheduled before the M8 exit review (one clean-up task under rule 18 B1; D-10362 point (ix)). Neither names a concrete wrong result of the kind of point (6) (a) (DEF-0217 :7: "test strength of fail-closed branches; no wrong result is shown"; DEF-0218 :7: "texts and a diagnosis gap; no wrong result"), so this commit moves each to "v0.2 or later (concept section 16)", with a dated Log line that gives the reason; this is the recorded why-not of point (2), and it replaces their schedule in the Closing above. Both stay open with 'Blocks v0.1: no'; their Status and Resume when are unchanged, and when they are taken up they stay grouped under rule 18 B1.
+- Numbers of this commit: items opened 0, closed as done 0, dropped 0; open 74 and open with 'Blocks v0.1: yes' 15, unchanged (the commands of section "Numbers" above, run again after this commit). Entries added under point (6) (a): 0 (the two Log lines are scheduling lines).
+- The running totals owed: first batch 11, second batch 0, older series of batches 5 to 9 2, batch 13 0, batch 14 2, batches 15 to 19 20 (4, 5, 5, 5, 1) and batch 22 9: 44 in all. Batches 20 and 21 had no rise (docs/runs/TASK-278-acceptance.md :56, docs/runs/TASK-283-acceptance.md :90). Batch 23 begins with the next accepted task, which is chosen by its own decision; batch 22's clean-up and rule 19 B5a (c) (DEF-0100 point A4, DEF-0213 and DEF-0214) both bear on it, and DEF-0210 comes before any task that changes src/aieos_bootstrap/resume_check.py (DEF-0210 :8).
