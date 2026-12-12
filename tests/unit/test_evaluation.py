@@ -490,8 +490,8 @@ class R4bWalkEnd(unittest.TestCase):
         self.assertEqual([c[-1] for c in repo.calls if c[0] == 'diff-tree'], [cid(5), cid(3), cid(2)])
 
     def test_the_shape_of_a_real_state_form_task(self):
-        """The shape of TASK-233 of the real log: three commits that change only a log file and a contract commit that
-        changes a contract file and the log, all trailer-less, none in the write set: evaluated."""
+        """The shape of TASK-233 of the real log: a contract commit that changes a contract file and the log and two
+        commits that change only the log, all trailer-less, none in the write set: evaluated."""
         table = {cid(1): ([], PLAIN, ['docs/a.md']),
                  cid(6): ([cid(1)], PLAIN, ['contracts/TASK-027.yaml', 'logs/events.jsonl']),
                  cid(7): ([cid(6)], PLAIN, ['logs/events.jsonl']), cid(8): ([cid(7)], PLAIN, ['logs/events.jsonl']),
@@ -511,9 +511,11 @@ class R4bWalkEnd(unittest.TestCase):
         the root themselves: reason git either way."""
         r, log, _ = run_with(wcontract(cid(9)))
         self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+        self.assertTrue(any('no parent' in f for f in r['findings']), r['findings'])
         table = {cid(3): ([], MINE, ['src/x.py', 'tests/unit/test_x.py'])}
         r, log, _ = run_with(wcontract(cid(9)), table)
         self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+        self.assertTrue(any('no parent' in f for f in r['findings']), r['findings'])
 
     def test_the_bound(self):
         """Four commits between and max_commits 3: the base is not reached, reason bound."""
@@ -543,7 +545,7 @@ class R4bWalkEnd(unittest.TestCase):
 
     def test_a_base_line_out_of_form_is_refused(self):
         """A base line that is not exactly '  base_commit: ' and 40 lowercase hexadecimal characters under input_state:
-        gives reason git: 39 characters, upper case, two lines, a quoted key, outside input_state."""
+        gives reason git: 39 characters, upper case, two lines, a quoted key, a line at column 0."""
         good = 'ab' * 20
         head = 'task: TASK-027\ninput_state:\n'
         tail = 'write_set:\n  paths: [src/**]\n'
@@ -560,7 +562,7 @@ class R4bWalkEnd(unittest.TestCase):
 
     def test_a_contract_with_no_base_line_is_not_checked(self):
         """P1: no base_commit key line, and none that the reader sees: the check is not made (a comment that holds the
-        word is no key line). The fixtures of the other tests are of this kind."""
+        word is no key line). The older fixtures of the other test classes (CONTRACT) are of this kind."""
         for body in (CONTRACT, b'task: TASK-027\n# base_commit: abc\n  # base_commit: abc\n'):
             with self.subTest(body=body):
                 r, _, _ = run_with(body)
@@ -583,6 +585,7 @@ class R4bWalkEnd(unittest.TestCase):
             with self.subTest(body=body):
                 r, log, _ = run_with(body.encode('utf-8'))
                 self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+                self.assertTrue(any('write_set.paths' in f for f in r['findings']), r['findings'])
 
     def test_a_failing_read_between_is_refused(self):
         """A failing cat-file or diff-tree of a commit between: reason git, nothing appended."""
@@ -596,6 +599,7 @@ class R4bWalkEnd(unittest.TestCase):
                 log = submitted(approved(Log(), chash=hashlib.sha256(wcontract(cid(1))).hexdigest()), cid(3))
                 r, log, _ = run(log=log, git=Repo(table, {key: bad}), contract_bytes=wcontract(cid(1)))
                 self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+                self.assertTrue(any(key[1] in f for f in r['findings']), (key, r['findings']))
 
     def test_non_utf8_bytes_with_a_base_line_are_refused(self):
         """D-10271 (variant Y'): contract bytes that are not UTF-8 and show an exact base line are refused, reason git,
@@ -613,6 +617,43 @@ class R4bWalkEnd(unittest.TestCase):
         shown = b'input_state:\n  base_commit: ' + cid(1).encode('ascii') + b'\n\xff\n'
         self.assertEqual(evaluation._contract_base(shown), ('ok', cid(1)))
         self.assertEqual(evaluation._contract_base(b'input_state:\n  base_commit: ' + b'a' * 41 + b'\n'), ('bad', None))
+
+    def test_a_task_commit_below_the_ended_commit_is_refused(self):
+        """DEF-0215 (R1 1, R2 F1): the base is cid(1); cid(2) carries the task's trailer and changes docs/y.md; cid(4)
+        has no trailer and changes docs/b.md; cid(3) carries the trailer. The walk ends at cid(4); cid(2) lies below it
+        with the task's trailer and no write-set path: refused, reason git, a finding that names cid(2) and the trailer,
+        nothing appended. The control: cid(2) without the trailer is evaluated."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(2): ([cid(1)], MINE, ['docs/y.md']),
+                 cid(4): ([cid(2)], PLAIN, ['docs/b.md']), cid(3): ([cid(4)], MINE, ['tests/unit/test_x.py'])}
+        given = values(changed_paths=['tests/unit/test_x.py'])
+        r, log, _ = run_with(wcontract(cid(1)), table, values=given)
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+        self.assertTrue(any(cid(2) in f and 'trailer' in f for f in r['findings']), r['findings'])
+        control = dict(table, **{cid(2): ([cid(1)], PLAIN, ['docs/y.md'])})
+        r, _, _ = run_with(wcontract(cid(1)), control, values=given)
+        self.assertEqual(r['result'], 'evaluated', r['findings'])
+
+    def test_a_trailer_finding_below_the_ended_commit_is_refused(self):
+        """DEF-0215: cid(2) below the ended commit has an AIEOS-Task line in another letter case (recovery.trailers
+        gives the finding that it is not spelled AIEOS-Task): refused, reason git, a finding that says the trailers give
+        a finding, nothing appended."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']),
+                 cid(2): ([cid(1)], 'Records\n\nThe body.\n\naieos-task: TASK-027\n', ['docs/y.md']),
+                 cid(4): ([cid(2)], PLAIN, ['docs/b.md']), cid(3): ([cid(4)], MINE, ['tests/unit/test_x.py'])}
+        r, log, _ = run_with(wcontract(cid(1)), table, values=values(changed_paths=['tests/unit/test_x.py']))
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+        self.assertTrue(any('trailers give a finding' in f for f in r['findings']), r['findings'])
+
+    def test_a_write_set_with_a_non_string_entry_is_refused(self):
+        """DEF-0217: write_set.paths must be a non-empty list of str: a nested list, a map entry and a plain scalar in
+        place of the list are refused, reason git, with the finding that names write_set.paths (the check of
+        _walk_anchor; a plain scalar of a flow list is read as str by the contract reader, so a number entry is a str).
+        It tests code that exists at the base: its kill is a mutant that drops the check."""
+        for paths in ('[src/**, [docs/a.md]]', '[src/**, {a: b}]', 'src/**'):
+            with self.subTest(paths=paths):
+                r, log, _ = run_with(wcontract(cid(1), paths))
+                self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+                self.assertTrue(any('write_set.paths' in f for f in r['findings']), r['findings'])
 
 
 class R5Paths(unittest.TestCase):

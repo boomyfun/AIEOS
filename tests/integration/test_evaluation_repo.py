@@ -1,8 +1,9 @@
 """Integration test of aieos_bootstrap.evaluation over this repository's history (task TASK-027, rule R13, AC14): the
-real gitread.run reads TASK-026's two task commits and the commit below them, read only; the writer's functions are
-stand-ins that keep their log in memory and write nothing, and the root given is never written. It needs the
-repository's history down to those commits (a shallow clone may fail it). The decision it builds is data about an
-accepted task: it reopens nothing. Each test names its criteria in its own docstring."""
+real gitread.run reads TASK-026's two task commits, the commit below them and the contract commit below that (the
+walk-end check, DEF-0212), read only; the writer's functions are stand-ins that keep their log in memory and write
+nothing, and the root given is never written. It needs the repository's history down to those commits (a shallow
+clone may fail it). The decision it builds is data about an accepted task: it reopens nothing. Each test names its
+criteria in its own docstring."""
 
 import datetime
 import hashlib
@@ -62,8 +63,10 @@ def values():
 class RepositoryHistory(unittest.TestCase):
     def test_the_evaluation_of_task_026(self):
         """TASK-027 AC14, TASK-027 AC4, TASK-027 AC5, TASK-027 AC8 and TASK-027 AC15: the walk reads TASK-026's two
-        task commits and ends at the commit below them; the changed paths are exactly TASK-026's write set; one
-        decision.acceptance is appended, bound to HEAD and to the content hash of the contract's bytes."""
+        task commits and ends at the commit below them, and the walk-end check (DEF-0212) reads that commit and the
+        contract commit below it, neither of which carries TASK-026's trailer (DEF-0215); the changed paths are
+        exactly TASK-026's write set; one decision.acceptance is appended, bound to HEAD and to the content hash of
+        the contract's bytes."""
         data = CONTRACT.read_bytes()
         self.assertEqual(hashlib.sha256(data).hexdigest(), CHASH)
         reads, appends = [], []

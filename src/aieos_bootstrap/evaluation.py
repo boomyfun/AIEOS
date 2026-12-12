@@ -123,12 +123,16 @@ Limits (AC13):
 - One evaluation of a task runs at a time: the writer reads the log and appends with no check that it is unchanged
   since this module's read.
 - The walk has a bound and reads every task commit each time. It ends at the first commit without the task's trailer.
-  When the approved contract bytes name an input_state.base_commit, the first-parent commits from that commit down to
-  the base are read too, and a merge, a root, the bound, or a commit that changes a path that matches the contract's
-  write_set.paths refuses the evaluation (reason git, merge or bound; DEF-0212). A commit between that changes only
-  other paths is accepted, and its paths do not reach the governor: the CI's G0 judges such commits as main's. Contract
+  When the approved contract bytes name an input_state.base_commit, the first-parent commits from the commit that ended
+  the walk down to the base are read too, and a merge, a root, the bound, a commit that carries the task's trailer or a
+  trailer finding (DEF-0215), or a commit that changes a path that matches the contract's write_set.paths refuses the
+  evaluation (reason git, merge or bound; DEF-0212). A trailer-less commit between that changes only other paths is
+  accepted, and its paths do not reach the governor on the CLI path: the CI's G0 refuses it outside origin/main and
+  does not judge commits already on origin/main. Contract
   bytes with no base_commit key line are not checked; the command aieos evaluate refuses them at its policy_ref step.
-  A base_commit that the line form and the contract reader do not both show, or show differently, refuses. A task
+  A base_commit that the line form and the contract reader do not both show, or show differently, refuses; so does a
+  write_set.paths that is not a non-empty list of str. Bytes that are not UTF-8 are read with each undecodable byte
+  replaced (with no base_commit key line the contract is then not checked). A task
   rebased onto a later main, with trailer-less commits that change write-set paths, is refused. evaluation_sources._walk
   is not changed by DEF-0212 and ends at the same commit without the check. A merge in the task's commits is refused.
   The first commit below the task's commits is read by the same trailer rule, so a trailer
@@ -488,15 +492,18 @@ def _walk_anchor(contract_bytes):
     return base, patterns
 
 
-def _check_walk_end(read, repo, commits, contract_bytes, max_commits):
-    """DEF-0212 (rule 19 B5a (c)): when the approved contract bytes name an input_state.base_commit, the first-parent
-    line from the commit that ended the walk down to that base must reach it within max_commits (reason bound), and no
-    commit on the way, the ended commit included and the base not, may be a merge (reason merge) or change a path that
-    matches a write_set.paths pattern (governor.matches); a root reached, a read that fails and a hit refuse with
-    reason git. Each such commit is a trailer-less one that the walk skipped, and a task commit hidden below one would
-    change a write-set path, or the CI's G0 scope step would refuse it. Limits: contract bytes with no base_commit key
-    line are not checked; a commit between that changes only other paths is accepted and its paths do not reach the
-    governor; a task rebased onto a later main with trailer-less commits that change write-set paths is refused."""
+def _check_walk_end(read, repo, commits, contract_bytes, max_commits, task_id):
+    """DEF-0212 (rule 19 B5a (c)), DEF-0215: when the approved contract bytes name an input_state.base_commit, the
+    first-parent line from the commit that ended the walk down to that base must reach it within max_commits (reason
+    bound), and no commit on the way, the ended commit included and the base not, may be a merge (reason merge), carry
+    the trailer of task_id or give a trailer finding (_belongs), or change a path that matches a write_set.paths pattern
+    (governor.matches); a root reached, a read that fails, a trailer and a hit refuse with reason git. The ended commit
+    has no trailer of the task by construction; a commit below it that has one is a task commit hidden below a commit
+    without the trailer, and its paths would not reach the governor. Limits: contract bytes with no base_commit key
+    line are not checked; a commit between that has another task's trailer or none and changes only other paths is
+    accepted and its paths do not reach the governor (for a trailer-less one the CI's G0 refuses it outside origin/main
+    and does not judge commits already on origin/main); a task rebased onto a later main with such commits that change
+    write-set paths, or farther than max_commits from its base, is refused."""
     base, patterns = _walk_anchor(contract_bytes)
     if base is None:
         return
@@ -519,6 +526,9 @@ def _check_walk_end(read, repo, commits, contract_bytes, max_commits):
         if len(parsed['parents']) > 1:
             raise _Stop('merge', ['merge: commit %s has %d parents; a task has no merge'
                                   % (current, len(parsed['parents']))])
+        if _belongs(parsed['message'], task_id):
+            raise _Stop('git', ['git: commit %s lies below the commit that ended the task\'s commits and carries the '
+                                'trailer of %s; its paths cannot reach the governor' % (current, task_id)])
         d = read(repo, DIFF_FORM + [current])
         why = _read_failure('diff-tree %s' % current, d)
         if why is not None:
@@ -897,7 +907,7 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
         content_hash = hashlib.sha256(contract_bytes + b'\n' + commit.encode('ascii')).hexdigest()
         step = 'git'
         commits = _task_commits(read, repo, task_id, commit, max_commits)
-        _check_walk_end(read, repo, commits, contract_bytes, max_commits)
+        _check_walk_end(read, repo, commits, contract_bytes, max_commits, task_id)
         paths = _changed_paths(read, repo, commits)
         step = 'values'
         given = values.get('changed_paths')
