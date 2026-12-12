@@ -122,9 +122,16 @@ Limits (AC13):
   as regular (a legacy mode such as 100664 is refused).
 - One evaluation of a task runs at a time: the writer reads the log and appends with no check that it is unchanged
   since this module's read.
-- The walk has a bound and reads every task commit each time. It ends at the first commit without the task's trailer,
-  so a task commit that lacked it would end the walk early (the CI's G0 refuses such a commit). A merge in the task's
-  commits is refused. The first commit below the task's commits is read by the same trailer rule, so a trailer
+- The walk has a bound and reads every task commit each time. It ends at the first commit without the task's trailer.
+  When the approved contract bytes name an input_state.base_commit, the first-parent commits from that commit down to
+  the base are read too, and a merge, a root, the bound, or a commit that changes a path that matches the contract's
+  write_set.paths refuses the evaluation (reason git, merge or bound; DEF-0212). A commit between that changes only
+  other paths is accepted, and its paths do not reach the governor: the CI's G0 judges such commits as main's. Contract
+  bytes with no base_commit key line are not checked; the command aieos evaluate refuses them at its policy_ref step.
+  A base_commit that the line form and the contract reader do not both show, or show differently, refuses. A task
+  rebased onto a later main, with trailer-less commits that change write-set paths, is refused. evaluation_sources._walk
+  is not changed by DEF-0212 and ends at the same commit without the check. A merge in the task's commits is refused.
+  The first commit below the task's commits is read by the same trailer rule, so a trailer
   finding there (an AIEOS-Task line in another case, or outside its message's last paragraph) refuses every
   evaluation of the task (fail closed).
 - State transitions are not checked: the state is the last state-setting event's, so a log that the writer let
@@ -388,11 +395,14 @@ def _belongs(message, task_id):
 
 class _Chain(list):
     """TASK-192: the task's commits as _task_commits gives them; ``raw`` holds the bytes of each commit that the walk read
-    (the task's commits and the commit that ended the walk), so that _changed_paths does not read a commit a second time."""
+    (the task's commits and the commit that ended the walk), so that _changed_paths does not read a commit a second
+    time. ``ended`` (DEF-0212) is the id of the commit that ended the walk by the trailer rule, the first commit that is
+    not the task's, or None when the walk reached a commit with no parent."""
 
     def __init__(self):
         list.__init__(self)
         self.raw = {}
+        self.ended = None
 
 
 def _task_commits(read, repo, task_id, commit, max_commits):
@@ -411,6 +421,7 @@ def _task_commits(read, repo, task_id, commit, max_commits):
         if not _belongs(parsed['message'], task_id):
             if not out:
                 raise _Stop('git', ['git: the evaluated commit %s is not a commit of %s' % (current, task_id)])
+            out.ended = current
             break
         if len(parsed['parents']) > 1:
             raise _Stop('merge', ['merge: commit %s has %d parents; a task has no merge' % (current, len(parsed['parents']))])
@@ -419,6 +430,109 @@ def _task_commits(read, repo, task_id, commit, max_commits):
             raise _Stop('bound', ['bound: the task has more than %d commits' % max_commits])
         current = parsed['parents'][0] if parsed['parents'] else None
     return out
+
+
+_BASE_KEY = re.compile(r'\s*[\'"]?base_commit[\'"]?\s*:')
+_BASE_LINE = re.compile(r'  base_commit: ([0-9a-f]{40})')
+
+
+def _contract_base(contract_bytes):
+    """DEF-0212: the base commit of the approved contract bytes by the line form. ('absent', None) when no line that
+    does not start with "#" has the key form of base_commit (any indentation, either quote or none); ('ok', the 40
+    hexadecimal characters) when exactly one such line is exactly "  base_commit: " and 40 lowercase hexadecimal
+    characters and the last line before it that starts in column 0 and is not a comment is "input_state:"; else ('bad',
+    None). Bytes that are not UTF-8 are read with each undecodable byte replaced: such a contract with no
+    base_commit key line is not checked (P1); one that shows a base line is refused, because the contract reader
+    refuses the bytes."""
+    lines = bytes.decode(contract_bytes, 'utf-8', 'replace').split('\n')
+    keyed = [n for n, ln in enumerate(lines) if not ln.startswith('#') and _BASE_KEY.match(ln)]
+    if not keyed:
+        return 'absent', None
+    found = _BASE_LINE.fullmatch(lines[keyed[0]])
+    heads = [ln for ln in lines[:keyed[0]] if ln and ln[0] not in ' #']
+    if len(keyed) != 1 or found is None or not heads or heads[-1] != 'input_state:':
+        return 'bad', None
+    return 'ok', found.group(1)
+
+
+def _walk_anchor(contract_bytes):
+    """DEF-0212: (None, None) when the contract is not checked (it has no base_commit key line and the contract reader
+    sees none), else (the base commit, the write_set.paths patterns); a refusal with reason git when the base cannot be
+    bound. The bytes are read by the line form (_contract_base) and once by the contract reader (base_inputs, imported
+    here only, as _plan does); a base that only one of them shows, a base that they show differently, a line out of
+    form and a write set that is not a non-empty list of str refuse."""
+    state, base = _contract_base(contract_bytes)
+    try:
+        from aieos_bootstrap import base_inputs
+        contract = base_inputs._parse_contract_text(contract_bytes.decode('utf-8'))
+    except Exception:
+        contract = None
+    given = contract.get('input_state') if isinstance(contract, dict) else None
+    seen = isinstance(given, dict) and 'base_commit' in given
+    if state == 'absent':
+        if seen:
+            raise _Stop('git', ['git: the contract names a base_commit that the line form does not show; the end of '
+                                'the walk cannot be checked'])
+        return None, None
+    if state == 'bad':
+        raise _Stop('git', ['git: the approved contract has a base_commit line out of the exact form; the end of the '
+                            'walk cannot be checked'])
+    if not seen or given['base_commit'] != base:
+        raise _Stop('git', ['git: the contract reader does not show the base_commit that the line form shows; the end '
+                            'of the walk cannot be checked'])
+    write_set = contract.get('write_set')
+    patterns = write_set.get('paths') if isinstance(write_set, dict) else None
+    if not (type(patterns) is list and patterns and all(type(p) is str for p in patterns)):
+        raise _Stop('git', ['git: the approved contract holds no readable write_set.paths; the end of the walk cannot '
+                            'be checked'])
+    return base, patterns
+
+
+def _check_walk_end(read, repo, commits, contract_bytes, max_commits):
+    """DEF-0212 (rule 19 B5a (c)): when the approved contract bytes name an input_state.base_commit, the first-parent
+    line from the commit that ended the walk down to that base must reach it within max_commits (reason bound), and no
+    commit on the way, the ended commit included and the base not, may be a merge (reason merge) or change a path that
+    matches a write_set.paths pattern (governor.matches); a root reached, a read that fails and a hit refuse with
+    reason git. Each such commit is a trailer-less one that the walk skipped, and a task commit hidden below one would
+    change a write-set path, or the CI's G0 scope step would refuse it. Limits: contract bytes with no base_commit key
+    line are not checked; a commit between that changes only other paths is accepted and its paths do not reach the
+    governor; a task rebased onto a later main with trailer-less commits that change write-set paths is refused."""
+    base, patterns = _walk_anchor(contract_bytes)
+    if base is None:
+        return
+    current = commits.ended
+    for _ in range(max_commits):
+        if current is None:
+            raise _Stop('git', ['git: the walk reached a commit with no parent, not the contract base %s' % base])
+        if current == base:
+            return
+        held = commits.raw.get(current)
+        if held is None:
+            r = read(repo, ['cat-file', '-p', current])
+            why = _read_failure('cat-file -p %s' % current, r)
+            if why is not None:
+                raise _Stop('git', [why])
+            held = r['out']
+        parsed = gitread.parse_commit(held)
+        if parsed['error'] is not None:
+            raise _Stop('git', ['git: commit %s is out of form: %s' % (current, parsed['error'])])
+        if len(parsed['parents']) > 1:
+            raise _Stop('merge', ['merge: commit %s has %d parents; a task has no merge'
+                                  % (current, len(parsed['parents']))])
+        d = read(repo, DIFF_FORM + [current])
+        why = _read_failure('diff-tree %s' % current, d)
+        if why is not None:
+            raise _Stop('git', [why])
+        changed = gitread.parse_paths(d['out'])
+        if changed['error'] is not None:
+            raise _Stop('git', ['git: the paths of %s are out of form: %s' % (current, changed['error'])])
+        hit = [p for p in changed['paths'] if any(governor.matches(w, p) for w in patterns)]
+        if hit:
+            raise _Stop('git', ['git: commit %s lies between the task\'s commits and the contract base %s without the '
+                                'task\'s trailer and changes %r of the write set' % (current, base, hit)])
+        current = parsed['parents'][0] if parsed['parents'] else None
+    raise _Stop('bound', ['bound: the walk from the commit that ended the task\'s commits did not reach the contract '
+                          'base %s within %d commits' % (base, max_commits)])
 
 
 class _Objects:
@@ -783,6 +897,7 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
         content_hash = hashlib.sha256(contract_bytes + b'\n' + commit.encode('ascii')).hexdigest()
         step = 'git'
         commits = _task_commits(read, repo, task_id, commit, max_commits)
+        _check_walk_end(read, repo, commits, contract_bytes, max_commits)
         paths = _changed_paths(read, repo, commits)
         step = 'values'
         given = values.get('changed_paths')

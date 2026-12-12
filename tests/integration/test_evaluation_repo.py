@@ -21,6 +21,7 @@ CHASH = '3214886e13d348d83ca886d4e53773629879a4b4edf692525ae2da759882f21b'
 HEAD = '1f6ff6d8131b5d53a881f895aedb0dd632075ff4'
 FIRST = '92e4ab140d2f311d4cb3a188f1b6e496bae5baf4'
 BELOW = '8aa9ed91547639d934ab88924123395ca23667da'
+CONTRACT_COMMIT = '57a9032238fdbce3da62d30821e706a80d415d14'  # DEF-0212: the contract commit below BELOW (parent: base)
 WRITE_SET = ['src/aieos_bootstrap/__init__.py', 'src/aieos_bootstrap/startup.py', 'src/aieos_bootstrap/writer.py',
              'tests/integration/test_startup_repo.py', 'tests/property/test_startup_properties.py',
              'tests/unit/test_startup.py', 'tests/unit/test_writer.py']
@@ -85,7 +86,10 @@ class RepositoryHistory(unittest.TestCase):
         commit_reads = [a[-1] for a in reads if a[0] == 'cat-file' and a[-1] in (HEAD, FIRST, BELOW)]
         self.assertEqual(commit_reads, [HEAD, FIRST, BELOW])
         self.assertEqual([a[-1] for a in reads if a[0] == 'cat-file'][:3], [HEAD, FIRST, BELOW])
-        self.assertEqual([a[-1] for a in reads if a[0] == 'diff-tree'], [HEAD, FIRST])
+        # DEF-0212: the walk-end check reads the two commits between the task's commits and the contract base (BELOW,
+        # whose bytes the walk holds, and the contract commit) before the task's commits' paths
+        self.assertIn(['cat-file', '-p', CONTRACT_COMMIT], reads)
+        self.assertEqual([a[-1] for a in reads if a[0] == 'diff-tree'], [BELOW, CONTRACT_COMMIT, HEAD, FIRST])
         self.assertEqual(r['changed_paths'], sorted(WRITE_SET))
         self.assertEqual(len(appends), 1)
         root, kind, payload, event_id, task_id, token = appends[0]

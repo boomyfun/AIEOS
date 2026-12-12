@@ -443,6 +443,178 @@ class R4Walk(unittest.TestCase):
                 self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []), (key, given))
 
 
+def wcontract(base, paths='[src/**, tests/**]'):
+    """DEF-0212: contract bytes with a base_commit line under input_state and a write set."""
+    text = 'task: TASK-027\ninput_state:\n  base_commit: %s\nwrite_set:\n  paths: %s\n' % (base, paths)
+    return text.encode('utf-8')
+
+
+def run_with(contract, table=None, **kw):
+    """The run over contract bytes whose hash the log approves, over ``table`` (default chain())."""
+    log = submitted(approved(Log(), chash=hashlib.sha256(contract).hexdigest()), cid(3))
+    return run(log=log, git=Repo(table if table is not None else chain()), contract_bytes=contract, **kw)
+
+
+class R4bWalkEnd(unittest.TestCase):
+    """DEF-0212 (D-10269): where the walk ends is checked against the contract's base commit and write set."""
+
+    def test_a_task_commit_hidden_below_a_commit_without_the_trailer_is_refused(self):
+        """The repro of A3: C1 carries the trailer and changes src/x.py, C2 has no trailer and changes src/y.py, C3
+        carries the trailer; the base is C0. The walk ends at C2, and C2 changes a write-set path: refused, reason git,
+        with the commit and the path in a finding and nothing appended. The control: C2 changes only docs/b.md and its
+        parent is the base: evaluated."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(2): ([cid(1)], MINE, ['src/x.py']),
+                 cid(4): ([cid(2)], PLAIN, ['src/y.py']), cid(3): ([cid(4)], MINE, ['tests/unit/test_x.py'])}
+        r, log, _ = run_with(wcontract(cid(1)), table)
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+        self.assertTrue(any(cid(4) in f and 'src/y.py' in f for f in r['findings']), r['findings'])
+        control = {cid(1): ([], PLAIN, ['docs/a.md']), cid(4): ([cid(1)], PLAIN, ['docs/b.md']),
+                   cid(3): ([cid(4)], MINE, ['tests/unit/test_x.py'])}
+        r, _, _ = run_with(wcontract(cid(1)), control, values=values(changed_paths=['tests/unit/test_x.py']))
+        self.assertEqual(r['result'], 'evaluated', r['findings'])
+
+    def test_a_walk_that_ends_at_the_base_reads_nothing_more(self):
+        """The walk ends at the base: evaluated, and the reads are those of the walk and of the paths (no diff-tree of
+        the base)."""
+        r, _, repo = run_with(wcontract(cid(1)))
+        self.assertEqual(r['result'], 'evaluated', r['findings'])
+        self.assertEqual([c[-1] for c in repo.calls if c[0] == 'diff-tree'], [cid(3), cid(2)])
+
+    def test_commits_between_that_change_no_write_set_path_are_accepted(self):
+        """A trailer-less commit that changes only docs/b.md between the task's commits and the base: evaluated; its
+        paths are read once (diff-tree of it comes first, then the task's commits)."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(5): ([cid(1)], PLAIN, ['docs/b.md']),
+                 cid(2): ([cid(5)], MINE, ['src/x.py', 'tests/unit/test_x.py']), cid(3): ([cid(2)], MINE, ['src/x.py'])}
+        r, _, repo = run_with(wcontract(cid(1)), table)
+        self.assertEqual(r['result'], 'evaluated', r['findings'])
+        self.assertEqual([c[-1] for c in repo.calls if c[0] == 'diff-tree'], [cid(5), cid(3), cid(2)])
+
+    def test_the_shape_of_a_real_state_form_task(self):
+        """The shape of TASK-233 of the real log: three commits that change only a log file and a contract commit that
+        changes a contract file and the log, all trailer-less, none in the write set: evaluated."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']),
+                 cid(6): ([cid(1)], PLAIN, ['contracts/TASK-027.yaml', 'logs/events.jsonl']),
+                 cid(7): ([cid(6)], PLAIN, ['logs/events.jsonl']), cid(8): ([cid(7)], PLAIN, ['logs/events.jsonl']),
+                 cid(2): ([cid(8)], MINE, ['src/x.py', 'tests/unit/test_x.py']), cid(3): ([cid(2)], MINE, ['src/x.py'])}
+        r, _, _ = run_with(wcontract(cid(1)), table)
+        self.assertEqual(r['result'], 'evaluated', r['findings'])
+
+    def test_a_merge_between_is_refused(self):
+        """A trailer-less commit with two parents between the task's commits and the base: reason merge."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(5): ([cid(1), cid(1)], PLAIN, ['docs/b.md']),
+                 cid(2): ([cid(5)], MINE, ['src/x.py', 'tests/unit/test_x.py']), cid(3): ([cid(2)], MINE, ['src/x.py'])}
+        r, log, _ = run_with(wcontract(cid(1)), table)
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'merge', []))
+
+    def test_a_root_reached_before_the_base_is_refused(self):
+        """The base is a commit that the line never reaches: the walk ends at a root commit, or the task's commits reach
+        the root themselves: reason git either way."""
+        r, log, _ = run_with(wcontract(cid(9)))
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+        table = {cid(3): ([], MINE, ['src/x.py', 'tests/unit/test_x.py'])}
+        r, log, _ = run_with(wcontract(cid(9)), table)
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+
+    def test_the_bound(self):
+        """Four commits between and max_commits 3: the base is not reached, reason bound."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(5): ([cid(1)], PLAIN, ['docs/b.md']),
+                 cid(6): ([cid(5)], PLAIN, ['docs/c.md']), cid(7): ([cid(6)], PLAIN, ['docs/d.md']),
+                 cid(8): ([cid(7)], PLAIN, ['docs/e.md']),
+                 cid(2): ([cid(8)], MINE, ['src/x.py', 'tests/unit/test_x.py']),
+                 cid(3): ([cid(2)], MINE, ['src/x.py'])}
+        r, log, _ = run_with(wcontract(cid(1)), table, max_commits=3)
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'bound', []))
+        r, _, _ = run_with(wcontract(cid(1)), table, max_commits=6)
+        self.assertEqual(r['result'], 'evaluated', r['findings'])
+
+    def test_the_bound_counts_the_base_among_the_commits(self):
+        """DEF-0212: the base counts as one of the max_commits commits that the walk visits, so n commits between the
+        ended commit and the base are accepted only when n is less than max_commits. Four commits between: max_commits
+        5 is evaluated, max_commits 4 is refused with reason bound."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(5): ([cid(1)], PLAIN, ['docs/b.md']),
+                 cid(6): ([cid(5)], PLAIN, ['docs/c.md']), cid(7): ([cid(6)], PLAIN, ['docs/d.md']),
+                 cid(8): ([cid(7)], PLAIN, ['docs/e.md']),
+                 cid(2): ([cid(8)], MINE, ['src/x.py', 'tests/unit/test_x.py']),
+                 cid(3): ([cid(2)], MINE, ['src/x.py'])}
+        r, _, _ = run_with(wcontract(cid(1)), table, max_commits=5)
+        self.assertEqual(r['result'], 'evaluated', r['findings'])
+        r, log, _ = run_with(wcontract(cid(1)), table, max_commits=4)
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'bound', []))
+
+    def test_a_base_line_out_of_form_is_refused(self):
+        """A base line that is not exactly '  base_commit: ' and 40 lowercase hexadecimal characters under input_state:
+        gives reason git: 39 characters, upper case, two lines, a quoted key, outside input_state."""
+        good = 'ab' * 20
+        head = 'task: TASK-027\ninput_state:\n'
+        tail = 'write_set:\n  paths: [src/**]\n'
+        for body in (head + '  base_commit: %s\n' % good[:-1] + tail,
+                     head + '  base_commit: %s\n' % good.upper() + tail,
+                     head + '  base_commit: %s\n  base_commit: %s\n' % (good, good) + tail,
+                     head + "  'base_commit': %s\n" % good + tail,
+                     'task: TASK-027\nbase_commit: %s\n' % good + tail):
+            with self.subTest(body=body):
+                r, log, _ = run_with(body.encode('utf-8'))
+                self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+                self.assertTrue(any('base_commit line out of the exact form' in f for f in r['findings']),
+                                r['findings'])
+
+    def test_a_contract_with_no_base_line_is_not_checked(self):
+        """P1: no base_commit key line, and none that the reader sees: the check is not made (a comment that holds the
+        word is no key line). The fixtures of the other tests are of this kind."""
+        for body in (CONTRACT, b'task: TASK-027\n# base_commit: abc\n  # base_commit: abc\n'):
+            with self.subTest(body=body):
+                r, _, _ = run_with(body)
+                self.assertEqual(r['result'], 'evaluated', r['findings'])
+
+    def test_the_line_form_and_the_contract_reader_must_agree(self):
+        """D-10269 M1: a base_commit that the reader shows and the line form does not (a flow map on one line), and a
+        base line that the reader refuses (a repeated input_state key), refuse with reason git."""
+        for body in ('task: TASK-027\ninput_state: {base_commit: %s}\nwrite_set:\n  paths: [src/**]\n' % cid(1),
+                     'task: TASK-027\ninput_state:\n  base_commit: %s\ninput_state:\n  x: 1\nwrite_set:\n'
+                     '  paths: [src/**]\n' % cid(1)):
+            with self.subTest(body=body):
+                r, log, _ = run_with(body.encode('utf-8'))
+                self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+
+    def test_a_write_set_that_cannot_be_read_is_refused(self):
+        """A base line and no write_set (or an empty one): reason git."""
+        for body in ('task: TASK-027\ninput_state:\n  base_commit: %s\n' % cid(1),
+                     'task: TASK-027\ninput_state:\n  base_commit: %s\nwrite_set:\n  paths: []\n' % cid(1)):
+            with self.subTest(body=body):
+                r, log, _ = run_with(body.encode('utf-8'))
+                self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+
+    def test_a_failing_read_between_is_refused(self):
+        """A failing cat-file or diff-tree of a commit between: reason git, nothing appended."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(5): ([cid(1)], PLAIN, ['docs/b.md']),
+                 cid(6): ([cid(5)], PLAIN, ['docs/c.md']),
+                 cid(2): ([cid(6)], MINE, ['src/x.py', 'tests/unit/test_x.py']),
+                 cid(3): ([cid(2)], MINE, ['src/x.py'])}
+        bad = {'exit': 128, 'out': b'', 'err': b'x', 'error': None}
+        for key in (('cat-file', cid(5)), ('diff-tree', cid(6)), ('diff-tree', cid(5))):
+            with self.subTest(key=key):
+                log = submitted(approved(Log(), chash=hashlib.sha256(wcontract(cid(1))).hexdigest()), cid(3))
+                r, log, _ = run(log=log, git=Repo(table, {key: bad}), contract_bytes=wcontract(cid(1)))
+                self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+
+    def test_non_utf8_bytes_with_a_base_line_are_refused(self):
+        """D-10271 (variant Y'): contract bytes that are not UTF-8 and show an exact base line are refused, reason git,
+        because the contract reader refuses the bytes; the findings say that the reader does not show the base."""
+        r, log, _ = run_with(wcontract(cid(1)) + b'\xff\n')
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+        self.assertTrue(any('reader does not show' in f for f in r['findings']), r['findings'])
+
+    def test_the_base_by_the_line_form(self):
+        """_contract_base: absent, ok, bad."""
+        self.assertEqual(evaluation._contract_base(b'task: TASK-027\n'), ('absent', None))
+        self.assertEqual(evaluation._contract_base(b'# base_commit: x\n  # base_commit: y\n'), ('absent', None))
+        self.assertEqual(evaluation._contract_base(wcontract(cid(1))), ('ok', cid(1)))
+        self.assertEqual(evaluation._contract_base(b'\xff\xfe'), ('absent', None))
+        shown = b'input_state:\n  base_commit: ' + cid(1).encode('ascii') + b'\n\xff\n'
+        self.assertEqual(evaluation._contract_base(shown), ('ok', cid(1)))
+        self.assertEqual(evaluation._contract_base(b'input_state:\n  base_commit: ' + b'a' * 41 + b'\n'), ('bad', None))
+
+
 class R5Paths(unittest.TestCase):
     def test_the_union_of_the_task_commits(self):
         """TASK-027 AC5: the changed paths are the sorted union of the task commits' paths."""
