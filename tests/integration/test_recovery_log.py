@@ -37,6 +37,17 @@ def append(log, kind, payload, event_id, task_id, **kw):
     return r.log
 
 
+def rows(commits):
+    """A submission row for every given commit whose trailer gives a task and a fence with no finding (task TASK-290;
+    DEF-0214), so that a counting lease compensates as before."""
+    out = []
+    for c in commits:
+        trailer, bad = recovery.trailers(c['message'])
+        if not bad and trailer['task'] is not None and trailer['fence'] is not None:
+            out.append({'commit': c['commit'], 'task_id': trailer['task'], 'fencing_token': trailer['fence']})
+    return out
+
+
 def project_log():
     """Four tasks drafted and approved; TASK-101 submitted under token 1 with commit 1."""
     log = b''
@@ -64,7 +75,7 @@ class RecoveryOverABuiltLogTest(unittest.TestCase):
         self.leases = [lease('TASK-102', 2), lease('TASK-103', 3, hours=2)]
 
     def test_the_recovered_log(self):
-        r = recovery.reconcile(self.log, self.commits, self.leases, NOW, REC)
+        r = recovery.reconcile(self.log, self.commits, self.leases, NOW, REC, rows(self.commits))
         self.assertEqual(r.findings, ())
         self.assertEqual([(e['type'], e['task_id']) for e in r.events],
                          [('task.submitted', 'TASK-102'), ('record.added', 'TASK-103'),
@@ -81,24 +92,25 @@ class RecoveryOverABuiltLogTest(unittest.TestCase):
         log = append(log, 'task.drafted', {'contract_version': 'v1', 'contract_hash': H64}, 'd', 'TASK-101')
         log = append(log, 'task.approved', {'contract_version': 'v1', 'contract_hash': H64,
                                             'approval_record': 'a'}, 'a', 'TASK-101')
-        r = recovery.reconcile(log, [{'commit': cid(7), 'message': message('TASK-101', 1)}], [lease('TASK-101', 1)],
-                               NOW, REC)
+        given = [{'commit': cid(7), 'message': message('TASK-101', 1)}]
+        r = recovery.reconcile(log, given, [lease('TASK-101', 1)], NOW, REC, rows(given))
         self.assertEqual(r.findings, ())
         self.assertEqual([(e['type'], e['result']) for e in r.events], [('task.submitted', 'appended')])
 
     def test_recovery_twice_and_after_a_crash_between_commit_and_event(self):
-        first = recovery.reconcile(self.log, self.commits, self.leases, NOW, REC)
-        second = recovery.reconcile(first.log, self.commits, self.leases, NOW + datetime.timedelta(minutes=1), REC)
+        first = recovery.reconcile(self.log, self.commits, self.leases, NOW, REC, rows(self.commits))
+        second = recovery.reconcile(first.log, self.commits, self.leases, NOW + datetime.timedelta(minutes=1), REC,
+                                    rows(self.commits))
         self.assertEqual(second.log, first.log)
         self.assertTrue(all(e['result'] == 'duplicate' for e in second.events))
         # A later commit of a third session arrives: only it is recovered.
         more = self.commits + [{'commit': cid(8), 'message': message('TASK-103', 4)}]
-        third = recovery.reconcile(first.log, more, self.leases + [lease('TASK-103', 4)], NOW, REC)
+        third = recovery.reconcile(first.log, more, self.leases + [lease('TASK-103', 4)], NOW, REC, rows(more))
         added = [e for e in third.events if e['result'] == 'appended']
         self.assertEqual([(e['type'], e['task_id']) for e in added], [('task.submitted', 'TASK-103')])
 
     def test_git_wins_over_a_submission_whose_commit_is_gone(self):
-        r = recovery.reconcile(self.log, self.commits[1:], self.leases, NOW, REC)
+        r = recovery.reconcile(self.log, self.commits[1:], self.leases, NOW, REC, rows(self.commits[1:]))
         self.assertTrue(any('step 2' in f and cid(1) in f for f in r.findings))
         self.assertTrue(r.log.startswith(self.log))
 

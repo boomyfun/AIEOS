@@ -11,8 +11,9 @@
    a commit's parents in the order its header lists them). A commit whose message has fewer than two paragraphs is
    not given, since git would read its only paragraph as the subject and not as a trailer block; when its trailers
    still give a task or any finding, its id is listed in ``left_out`` and a finding names it.
-4. Reconcile (AC4): the log and the held leases are read once through the writer, and recovery.reconcile decides every
-   event; a damaged log refuses the whole recovery.
+4. Reconcile (AC4): the log and the held leases are read once through the writer, and so are the submission rows
+   (writer.held_submissions; task TASK-290; DEF-0214), and recovery.reconcile decides every event; a damaged log
+   refuses the whole recovery.
 5. The appends (AC5): each event reconcile appended is appended through writer.append_event with the line's own type,
    payload, event_id, task_id and fencing token, one at a time; the log is then read again and compared with
    reconcile's log.
@@ -28,8 +29,8 @@ for, so an event a stopped earlier run already appended is listed too. An except
 by reading what it returns, is caught and becomes a result; none escapes.
 
 ``read``, ``read_log``, ``append``, ``leases``, ``release`` and ``expire`` default, at call time, to gitread.run,
-writer.read_log, writer.append_event, writer.held_leases, writer.release_lease_token and writer.expire_leases (AC9);
-tests pass stand-ins.
+writer.read_log, writer.append_event, writer.held_leases, writer.release_lease_token and writer.expire_leases (AC9),
+and ``submissions`` to writer.held_submissions (task TASK-290); tests pass stand-ins.
 
 Purity (AC12): this module starts no process except through ``read``, opens no file itself, reads no clock and no
 environment variable, grants no lease, creates no store (it never calls open_store, so DEF-0041 (c), never giving an
@@ -38,7 +39,8 @@ earlier store's epoch to a recreated store, does not apply), and builds no event
 Readings (the implementer's, not the contract's own words; approved by the decision agent in decision D-622):
 - A commit or parent id that is not 40 lowercase hexadecimal characters (a SHA-256 repository) is refused as a read
   that fails, reason "git", since recovery.reconcile takes 40-hex commit ids only.
-- A read of the log or of the leases that raises, or a reconcile that raises, gives "refused" with reason "store";
+- A read of the log, of the leases or of the submission rows that raises, or a reconcile that raises, gives "refused"
+  with reason "store";
   reconcile's log that does not match its own events gives "refused" with reason "log"; in both cases nothing is
   appended.
 - When the log read after the appends differs from reconcile's log, the result is "partial", reason "store", and
@@ -248,14 +250,16 @@ def _task_text(task_id):
 
 
 def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMITS, read=None, read_log=None,
-            append=None, leases=None, release=None, expire=None):
-    """Run recovery at start (TASK-026 AC1 to AC10); returns a mapping with RESULT_KEYS."""
+            append=None, leases=None, release=None, expire=None, submissions=None):
+    """Run recovery at start (TASK-026 AC1 to AC10); returns a mapping with RESULT_KEYS. ``submissions`` reads the
+    local store's submission rows once, for recovery.reconcile (task TASK-290)."""
     read = gitread.run if read is None else read
     read_log = writer.read_log if read_log is None else read_log
     append = writer.append_event if append is None else append
     leases = writer.held_leases if leases is None else leases
     release = writer.release_lease_token if release is None else release
     expire = writer.expire_leases if expire is None else expire
+    submissions = writer.held_submissions if submissions is None else submissions
     out = {'result': 'refused', 'reason': None, 'findings': [], 'appended': [], 'released': [], 'expired': [],
            'left_out': []}
 
@@ -293,7 +297,11 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
     except Exception as exc:  # AC10
         return ended('refused', 'store', ['store: reading the log or the leases raised %s' % type(exc).__name__])
     try:
-        r = recovery.reconcile(given, commits, held, now, recorder)
+        rows = submissions(root)
+    except Exception as exc:  # AC10
+        return ended('refused', 'store', ['store: reading the submission rows raised %s' % type(exc).__name__])
+    try:
+        r = recovery.reconcile(given, commits, held, now, recorder, rows)
         rfindings = [f for f in r.findings]
     except Exception as exc:  # AC10
         return ended('refused', 'store', ['store: reconcile raised %s on the log or the leases read'

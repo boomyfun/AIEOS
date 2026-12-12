@@ -237,7 +237,8 @@ class R4Store(Case):
             'leases': ('task_id', 'holder', 'session_id', 'fencing_epoch', 'fencing_counter', 'granted_at',
                        'expires_at'),
             'sessions': ('session_id', 'holder', 'started_at', 'ended_at'),
-            'reads': ('session_id', 'task_id', 'seq', 'path')})
+            'reads': ('session_id', 'task_id', 'seq', 'path'),
+            'submissions': ('task_id', 'fencing_epoch', 'fencing_counter', 'commit_id', 'recorded_at')})
 
     def test_a_random_epoch(self):
         epoch = writer.open_store(self.root)['epoch']
@@ -1099,13 +1100,14 @@ class R15ReadsTable(ReadsCase):
     """TASK-067's rule R1: the four-table form and its constraints."""
 
     def test_the_four_table_form_is_created(self):
-        """TASK-067 AC1 and TASK-067 AC9: open_store creates the four tables, sqlite_master holds exactly them and their
-        automatic indexes and no sqlite_sequence, and reads is an ordinary rowid table."""
+        """TASK-067 AC1 and TASK-067 AC9, as task TASK-290 widens them: open_store creates the five tables,
+        sqlite_master holds exactly them and their automatic indexes and no sqlite_sequence, and reads is an ordinary
+        rowid table."""
         self.store()
         names = self.sql("SELECT type, name FROM sqlite_master ORDER BY name")
         tables = sorted(n for t, n in names if t == 'table')
-        self.assertEqual(tables, ['leases', 'reads', 'sessions', 'store'])
-        self.assertEqual(sorted(t for t, n in names), ['index'] * (len(names) - 4) + ['table'] * 4)
+        self.assertEqual(tables, ['leases', 'reads', 'sessions', 'store', 'submissions'])
+        self.assertEqual(sorted(t for t, n in names), ['index'] * (len(names) - 5) + ['table'] * 5)
         self.assertTrue(all(n.startswith('sqlite_autoindex_') for t, n in names if t == 'index'))
         self.assertNotIn('sqlite_sequence', [n for _, n in names])
         self.assertEqual(writer.TABLES['reads'], ('session_id', 'task_id', 'seq', 'path'))
@@ -1581,7 +1583,7 @@ class R19MigrateAndTheWriteHelper(ReadsCase):
 
     def three_tables(self, rows=1):
         self.tied()
-        self.sql('DROP TABLE reads')
+        self.sql('DROP TABLE reads', 'DROP TABLE submissions')
         if rows != 1:
             self.sql("INSERT INTO store (epoch, counter) VALUES ('x', 0)")
 
@@ -1595,6 +1597,7 @@ class R19MigrateAndTheWriteHelper(ReadsCase):
         self.assertEqual((r.result, r.value), ('done', 'migrated'))
         after = self.dump()
         self.assertEqual([x for x in after.pop('reads') if x.startswith('INSERT INTO ')], [])
+        self.assertEqual([x for x in after.pop('submissions') if x.startswith('INSERT INTO ')], [])
         self.assertEqual(after, before)
         self.assertEqual(writer.held_lease(self.root, 'TASK-067')['task_id'], 'TASK-067')
         self.assertEqual(self.add(['a']).value, 1)
@@ -1610,7 +1613,8 @@ class R19MigrateAndTheWriteHelper(ReadsCase):
         for setup in (lambda: self.sql('DROP TABLE reads', 'CREATE TABLE reads (x)'),
                       lambda: self.sql('CREATE TABLE extra (x)'), lambda: self.sql('DROP TABLE reads', 'DROP TABLE sessions'),
                       lambda: self.sql("INSERT INTO store (epoch, counter) VALUES ('x', 0)"),
-                      lambda: self.sql('DROP TABLE reads', "INSERT INTO store (epoch, counter) VALUES ('x', 0)")):
+                      lambda: self.sql('DROP TABLE reads', 'DROP TABLE submissions',
+                                       "INSERT INTO store (epoch, counter) VALUES ('x', 0)")):
             with self.subTest(setup=setup):
                 self.tearDown()
                 self.setUp()
@@ -2059,7 +2063,7 @@ class R21TheReviewPoints(ReadsCase):
         grant_lease, release_lease_token, release_lease, expire_leases, end_session, open_store and migrate_store
         ("current")."""
         self.tied()
-        self.sql('DROP TABLE reads')
+        self.sql('DROP TABLE reads', 'DROP TABLE submissions')
         self.assertEqual(writer.migrate_store(self.root).value, 'migrated')
         self.assertEqual(writer.session_lease(self.root, 's-1', T0).reason, 'tied')
         self.assertEqual(self.add(['a']).value, 1)
@@ -2235,7 +2239,9 @@ class R23TheNamesAtTheBase(unittest.TestCase):
         write_handoff, init_layout, write_contract, write_policy and names that begin "_session_leases",
         "_SESSION_LEASES", "_read_sessions", "_READ_SESSIONS", "_write_handoff", "_HANDOFF", "_init_layout",
         "_INIT_LAYOUT", "_write_contract", "_CONTRACT", "_write_policy" or "_POLICY", all above the TASK-066 marker. As
-        TASK-161 AC1 widens it, the names APPEND_LOCK_TIMEOUT and _guard_refusal join, and no other."""
+        TASK-161 AC1 widens it, the names APPEND_LOCK_TIMEOUT and _guard_refusal join, and no other. As task TASK-290
+        widens it, record_submission, held_submissions, _CREATE_SUBMISSIONS, _PRE_SUBMISSIONS_TABLES and names that
+        begin "_submission" or "_SUBMISSION" join."""
         text = read(os.path.join(SRC, 'writer.py')).decode('utf-8')
         names = self.names(ast.parse(text))
         self.assertEqual(len(self.BASE), 94)
@@ -2248,10 +2254,12 @@ class R23TheNamesAtTheBase(unittest.TestCase):
         self.assertIn('write_contract', added)
         self.assertIn('write_policy', added)
         for name in added - {'session_leases', 'read_sessions', 'write_handoff', 'init_layout', 'write_contract',
-                             'write_policy', 'APPEND_LOCK_TIMEOUT', '_guard_refusal'}:
+                             'write_policy', 'APPEND_LOCK_TIMEOUT', '_guard_refusal', 'record_submission',
+                             'held_submissions', '_CREATE_SUBMISSIONS', '_PRE_SUBMISSIONS_TABLES'}:
             self.assertTrue(name.startswith(('_session_leases', '_SESSION_LEASES', '_read_sessions', '_READ_SESSIONS',
                                              '_write_handoff', '_HANDOFF', '_init_layout', '_INIT_LAYOUT',
-                                             '_write_contract', '_CONTRACT', '_write_policy', '_POLICY')), name)
+                                             '_write_contract', '_CONTRACT', '_write_policy', '_POLICY', '_submission',
+                                             '_SUBMISSION')), name)
         head, part = text.split('# ---- the read-only lookup of the store (task TASK-066) ----', 1)
         for name in added:
             with self.subTest(name=name):
@@ -3675,6 +3683,250 @@ class TASK161GuardedAppend(Case):
         self.assertGreater(len(names), 20)
         for name in names:
             self.assertIn('TASK-161 AC', getattr(type(self), name).__doc__ or '', name)
+
+
+class TASK290Submissions(ReadsCase):
+    """Task TASK-290 (DEF-0214; specification 1 revision 6 section 8; specification 2 revision 32 section 3): the
+    submissions table, record_submission, held_submissions and the migration of the three-table and four-table forms,
+    over real stores."""
+
+    COMMIT = 'c' * 40
+
+    def record(self, lease=None, commit=None, task='TASK-067', token=None, now=T0):
+        token = lease['fencing_token'] if token is None else token
+        return writer.record_submission(self.root, self.COMMIT if commit is None else commit, task, token, now)
+
+    def submission_rows(self):
+        return self.sql('SELECT task_id, fencing_epoch, fencing_counter, commit_id, recorded_at FROM submissions '
+                        'ORDER BY rowid')
+
+    def test_a_row_is_recorded_under_the_held_lease(self):
+        """TASK-290: under a held lease with exactly the given token and an expiry after now, record_submission gives
+        "done", "recorded", the row in recovery.reconcile's form, and the table holds that one row with now as
+        recorded_at."""
+        lease = self.tied()
+        r = self.record(lease)
+        self.assertEqual((r.result, r.reason, r.findings), ('done', 'recorded', ()))
+        self.assertEqual(r.value, {'commit': self.COMMIT, 'task_id': 'TASK-067',
+                                   'fencing_token': lease['fencing_token']})
+        self.assertEqual(self.submission_rows(), [('TASK-067', 'epoch-1', 1, self.COMMIT, '2026-10-11T12:00:00Z')])
+
+    def test_the_same_row_again_changes_nothing(self):
+        """TASK-290: recording the same commit, task and token again gives "done", "unchanged", and the store's rows
+        are the same by a dump; a later time does not change recorded_at."""
+        lease = self.tied()
+        self.assertEqual(self.record(lease).reason, 'recorded')
+        before = self.dump()
+        r = self.record(lease, now=T0 + datetime.timedelta(minutes=5))
+        self.assertEqual((r.result, r.reason), ('done', 'unchanged'))
+        self.assertEqual(r.value['commit'], self.COMMIT)
+        self.assertEqual(self.dump(), before)
+
+    def test_no_lease_records_no_row(self):
+        """TASK-290: with no lease on the task, or with no store at all (none is created), record_submission gives
+        "refused", "lease", one finding, and no row."""
+        self.store()
+        self.session()
+        r = self.record(token={'epoch': 'epoch-1', 'counter': 1})
+        self.assertEqual((r.result, r.reason, len(r.findings)), ('refused', 'lease', 1))
+        self.assertTrue(r.findings[0].startswith('lease: '))
+        self.assertEqual(self.submission_rows(), [])
+        with tempfile.TemporaryDirectory() as empty:
+            r = writer.record_submission(empty, self.COMMIT, 'TASK-067', {'epoch': 'e', 'counter': 1}, T0)
+            self.assertEqual((r.result, r.reason), ('refused', 'lease'))
+            self.assertEqual(files_under(empty), [])
+
+    def test_another_token_records_no_row(self):
+        """TASK-290: a token with another counter or another epoch than the held lease's gives "refused", "lease",
+        and no row; the lease of another task does not count."""
+        lease = self.tied()
+        for token in (dict(lease['fencing_token'], counter=2), dict(lease['fencing_token'], epoch='epoch-2')):
+            with self.subTest(token=token):
+                self.assertEqual(self.record(token=token).reason, 'lease')
+        self.assertEqual(self.record(lease, task='TASK-068').reason, 'lease')
+        self.assertEqual(self.submission_rows(), [])
+
+    def test_an_expired_lease_records_no_row(self):
+        """TASK-290: a lease whose expiry is at or before now, one the store has not expired, gives "refused", "lease",
+        and no row; one second before its expiry the row is recorded."""
+        lease = self.tied()
+        for now in (T0 + H1, T0 + H1 + datetime.timedelta(seconds=1)):
+            with self.subTest(now=now):
+                self.assertEqual(self.record(lease, now=now).reason, 'lease')
+        self.assertEqual(self.submission_rows(), [])
+        self.assertEqual(self.record(lease, now=T0 + H1 - datetime.timedelta(seconds=1)).reason, 'recorded')
+
+    def test_a_row_of_the_commit_under_another_task_or_token_is_refused(self):
+        """TASK-290: once the commit's row is recorded, recording it under the same task with a new lease's token, or
+        under another task's held lease, gives "refused", "conflict", one finding, and the rows unchanged by a dump."""
+        lease = self.tied()
+        self.assertEqual(self.record(lease).reason, 'recorded')
+        self.assertEqual(writer.release_lease_token(self.root, 'TASK-067', lease['fencing_token']).result, 'done')
+        second = self.grant(task='TASK-067').value
+        other = self.grant(task='TASK-068').value
+        before = self.dump()
+        for task, held in (('TASK-067', second), ('TASK-068', other)):
+            with self.subTest(task=task):
+                r = self.record(held, task=task)
+                self.assertEqual((r.result, r.reason, len(r.findings)), ('refused', 'conflict', 1))
+                self.assertTrue(r.findings[0].startswith('conflict: '))
+        self.assertEqual(self.dump(), before)
+
+    def test_arguments_out_of_form_raise_before_the_store(self):
+        """TASK-290: a commit id, a task id, a token or a time out of form raises ValueError before the store is
+        looked at; nothing is created."""
+        with tempfile.TemporaryDirectory() as empty:
+            good = (empty, self.COMMIT, 'TASK-067', {'epoch': 'e', 'counter': 1}, T0)
+            for i, bad in ((1, 'C' * 40), (1, 'c' * 39), (1, None), (2, 'task-1'), (3, {'epoch': 'e'}),
+                           (3, {'epoch': '', 'counter': 1}), (3, {'epoch': 'e', 'counter': True}),
+                           (4, T0.replace(tzinfo=None)), (4, T0.replace(microsecond=5))):
+                args = list(good)
+                args[i] = bad
+                with self.subTest(i=i, bad=bad):
+                    with self.assertRaises(ValueError):
+                        writer.record_submission(*args)
+            self.assertEqual(files_under(empty), [])
+
+    def test_a_raising_insert_is_rolled_back(self):
+        """TASK-290: an sqlite3 error at the row's INSERT (a stand-in connection) raises from record_submission and
+        leaves the store's rows unchanged by a dump; a store of another form raises ValueError."""
+        lease = self.tied()
+        before = self.dump()
+        real = writer._connect
+
+        class Wrap:
+            def __init__(self, con):
+                self.con = con
+
+            def execute(self, s, *a):
+                if s.startswith('INSERT INTO submissions'):
+                    raise sqlite3.OperationalError('made-up')
+                return self.con.execute(s, *a)
+
+            def close(self):
+                self.con.close()
+        with mock.patch.object(writer, '_connect', lambda path: Wrap(real(path))):
+            with self.assertRaises(sqlite3.OperationalError):
+                self.record(lease)
+        self.assertEqual(self.dump(), before)
+        self.sql('DROP TABLE submissions')
+        with self.assertRaises(ValueError):
+            self.record(lease)
+
+    def test_held_submissions(self):
+        """TASK-290: held_submissions gives the rows in recovery.reconcile's form in commit id order, [] for a store
+        with none and for a root with no store (none is created), and raises on a store of another form."""
+        lease = self.tied()
+        self.assertEqual(writer.held_submissions(self.root), [])
+        other = self.grant(task='TASK-068').value
+        self.assertEqual(self.record(other, commit='d' * 40, task='TASK-068').reason, 'recorded')
+        self.assertEqual(self.record(lease).reason, 'recorded')
+        self.assertEqual(writer.held_submissions(self.root), [
+            {'commit': 'c' * 40, 'task_id': 'TASK-067', 'fencing_token': {'epoch': 'epoch-1', 'counter': 1}},
+            {'commit': 'd' * 40, 'task_id': 'TASK-068', 'fencing_token': {'epoch': 'epoch-1', 'counter': 2}}])
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertEqual(writer.held_submissions(empty), [])
+            self.assertEqual(files_under(empty), [])
+        self.sql('DROP TABLE submissions')
+        with self.assertRaises(ValueError):
+            writer.held_submissions(self.root)
+
+    def test_the_table_and_its_constraint(self):
+        """TASK-290: open_store's store holds the table with the specified columns, and a second row of one commit_id
+        or a NULL in a column raises sqlite3.IntegrityError through a test connection."""
+        self.store()
+        self.assertEqual(writer.TABLES['submissions'],
+                         ('task_id', 'fencing_epoch', 'fencing_counter', 'commit_id', 'recorded_at'))
+        con = sqlite3.connect(writer.store_path(self.root))
+        try:
+            self.assertEqual(writer._tables(con)['submissions'], writer.TABLES['submissions'])
+        finally:
+            con.close()
+        insert = ("INSERT INTO submissions VALUES ('TASK-1', 'e', 1, "
+                  "'cccccccccccccccccccccccccccccccccccccccc', '2026-10-11T12:00:00Z')")
+        self.sql(insert)
+        for s in (insert.replace("'TASK-1'", "'TASK-2'"),
+                  insert.replace("'e'", 'NULL').replace(self.COMMIT, 'd' * 40)):
+            with self.subTest(s=s):
+                with self.assertRaises(sqlite3.IntegrityError):
+                    self.sql(s)
+
+    def test_a_three_table_store_is_migrated_in_one_transaction(self):
+        """TASK-290: a store of the three-table form (reads and submissions dropped) is "migrated" with both tables
+        added and every row unchanged by a dump, and its tables are then exactly TABLES; a second call is "current"
+        with the store's bytes unchanged; then a row is recorded."""
+        lease = self.tied()
+        self.sql('DROP TABLE reads', 'DROP TABLE submissions')
+        before = self.dump()
+        r = writer.migrate_store(self.root)
+        self.assertEqual((r.result, r.value), ('done', 'migrated'))
+        after = self.dump()
+        for name in ('reads', 'submissions'):
+            self.assertEqual([x for x in after.pop(name) if x.startswith('INSERT INTO ')], [], name)
+        self.assertEqual(after, before)
+        con = sqlite3.connect(writer.store_path(self.root))
+        try:
+            self.assertEqual(writer._tables(con), writer.TABLES)
+        finally:
+            con.close()
+        data = read(writer.store_path(self.root))
+        self.assertEqual(writer.migrate_store(self.root).value, 'current')
+        self.assertEqual(read(writer.store_path(self.root)), data)
+        self.assertEqual(self.record(lease).reason, 'recorded')
+
+    def test_a_four_table_store_is_migrated_with_its_reads_kept(self):
+        """TASK-290: a store of the four-table form (submissions dropped) holding a reads row is "migrated" with the
+        submissions table added and the reads row and every other row unchanged by a dump; a second call is
+        "current"; then a row is recorded."""
+        lease = self.tied()
+        self.assertEqual(self.add(['a']).value, 1)
+        self.sql('DROP TABLE submissions')
+        before = self.dump()
+        self.assertEqual(writer.migrate_store(self.root).value, 'migrated')
+        after = self.dump()
+        self.assertEqual([x for x in after.pop('submissions') if x.startswith('INSERT INTO ')], [])
+        self.assertEqual(after, before)
+        self.assertEqual(self.rows(), [('s-1', 'TASK-067', 0, 'a')])
+        self.assertEqual(writer.migrate_store(self.root).value, 'current')
+        self.assertEqual(self.record(lease).reason, 'recorded')
+
+    def test_a_failing_second_create_leaves_no_table(self):
+        """TASK-290: when the CREATE TABLE submissions raises (a stand-in connection) after the CREATE TABLE reads of
+        a three-table store, migrate_store gives "unreadable" and the store holds neither new table: both are made in
+        one transaction."""
+        self.tied()
+        self.sql('DROP TABLE reads', 'DROP TABLE submissions')
+        before = self.dump()
+        real = sqlite3.connect
+
+        class Wrap:
+            def __init__(self, con):
+                self.con = con
+
+            @property
+            def in_transaction(self):
+                return self.con.in_transaction
+
+            def execute(self, s, *a):
+                if s.startswith('CREATE TABLE submissions'):
+                    raise sqlite3.OperationalError('made-up')
+                return self.con.execute(s, *a)
+
+            def close(self):
+                self.con.close()
+        with mock.patch.object(writer.sqlite3, 'connect', lambda *a, **k: Wrap(real(*a, **k))):
+            r = writer.migrate_store(self.root)
+        self.assertEqual((r.result, r.reason, r.findings), ('refused', 'unreadable', ('unreadable: OperationalError',)))
+        self.assertEqual(self.dump(), before)
+
+    def test_only_the_two_earlier_forms_are_migrated(self):
+        """TASK-290: a store with submissions but no reads, which is neither earlier form, gives "tables" with the
+        store unchanged by a dump."""
+        self.tied()
+        self.sql('DROP TABLE reads')
+        before = self.dump()
+        self.refused(writer.migrate_store(self.root), 'tables')
+        self.assertEqual(self.dump(), before)
 
 
 if __name__ == '__main__':

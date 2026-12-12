@@ -21,8 +21,8 @@ NOW = datetime.datetime(2026, 10, 12, 10, 0, 0, tzinfo=datetime.timezone.utc)
 
 class Stand:
     """Stand-ins for the writer: read_log gives b"" at first and then the lines append kept (decided by
-    eventlog.append, with no lease), leases gives [], append records its calls and gives "appended", release and
-    expire record their calls."""
+    eventlog.append, with no lease), leases and (task TASK-290) submissions give [], append records its calls and
+    gives "appended", release and expire record their calls."""
 
     def __init__(self):
         self.log = b''
@@ -34,6 +34,9 @@ class Stand:
         return self.log
 
     def leases(self, root):
+        return []
+
+    def submissions(self, root):
         return []
 
     def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None):
@@ -66,7 +69,8 @@ class RepositoryHistory(unittest.TestCase):
             return r
         stand = Stand()
         r = startup.recover(STATE_ROOT, REPO, 'test', NOW, read=read, read_log=stand.read_log, append=stand.append,
-                            leases=stand.leases, release=stand.release, expire=stand.expire)
+                            leases=stand.leases, release=stand.release, expire=stand.expire,
+                            submissions=stand.submissions)
         self.assertEqual((r['result'], r['reason']), ('recovered', None), r['findings'])
         self.assertTrue(any(p['parents'] == [] for p in seen))
         mine = [a for a in stand.appends if FIX in (a[1].get('refers_to'), a[1].get('commit'))]

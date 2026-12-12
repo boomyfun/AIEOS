@@ -56,12 +56,17 @@ class Written:
 
 
 class Calls:
-    """Stand-ins for append, release and held, recording their calls."""
+    """Stand-ins for append, release, held and (task TASK-290) record, recording their calls."""
 
-    def __init__(self, written=None, held_lease=None, append_raises=None, release_raises=None, held_raises=None):
+    def __init__(self, written=None, held_lease=None, append_raises=None, release_raises=None, held_raises=None,
+                 recorded=None, record_raises=None):
         self.append_calls = []
         self.release_calls = []
         self.held_calls = []
+        self.record_calls = []
+        self.order = []
+        self.recorded = recorded if recorded is not None else writer.StoreResult('done', 'recorded')
+        self.record_raises = record_raises
         self.written = written if written is not None else Written('appended')
         self.held_lease = held_lease
         self.append_raises = append_raises
@@ -70,6 +75,7 @@ class Calls:
 
     def append(self, *args, **kwargs):
         self.append_calls.append((args, kwargs))
+        self.order.append('append')
         if self.append_raises is not None:
             raise self.append_raises
         return self.written
@@ -86,6 +92,13 @@ class Calls:
         if self.held_raises is not None:
             raise self.held_raises
         return self.held_lease
+
+    def record(self, *args):
+        self.record_calls.append(args)
+        self.order.append('record')
+        if self.record_raises is not None:
+            raise self.record_raises
+        return self.recorded
 
 
 class Released:
@@ -409,19 +422,24 @@ class Defaults(unittest.TestCase):
     def test_the_four_defaults_are_the_real_functions(self):
         """TASK-025 AC7 and TASK-025 AC13: with read, append, release and held None, the functions called are
         gitread.run, writer.append_event, writer.release_lease_token and writer.held_lease, resolved at call time
-        (TASK-028 AC7)."""
+        (TASK-028 AC7); as task TASK-290 widens it, with record None and the append writer.append_event the row is
+        recorded through writer.record_submission, resolved at call time, once and before the append."""
         reader = Reader()
         calls = Calls(written=Written('appended'))
         with mock.patch.object(gitread, 'run', reader), mock.patch.object(writer, 'append_event', calls.append), \
-                mock.patch.object(writer, 'release_lease_token', calls.release), mock.patch.object(writer, 'held_lease', calls.held):
+                mock.patch.object(writer, 'release_lease_token', calls.release), mock.patch.object(writer, 'held_lease', calls.held), \
+                mock.patch.object(writer, 'record_submission', calls.record):
             r = submit.submit(FS_ROOT, REPO, COMMIT, TASK, 'ev-1', 'worker', NOW)
         self.assertEqual(r['result'], 'submitted')
         self.assertEqual((len(reader.calls), len(calls.append_calls), len(calls.release_calls)), (2, 1, 1))
+        self.assertEqual(calls.order, ['record', 'append'])
         calls = Calls(written=Written('duplicate'), held_lease=None)
         with mock.patch.object(gitread, 'run', Reader()), mock.patch.object(writer, 'append_event', calls.append), \
-                mock.patch.object(writer, 'release_lease_token', calls.release), mock.patch.object(writer, 'held_lease', calls.held):
+                mock.patch.object(writer, 'release_lease_token', calls.release), mock.patch.object(writer, 'held_lease', calls.held), \
+                mock.patch.object(writer, 'record_submission', calls.record):
             submit.submit(FS_ROOT, REPO, COMMIT, TASK, 'ev-1', 'worker', NOW)
         self.assertEqual(len(calls.held_calls), 1)
+        self.assertEqual(len(calls.record_calls), 1)
         self.assertEqual(gitread.run.__module__, 'aieos_bootstrap.gitread')
 
 
@@ -526,7 +544,8 @@ class TokenRelease(unittest.TestCase):
 
 IMPORTS = {'datetime', 'json', 'os', 're', 'aieos_bootstrap.gitread', 'aieos_bootstrap.recovery', 'aieos_bootstrap.writer'}
 # Every dotted name rooted at an imported module that the module may use, followed to its end (decision D-598, F2, F6).
-CHAINS = {'writer.append_event', 'writer.release_lease_token', 'writer.held_lease', 'gitread.run', 'gitread.parse_commit',
+CHAINS = {'writer.append_event', 'writer.release_lease_token', 'writer.held_lease', 'writer.record_submission',
+          'gitread.run', 'gitread.parse_commit',
           'recovery.trailers', 'recovery.TASK_KEY', 'recovery.FENCE_KEY', 'os.path.isabs', 'datetime.datetime',
           'datetime.timedelta', 'json.dumps', 're.compile'}
 NAMES = ('open', 'exec', 'eval', 'compile', '__import__', 'subprocess', 'environ', 'getenv', 'input', 'breakpoint')
@@ -592,6 +611,98 @@ class Purity(unittest.TestCase):
                                  (head + 'w = open("x")\n', 'name open')):
             with self.subTest(source=source):
                 self.assertIn(expected, purity_findings(source))
+
+
+def run_recorded(calls, reader=None, **kw):
+    """run() with the stand-in of record given too (task TASK-290)."""
+    reader = reader or Reader()
+    args = dict(root=FS_ROOT, repo=REPO, commit_id=COMMIT, task_id=TASK, event_id='ev-1', recorder='worker', now=NOW)
+    args.update(kw)
+    r = submit.submit(read=reader, append=calls.append, release=calls.release, held=calls.held, record=calls.record,
+                      **args)
+    return r, calls
+
+
+class TASK290SubmissionRow(unittest.TestCase):
+    """Task TASK-290 (DEF-0214; specification 1 revision 6 section 8): the submission row before the append."""
+
+    def test_the_row_is_recorded_before_the_append(self):
+        """TASK-290: with a usable fence, record is called once with the root, the commit, the task, the token and
+        now, before the append; the result is the append's."""
+        r, calls = run_recorded(Calls())
+        self.assertEqual(calls.order, ['record', 'append'])
+        self.assertEqual(calls.record_calls, [(FS_ROOT, COMMIT, TASK, FENCE, NOW)])
+        self.assertEqual(r['result'], 'submitted')
+
+    def test_the_row_and_the_append_have_the_same_now(self):
+        """TASK-290: the time given to record is the appended_at given to the append."""
+        _, calls = run_recorded(Calls())
+        self.assertEqual(calls.record_calls[0][4], calls.append_calls[0][0][4])
+        self.assertEqual(calls.record_calls[0][4], NOW)
+
+    def test_unchanged_goes_on_to_the_append(self):
+        """TASK-290: a row already held ("done", "unchanged") goes on to the append."""
+        r, calls = run_recorded(Calls(recorded=writer.StoreResult('done', 'unchanged')))
+        self.assertEqual((r['result'], len(calls.append_calls)), ('submitted', 1))
+
+    def test_no_lease_goes_on_to_the_append_and_its_fence(self):
+        """TASK-290: a refusal of the row with reason "lease" records nothing and goes on to the append, whose fence
+        refusal and the note of its record are returned as before; release and held are not called."""
+        calls = Calls(recorded=writer.StoreResult('refused', 'lease', ['lease: no lease']),
+                      written=Written('refused', 'fence', ['fence: the token is not the held lease\'s'],
+                                      refusal=Written('appended')))
+        r, calls = run_recorded(calls)
+        self.assertEqual(calls.order, ['record', 'append'])
+        self.assertEqual((r['result'], r['reason']), ('refused', 'fence'))
+        self.assertIn('store: the refusal record was appended', r['findings'])
+        self.assertEqual((calls.release_calls, calls.held_calls), ([], []))
+
+    def test_a_conflict_is_refused_before_the_append(self):
+        """TASK-290: a refusal of the row with reason "conflict", or any other refusal or result out of form, gives
+        "refused", reason "submission", with nothing appended, released or read."""
+        for recorded in (writer.StoreResult('refused', 'conflict', ['conflict: another task']),
+                         writer.StoreResult('refused', 'unreadable', ['unreadable: x']), Written('maybe'), None,
+                         Written('DONE'), Written(Sly('done'))):
+            with self.subTest(recorded=recorded):
+                calls = Calls()
+                calls.recorded = recorded
+                r, calls = run_recorded(calls)
+                self.assertEqual((r['result'], r['reason']), ('refused', 'submission'))
+                self.assertTrue(r['findings'])
+                self.assertEqual((calls.append_calls, calls.release_calls, calls.held_calls), ([], [], []))
+
+    def test_a_raising_record_is_refused_with_nothing_appended(self):
+        """TASK-290: an exception from record, or from reading its result, gives "refused", reason "store", a finding
+        naming its type, and nothing appended, released or read."""
+        for calls, name in ((Calls(record_raises=OSError('locked')), 'OSError'), (Calls(recorded=Raising()),
+                                                                                   'RuntimeError')):
+            with self.subTest(name=name):
+                r, calls = run_recorded(calls)
+                self.assertEqual((r['result'], r['reason']), ('refused', 'store'))
+                self.assertIn(name, ' '.join(r['findings']))
+                self.assertEqual((calls.append_calls, calls.release_calls, calls.held_calls), ([], [], []))
+
+    def test_no_row_for_a_commit_with_no_fence(self):
+        """TASK-290: a commit of the task with no usable fence calls no record; the append gets no token and its
+        refusal is returned."""
+        calls = Calls(written=Written('refused', 'fence', ['fence: the event carries no fencing_token']))
+        r, calls = run_recorded(calls, reader=Reader(message='S\n\nB.\n\nAIEOS-Task: TASK-025\n'))
+        self.assertEqual((r['result'], r['reason']), ('refused', 'fence'))
+        self.assertEqual((calls.record_calls, len(calls.append_calls)), ([], 1))
+        self.assertIsNone(calls.append_calls[0][1]['fencing_token'])
+
+    def test_no_row_for_a_commit_that_is_not_identified(self):
+        """TASK-290: a commit refused before the writer (one of another task) calls neither record nor append."""
+        r, calls = run_recorded(Calls(), task_id='TASK-024')
+        self.assertEqual((r['result'], r['reason']), ('refused', 'trailer'))
+        self.assertEqual((calls.record_calls, calls.append_calls), ([], []))
+
+    def test_a_stand_in_append_without_record_records_nothing(self):
+        """TASK-290: with an append that is not writer.append_event and no record, no row is recorded: the writer's
+        record_submission is not called."""
+        with mock.patch.object(writer, 'record_submission', side_effect=AssertionError('called')):
+            r, _, calls = run()
+        self.assertEqual((r['result'], calls.record_calls), ('submitted', []))
 
 
 if __name__ == '__main__':

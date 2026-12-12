@@ -19,6 +19,7 @@ prints the canonical text of one object {"append": [...], "reconcile": [...]}: f
 log carried from call to call (an "appended" result's new log becomes the next call's log; any other result leaves it),
 {result, reason, findings, seq, line, record}; for each reconcile case {log, events, expired, findings}; bytes as text and
 datetimes in the input's text form. Its form (one object of lists) is the one test_export_reference.py's --compare reads.
+Reconcile is given, as its submission rows (task TASK-290), case_rows of the case's commits; the input carries none.
 
 Pins: INPUT_SHA256 and REFERENCE2_SHA256; `--check` after either option exits non-zero, printing nothing to standard
 output, when the document differs from its pin. A later task that changes eventlog.py, recovery.py, records.py or the
@@ -163,6 +164,19 @@ def message(task, fence):
     return '\n'.join(lines)
 
 
+def case_rows(commits):
+    """The submission rows reconcile is given for a case (task TASK-290; DEF-0214): one for every commit whose trailer
+    gives a task and a fence with no finding. The input keeps its form, and with these rows the rule of specification
+    1 revision 6 section 7 step 1 gives over the seven cases the results the earlier rule gave."""
+    out = []
+    for c in commits if isinstance(commits, list) else []:
+        if isinstance(c, dict) and isinstance(c.get('message'), str):
+            trailer, bad = recovery.trailers(c['message'])
+            if not bad and trailer['task'] is not None and trailer['fence'] is not None:
+                out.append({'commit': c.get('commit'), 'task_id': trailer['task'], 'fencing_token': trailer['fence']})
+    return out
+
+
 def reconcile_cases():
     """The seven reconcile cases (AC4's outcomes), each as an input case."""
     c1, c2, c3, c4 = (commit_id('reconcile-%d' % k) for k in (1, 2, 3, 4))
@@ -179,7 +193,8 @@ def reconcile_cases():
     held = {'task_id': 'TASK-2', 'fencing_token': {'epoch': 'bench', 'counter': 2}, 'expires_at': at(200)}
     expired = {'task_id': 'TASK-2', 'fencing_token': {'epoch': 'bench', 'counter': 9}, 'expires_at': at(50)}
     observed = [first, {'commit': c3, 'message': message('TASK-2', 'bench:3')}]
-    after = recovery.reconcile(base, [dict(c) for c in observed], [], time_value(now), RECORDER).log
+    after = recovery.reconcile(base, [dict(c) for c in observed], [], time_value(now), RECORDER,
+                               case_rows(observed)).log
     cases = [
         (base, [first, {'commit': c2, 'message': message('TASK-2', 'bench:2')}], [held]),    # compensating submission
         (base, observed, []),                                                                  # an unfenced write
@@ -273,7 +288,7 @@ def reference_document(data):
         try:
             r = recovery.reconcile(case['log'].encode('ascii'), case['commits'],
                                    [_lease_value(x) for x in case['leases']], time_value(case['now']),
-                                   case['recorder'])
+                                   case['recorder'], case_rows(case['commits']))
         except (AttributeError, TypeError, ValueError, UnicodeEncodeError) as e:
             raise Round2Error('a reconcile case cannot be computed: %s' % e) from None
         out_reconcile.append({'log': _text(r.log), 'events': list(r.events),

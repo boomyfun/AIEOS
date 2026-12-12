@@ -57,19 +57,31 @@ def build(rng):
     return log, commits, leases, now
 
 
+def rows_of(commits):
+    """A submission row for every commit whose trailer gives a task and a fence with no finding (task TASK-290;
+    DEF-0214): with them, step 1 of specification 1 revision 6 gives what the earlier rule gave, as the properties
+    below state."""
+    out = []
+    for c in commits:
+        trailer, bad = recovery.trailers(c['message'])
+        if not bad and trailer['task'] is not None and trailer['fence'] is not None:
+            out.append({'commit': c['commit'], 'task_id': trailer['task'], 'fencing_token': trailer['fence']})
+    return out
+
+
 class RecoveryPropertiesTest(unittest.TestCase):
     def test_properties(self):
         rng = random.Random(9009)
         for i in range(RUNS):
             log, commits, leases, now = build(rng)
             before = (bytes(log), copy.deepcopy(commits), copy.deepcopy(leases))
-            r = recovery.reconcile(log, commits, leases, now, REC)
+            r = recovery.reconcile(log, commits, leases, now, REC, rows_of(commits))
             with self.subTest(run=i):
                 self.assertEqual((log, commits, leases), before)
                 self.assertEqual(records.check_log(r.log).findings(), [])
                 self.assertTrue(r.log.startswith(log))
                 self.assertEqual(r.findings, ())
-                again = recovery.reconcile(r.log, commits, leases, now, REC)
+                again = recovery.reconcile(r.log, commits, leases, now, REC, rows_of(commits))
                 self.assertEqual(again.log, r.log)
                 self.assertTrue(all(e['result'] == 'duplicate' for e in again.events))
                 trailered = [c for c in commits if recovery.trailers(c['message'])[0]['task'] is not None]
@@ -88,7 +100,7 @@ class RecoveryPropertiesTest(unittest.TestCase):
         rng = random.Random(9009)
         for i in range(RUNS):
             log, commits, leases, now = build(rng)
-            r = recovery.reconcile(log, commits, leases, now, REC)
+            r = recovery.reconcile(log, commits, leases, now, REC, rows_of(commits))
             submitted = {e['event_id'] for e in r.events if e['type'] == 'task.submitted'}
             used = set()
             for c in commits:
@@ -128,8 +140,9 @@ class RecoveryPropertiesTest(unittest.TestCase):
         rng = random.Random(9010)
         for i in range(RUNS // 2):
             log, commits, leases, now = build(rng)
-            first = recovery.reconcile(log, commits[:rng.randint(0, len(commits))], leases, now, REC)
-            r = recovery.reconcile(first.log, commits, leases, now, REC)
+            given = commits[:rng.randint(0, len(commits))]
+            first = recovery.reconcile(log, given, leases, now, REC, rows_of(given))
+            r = recovery.reconcile(first.log, commits, leases, now, REC, rows_of(commits))
             with self.subTest(run=i):
                 self.assertEqual(r.findings, ())
                 self.assertTrue(r.log.startswith(first.log))
@@ -139,6 +152,32 @@ class RecoveryPropertiesTest(unittest.TestCase):
                 subs = [(l.event['task_id'], repr(sorted(l.event['fencing_token'].items())))
                         for l in records.check_log(r.log).lines if l.event['type'] == 'task.submitted']
                 self.assertEqual(len(subs), len(set(subs)))
+
+
+class WithoutRowsPropertiesTest(unittest.TestCase):
+    def test_without_rows_a_counting_lease_records_nothing(self):
+        """TASK-290 (DEF-0214): for the same random inputs with no submission rows, no task.submitted is appended, a
+        commit whose lease counts gets no event and no finding, and every other commit with a task trailer gets the
+        observation."""
+        rng = random.Random(9009)
+        for i in range(RUNS):
+            log, commits, leases, now = build(rng)
+            r = recovery.reconcile(log, commits, leases, now, REC, [])
+            with self.subTest(run=i):
+                self.assertEqual(r.findings, ())
+                self.assertNotIn('task.submitted', [e['type'] for e in r.events])
+                observed = {e['event_id'] for e in r.events}
+                for c in commits:
+                    trailer = recovery.trailers(c['message'])[0]
+                    if trailer['task'] is None:
+                        continue
+                    fence = trailer['fence']
+                    token = None if fence is None else (fence['epoch'], fence['counter'])
+                    counts = token is not None and any(
+                        x['task_id'] == trailer['task']
+                        and (x['fencing_token']['epoch'], x['fencing_token']['counter']) == token
+                        and x['expires_at'] > now for x in leases)
+                    self.assertEqual(recovery._id(c['commit'], 'record.added') in observed, not counts, c)
 
 
 if __name__ == '__main__':

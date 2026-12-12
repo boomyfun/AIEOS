@@ -1,11 +1,15 @@
 """Recovery between Git and the event log at start (task TASK-009): specification 1 section 7.
 
 ``reconcile`` takes an event log as bytes, the commits whose messages the caller read from Git (oldest first), the
-leases the local store holds and the recovery time, and returns a ``RecoveryResult``: the log after every event that
-recovery appends, the events it built, the leases whose expiry has passed, and findings that change no state.
+leases the local store holds, the recovery time, the recorder and, required since task TASK-290, the submission rows
+the local store holds, and returns a ``RecoveryResult``: the log after every event that recovery appends, the events it
+built, the leases whose expiry has passed, and findings that change no state.
 
 - Step 1: for every commit whose trailer names a task and that no task.submitted event names, a compensating
-  task.submitted when a lease counts (AC3), else a record.added event with the observation of an unfenced write. A commit
+  task.submitted when a lease counts (AC3) and a submission row of that commit, that task and that token is given;
+  nothing, no event and no finding, at this start when a lease counts and no such row is given, so that its holder may
+  still submit it; else a record.added event with the observation of an unfenced write, which a row does not change
+  (specification 1 revision 6 section 7 step 1; task TASK-290 closes DEF-0214 by this rule). A commit
   whose message names AIEOS-Task or AIEOS-Fence outside the last paragraph, in another letter case, or twice gives
   findings and no event (AC2; decision D-393 C2). A malformed value (an AIEOS-Task value that is not TASK- followed
   by digits, or an AIEOS-Fence value that is not <epoch>:<counter>) gives a finding, and that value is not used.
@@ -44,7 +48,8 @@ Recorded behaviours of the trailer reading and of the checks:
 
 Limits (AC10):
 - It reads nothing and writes nothing: it opens, writes and removes no file, reads no clock (the recovery time is
-  given) and expires no lease. How the commits are read from Git and the leases from the local store is not shown.
+  given) and expires no lease. How the commits are read from Git and the leases and the submission rows from the local
+  store is not shown.
 - Whether an unfenced write blocks the task's acceptance stays open (specification 2 section 10 point 7).
 - The agreement check reads the trailer, which any pusher writes: an edited event that names a commit whose trailer
   copies the logged task and token still counts, and the log is not tamper-evident (specification 1 section 10 point
@@ -72,6 +77,7 @@ _ZERO = datetime.timedelta(0)
 TASK_KEY = 'AIEOS-Task'
 FENCE_KEY = 'AIEOS-Fence'
 COMMIT_KEYS = frozenset({'commit', 'message'})
+SUBMISSION_KEYS = frozenset({'commit', 'task_id', 'fencing_token'})
 ID_PREFIX = 'recovery'
 
 
@@ -190,7 +196,7 @@ def trailers(message):
     return trailer, findings
 
 
-def _check_arguments(log, commits, leases, now, recorder):
+def _check_arguments(log, commits, leases, now, recorder, submissions):
     if not isinstance(log, (bytes, bytearray)):
         raise TypeError('the log is given as bytes, not %s' % type(log).__name__)
     if not isinstance(commits, list):
@@ -213,6 +219,20 @@ def _check_arguments(log, commits, leases, now, recorder):
         raise ValueError('the recovery time is not a timezone-aware UTC datetime')
     if not (isinstance(recorder, str) and recorder):
         raise ValueError('the recorder is not a non-empty string')
+    if not isinstance(submissions, list):
+        raise TypeError('the submission rows are given as a list')
+    for row in submissions:
+        if not isinstance(row, dict) or set(row) != SUBMISSION_KEYS:
+            raise ValueError('a submission row is not a mapping with exactly commit, task_id and fencing_token')
+        if not (isinstance(row['commit'], str) and _COMMIT.fullmatch(row['commit'])):
+            raise ValueError('a submission row\'s commit is not 40 lowercase hex digits')
+        if not (isinstance(row['task_id'], str) and _TASK.fullmatch(row['task_id'])):
+            raise ValueError('a submission row\'s task_id is not TASK- followed by digits')
+        token = row['fencing_token']
+        if not (isinstance(token, dict) and set(token) == {'epoch', 'counter'} and isinstance(token['epoch'], str)
+                and token['epoch'] and type(token['counter']) is int and token['counter'] >= 0):
+            raise ValueError('a submission row\'s fencing_token is not {epoch: a non-empty string, counter: an int at '
+                             'least 0}')
 
 
 def _submissions(log):
@@ -232,9 +252,11 @@ def observation(commit, task_id, recorder):
             'evidence_type': 'unfenced_write', 'outcome': 'fail', 'refers_to': commit}
 
 
-def reconcile(log, commits, leases, now, recorder):
-    """Recover the event log against the given commits at the given time. Returns a RecoveryResult (AC1)."""
-    _check_arguments(log, commits, leases, now, recorder)
+def reconcile(log, commits, leases, now, recorder, submissions):
+    """Recover the event log against the given commits at the given time. Returns a RecoveryResult (AC1).
+    ``submissions``, required (task TASK-290; DEF-0214), is the local store's submission rows, each {commit, task_id,
+    fencing_token}; step 1 compensates a commit only when one of them has its commit, its task and its token."""
+    _check_arguments(log, commits, leases, now, recorder, submissions)
     log = bytes(log)
     expired = [lease for lease in leases if not lease['expires_at'] > now]
     report = records.check_log(log)
@@ -299,6 +321,11 @@ def reconcile(log, commits, leases, now, recorder):
                         and held['expires_at'] > now):
                     lease = held
                     break
+        if lease is not None and not any(s['commit'] == c['commit'] and s['task_id'] == task_id
+                                         and _token_text(s['fencing_token']) == token for s in submissions):
+            # Specification 1 revision 6 section 7 step 1 (DEF-0214): a counting lease and no submission row of this
+            # commit, task and token: nothing is recorded for the commit at this start.
+            continue
         if lease is not None:
             if add('task.submitted', {'commit': c['commit'], 'compensating': True}, _id(c['commit'], 'task.submitted'),
                    task_id, fencing_token=trailer['fence'], lease=lease):

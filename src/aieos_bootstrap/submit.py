@@ -17,6 +17,12 @@
    is not the held lease's, or a lease expired at or before ``now``, and the writer records the refusal as an
    observation, specification 1 section 8). This module makes no fence comparison of its own for the append: the fence
    decision is the writer's; the only token comparison here decides the release after a duplicate (AC5).
+   The submission row (task TASK-290; DEF-0214; specification 1 revision 6 section 8): for a commit with a usable
+   fence, after every check above and before the append, ``record`` records the row of the commit, the task and the
+   token, given the same ``now`` as the append's appended_at. A row recorded or unchanged, and a refusal with reason
+   "lease" (no lease, another token or an expired one, so no row), go on to the append, whose fence decides as before;
+   any other refusal of the row, a conflict among them, gives "refused", reason "submission", and an exception gives
+   "refused", reason "store", both with nothing appended.
 5. The lease (AC5): after an appended event the lease is released; after a duplicate (the same event appended
    before, for example when a run stopped between the append and the release) it is released only when the store
    still holds a lease with the commit's token, so a lease granted to another holder since is never released.
@@ -25,7 +31,9 @@ The result (AC6) is a mapping with exactly the keys result ("submitted", "duplic
 appended and released. An exception raised by the writer's functions is caught and becomes a result; none escapes.
 
 ``read``, ``append``, ``release`` and ``held`` default, at call time, to gitread.run, writer.append_event,
-writer.release_lease_token and writer.held_lease (AC7); tests pass stand-ins.
+writer.release_lease_token and writer.held_lease (AC7); tests pass stand-ins. ``record`` defaults, at call time, to
+writer.record_submission only when the append is writer.append_event, given or by default (task TASK-290): a caller
+that gives its own append and no ``record`` keeps its own store, and no row is recorded for it.
 
 Purity (AC8): this module starts no process except through ``read``, opens no file itself, reads no clock and no
 environment variable, grants no lease and creates no store (it never calls open_store, so DEF-0041 (c), never giving
@@ -43,6 +51,8 @@ Limits (AC11):
   (a duplicate, which releases it only while the store holds that same token) or its expiry.
 - The release removes the lease only while the store holds the commit's token (writer.release_lease_token,
   TASK-028), so a lease granted to another holder since is never released.
+- The row and the append are two transactions of the store (task TASK-290): a stop between them leaves the row with no
+  event, and recovery at a later start decides that commit by specification 1 section 7 step 1.
 - Recorded and not recorded refusals: a commit of the task with no usable fence is refused by the writer and recorded
   as an observation; a commit that cannot be read, has no body, or names no, a doubled or a different task is refused
   with nothing appended and no record, since it cannot be identified as this task's submission.
@@ -166,14 +176,17 @@ def _identify(message, task_id):
 
 
 def submit(root, repo, commit_id, task_id, event_id, recorder, now, read=None, append=None, release=None, held=None,
-           requested_model=None):
+           requested_model=None, record=None):
     """Take one commit as the submission of one task (TASK-025 AC1 to AC7); returns a mapping with RESULT_KEYS.
     ``requested_model``, given only by the launcher's capture step, is None or a non-empty string: the model id the core
-    asked the runtime for, put in the payload (task TASK-205)."""
+    asked the runtime for, put in the payload (task TASK-205). ``record`` records the submission row before the append
+    (task TASK-290; the module docstring, point 4)."""
     read = gitread.run if read is None else read
     append = writer.append_event if append is None else append
     release = writer.release_lease_token if release is None else release
     held = writer.held_lease if held is None else held
+    if record is None and append is writer.append_event:
+        record = writer.record_submission
 
     try:
         found = _argument_findings(root, repo, commit_id, task_id, event_id, recorder, now)
@@ -196,6 +209,19 @@ def submit(root, repo, commit_id, task_id, event_id, recorder, now, read=None, a
     if not_identified:
         return _refused('trailer', not_identified)
 
+    if fence is not None and record is not None:
+        # Task TASK-290 (DEF-0214): the row before the append, at the append's own now.
+        try:
+            recorded = record(root, commit_id, task_id, fence, now)
+            state, why = getattr(recorded, 'result', None), getattr(recorded, 'reason', None)
+        except Exception as exc:  # AC6
+            return _refused('store', ['store: recording the submission row raised %s; nothing was appended'
+                                      % type(exc).__name__])
+        done = type(state) is str and state == 'done'
+        no_lease = type(state) is str and state == 'refused' and type(why) is str and why == 'lease'
+        if not (done or no_lease):
+            return _refused('submission', ['submission: the submission row was not recorded (%r); nothing was '
+                                           'appended' % (why if type(why) is str else None,)])
     payload = {'commit': commit_id, 'compensating': False}
     if requested_model is not None:
         payload['requested_model'] = requested_model

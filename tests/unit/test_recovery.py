@@ -5,6 +5,7 @@ import ast
 import copy
 import datetime
 import hashlib
+import inspect
 import pathlib
 import sys
 import unittest
@@ -63,9 +64,27 @@ def submitted(log, cid, task_id=TASK, token=None):
     return r.log
 
 
-def run(log=None, commits=(), leases=None, now=T0):
-    return recovery.reconcile(base_log() if log is None else log, list(commits),
-                              [lease()] if leases is None else leases, now, REC)
+def row(cid, task_id=TASK, token=None):
+    """A submission row of the local store in recovery.reconcile's form (task TASK-290)."""
+    return {'commit': cid, 'task_id': task_id, 'fencing_token': dict(TOKEN) if token is None else token}
+
+
+def rows_of(commits):
+    """A submission row for every given commit whose trailer gives a task and a fence with no finding: run's default
+    (task TASK-290), so that a counting lease compensates as it did before."""
+    out = []
+    for c in commits:
+        trailer, bad = recovery.trailers(c['message'])
+        if not bad and trailer['task'] is not None and trailer['fence'] is not None:
+            out.append(row(c['commit'], trailer['task'], trailer['fence']))
+    return out
+
+
+def run(log=None, commits=(), leases=None, now=T0, submissions=None):
+    commits = list(commits)
+    return recovery.reconcile(base_log() if log is None else log, commits,
+                              [lease()] if leases is None else leases, now, REC,
+                              rows_of(commits) if submissions is None else submissions)
 
 
 def kinds(r):
@@ -92,7 +111,7 @@ class EntryTest(unittest.TestCase):  # R1 AC1
             dict(recorder=7), dict(commits=(commit(C1),)),
         ]
         for b in bad:
-            args = dict(log=base_log(), commits=[], leases=[], now=T0, recorder=REC)
+            args = dict(log=base_log(), commits=[], leases=[], now=T0, recorder=REC, submissions=[])
             args.update(b)
             with self.subTest(b=sorted(b)):
                 with self.assertRaises((TypeError, ValueError)):
@@ -110,9 +129,10 @@ class EntryTest(unittest.TestCase):  # R1 AC1
         log = base_log()
         commits = [commit(C1), commit(C2)]
         leases = [lease(), lease(expires_at=T0)]
-        before = (bytes(log), copy.deepcopy(commits), copy.deepcopy(leases))
-        recovery.reconcile(log, commits, leases, T0, REC)
-        self.assertEqual((log, commits, leases), before)
+        rows = rows_of(commits)
+        before = (bytes(log), copy.deepcopy(commits), copy.deepcopy(leases), copy.deepcopy(rows))
+        recovery.reconcile(log, commits, leases, T0, REC, rows)
+        self.assertEqual((log, commits, leases, rows), before)
 
 
 class TrailerTest(unittest.TestCase):  # R2 AC2
@@ -457,6 +477,118 @@ class ImportsTest(unittest.TestCase):  # R8 AC8
         allowed = {'aieos_bootstrap.eventlog', 'aieos_bootstrap.records'}
         self.assertEqual([n for n in names if n not in allowed and n.split('.')[0] not in sys.stdlib_module_names],
                          names)
+
+
+class StepOneRowTest(unittest.TestCase):  # task TASK-290, DEF-0214
+    """Specification 1 revision 6 section 7 step 1: a counting lease compensates a commit only with a submission row of
+    that commit, that task and that token."""
+
+    def test_a_row_and_a_counting_lease_compensate(self):
+        """TASK-290: a held, unexpired lease with the commit's token and a row of that commit, task and token give the
+        compensating submission."""
+        r = run(commits=[commit(C1)], submissions=[row(C1)])
+        self.assertEqual(kinds(r), [('task.submitted', TASK, 'appended')])
+        self.assertEqual(r.findings, ())
+
+    def test_a_counting_lease_and_no_row_record_nothing(self):
+        """TASK-290: a held, unexpired lease with the commit's token and no row record nothing for the commit at this
+        start: no event, no finding, the log unchanged."""
+        r = run(commits=[commit(C1)], submissions=[])
+        self.assertEqual((r.events, r.findings, r.log), ((), (), base_log()))
+
+    def test_a_row_of_another_commit_task_or_token_does_not_compensate(self):
+        """TASK-290: a row of another commit, of another task or of another token is no row of this commit: under a
+        counting lease nothing is recorded."""
+        for other in (row(C2), row(C1, task_id=OTHER), row(C1, token={'epoch': 'store-1', 'counter': 4}),
+                      row(C1, token={'epoch': 'store-2', 'counter': 3})):
+            with self.subTest(row=other):
+                r = run(commits=[commit(C1)], submissions=[other])
+                self.assertEqual((r.events, r.findings, r.log), ((), (), base_log()))
+
+    def test_no_counting_lease_with_a_row_gives_the_observation(self):
+        """TASK-290: with a row of the commit, no lease, a lease whose expiry is at or before now, or a lease with
+        another token gives the observation of an unfenced write, as before."""
+        for leases in ([], [lease(expires_at=T0)], [lease(expires_at=T0 - datetime.timedelta(seconds=1))],
+                       [lease(token={'epoch': 'store-1', 'counter': 4})]):
+            with self.subTest(leases=leases):
+                r = run(commits=[commit(C1)], leases=leases, submissions=[row(C1)])
+                self.assertEqual(kinds(r), [('record.added', TASK, 'appended')])
+                last = records.check_log(r.log).lines[-1].event
+                self.assertEqual(last['payload'], recovery.observation(C1, TASK, REC))
+
+    def test_a_second_commit_under_a_used_token_still_gives_the_observation(self):
+        """TASK-290: after a compensation under a token, a second commit of the task under that token gives the
+        observation, with or without a row of its own."""
+        for rows in ([row(C1)], [row(C1), row(C2)]):
+            with self.subTest(rows=len(rows)):
+                r = run(commits=[commit(C1), commit(C2)], submissions=rows)
+                self.assertEqual(kinds(r), [('task.submitted', TASK, 'appended'), ('record.added', TASK, 'appended')])
+
+    def test_the_module_states_the_row_rule(self):
+        """TASK-290: the module docstring states step 1's row rule, the case that records nothing and that the rule
+        closes DEF-0214."""
+        doc = ' '.join(recovery.__doc__.split())
+        for words in ('required since task TASK-290, the submission rows',
+                      'a submission row of that commit, that task and that token is given',
+                      'nothing, no event and no finding, at this start when a lease counts and no such row is given',
+                      'task TASK-290 closes DEF-0214 by this rule'):
+            with self.subTest(words=words):
+                self.assertIn(words, doc)
+
+
+class SubmissionsArgumentTest(unittest.TestCase):  # task TASK-290
+    """The sixth argument of reconcile: required, and its form checked by _check_arguments before anything."""
+
+    def assert_refused(self, submissions, error=ValueError):
+        args = (base_log(), [commit(C1)], [lease()], T0, REC, submissions)
+        with self.assertRaises(error):
+            recovery._check_arguments(*args)
+        with self.assertRaises(error):
+            recovery.reconcile(*args)
+
+    def test_a_five_argument_call_raises_type_error(self):
+        """TASK-290: reconcile without the submission rows raises TypeError for the missing required argument; the
+        parameter has no default."""
+        with self.assertRaises(TypeError) as cm:
+            recovery.reconcile(base_log(), [commit(C1)], [lease()], T0, REC)
+        self.assertIn('required positional argument', str(cm.exception))
+        self.assertIn('submissions', str(cm.exception))
+        parameters = inspect.signature(recovery.reconcile).parameters
+        self.assertEqual(list(parameters), ['log', 'commits', 'leases', 'now', 'recorder', 'submissions'])
+        self.assertIs(parameters['submissions'].default, inspect.Parameter.empty)
+
+    def test_rows_not_given_as_a_list(self):
+        """TASK-290: rows given as a tuple, None or one mapping raise TypeError."""
+        for bad in ((row(C1),), None, row(C1)):
+            with self.subTest(bad=bad):
+                self.assert_refused(bad, TypeError)
+
+    def test_a_row_without_exactly_its_keys(self):
+        """TASK-290: a row that is not a mapping, lacks a key or has another key raises ValueError."""
+        for bad in ([[C1, TASK]], [{'commit': C1, 'task_id': TASK}], [dict(row(C1), recorded_at='x')], ['x']):
+            with self.subTest(bad=bad):
+                self.assert_refused(bad)
+
+    def test_a_row_commit_out_of_form(self):
+        """TASK-290: a row whose commit is not 40 lowercase hex digits raises ValueError."""
+        for bad in ('A' * 40, '1' * 39, None, 7):
+            with self.subTest(bad=bad):
+                self.assert_refused([row(bad)])
+
+    def test_a_row_task_out_of_form(self):
+        """TASK-290: a row whose task_id is not TASK- followed by digits raises ValueError."""
+        for bad in ('task-1', 'TASK-', None, 9):
+            with self.subTest(bad=bad):
+                self.assert_refused([row(C1, task_id=bad)])
+
+    def test_a_row_token_out_of_form(self):
+        """TASK-290: a row whose fencing_token is not {epoch: a non-empty string, counter: an int at least 0} raises
+        ValueError."""
+        for bad in ('store-1:3', {'epoch': 'store-1'}, {'epoch': '', 'counter': 3}, {'epoch': 3, 'counter': 3},
+                    {'epoch': 'store-1', 'counter': True}, {'epoch': 'store-1', 'counter': -1},
+                    {'epoch': 'store-1', 'counter': '3'}, dict(TOKEN, extra=1)):
+            with self.subTest(bad=bad):
+                self.assert_refused([row(C1, token=bad)])
 
 
 if __name__ == '__main__':

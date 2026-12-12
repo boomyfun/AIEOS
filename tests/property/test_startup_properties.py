@@ -73,6 +73,9 @@ class Stand:
     def leases(self, root):
         return []
 
+    def submissions(self, root):
+        return []
+
     def append(self, *args, **kwargs):
         self.appends += 1
         return Appended()
@@ -95,16 +98,16 @@ class Properties(unittest.TestCase):
                 parents, head = history(rng)
                 given = []
 
-                def spy(log, commits, leases, now, recorder):
+                def spy(log, commits, leases, now, recorder, submissions):
                     given.extend(c['commit'] for c in commits)
-                    return original(log, commits, leases, now, recorder)
+                    return original(log, commits, leases, now, recorder, submissions)
                 reader = Reader(parents, head)
                 stand = Stand()
                 recovery.reconcile = spy
                 try:
                     startup.recover(STATE_ROOT, REPO, 'test', NOW, read=reader, read_log=stand.read_log,
                                     append=stand.append, leases=stand.leases, release=stand.release,
-                                    expire=stand.expire)
+                                    expire=stand.expire, submissions=stand.submissions)
                 finally:
                     recovery.reconcile = original
                 self.assertEqual(sorted(given), sorted(parents))

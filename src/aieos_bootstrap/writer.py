@@ -93,6 +93,15 @@ copy of the rule in this module refuses ("argument"). It has no caller in the ta
 into Git comes after the task's acceptance, and changing a declaration needs a later task (the function cannot replace
 a file).
 
+Task TASK-290 (specification 1 revision 6 sections 7 and 8; specification 2 revision 32 section 3; DEF-0214) adds the
+fifth table submissions (task_id, fencing_epoch, fencing_counter, commit_id, recorded_at), at most one row for each
+commit_id, and two functions: ``record_submission``, which records the row of a commit taken for submission only while
+the store holds a lease on its task with exactly its token and an expiry after the given time, and
+``held_submissions``, which reads the rows for recovery. From this task on ``open_store`` creates the five-table form,
+``migrate_store`` adds the missing tables to a store of the three-table or the four-table form in one transaction, and
+every other function refuses or raises on those two forms until it has run. No function removes a row (specification
+1 section 10 point 4).
+
 Readings of the specifications that the contract marks "(reading)" are noted where they are applied.
 """
 
@@ -115,13 +124,20 @@ TABLES = {
     'leases': ('task_id', 'holder', 'session_id', 'fencing_epoch', 'fencing_counter', 'granted_at', 'expires_at'),
     'sessions': ('session_id', 'holder', 'started_at', 'ended_at'),
     'reads': ('session_id', 'task_id', 'seq', 'path'),
+    'submissions': ('task_id', 'fencing_epoch', 'fencing_counter', 'commit_id', 'recorded_at'),
 }
-# The tables of the store before task TASK-067 (TABLES without reads), which migrate_store migrates from.
-_PRE_READS_TABLES = {name: columns for name, columns in TABLES.items() if name != 'reads'}
+# The tables of the store before task TASK-067 (TABLES without reads and submissions) and before task TASK-290 (TABLES
+# without submissions), which migrate_store migrates from.
+_PRE_READS_TABLES = {name: columns for name, columns in TABLES.items() if name not in ('reads', 'submissions')}
+_PRE_SUBMISSIONS_TABLES = {name: columns for name, columns in TABLES.items() if name != 'submissions'}
 # Task TASK-067: the reads table of specification 2 revision 7 section 3, an ordinary rowid table; the UNIQUE
 # constraints are a second guard to add_reads' own reads (the table check compares names only).
 _CREATE_READS = ('CREATE TABLE reads (session_id TEXT NOT NULL, task_id TEXT NOT NULL, seq INTEGER NOT NULL, '
                  'path TEXT NOT NULL, UNIQUE (session_id, task_id, path), UNIQUE (session_id, task_id, seq))')
+# Task TASK-290: the submissions table of specification 2 revision 32 section 3, at most one row for each commit_id.
+_CREATE_SUBMISSIONS = ('CREATE TABLE submissions (task_id TEXT NOT NULL, fencing_epoch TEXT NOT NULL, '
+                       'fencing_counter INTEGER NOT NULL, commit_id TEXT NOT NULL, recorded_at TEXT NOT NULL, '
+                       'UNIQUE (commit_id))')
 _SCHEMA = (
     'CREATE TABLE store (epoch TEXT NOT NULL, counter INTEGER NOT NULL)',
     'CREATE TABLE leases (task_id TEXT PRIMARY KEY, holder TEXT NOT NULL, session_id TEXT NOT NULL, '
@@ -130,12 +146,18 @@ _SCHEMA = (
     'CREATE TABLE sessions (session_id TEXT PRIMARY KEY, holder TEXT NOT NULL, started_at TEXT NOT NULL, '
     'ended_at TEXT)',
     _CREATE_READS,
+    _CREATE_SUBMISSIONS,
 )
 # Every query is a constant text with ? parameters; no query is built from values.
 _LEASES = 'SELECT task_id, fencing_epoch, fencing_counter, expires_at FROM leases ORDER BY fencing_counter'
 _LEASE_OF_TASK = 'SELECT task_id, fencing_epoch, fencing_counter, expires_at FROM leases WHERE task_id = ?'
 _LEASES_OF_SESSION = ('SELECT task_id, fencing_epoch, fencing_counter, expires_at FROM leases WHERE session_id = ? '
                       'ORDER BY fencing_counter')
+_SUBMISSIONS = 'SELECT commit_id, task_id, fencing_epoch, fencing_counter FROM submissions ORDER BY commit_id'
+_SUBMISSION_OF_COMMIT = 'SELECT task_id, fencing_epoch, fencing_counter FROM submissions WHERE commit_id = ?'
+_SUBMISSION_INSERT = ('INSERT INTO submissions (task_id, fencing_epoch, fencing_counter, commit_id, recorded_at) '
+                      'VALUES (?, ?, ?, ?, ?)')
+_SUBMISSION_COMMIT = re.compile(r'[0-9a-f]{40}')
 _TASK = re.compile(r'TASK-[0-9]+')
 _TIME = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
 _ZERO = datetime.timedelta(0)
@@ -404,8 +426,8 @@ def _tables(con):
 
 def _check_schema(con):
     if _tables(con) != TABLES:
-        raise ValueError('the store does not hold exactly the tables store, leases, sessions and reads of '
-                         'specification 2 section 3')
+        raise ValueError('the store does not hold exactly the tables store, leases, sessions, reads and submissions '
+                         'of specification 2 section 3')
     rows = con.execute('SELECT epoch, counter FROM store').fetchall()
     if len(rows) != 1 or not _is_str(rows[0][0]) or not (isinstance(rows[0][1], int) and rows[0][1] >= 0):
         raise ValueError('the store does not hold exactly one row with an epoch and a counter of 0 or more')
@@ -649,6 +671,68 @@ def held_leases(root):
     if path is None:
         return []
     return _transaction(path, lambda con: [_lease(r) for r in con.execute(_LEASES)])
+
+
+# ---- the submission rows (task TASK-290) ----
+
+def _submission(row):
+    """A submission row in recovery.reconcile's form {commit, task_id, fencing_token} (task TASK-290)."""
+    commit_id, task_id, epoch, counter = row
+    return {'commit': commit_id, 'task_id': task_id, 'fencing_token': {'epoch': epoch, 'counter': counter}}
+
+
+def record_submission(root, commit_id, task_id, fencing_token, now):
+    """Record the submission row of ``commit_id`` for ``task_id`` and ``fencing_token`` in one transaction (task
+    TASK-290; DEF-0214; specification 1 revision 6 section 8; specification 2 revision 32 section 3), only while the
+    store holds a lease on the task with exactly that token and an expires_at after ``now``. The caller gives as ``now``
+    the time at which the append that follows judges the lease (eventlog.append refuses a lease whose expiry is at or
+    before its appended_at); a lease past its expiry that no call has removed does not count.
+
+    Returns StoreResult("done", "recorded", value=the row) for a new row and StoreResult("done", "unchanged",
+    value=the row) when the store already holds the row of that commit, task and token; else nothing changes and the
+    result is refused with reason ``lease`` (no store, which is not created; no lease on the task; a lease with another
+    token; or one whose expiry is at or before ``now``) or ``conflict`` (a row of the commit under another task or
+    token). The lease is checked before the row, so a submission whose fence the append refuses records nothing and
+    meets no conflict. The row is in recovery.reconcile's form {commit, task_id, fencing_token}; the table keeps
+    ``now`` as recorded_at. Arguments out of form raise ValueError before the store is looked at, as grant_lease's do;
+    a store of another form raises ValueError, as every function through _transaction does. No function removes a
+    row, whether the append that follows succeeds, is refused or fails (specification 1 section 10 point 4)."""
+    _check_task(task_id)
+    _check_token(fencing_token)
+    if not (isinstance(commit_id, str) and _SUBMISSION_COMMIT.fullmatch(commit_id)):
+        raise ValueError('commit_id is not 40 lowercase hexadecimal characters')
+    _check_time(now, 'now')
+    epoch, counter = fencing_token['epoch'], fencing_token['counter']
+    row = _submission((commit_id, task_id, epoch, counter))
+    path = _existing_store(root)
+    if path is None:
+        return _refused('lease', 'lease: no store exists under the root, so no lease on %s is held; no row is '
+                        'recorded' % task_id)
+
+    def work(con):
+        held = con.execute(_LEASE_OF_TASK, (task_id,)).fetchone()
+        if held is None or (held[1], held[2]) != (epoch, counter) or not _time_value(held[3]) > now:
+            return _refused('lease', 'lease: no lease on %s is held with this token and an expiry after now; no row '
+                            'is recorded' % task_id)
+        stored = con.execute(_SUBMISSION_OF_COMMIT, (commit_id,)).fetchone()
+        if stored is not None:
+            if stored == (task_id, epoch, counter):
+                return StoreResult('done', 'unchanged', value=row)
+            return _refused('conflict', 'conflict: the store holds a row of this commit under another task or token; '
+                            'nothing is recorded')
+        con.execute(_SUBMISSION_INSERT, (task_id, epoch, counter, commit_id, _time_text(now)))
+        return StoreResult('done', 'recorded', value=row)
+    return _transaction(path, work)
+
+
+def held_submissions(root):
+    """Every submission row in recovery.reconcile's form {commit, task_id, fencing_token}, by commit id, as
+    ``startup.recover`` gives them to ``recovery.reconcile`` (task TASK-290; DEF-0214). It changes nothing, though its
+    read runs in a BEGIN IMMEDIATE transaction, as held_leases' does; a missing store gives [] and is not created."""
+    path = _existing_store(root)
+    if path is None:
+        return []
+    return _transaction(path, lambda con: [_submission(r) for r in con.execute(_SUBMISSIONS)])
 
 
 # ---- the reads table and the read-set accumulation (task TASK-067) ----
@@ -1148,10 +1232,12 @@ def read_sessions(root, task_id, timeout=5.0):
 
 
 def _migrate_work(con):
-    """migrate_store's work inside its one BEGIN IMMEDIATE transaction (AC5's table): P1 the unchanged table check
-    ("current" when it passes); P2 the tables compared with the pre-task form ("tables" when they differ); P3 the
-    CREATE TABLE reads; P4 the unchanged table check again ("migrated", or "tables" when it raises ValueError). An
-    sqlite3.Error at P1, P3 or P4 reaches _write_store's handler ("unreadable"), and every refusal is rolled back."""
+    """migrate_store's work inside its one BEGIN IMMEDIATE transaction (AC5's table; task TASK-290): P1 the unchanged
+    table check ("current" when it passes); P2 the tables compared with the form before task TASK-067 and the form
+    before task TASK-290 ("tables" when they are neither); P3 the CREATE TABLE reads for the form before task TASK-067
+    only, then the CREATE TABLE submissions, both in this one transaction; P4 the unchanged table check again
+    ("migrated", or "tables" when it raises ValueError). An sqlite3.Error at P1, P3 or P4 reaches _write_store's handler
+    ("unreadable"), and every refusal is rolled back."""
     try:
         _check_schema(con)
         current = True
@@ -1159,9 +1245,12 @@ def _migrate_work(con):
         current = False
     if current:
         return StoreResult('done', value='current')
-    if _tables(con) != _PRE_READS_TABLES:
+    form = _tables(con)
+    if form != _PRE_READS_TABLES and form != _PRE_SUBMISSIONS_TABLES:
         return _refused('tables', _TABLES_FINDING)
-    con.execute(_CREATE_READS)
+    if form == _PRE_READS_TABLES:
+        con.execute(_CREATE_READS)
+    con.execute(_CREATE_SUBMISSIONS)
     try:
         _check_schema(con)
     except ValueError:
@@ -1170,10 +1259,12 @@ def _migrate_work(con):
 
 
 def migrate_store(root, timeout=5.0):
-    """Add the reads table to a store in exactly the form before task TASK-067, in one write transaction, changing
-    nothing else; a store already in the four-table form is left unchanged (task TASK-067; specification 5 section 11
-    point 7, bullet 6: a store of the old form is refused until its migration). Core-only; nothing calls it yet but
-    the tests. open_store keeps its meaning (create, or open unchanged).
+    """Add the missing tables to a store in exactly the form before task TASK-067 (store, leases and sessions: reads
+    and submissions are added) or before task TASK-290 (those and reads: submissions is added), in one write
+    transaction, changing nothing else; a store already in the five-table form is left unchanged (task TASK-067;
+    specification 5 section 11 point 7, bullet 6: a store of the old form is refused until its migration; task
+    TASK-290: specification 2 revision 32 section 3). Core-only; nothing calls it yet but the tests. open_store keeps
+    its meaning (create, or open unchanged).
 
     The result is a StoreResult: "done" with value "migrated" or "current", or "refused" with one finding, in the
     order "argument" (timeout), "root", "no_store", "unreadable" or "link", "unreadable" (the open, a lock past the

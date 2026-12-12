@@ -124,12 +124,12 @@ class FullFlow(unittest.TestCase):
             # recovery over the file's bytes and the store's held leases
             message = 'Work\n\nAIEOS-Task: TASK-016\nAIEOS-Fence: %s:1\n' % store['epoch']
             result = recovery.reconcile(log, [{'commit': C40, 'message': message}], writer.held_leases(root),
-                                        T0 + datetime.timedelta(minutes=3), REC)
+                                        T0 + datetime.timedelta(minutes=3), REC, writer.held_submissions(root))
             self.assertEqual(result.expired, ())
             self.assertEqual((result.log, result.events, result.findings), (log, (), ()))
             self.assertEqual(writer.held_leases(root), [lease])
             late = recovery.reconcile(log, [{'commit': C40, 'message': message}], writer.held_leases(root),
-                                      T0 + datetime.timedelta(hours=1), REC)
+                                      T0 + datetime.timedelta(hours=1), REC, writer.held_submissions(root))
             self.assertEqual(late.expired, (lease,))
 
             # expiry, then the files are still exactly the two
@@ -1314,6 +1314,80 @@ class ViolationFiles(unittest.TestCase):
             self.assertEqual([(e['type'], e['payload'].get('evidence_type'), e['payload'].get('refers_to'))
                               for e in added], [('record.added', 'refused_submission', 'violation-2')])
             self.assertTrue(os.path.isfile(writer.log_path(root)))
+
+
+class TASK290RealStoreFiles(unittest.TestCase):
+    """Task TASK-290 over a real store in a temporary folder: submit with the writer's own append, record, release and
+    held; only the Git read is a stand-in (moved here from tests/unit/test_submit.py, whose rules refuse tempfile)."""
+
+    NOW = datetime.datetime(2026, 10, 12, 9, 30, 0, tzinfo=UTC)
+    TASK = 'TASK-025'
+    COMMIT = 'a' * 40
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+        writer.open_store(self.root, 'e0')
+        self.assertEqual(writer.start_session(self.root, 's-1', 'agent-1', self.NOW).result, 'done')
+        lease = writer.grant_lease(self.root, self.TASK, 'READY', 'agent-1', 's-1', self.NOW,
+                                   self.NOW + datetime.timedelta(hours=1))
+        self.assertEqual(lease.value['fencing_token'], {'epoch': 'e0', 'counter': 1})
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def submit_at(self, now, fence='e0:1'):
+        message = 'Subject line\n\nBody text.\n\nAIEOS-Task: TASK-025\nAIEOS-Fence: %s\n' % fence
+        raw = ('tree %s\nauthor Tester <tester> 1700000000 +0000\ncommitter Tester <tester> 1700000000 +0000\n\n%s'
+               % ('b' * 40, message)).encode('utf-8')
+
+        def read(repo, args, *rest):
+            out = b'commit\n' if args[1] == '-t' else raw
+            return {'exit': 0, 'out': out, 'err': b'', 'error': None}
+
+        return submit.submit(self.root, self.root, self.COMMIT, self.TASK, 'ev-1', 'worker', now, read=read)
+
+    def types(self):
+        return [json.loads(x.decode('utf-8'))['type'] for x in writer.read_log(self.root).split(b'\n') if x]
+
+    def test_the_row_then_the_event(self):
+        """TASK-290: a submission under the held lease records its row and appends its event, and the lease is
+        released; held_submissions gives the row."""
+        r = self.submit_at(self.NOW)
+        self.assertEqual((r['result'], r['findings']), ('submitted', []))
+        self.assertEqual(writer.held_submissions(self.root),
+                         [{'commit': self.COMMIT, 'task_id': self.TASK,
+                           'fencing_token': {'epoch': 'e0', 'counter': 1}}])
+        self.assertEqual(self.types(), ['task.submitted'])
+        self.assertIsNone(writer.held_lease(self.root, self.TASK))
+
+    def test_a_wrong_token_is_fenced_and_recorded_with_no_row(self):
+        """TASK-290: a commit whose token is not the held lease's records no row; the writer's fence refuses it and
+        records the refusal as before; the lease stays."""
+        r = self.submit_at(self.NOW, fence='e0:2')
+        self.assertEqual((r['result'], r['reason']), ('refused', 'fence'))
+        self.assertIn('store: the refusal record was appended', r['findings'])
+        self.assertEqual(writer.held_submissions(self.root), [])
+        self.assertEqual(self.types(), ['record.added'])
+        self.assertIsNotNone(writer.held_lease(self.root, self.TASK))
+
+    def test_an_expired_lease_records_no_row(self):
+        """TASK-290: at the lease's expiry no row is recorded and the append's fence refuses the submission."""
+        r = self.submit_at(self.NOW + datetime.timedelta(hours=1))
+        self.assertEqual((r['result'], r['reason']), ('refused', 'fence'))
+        self.assertEqual(writer.held_submissions(self.root), [])
+
+    def test_a_conflicting_row_refuses_before_the_append(self):
+        """TASK-290: a commit whose row the store holds under another task is refused, reason "submission", under a
+        held lease of its own task, with nothing appended and the lease kept."""
+        other = writer.grant_lease(self.root, 'TASK-026', 'READY', 'agent-1', 's-1', self.NOW,
+                                   self.NOW + datetime.timedelta(hours=1)).value
+        self.assertEqual(writer.record_submission(self.root, self.COMMIT, 'TASK-026', other['fencing_token'],
+                                                  self.NOW).reason, 'recorded')
+        r = self.submit_at(self.NOW)
+        self.assertEqual((r['result'], r['reason']), ('refused', 'submission'))
+        self.assertEqual(writer.read_log(self.root), b'')
+        self.assertIsNotNone(writer.held_lease(self.root, self.TASK))
 
 
 if __name__ == '__main__':

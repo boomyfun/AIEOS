@@ -27,6 +27,8 @@ NOW = datetime.datetime(2026, 10, 12, 10, 0, 0, tzinfo=UTC)
 H1 = datetime.timedelta(hours=1)
 FENCE = {'epoch': 'e0', 'counter': 3}
 LEASE = {'task_id': TASK, 'fencing_token': FENCE, 'expires_at': NOW + H1}
+# Task TASK-290: the submission row of the FENCED commit, which the histories below put second (cid(2)).
+ROW = {'commit': '%040x' % 2, 'task_id': TASK, 'fencing_token': FENCE}
 PLAIN = 'Initial commit\n'
 WORK = 'Do some work\n\nThe body.\n'
 FENCED = 'Do the task\n\nThe body.\n\nAIEOS-Task: TASK-026\nAIEOS-Fence: e0:3\n'
@@ -99,9 +101,10 @@ class Store:
     """A stand-in writer that keeps a log and the leases; append decides with eventlog.append and the held lease, as
     writer.append_event does; ``stop_after`` raises on the append after that many have been made."""
 
-    def __init__(self, log=b'', leases=None, stop_after=None, release_gives=None, release_raises=None):
+    def __init__(self, log=b'', leases=None, stop_after=None, release_gives=None, release_raises=None, rows=None):
         self.log = log
         self.leases = list(leases or [])
+        self.rows = [dict(ROW)] if rows is None else list(rows)
         self.stop_after = stop_after
         self.release_gives = release_gives
         self.release_raises = release_raises
@@ -114,6 +117,10 @@ class Store:
     def held(self, root):
         self.calls.append(('leases', root))
         return [dict(x) for x in self.leases]
+
+    def submissions(self, root):
+        self.calls.append(('submissions', root))
+        return [dict(x) for x in self.rows]
 
     def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None):
         self.calls.append(('append', event_type, payload, event_id, appended_at, recorder, task_id, fencing_token))
@@ -154,6 +161,7 @@ class Store:
 
 def run(table, top, store, **kw):
     reader = kw.pop('reader', None) or Repo(table, top)
+    kw.setdefault('submissions', store.submissions)
     r = startup.recover(FS_ROOT, REPO, REC, NOW, read=reader, read_log=store.read_log, append=store.append,
                         leases=store.held, release=store.release, expire=store.expire, **kw)
     return r, reader
@@ -290,9 +298,9 @@ class R3OrderAndBody(unittest.TestCase):
     def given(self, table, head, store=None):
         seen = []
 
-        def spy(log, commits, leases, now, recorder):
+        def spy(log, commits, leases, now, recorder, submissions):
             seen.append(commits)
-            return original(log, commits, leases, now, recorder)
+            return original(log, commits, leases, now, recorder, submissions)
         original = recovery.reconcile
         recovery.reconcile = spy
         try:
@@ -361,7 +369,7 @@ class R4Reconcile(unittest.TestCase):
                 r, _ = run(table, head, store)
                 self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
                 self.assertTrue(r['findings'] and all(f.startswith('log: ') for f in r['findings']))
-                self.assertEqual(store.names(), ['read_log', 'leases'])
+                self.assertEqual(store.names(), ['read_log', 'leases', 'submissions'])
 
 
 class R5Appends(unittest.TestCase):
@@ -374,7 +382,7 @@ class R5Appends(unittest.TestCase):
         store = Store(leases=[LEASE])
         given = [{'commit': cid(2), 'message': FENCED}, {'commit': cid(3), 'message': UNFENCED}]
         expected = recovery.reconcile(b'', given,
-                                      [LEASE], NOW, REC)
+                                      [LEASE], NOW, REC, [ROW])
         r, _ = run(table, head, store)
         self.assertEqual(r['result'], 'recovered')
         self.assertEqual(store.log, expected.log)
@@ -570,14 +578,15 @@ class R9Defaults(unittest.TestCase):
 
     def test_six_defaults_resolved_at_call_time(self):
         """TASK-026 AC9 and TASK-026 AC15: with no stand-ins given, recover calls gitread.run, writer.read_log,
-        writer.append_event, writer.held_leases, writer.release_lease_token and writer.expire_leases, looked up at
+        writer.append_event, writer.held_leases, writer.release_lease_token, writer.expire_leases and (task TASK-290)
+        writer.held_submissions, looked up at
         call time (the module attributes are replaced for the test and restored)."""
         table, head = line_history(PLAIN, FENCED)
         store = Store(leases=[LEASE])
         reader = Repo(table, head)
         names = {(gitread, 'run'): reader, (writer, 'read_log'): store.read_log, (writer, 'append_event'): store.append,
                  (writer, 'held_leases'): store.held, (writer, 'release_lease_token'): store.release,
-                 (writer, 'expire_leases'): store.expire}
+                 (writer, 'expire_leases'): store.expire, (writer, 'held_submissions'): store.submissions}
         saved = {key: getattr(*key) for key in names}
         try:
             for (module, name), value in names.items():
@@ -588,7 +597,8 @@ class R9Defaults(unittest.TestCase):
                 setattr(module, name, value)
         self.assertEqual(r['result'], 'recovered')
         self.assertTrue(reader.calls)
-        self.assertEqual(sorted(set(store.names())), ['append', 'expire', 'leases', 'read_log', 'release'])
+        self.assertEqual(sorted(set(store.names())), ['append', 'expire', 'leases', 'read_log', 'release',
+                                                      'submissions'])
         self.assertIs(gitread.run, saved[(gitread, 'run')])
 
     def test_given_functions_win(self):
@@ -625,11 +635,12 @@ class R10Result(unittest.TestCase):
 
         def raising(*args, **kw):
             raise KeyError('x')
-        for name in ('read', 'read_log', 'leases', 'append', 'release', 'expire'):
+        for name in ('read', 'read_log', 'leases', 'submissions', 'append', 'release', 'expire'):
             with self.subTest(name=name):
                 store = Store(leases=[LEASE])
                 kw = {'read': Repo(table, head), 'read_log': store.read_log, 'append': store.append,
-                      'leases': store.held, 'release': store.release, 'expire': store.expire}
+                      'leases': store.held, 'release': store.release, 'expire': store.expire,
+                      'submissions': store.submissions}
                 kw[name] = raising
                 r = startup.recover(FS_ROOT, REPO, REC, NOW, **kw)
                 self.assertEqual(set(r), startup.RESULT_KEYS)
@@ -643,13 +654,13 @@ class R10Result(unittest.TestCase):
         store = Store(leases=[LEASE])
         r = startup.recover(FS_ROOT, REPO, REC, NOW, read=Repo(table, head), read_log=store.read_log,
                             append=lambda *a, **k: object(), leases=store.held, release=store.release,
-                            expire=store.expire)
+                            expire=store.expire, submissions=store.submissions)
         self.assertEqual((r['result'], r['reason']), ('partial', 'store'))
         self.assertNotIn('expire', store.names())
         store = Store(leases=[LEASE])
         r = startup.recover(FS_ROOT, REPO, REC, NOW, read=Repo(table, head), read_log=store.read_log,
                             append=store.append, leases=store.held, release=store.release,
-                            expire=lambda root, now: 7)
+                            expire=lambda root, now: 7, submissions=store.submissions)
         self.assertEqual((r['result'], r['reason']), ('partial', 'store'))
         self.assertTrue(any('expiry raised TypeError' in f for f in r['findings']), r['findings'])
 
@@ -771,7 +782,8 @@ class R12Purity(unittest.TestCase):
 
     def test_no_process_file_clock_environment_or_store_change(self):
         """TASK-026 AC12 and TASK-026 AC15: no open, process, clock, environment, dynamic code or assert; of the
-        writer only the five named functions; no string naming the project-state directory."""
+        writer only the five named functions and, as task TASK-290 widens it, writer.held_submissions; no string
+        naming the project-state directory."""
         tree = self.tree()
         called = set()
         attrs = set()
@@ -786,7 +798,8 @@ class R12Purity(unittest.TestCase):
         self.assertFalse(called & {'open', 'exec', 'eval', 'compile', '__import__', 'input'})
         writer_used = {a for a in attrs if a.startswith('writer.')}
         self.assertEqual(writer_used, {'writer.read_log', 'writer.append_event', 'writer.held_leases',
-                                       'writer.release_lease_token', 'writer.expire_leases'})
+                                       'writer.release_lease_token', 'writer.expire_leases',
+                                       'writer.held_submissions'})
         os_used = {a for a in attrs if a.startswith('os.')}
         self.assertEqual(os_used, {'os.path'})
         for bad in ('subprocess', 'importlib', 'environ', 'getenv', 'now', 'utcnow', 'time', 'open_store',
@@ -803,6 +816,72 @@ class R12Purity(unittest.TestCase):
         called = {n.func.id for n in ast.walk(sample) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
         self.assertIn('writer.grant_lease', attrs)
         self.assertIn('open', called)
+
+
+class TASK290SubmissionRows(unittest.TestCase):
+    """Task TASK-290 (DEF-0214): recover reads the submission rows once and gives them to reconcile."""
+
+    def test_the_rows_are_read_once_and_given_to_reconcile(self):
+        """TASK-290: the rows are read once, after the log and the leases, and reconcile gets them as its sixth
+        argument; with the row the FENCED commit is compensated."""
+        seen = []
+        original = recovery.reconcile
+
+        def spy(*args):
+            seen.append(args)
+            return original(*args)
+        table, head = line_history(PLAIN, FENCED)
+        store = Store(leases=[LEASE])
+        recovery.reconcile = spy
+        try:
+            r, _ = run(table, head, store)
+        finally:
+            recovery.reconcile = original
+        self.assertEqual(r['result'], 'recovered')
+        self.assertEqual(store.names()[:3], ['read_log', 'leases', 'submissions'])
+        self.assertEqual(store.names().count('submissions'), 1)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual(len(seen[0]), 6)
+        self.assertEqual(seen[0][5], [ROW])
+        self.assertEqual([c[1] for c in store.appends()], ['task.submitted'])
+
+    def test_no_row_under_a_held_lease_appends_nothing(self):
+        """TASK-290: with the lease held and no row, nothing is appended for the FENCED commit and its lease is not
+        released."""
+        table, head = line_history(PLAIN, FENCED)
+        store = Store(leases=[LEASE], rows=[])
+        r, _ = run(table, head, store)
+        self.assertEqual((r['result'], r['appended'], r['released']), ('recovered', [], []))
+        self.assertEqual(store.appends(), [])
+        self.assertEqual(store.leases, [LEASE])
+
+    def test_a_raising_read_of_the_rows_is_refused(self):
+        """TASK-290: a read of the rows that raises gives "refused", reason "store", its own finding, and nothing
+        appended."""
+        def raising(root):
+            raise OSError('locked')
+        table, head = line_history(PLAIN, FENCED)
+        store = Store(leases=[LEASE])
+        r, _ = run(table, head, store, submissions=raising)
+        self.assertEqual((r['result'], r['reason']), ('refused', 'store'))
+        self.assertEqual(r['findings'][-1], 'store: reading the submission rows raised OSError')
+        self.assertEqual(store.appends(), [])
+
+    def test_the_default_reads_through_the_writer(self):
+        """TASK-290: with no submissions given, recover reads the rows through writer.held_submissions, looked up at
+        call time."""
+        table, head = line_history(PLAIN, FENCED)
+        store = Store(leases=[LEASE])
+        saved = writer.held_submissions
+        writer.held_submissions = store.submissions
+        try:
+            r = startup.recover(FS_ROOT, REPO, REC, NOW, read=Repo(table, head), read_log=store.read_log,
+                                append=store.append, leases=store.held, release=store.release, expire=store.expire)
+        finally:
+            writer.held_submissions = saved
+        self.assertEqual(r['result'], 'recovered')
+        self.assertEqual(store.names().count('submissions'), 1)
+        self.assertEqual([c[1] for c in store.appends()], ['task.submitted'])
 
 
 if __name__ == '__main__':
