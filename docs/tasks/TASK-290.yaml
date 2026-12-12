@@ -1,0 +1,275 @@
+# Task contract TASK-290 (the fix of DEF-0214, rule 19 B5a (c): recovery compensates a commit only under a row that the lease's holder recorded when the submission was made; session a8e50aac, 2026-12-12; the decisions D-10397 to D-10416 and the decision that approves this text; the id TASK-290 is the next free id after docs/tasks/TASK-289.yaml).
+# every sha256, size and figure below was computed by command (make_contract_290.py) from git, from the scratch clones and from the saved output files, never typed; the saved files are bound by the pin file pin_3_290.txt (sha256 7928ad472f49b834859c2c3c4dc69e51124c43d022ac8c93f4c533f1ca24dc82), each of whose lines the script rechecked, and the six drafts of the Opus assistant, which the owner allowed as the trial base (the owner's own words are quoted in decision D-10407 (b)), by pins_d290.txt (sha256 1a2a37d463fbaaa84dfa20279c816a2513e36c3046652f27aa892f9a2cacdbb3). Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base commit named under input_state below: the local main 5549b18892c127555d7ee2f1fb010bbe87dfd4f2, which holds the two commits 93f94325 (the records of TASK-289) and 5549b188 (specification 1 revision 6 and specification 2 revision 32 with the matrix rows F153 and F154), neither on GitHub yet (origin/main is 19a6b78150f7594551a1e557acdaf847e8244c7f). That commit holds this file alone; AC4 and the G0 scope check concern the task commit only. Push 1 (rule 15) carries the two commits and this contract commit.
+# TRIAL: the final bytes in the scratch clone t290 with the commit 472fa219f4d1c39c13bf7ba8b032dd6a1103dc33 (parent: the base). The scripts and their sha256: patch290.py 7c7c8ab2b114a1f455df969f052af20b297f0aab9bb31bae03442b2bebcaefc9; mutants290.py 96dcdbfc5a371656fcc74a393be4166bc0a4b7977c998e80e6bcc5ae41e8212c; hist290.py 4e3835292e518ade61cef5b7a04c86f56e0564fc41e4afedafcdc3a96788e108; mig290.py 95f8da640b24236d378b51a4705d4466629c8cc0b426835a28e1b5a20f904ba9; suite_t290.sh 17651245073b9810a371e5e3e172d10837b34db18e33c766b392f5b6515182c3; commit_scratch_290.sh 6e0fe2711f1fe50d60bdde50568123144d8f907f61bcb3b251ca6fbf53aff509; base_tests_290.sh d37e47de74765b61b713878a51ff636d4c6e485b593fcc926c2e5e879bc91e46; run_rules_290.py 20613cd6004b2ca01a683906d278ca0f5558bcda4038fd1d643a6d93ddb43ab0; fix290.py 337a62bd35747de6315778738f2b94783c781e61b879ac0d82de418c8c93dc33; fix290c.py f9ee2b2b02f05c120c42cd083935bd585676880db9438fe71c5f12f4e3b22093; make_contract_290.py 94c235482d08810f00f86ca7c7b555aad9e55ce4cd8633b48eda4bcdf460662c. Analysers (bandit over src and tests, pyflakes): no issue, file sha256 a25451d858066af0ef9f56ad4b0cfdd9741acb5e71ec3a8a73de74b2d79cf589. Two departures from the drafts of the trial, each decided: (1) D-10411 (b): one test line of tests/unit/test_writer.py, which bandit B608 flagged (an SQL text built by % formatting), is two adjacent string literals of the same value (fix290.py checks the value and the changed lines); the drafts' line was: insert = "INSERT INTO submissions VALUES ('TASK-1', 'e', 1, '%s', '2026-10-11T12:00:00Z')" % self.COMMIT; the fixed lines are: insert = ("INSERT INTO submissions VALUES ('TASK-1', 'e', 1, " "'cccccccccccccccccccccccccccccccccccccccc', '2026-10-11T12:00:00Z')"); diff_290 and numstat_290 are the record before this fix, diff_290b and numstat_290b after it. (2) D-10414: the deterministic rule refuses the import of tempfile in tests/unit/test_submit.py (only the writer's three test modules are allowed it), so the class TASK290RealStore of that module was moved to tests/integration/test_writer_files.py as TASK290RealStoreFiles with its own constants and Git-read stand-in (fix290c.py; the record after it is diff_290c and numstat_290c) and test_submit.py's docstring line and imports are the base's again. The V0 runs and the mutant runs of AC3 ran before these two changes, on the drafts' form; no killer of a mutant lies in the changed or moved code (D-10411 (b), D-10414 (c)), and every other run is of the final bytes.
+# WHAT CHANGES: fourteen files and no other: four source files and ten test files. src/aieos_bootstrap/writer.py: the local store's fifth table submissions, writer.record_submission and writer.held_submissions, and migrate_store taking the three-table and the four-table forms; src/aieos_bootstrap/submit.py: submit records the row before it appends; src/aieos_bootstrap/recovery.py: reconcile takes the rows as its sixth argument and compensates only with a matching row; src/aieos_bootstrap/startup.py: recover reads the rows. The ten test files are listed in AC4.
+# OUT OF SCOPE (stated so that it is not lost): the migration of the real store (a four-table store; AC9 (b)); DEF-0219; DEF-0213's remainder (left open by TASK-289); the specifications' sentences that say the submission row or the migration is not built (spec-01-state-and-event-model.md :114, spec-01-state-and-event-model.md :147, spec-02-aieos-file-format.md :44, spec-02-aieos-file-format.md :334), which become stale after landing: a documentation follow-up in the records; src/aieos_bootstrap/adapter.py, replay.py and the benchmark ports under bench/ (unchanged); the readings of the specification that the trial took (AC9 (c)), each stated as a reading of the specification and not of the concept; a tamper-evident log (specification 1 section 10 point 3).
+# TOUCH LIST (master plan section 6 point (6) (b)): the item of this task is DEF-0214. Open items that name a file of the write set as whole words at the base commit, computed by command (git ls-tree and cat-file of docs/Deferred at the base; Status open, resumed or waiting-owner): recovery.py: DEF-0030, DEF-0063, DEF-0213, DEF-0214, DEF-0219; startup.py: DEF-0030, DEF-0213, DEF-0219; submit.py: DEF-0030, DEF-0214; writer.py: DEF-0030, DEF-0059, DEF-0087, DEF-0142, DEF-0214; test_recovery_log.py: none; test_startup_repo.py: none; test_writer_files.py: DEF-0139; test_recovery_properties.py: none; test_startup_properties.py: none; test_export_round2.py: DEF-0063; test_recovery.py: DEF-0219; test_startup.py: none; test_submit.py: none; test_writer.py: DEF-0087, DEF-0092. At acceptance each is done or the acceptance says why not.
+# BATCH (point (6) (c)): this is a product fix (rule 19 B5a (c)) and the second task of the clean-up series that D-10368 set for the rise of 9 of batch 22 (tasks one after another, no other task between them, until 9 items are closed as done; TASK-289 closed none); open items at the base commit: 75, of which Blocks v0.1 yes: 15. The rule 19 B5b list, computed by search, is in AC9.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches). owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the task commit; the GOV-003 evaluator list matches 14 of the 14 changed paths and the owner-kept list matches 0 (computed from the base workflow's lists).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src: measured 4880 run, 120 failed (manifest sha256 98f1ead3b5593c726421517af7cec9632c14f96a9d2298b7950e7617716f5023; per module: unit test_export_round2.py ran 9 failed 6, unit test_recovery.py ran 57 failed 55, unit test_startup.py ran 39 failed 39, unit test_submit.py ran 34 failed 2, unit test_writer.py ran 213 failed 8, integration test_recovery_log.py ran 4 failed 4, integration test_startup_repo.py ran 1 failed 1, integration test_writer_files.py ran 36 failed 1, property test_recovery_properties.py ran 4 failed 3, property test_startup_properties.py ran 2 failed 1). The failures are reported only (the step "GOV-003 base tests (failing tests are reported only)" exits 0 on failing tests) and they are expected: the base's tests call the five-argument reconcile, the old submit and recover forms and the four-table form. A failing list is compared with the memory addresses of the sub-test reprs of test_startup.R6Release masked (D-10415): the masked failing lists of two runs have the same sha256 bda3fd133527a9ca98709cc0431d1dfe6f2138dee20dfa876f40fa5bde6642c1. On CI the figure and the failing names are compared with this measured list by a machine command; a difference is brought to the decision agent.
+# DESIGN CHANGES (recorded): the order of the drafts' record_submission arguments (commit, task, token) was accepted over the earlier task-first ruling (D-10405, changed by D-10407 (b)); the two departures of the TRIAL line above; the masked comparison of the failing lists.
+task: TASK-290
+contract_version: v1
+task_type: implementation
+objective: >-
+  Recovery compensates a commit only on a record of the submission (DEF-0214): the local store holds a fifth
+  table, submissions, with one row per commit that a submission recorded under a held lease with its token;
+  submit.submit records the row before it appends; recovery.reconcile compensates a commit only when a matching row and
+  a held, unexpired lease with the row's token exist, and a counting lease with no row records nothing, so a fence
+  line typed into a commit message no longer makes reconcile append a compensating submission (specification 1
+  sections 7 step 1 and 8 as revised in revision 6, specification 2 section 3 as revised in revision 32).
+traces_to:
+  - docs/Deferred/DEF-0214-a-fence-line-in-a-commit-message-makes-reconcile-append-a-compensating-submission.md
+input_state:
+  base_commit: 5549b18892c127555d7ee2f1fb010bbe87dfd4f2
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0214-a-fence-line-in-a-commit-message-makes-reconcile-append-a-compensating-submission.md: 78b5ccb409d396b500031602cc34654607b507ad03101e093ef1776dcfe3d708
+write_set:
+  paths:
+    - src/aieos_bootstrap/recovery.py
+    - src/aieos_bootstrap/startup.py
+    - src/aieos_bootstrap/submit.py
+    - src/aieos_bootstrap/writer.py
+    - tests/integration/test_recovery_log.py
+    - tests/integration/test_startup_repo.py
+    - tests/integration/test_writer_files.py
+    - tests/property/test_recovery_properties.py
+    - tests/property/test_startup_properties.py
+    - tests/unit/test_export_round2.py
+    - tests/unit/test_recovery.py
+    - tests/unit/test_startup.py
+    - tests/unit/test_submit.py
+    - tests/unit/test_writer.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0214-a-fence-line-in-a-commit-message-makes-reconcile-append-a-compensating-submission.md
+    - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+    - docs/Deferred/DEF-0063-the-stack-benchmarks-route-after-task-040.md
+    - docs/Deferred/DEF-0087-the-findings-and-limits-carried-from-the-reads-table.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/plan/master-plan.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/eventlog.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/adapter.py
+    - src/aieos_bootstrap/replay.py
+    - src/aieos_bootstrap/gitread.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The design (D1, the attempt row; each signature as Python's ast.unparse prints it). S1Design: (a) writer.py: the store's fifth table submissions (task_id,
+      fencing_epoch, fencing_counter, commit_id, recorded_at; the commit id unique); record_submission(root, commit_id, task_id, fencing_token, now) records a row only
+      under a held lease of that task with that token whose expiry is after now, refuses with reason lease otherwise,
+      and refuses a commit whose row is held under another task or token; recording the same row again changes
+      nothing; held_submissions(root) returns the rows as commit, task_id and fencing_token; migrate_store takes the three-table
+      and the four-table forms to the five-table form in one transaction, and a second call answers current; nothing
+      in src calls migrate_store. (b) submit.py: submit(root, repo, commit_id, task_id, event_id, recorder, now, read=None, append=None, release=None, held=None, requested_model=None, record=None) (the base: submit(root, repo, commit_id, task_id, event_id, recorder, now, read=None, append=None, release=None, held=None, requested_model=None)) records the row before the append
+      with the same now; record defaults to writer.record_submission only when the append is writer.append_event (given
+      or by default), so a caller's stand-in append records no row (a reading, stated in submit's docstring); a
+      refused or raising record is a refusal before the append, reason submission or store; no lease goes on to the
+      append, whose fence refusal and record stay as before. (c) recovery.py: reconcile(log, commits, leases, now, recorder, submissions) (the base: reconcile(log, commits, leases, now, recorder)); a
+      commit with a counting lease is compensated only with a row of that commit, task and token and a held,
+      unexpired lease with that token that no earlier submission used; a counting lease with no row records
+      nothing; otherwise the observation is as before; a five-argument call is a TypeError. (d) startup.py:
+      recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMITS, read=None, read_log=None, append=None, leases=None, release=None, expire=None, submissions=None) (the base: recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMITS, read=None, read_log=None, append=None, leases=None, release=None, expire=None)) reads the rows through writer.held_submissions and passes them. No other
+      module of src changes (by command, AC4).
+  - AC2: >-
+      The tests. S2Tests: the new test classes and their test counts, by command over the final blobs: TASK290Submissions in test_writer.py: 14 tests; TASK290SubmissionRow in test_submit.py: 9 tests; TASK290RealStoreFiles in test_writer_files.py: 4 tests; StepOneRowTest in test_recovery.py: 6 tests; SubmissionsArgumentTest in test_recovery.py: 6 tests; TASK290SubmissionRows in test_startup.py: 4 tests; WithoutRowsPropertiesTest in test_recovery_properties.py: 1 tests;
+      the four real-store tests were moved from tests/unit/test_submit.py to tests/integration/test_writer_files.py
+      (class TASK290RealStoreFiles, D-10414); the existing tests of the ten modules are changed only as the new
+      signatures, the table list and the rows require (the diff of AC4); the export test generates the rows for its
+      seven cases (AC9 (d)); no test that cannot fail is added. The new tests name TASK-290 and no AC ids; whether AC
+      ids are added to them is decided at the task commit (ac_tests counts qualified mentions only).
+  - AC3: >-
+      The tests fail where they should. V0, the final test files on the base src (the ten modules, before the two
+      changes of the TRIAL line; their files are bound by the checkpoint cp466): test_writer ran 227 failures 3 errors 34 (37 FAIL/ERROR lines, file sha256 3805dcfddb75aa19aa3f6533258e2988e76c27eb2be18107ee943999285d0258); test_submit ran 47 failures 0 errors 20 (20 FAIL/ERROR lines, file sha256 7555321958dc448c2f0b5663aa2ad1aa7c984ce378d8debf619ae71a48763ff2); test_writer_files ran 36 failures 0 errors 1 (1 FAIL/ERROR lines, file sha256 cf97e59a90ace4b5a3e6e03148a6f09337019cf9c53448608559f00ff85c8e32); test_recovery ran 69 failures 5 errors 87 (92 FAIL/ERROR lines, file sha256 3ef168851b4372f548748fef639740b0bc2aeaf9ae9013f82bcf557130b9c0b5); test_startup ran 43 failures 1 errors 64 (65 FAIL/ERROR lines, file sha256 c77ce89a50e23e78c0819c4bc4d7c24d14b0f6dbdb4b9717d7d5043a559c767c); test_export_round2 ran 9 failures 0 errors 6 (6 FAIL/ERROR lines, file sha256 16fb2f1140b9150d4919ca4f021b328ff289c5354fdb9a37b43d5cfe94a4b8ca); test_recovery_log ran 4 failures 0 errors 4 (4 FAIL/ERROR lines, file sha256 eb186d33ddd644007f06c589839019cfb871dbe2e28dca866565bc29fb301df7); test_recovery_properties ran 5 failures 0 errors 4 (4 FAIL/ERROR lines, file sha256 bec8f2bdbe2f7ddd26e4d52a68c983d1b6c8b5d019315770da2be8630da4bf36); test_startup_properties ran 2 failures 0 errors 1 (1 FAIL/ERROR lines, file sha256 4b1b57e991b683dc79e1bb8c15717cc73b49478c945ef4d5f0211db480e18ebf); test_startup_repo ran 1 failures 0 errors 1 (1 FAIL/ERROR lines, file sha256 e00119259767f7010e8db36bbc6d78f823b9385386f99a534ddd5275d6544994); D-10410 (b) read the reason
+      of every V0 failure: the base lacks TASK-290's source (the six-argument reconcile, record_submission,
+      held_submissions, the record and submissions parameters, the submissions table); no failure is in a test that
+      does not involve them. Mutants of the four source files at the AC4 bytes, one per run, each restored by the
+      patch script, the four source files checked against pins_src_290.txt after each restore (D-10410 (7) (e) and (f); the restore outputs resrc_Mn.txt are not among the pins, and this script reads each and finds four written source files and no test file): M1 (test_recovery): ran 69 failures 5 errors 0, killed by test_a_counting_lease_and_no_row_record_nothing, 5 FAIL/ERROR lines; M2 (test_recovery): ran 69 failures 1 errors 0, killed by test_a_row_of_another_commit_task_or_token_does_not_compensate, 1 FAIL/ERROR lines; M3 (test_recovery): ran 69 failures 2 errors 0, killed by test_a_row_of_another_commit_task_or_token_does_not_compensate, 2 FAIL/ERROR lines; M4 (test_recovery): ran 69 failures 5 errors 0, killed by test_no_counting_lease_with_a_row_gives_the_observation, 5 FAIL/ERROR lines; M5 (test_recovery): ran 69 failures 5 errors 0, killed by test_a_counting_lease_and_no_row_record_nothing, 5 FAIL/ERROR lines; M6 (test_recovery): ran 69 failures 1 errors 0, killed by test_a_five_argument_call_raises_type_error, 1 FAIL/ERROR lines; M7 (test_submit): ran 47 failures 12 errors 0, killed by test_the_row_is_recorded_before_the_append, 12 FAIL/ERROR lines; M8 (test_writer): ran 227 failures 7 errors 0, killed by test_no_lease_records_no_row, 7 FAIL/ERROR lines; M9 (test_writer): ran 227 failures 5 errors 0, killed by test_a_three_table_store_is_migrated_in_one_transaction, 5 FAIL/ERROR lines; M10 (test_writer): ran 227 failures 0 errors 3, killed by test_a_row_of_the_commit_under_another_task_or_token_is_refused, 3 FAIL/ERROR lines; M11 (test_submit): ran 47 failures 3 errors 0, killed by test_no_lease_goes_on_to_the_append_and_its_fence, 3 FAIL/ERROR lines; M12 (test_writer): ran 227 failures 3 errors 0, killed by test_an_expired_lease_records_no_row, 3 FAIL/ERROR lines; M13 (test_writer): ran 227 failures 1 errors 0, killed by test_the_same_row_again_changes_nothing, 1 FAIL/ERROR lines; M14 (test_submit): ran 47 failures 2 errors 0, killed by test_the_row_and_the_append_have_the_same_now, 2 FAIL/ERROR lines (manifest of the mutant and apply files sha256 a8ef0d33fd48fa081eb3d6ff8d40d38bcc551797e944fdfc443e7e117405bad1). Every mutant is killed by its named test.
+      The mutants ran before the two changes of the TRIAL line (test_submit.py then held 47 tests); no killer of a mutant lies in the changed
+      or moved code.
+  - AC4: >-
+      Scope and bytes. The task commit changes the fourteen paths and no other file, with the bytes tried in the
+      scratch clone (the scratch commit 472fa219f4d1c39c13bf7ba8b032dd6a1103dc33): src/aieos_bootstrap/recovery.py a915519e038d152f07859602c32239b0e80bd3ac51e5a47de5882f67cc545ee5 (19511 bytes, 336 lines); src/aieos_bootstrap/startup.py 5a2176f49e34c3061f02560745814cb9b5ecd5a779e53fa8e078200310fa733d (19472 bytes, 378 lines); src/aieos_bootstrap/submit.py f5de196a8fa3b5f8418ef63a11018ffedefc46d2125a814146c704d3fbc19e02 (17776 bytes, 295 lines); src/aieos_bootstrap/writer.py 55786b01d98637879ff768c085439e66eb0efd6a1b19ce37e284b31ddb66d6b8 (93675 bytes, 1726 lines); tests/integration/test_recovery_log.py 9b7c38f494bd53718741b7be09fd0e808f4a04c1c228036c3dd6863d9e1f8c70 (6194 bytes, 119 lines); tests/integration/test_startup_repo.py 9e9712c376f7524b7b88bb24f82ddd05a889e0258628d1db47afc1f075830aab (3985 bytes, 88 lines); tests/integration/test_writer_files.py 13e0fd6054e70a82fdcaeca3d3b77edb86666d6e35c79fd7317a57911e123240 (80972 bytes, 1394 lines); tests/property/test_recovery_properties.py 5ace312649497429c420fadeda693d66c0ce115705b71f07e4923b276d0673e9 (10025 bytes, 184 lines); tests/property/test_startup_properties.py e4cbfa7e2bed88208cf09fdd7c9c45ee8e25703a1b01c34e57dcead93ccf747f (5322 bytes, 139 lines); tests/unit/test_export_round2.py 9693df3c35076f6658d8a657c8ab021bbfd62a8ccd0ef226335c50eb7b637fd9 (26205 bytes, 475 lines); tests/unit/test_recovery.py 4e2f451113aafdd6dad84f50867d583a5f9eecb71e50fccc331854fb2287a3f7 (31120 bytes, 595 lines); tests/unit/test_startup.py 6fbe9656319b0dd7da863995635e45ec040743bed68f87a12d86405d8ab40ee5 (43839 bytes, 888 lines); tests/unit/test_submit.py ed05e2fa593cb5539c4fa9395f11c685721527b81839089760ecaec26e36d8da (40718 bytes, 709 lines); tests/unit/test_writer.py 9c592fb7960aaa06600168b7c09fd3b5965d7ad51c0da60605944239e907a1d1 (215395 bytes, 3933 lines). Size by the numstat of the scratch commit against the
+      base (rule 15, as D-10397 (c) read it: one deferred item, DEF-0214): recovery.py +35 -8, startup.py +16 -8, submit.py +29 -3, writer.py +105 -14, test_recovery_log.py +19 -7, test_startup_repo.py +7 -3, test_writer_files.py +76 -2, test_recovery_properties.py +44 -5, test_startup_properties.py +6 -3, test_export_round2.py +17 -2, test_recovery.py +139 -7, test_startup.py +93 -14, test_submit.py +117 -6, test_writer.py +263 -11; outside tests 4 files and 218 lines added plus removed (within 8 files and
+      500 lines); the added lines are 966, the longest 135 characters, none holds a CR, a tab or a
+      non-ASCII character, by command. The tree of the task commit equals the tree of the contract commit with those
+      files changed to those blobs.
+  - AC5: >-
+      The whole suite passes, one module per run, no module failing, in a clone of the base with the fourteen files at
+      the AC4 blobs (the contract commit adds only this file): unit 4384 tests in 134 modules, integration 291 in 50, property 249 in 53 (manifests 085241e88beee59fd5a5bb94508ad1903ac82a01aa9c9607c4544f96668412d3 eb98dc300078df3583f6a3fb0a88433383b64e6a2b66e618d6dc6cfdb9ddede6 6ea1814976ab2dc8c43539dcfc2d2652104a40bbcafc8a54c66ff943df1316a0); the ten modules the task touches run
+      test_writer ran 227 failures 0 errors 0, test_submit ran 43 failures 0 errors 0, test_writer_files ran 40 failures 0 errors 0, test_recovery ran 69 failures 0 errors 0, test_startup ran 43 failures 0 errors 0, test_export_round2 ran 9 failures 0 errors 0, test_recovery_log ran 4 failures 0 errors 0, test_recovery_properties ran 5 failures 0 errors 0, test_startup_properties ran 2 failures 0 errors 0, test_startup_repo ran 1 failures 0 errors 0.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK
+      with the counts of AC5; the rule steps: deterministic_rule: files 351, changed paths 14, findings 0 and OPS-003: files 351, findings 0 (step files sha256 2d58d3f770aecfe650104938704327130f36664a061438bb0d6cecd407269fd9 and 27e62e86993f7edcabff9f6356cd8c8a02d4363dd82f0324177398519ae006e1, equal to those of TASK-289; rr_290c.txt sha256 9ec0b367d4b85760b8a4b431ff11c4802655683619e3f8880f0b9e437529ecb3); static analysis and lint succeed (bandit and pyflakes: no issue
+      in the trial); the conformance base run passes; the INV-010 step prints the counts of the shape file; the GOV-003
+      evaluator paths step prints "GOV-003 evaluator change: yes (14 of 14 changed paths)" and OPS-002 prints
+      "0 of 14 changed paths are owner-kept"; the GOV-003 base tests step prints the figure of the BASE TESTS
+      line, and its failing names are compared with the measured list; the shape file is made before the push and its
+      lines are compared by a machine command; any departure is brought to the decision agent.
+  - AC7: >-
+      The real history and the store. S7History: the script hist290.py over the real event log (sha256 362918b4d008c5a73a5286821128ff31b9307dee33e882a75afd98a66030ea2e;
+      the log file is read only) and the 1441 commits of the walk of the base (1313 given to reconcile,
+      0 left out by the body rule), run once with the base module (five arguments, no leases) and once with the
+      patched module (six arguments, no leases, no rows): the two outputs are equal but for the label, the reconcile
+      parameters and the call lines, and give 362 events and 50 findings. S7Migration: the script
+      mig290.py over temporary stores made by the base's own functions: a three-table and a four-table store are
+      migrated ("migrated", then "current"), the five tables are leases, reads, sessions, store and submissions, the
+      old rows are unchanged, and on the migrated four-table store both record_submission calls (no lease; another
+      token) are refused with reason lease and held_submissions gives []. The real store at .aieos/local/state.sqlite
+      was not opened.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer (a model other than the main session's and the decision
+      agent's; A97 (5), A98 (1)) asks whether each test checks what its docstring and this contract say and fails on
+      the defect it names (the V0 and mutant runs of AC3 as evidence); whether record_submission, submit and the
+      reconcile step fail closed in each branch (no store, no lease, another token, an expired lease, a conflicting row,
+      a raising record, a used token, a five-argument call); whether the migration keeps every old row and is one
+      transaction; whether the module docstrings say what the code does and state the limits of AC9; both reviews of
+      the high profile (an other_model_review and a separate decision_agent_review) are bound to the evaluated commit
+      before any fast-forward of main.
+  - AC9: >-
+      Closing and limits, stated at acceptance. DEF-0214 is closed as done with a dated Log line that says what was
+      done and names the kills of AC3; each item of the touch list is done or the acceptance says why not; each item of
+      the rule 19 B5b list (computed by make_contract_290.py over the text of each open item at the base (git cat-file), ignoring case, with the pattern reconcile|submission|unfenced|compensat|git wins|task\.submitted|tamper|migrate_store|_migrate_work|table list|(three|four|five)[- ]tables?|submit\.submit|submit\(|startup\.recover|recover\(: 22 items, DEF-0030, DEF-0042, DEF-0050, DEF-0055, DEF-0056, DEF-0057, DEF-0058, DEF-0059, DEF-0063, DEF-0071, DEF-0087, DEF-0095, DEF-0101, DEF-0115, DEF-0142, DEF-0149, DEF-0152, DEF-0168, DEF-0181, DEF-0213, DEF-0214, DEF-0219) is given a state. The statements owed (each its own dated entry in the records): (a)
+      DEF-0063 (TASK-047's carried findings, :22 and :36): none of D1, D2, D3, D5, D6, D7, D8, D9 is taken in this
+      task, each stays carried to the next change of test_export_round2.py or aieos-bench.yml, each its own decision:
+      D1 (the module's own read of the workflow) is not touched, D2 (the step test) is not touched, D3 (the build-once
+      rule) is not touched, D5 holds because no class is added to the module so the hand list of test_naming stays
+      correct, D6 holds only because the REFERENCE2 pin is unchanged (the patched run of the module, AC5), D7 (the
+      workflow) is not changed, D8 and D9 are not taken. (b) The real store: the migration of the real four-table store
+      is not in this task. Until it is migrated the patched writer refuses (or raises on) a store of the four-table form
+      wherever it checks the table list, and nothing in src calls migrate_store; the migration is its own decision,
+      directly after push 3 (D-10404 (2), D-10405). (c) The readings of the specification taken in the trial, each a
+      reading of the specification and not of the concept (readings.txt (g) 1, 2, 4, 5 and 6, and the record rule): the
+      lease is checked before the row, so a submission whose fence the append refuses records nothing; the refusal of
+      a row is reason conflict in the writer and reason submission in submit, an exception from the record is reason
+      store, both append nothing; the used-token rule of TASK-009 is kept, so such a commit gets the observation even
+      with a row; the held leases at recovery are the caller's; held_submissions does not return recorded_at; the record
+      rule (readings.txt (g) 3, D-10406 (c)): submit records a row only when its append is writer.append_event, so a
+      caller's stand-in append records none. (d) The export route, a departure with its limits (D-10410 (c) (3)): the
+      benchmark input carries no submission rows; the generator in test_export_round2.py derives a row for every commit
+      whose trailer gives a task and a fence with no finding; so the no-row case, where a counting lease with no row
+      records nothing, is not exercised by the benchmark; the Go, Rust and TypeScript ports keep the five-argument
+      algorithm, so a port and the bootstrap differ in that case; the pins stay unchanged only because the patched run
+      shows it (INPUT_SHA256 at :62 and REFERENCE2_SHA256 at :63 (at the base :61 and :62), their values equal at the base and now). A dated Log entry is added to DEF-0063. (e)
+      DEF-0087 (its trigger fires, because migrate_store and _migrate_work change): this task takes none of its open
+      points, point by point: migrate_store over a 0-byte or garbage store (DEF-0087 :13 and :24) is not touched and
+      no such case is added; remove_reads under a held lock (:13, :24) is not touched; hostile text (:13, :24) is not
+      touched; the property states (:13) are not touched; the comment above the fixed count 37 (:13) is not touched
+      (no 37 is changed); the three header limits of the contract (:15, :24) are not touched, nor is writer.py :12-13;
+      the behaviour points (:14), E1 and E2 (:12) and the limits (:16) are not touched. A dated Log entry is added;
+      the item stays open, v0.2 or later. (f) Whether the limits (b) and (d) need their own item is decided at
+      acceptance after a rule 19 B5c search; (g) the trial ran on Windows with Python 3.14.0 and the CI on
+      ubuntu-24.04; (h) the GOV-003 base tests fail as measured (the BASE TESTS line).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/recovery.py, src/aieos_bootstrap/startup.py, src/aieos_bootstrap/submit.py, src/aieos_bootstrap/writer.py, tests/integration/test_recovery_log.py, tests/integration/test_startup_repo.py, tests/integration/test_writer_files.py, tests/property/test_recovery_properties.py, tests/property/test_startup_properties.py, tests/unit/test_export_round2.py, tests/unit/test_recovery.py, tests/unit/test_startup.py, tests/unit/test_submit.py, tests/unit/test_writer.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
