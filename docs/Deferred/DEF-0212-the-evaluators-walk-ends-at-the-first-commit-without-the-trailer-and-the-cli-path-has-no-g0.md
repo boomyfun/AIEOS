@@ -8,7 +8,7 @@
 - Scheduled in: the next task contract after TASK-286, ahead of other clean-up and product contracts, unless the decision agent records why not (rule 19 B5a (c)); its order among the four (c) defects is set in the planning request of rule 18 B3
 
 ## What
-- Verified by run (t286b/repro_A3.py, in a scratch clone of main): REPRO A3: WRONG the walk for TASK-001 from 3333333333333333333333333333333333333333 returns ['3333333333333333333333333333333333333333']; C1 (its message names TASK-001) is not reached, the walk ends at C2 (no trailer).
+- Verified by run (t286b/repro_A3.py, in a scratch clone of main): REPRO A3: WRONG the walk for TASK-001 from 3333333333333333333333333333333333333333 returns ['3333333333333333333333333333333333333333']; C1 (its message names TASK-001) is not reached, the walk ends at C2 (no trailer).
 - evaluation._task_commits (evaluation.py :398-421) ends the walk at the first commit whose message does not carry the task's trailer (:411-414, _belongs :375-386); the module says so (:125-126) and names the CI's G0 as the control ('the CI's G0 refuses such a commit'). The CLI path runs the evaluator without G0: evaluate_command.py :23 and evaluation_sources.py :181 call _task_commits, and evaluate_task (evaluation.py :785-806) does not compare the commit where the walk ended with the contract's base commit, so the paths of the commits below a commit without the trailer never reach the governor.
 
 ## Why deferred

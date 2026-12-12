@@ -8,7 +8,7 @@
 - Scheduled in: after the next task contract's order is set in the planning request of rule 18 B3 (one of four (c) defects); rule 19 B5a (c)
 
 ## What
-- Verified by run (t286b/repro_F1.py): REPRO F1: WRONG check_log finds nothing in the edited line (commit now cccccccccccccccccccccccccccccccccccccccc); reconcile on it gives 0 events and findings [], while the same commit on an empty log gives 1 event(s).
+- Verified by run (t286b/repro_F1.py): REPRO F1: WRONG check_log finds nothing in the edited line (commit now cccccccccccccccccccccccccccccccccccccccc); reconcile on it gives 0 events and findings [], while the same commit on an empty log gives 1 event(s).
 - The log is a file that nothing shows to be append-only (eventlog.py :19-21); records.check_log checks the form only (no hash chain, no event-id-to-content check); recovery._submissions trusts every first task.submitted line (recovery.py :208-215) and reconcile skips a commit that such a line names (:269-270), so a line edited to name another commit suppresses that commit's observation. The truncation trigger of the claim (a log cut at a line boundary is a valid shorter log) is not scripted.
 - The trigger needs a hand edit of .aieos/events.jsonl, which is committable (.gitignore :2 ignores only .aieos/local/).
 
