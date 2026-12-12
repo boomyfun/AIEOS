@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41, A51), D-10315 and the decision that approves the records commit
 - Decision group: A (tests)
 - Blocks v0.1: no (test strength of fail-closed branches; no wrong result is shown)
-- Scheduled in: the next task contract after TASK-287, with DEF-0215
+- Scheduled in: a clean-up task under rule 18 B1, with DEF-0218
 
 ## What
 - the untested branches and weak kills: the value-disagreement branch "seen and given['base_commit'] != base" (diff :98) has no test and no mutant (R1 8, R2 F2); tests that assert only reason 'git' cannot tell the named refusal from a crash (R2 F3, R1 9); the write_set check is tested only for missing and empty, not for str or non-str entries (R1 10); the failing-read refusals are killed only by M3 (R1 10); three new tests have no run that fails (R1 12, R2 F5).
@@ -30,3 +30,4 @@ docs/Deferred/DEF-0082-the-next-text-change-of-claude-code-reads.md:2
 
 ## Log
 - 2026-12-12: opened (docs/runs/TASK-287-acceptance.md, D-10315).
+- 2026-12-12 (session a8e50aac; TASK-288 accepted, D-10362): partly done, stays open (rule 18 B1: an open item is never turned into an accepted limit). Done: the hidden trailer-bearing commit (test_a_task_commit_below_the_ended_commit_is_refused, test_a_trailer_finding_below_the_ended_commit_is_refused; M9, M16); str and non-str write_set entries (test_a_write_set_with_a_non_string_entry_is_refused; M12 kills the nested-list and map cases; the plain scalar is refused by the list check); finding-text assertions in test_a_root_reached_before_the_base_is_refused, test_a_write_set_that_cannot_be_read_is_refused and test_a_failing_read_between_is_refused; the three tests without a failing run now have one (M14; M10, M14 and M15; M13; TASK-288 R2 F9). Still open: the value branch of the reader cross-check in _walk_anchor (given['base_commit'] != base) is reachable by a base_commit plain scalar continued on a more-indented line (the line form shows A, the contract reader A x; TASK-288 R2 F1; D-10358 REASONS 1); the code refuses it, but no test covers it and M11 (the value comparison removed) survives; TASK-288's AC3 reason for M11 and its AC9 (g) were false. Also open: no test of a one-paragraph message with the task's exact trailer below the ended commit, and AC1's wording was broader than the code (R2 F6); test_the_line_form_and_the_contract_reader_must_agree asserts the reason only (R2 F9). Not changed by TASK-288 and still open: the failing-read refusals have no mutant of their own besides M3, and M4 is killed only through the AttributeError path (DEF-0217 :11-12).

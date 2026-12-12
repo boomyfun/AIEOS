@@ -1,6 +1,6 @@
 # DEF-0215: the evaluator's walk-end check does not read the trailers of the commits below the commit that ended the walk
 
-- Status: open
+- Status: done
 - Opened: 2026-12-12 (docs/runs/TASK-287-acceptance.md; reviews R1 1-3 and R2 F1; D-10313, D-10315)
 - Deferred by: decision agent (A41, A51), D-10315 and the decision that approves the records commit
 - Decision group: A (a change of src/aieos_bootstrap/evaluation.py, class high)
@@ -29,3 +29,4 @@ docs/Deferred/DEF-0212-the-evaluators-walk-ends-at-the-first-commit-without-the-
 
 ## Log
 - 2026-12-12: opened (docs/runs/TASK-287-acceptance.md, D-10315).
+- 2026-12-12 (session a8e50aac; TASK-288 accepted, D-10362; landed D-10365): closed as done. evaluation._check_walk_end takes the task id and reads each commit from the commit that ended the walk down to the base (the base not) by _belongs: a commit that carries the task's trailer, or whose trailers give a finding, refuses with reason git; evaluate_task passes the task id. Kills: M9 (the rule removed) by the two new unit tests; M16 (a plain substring) by one unit test (AC3: 1 failing); M10 (no task id) by ten unit tests and, in the trial over the integration module that held the dropped test, by test_the_evaluation_of_task_026 (M10 passes None). Option L2 is not taken (the acceptance page, limit (f)).

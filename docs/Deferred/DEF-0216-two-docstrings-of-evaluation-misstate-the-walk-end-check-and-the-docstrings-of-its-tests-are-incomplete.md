@@ -1,6 +1,6 @@
 # DEF-0216: two docstrings of evaluation.py misstate the walk-end check, and the docstrings of its tests are incomplete
 
-- Status: open
+- Status: done
 - Opened: 2026-12-12 (docs/runs/TASK-287-acceptance.md; reviews R1 2, 3, 13 and 17 and R2 F4, F11, F13 and F14; D-10313, D-10315)
 - Deferred by: decision agent (A41, A51), D-10315 and the decision that approves the records commit
 - Decision group: A (a change of src/aieos_bootstrap/evaluation.py and of two tests)
@@ -29,3 +29,4 @@ Grep of docs/Deferred (G0 judges|trailer-less one|judges such commits; case-inse
 
 ## Log
 - 2026-12-12: opened (docs/runs/TASK-287-acceptance.md, D-10315).
+- 2026-12-12 (session a8e50aac; TASK-288 accepted, D-10362; landed D-10365): closed as done. Each docstring it names is corrected in TASK-288's task commit: the module limit and the docstring of _check_walk_end in evaluation.py, the module docstring of test_evaluation_repo.py and that of test_the_evaluation_of_task_026 (the walk-end check reads the ended commit and the contract commit below it: test_evaluation_repo.py :24-25, :92-95 at the task commit), and the unit docstrings it names (TASK-288 R2 Q3). Statements still incomplete after the change are in DEF-0218.

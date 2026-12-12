@@ -1,0 +1,13 @@
+# Session 2026-12-12, stretch D-10322 to D-10366 (UTC+7): M8, TASK-288 (the fix of DEF-0215: the walk-end check reads the trailers below the ended commit) and the end of batch 22
+
+> - **Status:** working record, non-authoritative; written by Claude from the decision files and its own session, before the records commit that carries it; a claim, not evidence. Owner decisions are in `docs/pre-genesis/decision-matrix.md` (DM). Every D- decision below is decided by: decision agent (A41, A51), delegated, not an owner decision.
+
+- The records of TASK-287 (D-10322 to D-10328): the dry run stopped on stray carriage returns that the rule 19 B5a records had pasted into six Deferred files (D-10324 to D-10326); a repair commit removed them, and the records commit followed.
+- The contract and the trial (D-10329 to D-10341): a scratch trial in stages (D-10330 to D-10338) gave the bytes, the mutant runs and the history run; the real-repository test of stage 2b was dropped because the CI's rules refuse it (D-10336); the contract of TASK-288 was approved and committed on local main (D-10341).
+- The task commit and push 1 (D-10342 to D-10350): the task commit was made (D-10347); push 1 put three commits on main (the repair, the TASK-287 records, the TASK-288 contract; D-10348); the CI of main matched its shape ("mismatches: 0").
+- Push 2 and the reviews (D-10351 to D-10358): the task commit went to its branch; its CI matched its shape ("mismatches: 0"; "4870 run, 0 failed"); two reviews ran, Haiku 5.5 and a fresh decision-agent instance; R2 found that the value branch of the reader cross-check can be reached, so the contract's reason for M11 and its limit (g) are false, while the code refuses that input (D-10358).
+- Rule 18 B3 was removed at the owner's own request (D-10358, D-10359); a classifier stop and a command-guard refusal on that write were ruled in D-10360 and D-10361.
+- The acceptance (D-10361 to D-10363): a fresh decision-agent instance accepted TASK-288 as built (D-10362); its condition C-A (D-10363) passed: TASK-288 evaluated through the new check accepted, 'checked 245, unchecked 0, stopped 24'.
+- The landing (D-10364, D-10365): main moved to the task commit by a fast-forward; the CI of main matched its shape ("mismatches: 0").
+- The records (D-10366 and after): DEF-0215 and DEF-0216 are closed as done; DEF-0217 stays open with a dated entry; DEF-0218 is opened; TASK-288 is the fifth accepted task of batch 22, which ends at the records commit, and its count is appended by the next commit. Full account: `docs/runs/TASK-288-acceptance.md`.
+- Next: the count of batch 22, then the next task by its own decision (D-10362 names DEF-0100); DEF-0217 and DEF-0218 go to one clean-up task under rule 18 B1.
