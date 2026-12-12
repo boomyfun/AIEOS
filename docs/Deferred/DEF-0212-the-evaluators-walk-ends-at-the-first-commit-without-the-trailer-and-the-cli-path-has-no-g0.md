@@ -1,6 +1,6 @@
 # DEF-0212: the evaluator's walk of a task's commits ends at the first commit without the task's trailer, and the CLI path runs the evaluator without the CI gate G0
 
-- Status: open
+- Status: done
 - Opened: 2026-12-12 (rule 19 B5a; decisions D-10250 and D-10254)
 - Deferred by: decision agent (A41, A51), D-10254 (class (c))
 - Decision group: A (a change of src/aieos_bootstrap/evaluation.py, class high)
@@ -25,3 +25,4 @@ Grep of docs/Deferred (_task_commits|walk|trailer|_belongs; case-insensitive; co
 
 ## Log
 - 2026-12-12: opened (rule 19 B5a (c); D-10254).
+- 2026-12-12 (session a8e50aac; TASK-287 accepted, D-10315; landed D-10320): closed as done. The fix is in main (evaluation._check_walk_end, called by evaluate_task). The trial's true refusals were of the synthetic A3 repro shape only (the unit test of a task commit hidden below a trailer-less commit); no real layout was a true refusal: TASK-233 (the real log's seq 113) and TASK-026 were false refusals of legitimate layouts under the first design (D-10262, D-10266, D-10269); the true refusals were not recorded separately as a list. The 24 stopped contracts of AC7 are fail-closed refusals by design, not walk findings. Remainder: DEF-0215.

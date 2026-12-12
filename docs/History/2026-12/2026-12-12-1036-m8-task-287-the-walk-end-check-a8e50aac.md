@@ -1,0 +1,12 @@
+# Session 2026-12-12, stretch D-10256 to D-10321 (UTC+7): M8, TASK-287 (the fix of DEF-0212: the evaluator's walk-end check) and batch 22
+
+> - **Status:** working record, non-authoritative; written by Claude from the decision files and its own session, before the records commit that carries it; a claim, not evidence. Owner decisions are in `docs/pre-genesis/decision-matrix.md` (DM). Every D- decision below is decided by: decision agent (A41, A51), delegated, not an owner decision.
+
+- The contract and the trial (D-10256 to D-10298): the first design of the walk-end check refused two real layouts (the real log's seq 113 and TASK-026); the second design (a base anchor read from the contract's line form and checked against the reader) passed them; the contract of TASK-287 was drafted and accepted whole.
+- Push 1 (D-10299 to D-10312): three commits went to main in one push (the TASK-286 records, the rule 19 B5a records, the TASK-287 contract); the CI of main matched its shape ("mismatches: 0").
+- Push 2 and the reviews (D-10312, D-10313): the task commit went to its branch; two reviews ran while the CI ran, Haiku 5.5 and a fresh decision-agent instance; the CI of the branch matched its shape ("mismatches: 0"; "4855 run, 1 failed", the one failure predicted).
+- The reviews' finding (D-10313): both found that commits below the commit that ended the walk are not read for the task's trailer; option C: no fix on the branch (the contract pins the bytes), acceptance as built with the remainder stated, the closing step as the next task.
+- The acceptance (D-10314, D-10315): accepted with every criterion met in the readings stated; the condition C-A (D-10316) passed: TASK-287 evaluated through the new check accepted, 'checked 244, unchecked 0, stopped 24'.
+- The landing (D-10317 to D-10321): main moved to the task commit by a fast-forward; the CI of main matched its shape ("mismatches: 0"). Form slips of the worker's calls (text before a call, a self-released re-send, cd with relative names) were each ruled; they are the session's main source of process rounds.
+- The records (D-10322 and after): TASK-287 is the fourth accepted task of batch 22; DEF-0212 is closed as done; DEF-0215, DEF-0216 and DEF-0217 are opened; the B5b search missing from the contract is recorded in the acceptance; the items owed stay 35. Full account: `docs/runs/TASK-287-acceptance.md`.
+- Next: the closing step (one function: the trailer rule below the ended commit, the docstrings, the tests), then DEF-0100; the owner reported the sign-in renewed.
