@@ -1,0 +1,255 @@
+# Task contract TASK-288 (the fix of DEF-0215 with DEF-0216 and DEF-0217, rule 19 B5a (c), the remainder of DEF-0212 that TASK-287 left: the evaluator's walk-end check also refuses a commit below the commit that ended the walk that carries the task's trailer or gives a trailer finding; session a8e50aac, 2026-12-12; the decisions D-10329 to D-10338 and the decision that approves this text; the id TASK-288 is the next free id after docs/tasks/TASK-287.yaml).
+# every sha256, size and figure below was computed by command (assemble_288.py) from git, from the scratch clones and from the saved output files, never typed; the saved files are bound by the pin files pin_2b_288.txt (sha256 91efd5f5fe9db63a9da8471627101408f613b62344a68d191af9946327951936) and pin_3_288.txt (sha256 6b606936c803eef639d2593d35e03d5c24269f28a3116becfa418bc8ffc8f5cf), each of whose lines the script rechecked. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base commit named under input_state below: the local main eb5f2bcbd7b46eb67429ef79c6f348f353fb9801, which holds the two commits cccf0c8d (the repair of stray carriage returns in six Deferred files) and eb5f2bcb (the records of TASK-287), neither on GitHub yet (origin/main is b4f3f07e249b9e44178b08d3127d13dfd031ebef). That commit holds this file alone; AC4 and the G0 scope check concern the task commit only. Push 1 (rule 15) carries the two commits and this contract commit.
+# TRIAL: stages 2a and 2b in the scratch clone t288a (the V0 of stage 2a in t288w), the final bytes in t288c with the commit e92182b11a0bc9d313ffac067fc5cbad09d95928 (parent: the base), and the V0 of the final unit module in t288v. The scripts and their sha256: patch288c.py bff1bc24a5daf87e3734c1d07e22f398f44d1487248744bbbb3a3590a52e1f6e; commit_scratch_288.sh 7ccce7311eaf8be2288221a2b533d125a20acd186aa31811306de22670a9bb42; suite_t288.sh e326d397b0e164ba3205eecb475f02cd9765bb35e3c7dcd31637b2a34a9780c6; base_tests_288.sh 1a15898e3fab12fd02e974c5c428ed6c11d05e18804af7d304fbdf1c50f7d7e8; run_rules_288.py 5764be70176e6022e374e5e214dcd494faeefedbd7b4a31bbffc81a868f0f52c; hist_288.py 738705326fb5cdc1d4245ed30b63eeb0a0f783f30699709b2f50905893702f8d; assemble_288.py ae5a10acde478f5df5940da749430d33e818b2c5876661a71bd7c56ec067f439; patch288a.py 15c3b9b995b493ce3633febc60149c8e3f2af56792935a8a0aaceb445c189c56; patch288b.py e3463255f3745ea26a8934f61224effe90c6c98602ac4d0a2dc1124c1848967e; explore288.py 62b7b2db183215fdc999a5891886782e5b051243cb878d4c020b6230aa0b7e3b; mutants288.py ff46ec6ca5fcf02b01e7dfa4b9503f36a73d382aaf4f4e0c52d20675fb82ed48. Analysers (bandit over src and tests, pyflakes): no issue, file sha256 cff63295992c5a4056c378f562f684420fd74df863fe1e7db7aa025991d4a8ae.
+# WHAT CHANGES: three files and no other. src/aieos_bootstrap/evaluation.py: _check_walk_end takes the task id and reads each commit it visits by _belongs (the trailer rule); evaluate_task passes the task id; the docstring of _check_walk_end and the module limit rewritten (DEF-0216). tests/unit/test_evaluation.py: three new tests in R4bWalkEnd, finding-text assertions in three of its tests, and docstrings. tests/integration/test_evaluation_repo.py: two docstrings only (the module's and that of test_the_evaluation_of_task_026).
+# OUT OF SCOPE (stated so that it is not lost): option L2 of DEF-0215 (refuse the contract's forbidden paths too); what an empty write_set pattern means; evaluation_sources._walk (unchanged); DEF-0100 (A4, the next task); DEF-0213 and DEF-0214; a real-repository integration test of the hidden task commit (tried in the scratch clone and dropped, D-10336: the CI's deterministic_rule refuses the import of subprocess and tempfile and the calls .mkdir and .write_text in every tests file, and bandit over tests would flag B404, B603 and B607); the CI (no revision is needed: src/aieos_bootstrap/** is on the GOV-003 evaluator list, which reports and passes).
+# TOUCH LIST (master plan section 6 point (6) (b)): the items of this task are DEF-0215, DEF-0216 and DEF-0217. Open items that name a file of the write set as whole words at the base commit, computed by command (git ls-tree and cat-file of docs/Deferred at the base; Status open, resumed or waiting-owner): evaluation.py: DEF-0030, DEF-0055, DEF-0071, DEF-0115, DEF-0117, DEF-0137, DEF-0156, DEF-0190, DEF-0215, DEF-0216; test_evaluation.py: none; test_evaluation_repo.py: DEF-0216. At acceptance each is done or the acceptance says why not.
+# BATCH (point (6) (c)): this is a product fix of an evaluator check (rule 19 B5a (c): a check of the product gives a wrong result) and the fifth task of batch 22 if accepted (TASK-284, TASK-285, TASK-286, TASK-287, TASK-288); open items at the base commit: 75, of which Blocks v0.1 yes: 17.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches). owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the task commit.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src: measured 4870 run, 0 failed (manifest sha256 92d744f3841a427b2056aa585afcb35d40229bb0b8fb5f6ad23059843288b079); any failing name is a stop.
+# DEPARTURE: the real-repository integration test of stage 2b was dropped after the trial because the CI's rules refuse it (D-10336, departing from D-10335's "no 2c"); the integration file takes two docstring edits only, and the unit tests carry the kills.
+task: TASK-288
+contract_version: v1
+task_type: implementation
+objective: >-
+  The evaluator's walk-end check (TASK-287, DEF-0212) also refuses a task commit hidden below the commit that ended
+  the walk: evaluation._check_walk_end takes the task id and refuses, with reason git, a commit between the ended
+  commit and the base that carries the task's trailer or whose trailers give a finding (DEF-0215); the two
+  docstrings of evaluation.py that misstated the check and the docstrings of its tests are corrected (DEF-0216); tests
+  and mutants are added for the hidden trailer-bearing commit and for the write_set entries, and the branch that
+  cannot be reached is stated as a limit (DEF-0217).
+traces_to:
+  - docs/Deferred/DEF-0215-the-evaluators-walk-end-check-does-not-read-the-trailers-of-the-commits-below-the-ended-commit.md
+  - docs/Deferred/DEF-0216-two-docstrings-of-evaluation-misstate-the-walk-end-check-and-the-docstrings-of-its-tests-are-incomplete.md
+  - docs/Deferred/DEF-0217-the-walk-end-checks-tests-untested-branches-and-weak-kills.md
+input_state:
+  base_commit: eb5f2bcbd7b46eb67429ef79c6f348f353fb9801
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0215-the-evaluators-walk-end-check-does-not-read-the-trailers-of-the-commits-below-the-ended-commit.md: d057fd5708e7023494011f7857f65db22a299b382a8f653983987827e1c0fe52
+    docs/Deferred/DEF-0216-two-docstrings-of-evaluation-misstate-the-walk-end-check-and-the-docstrings-of-its-tests-are-incomplete.md: 8b2eb5852d54ddb0462ab8465050819d611664afa44c475ae0f80b238e89e37f
+    docs/Deferred/DEF-0217-the-walk-end-checks-tests-untested-branches-and-weak-kills.md: cbda431dfdb721cfa07fc211f58c74bd2389e7f61b66c7c0c0974e3e07d48a8c
+write_set:
+  paths:
+    - src/aieos_bootstrap/evaluation.py
+    - tests/integration/test_evaluation_repo.py
+    - tests/unit/test_evaluation.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0215-the-evaluators-walk-end-check-does-not-read-the-trailers-of-the-commits-below-the-ended-commit.md
+    - docs/Deferred/DEF-0216-two-docstrings-of-evaluation-misstate-the-walk-end-check-and-the-docstrings-of-its-tests-are-incomplete.md
+    - docs/Deferred/DEF-0217-the-walk-end-checks-tests-untested-branches-and-weak-kills.md
+    - docs/plan/master-plan.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/recovery.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The rule. S1TrailerBelow: evaluation._check_walk_end(read, repo, commits, contract_bytes, max_commits, task_id)
+      takes task_id with no default, and evaluate_task passes the task's id; on the first-parent line from the commit
+      that ended the walk down to the base (the ended commit included, the base not), each commit is read by _belongs
+      before its paths: a commit that carries the task's AIEOS-Task trailer refuses the evaluation with reason git and a
+      finding that names the commit and the trailer, and a commit whose trailers give a finding, or whose message of one
+      paragraph names the task, refuses with reason git and the finding of _belongs; the merge, root, bound,
+      failing-read and write-set rules of TASK-287 are unchanged; the docstring of _check_walk_end and the module limit
+      say what the check does (DEF-0216): the CI's G0 refuses a trailer-less commit outside origin/main and does not
+      judge commits already on origin/main, the ended commit has no trailer of the task by construction, and the
+      write_set refusal and the reading of bytes that are not UTF-8 are named; no new import and no state-folder name.
+  - AC2: >-
+      The tests. S2Tests: the class R4bWalkEnd of 18 tests holds three new tests,
+      test_a_task_commit_below_the_ended_commit_is_refused (a commit with the task's trailer and no write-set path below a
+      trailer-less ended commit is refused, and its control without the trailer is evaluated),
+      test_a_trailer_finding_below_the_ended_commit_is_refused (an AIEOS-Task line in another letter case below the ended
+      commit is refused) and test_a_write_set_with_a_non_string_entry_is_refused (a nested list, a map entry and a plain
+      scalar in place of the list are refused; it tests code that exists at the base); test_a_root_reached_before_the_base_is_refused,
+      test_a_write_set_that_cannot_be_read_is_refused and test_a_failing_read_between_is_refused also check the finding
+      text (DEF-0217); docstrings of the unit file are corrected where DEF-0216 names them; in test_evaluation_repo.py
+      the module docstring and the docstring of test_the_evaluation_of_task_026 describe the walk-end check and no
+      code line changes; no existing test is removed and no test that cannot fail is added.
+  - AC3: >-
+      The tests fail where they should. V0, the final unit module on the base src in a clone of the base (t288v):
+      ran 79 failures 2 errors 0, failing exactly test_a_task_commit_below_the_ended_commit_is_refused and test_a_trailer_finding_below_the_ended_commit_is_refused (file sha256 721182953d5ec1ffbd437740b290b0bdd016e9c0215ce7b8983b90f3f6693c40); test_a_write_set_with_a_non_string_entry_is_refused tests code that exists at the base and passes there;
+      its kill is M12. Mutants of evaluation.py at the AC4 bytes (the start and end sha256 of each part equal the AC4
+      blob), each reverted after its run of the unit module: TASK-287's eight (M1 the write-set hit not refused, M2 a
+      root accepted, M3 always accepted, M4 the reader cross-check removed, M5 a merge accepted, M6 the bound one more,
+      M7 strict decoding, M8 upper case accepted in the base line) and M9 the trailer rule removed, M10 no task id
+      passed, M11 the value comparison of the cross-check removed, M12 the str check of the entries removed, M13 a
+      contract with no base line refused, M14 the stop at the base removed, M15 every changed path a hit, M16 the
+      trailer rule by a plain substring: M0: ran 79 failures 0 errors 0, 0 failing; M1: ran 79 failures 1 errors 0, 1 failing; M2: ran 79 failures 1 errors 0, 1 failing; M3: ran 79 failures 11 errors 0, 11 failing; M4: ran 79 failures 1 errors 0, 1 failing; M5: ran 79 failures 1 errors 0, 1 failing; M6: ran 79 failures 1 errors 0, 1 failing; M7: ran 79 failures 2 errors 1, 3 failing; M8: ran 79 failures 1 errors 0, 1 failing; M9: ran 79 failures 2 errors 0, 2 failing; M10: ran 79 failures 10 errors 0, 10 failing; M11: ran 79 failures 0 errors 0, 0 failing; M12: ran 79 failures 2 errors 0, 2 failing; M13: ran 79 failures 41 errors 7, 48 failing; M14: ran 79 failures 7 errors 0, 7 failing; M15: ran 79 failures 10 errors 0, 10 failing; M16: ran 79 failures 1 errors 0, 1 failing (files sha256 f774ce198ce317e82e233bdc5e9318ac7fdeb7111795b83cc38a749519d60f1d and 709a47e411a24cbe6ce5c4d353397afe15cb497526d3fa9fecf797a04d06b73e). All are killed but M11, which survives because the line form refuses
+      every case in which it and the contract reader could show different bases (the exploration, file sha256
+      c6078612d6ed131c6426e18ea616227ec3306e3b93c2099a1c98f3908f236523); see AC9 (g). The dropped real-repository test, trial evidence only: V0 on the base src ran 2 failures 1 errors 0 (file sha256 4b8aae7a2a6ab5ab90d8fb845751e0c06c500b6745e21d3837d36830189bee34); M0,
+      M9 and M10 over the integration module that held it: M0: ran 2 failures 0 errors 0, 0 failing; M9: ran 2 failures 1 errors 0, 1 failing; M10: ran 2 failures 2 errors 0, 2 failing (file sha256 e63be25e96e5f7c8cd9d3bb1201cb2d0e9865f6e0c141fcf4a8873b1ae44578c).
+  - AC4: >-
+      Scope and bytes. The task commit changes the three paths and no other file, with the bytes tried in the scratch clone
+      (the scratch commit e92182b11a0bc9d313ffac067fc5cbad09d95928): src/aieos_bootstrap/evaluation.py 3c4a5e00ac46380c9df24c1d6894e66b2f334fc49b51a433c530ae4c26aaae1f (59985 bytes),
+      tests/integration/test_evaluation_repo.py 5a0826aa8b4d41d031a6e0e8fe75a7284d40e1a4181d7092c1745a340eef90d3 (6324 bytes), tests/unit/test_evaluation.py 1858f1b615dd4a2bae6f1e6b4195a64448ab7baa0a0f39e44da81163edf55a6f
+      (71141 bytes). The tree of the task commit equals the tree of the contract commit with those three files changed
+      to those blobs. Size by the numstat of the scratch commit against the base (rule 15): evaluation.py +25 -15,
+      test_evaluation_repo.py +9 -6, test_evaluation.py +45 -4 (outside tests one file, within 8 files and 500
+      lines); no added line is longer than 120 characters, none holds a CR, a tab or a non-ASCII character, by command.
+  - AC5: >-
+      The whole suite passes, one module per run, no module failing, in a clone of the base with the three files at the
+      AC4 blobs (the contract commit adds only this file): unit 4338 tests in 134 modules, integration 287 in 50, property 248 in 53 (manifests 3f18b57c2c024bc74efedbb5694186152c257e7086d8775d203a1476099c84b3 607bd64fd2f1a2d0e3e7047b948a29f35f319fba5223f654dae13c136c3a751c a39946da8b36bd06aeb5f3568afca1c1cb5d36471c4be72de7cc1def359e13d5); the two changed modules alone: unit ran 79 failures 0 errors 0,
+      integration ran 1 failures 0 errors 0.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with the counts of
+      AC5; the rule steps: deterministic_rule: files 351, changed paths 3, findings 0 and OPS-003: files 351, findings 0 (step files sha256 2d58d3f770aecfe650104938704327130f36664a061438bb0d6cecd407269fd9 and 27e62e86993f7edcabff9f6356cd8c8a02d4363dd82f0324177398519ae006e1; rr_288.txt sha256 0afb3695eeb4290e4c27bee10fb8964402e058f1dc09a7c57b959ab546ea15cc); static analysis and lint succeed; the conformance base run passes; the INV-010 step prints the counts
+      of the shape file; the GOV-003 evaluator paths step prints "GOV-003 evaluator change: yes (3 of 3 changed paths)" and OPS-002
+      prints "0 of 3 changed paths are owner-kept"; the GOV-003 base tests step prints the figure of the BASE TESTS line; the shape file
+      is made before the push and its lines are compared by a machine command; any departure is brought to the decision agent.
+  - AC7: >-
+      The real history. S7History: the script hist_288.py on the clone of the task's bytes: the eleven tips TASK-277 to
+      TASK-287 and the real cases TASK-233 (the acceptance record of the log, seq 113) and TASK-026 are accepted (file
+      sha256 eb3ae419aac8ba18e3ac1b76b6041979acc54467214f38bceb9eb936c242438f); the scan of docs/tasks at the base: checked 244, unchecked (no base line) 0, stopped 24 (the stopped ones, TASK-028, TASK-036, TASK-114, TASK-117, TASK-118, TASK-119, TASK-120, TASK-121, TASK-122, TASK-123, TASK-124, TASK-139, TASK-146, TASK-147, TASK-149, TASK-150, TASK-151, TASK-156, TASK-198, TASK-200, TASK-202, TASK-203, TASK-208, TASK-222, are contracts that
+      the contract reader cannot read or whose base line is out of form; they are refused when evaluated, fail closed;
+      none is a replayed record of the real log or among TASK-277 to TASK-287); at the task commit the scan counts
+      TASK-288 itself as checked, and TASK-288 is evaluated through the check and accepted; the replay of the real log
+      (test_decision_replay_real_record) passes.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer (a model other than the main session's and the decision
+      agent's; A97 (5), A98 (1)) asks whether each test checks what its docstring and this contract say and fails on the
+      defect it names (the V0 and mutant runs of AC3 as evidence); whether the walk-end rule fails closed in each branch,
+      the trailer rule included; whether each docstring that DEF-0216 names now says what the code does; whether the
+      limits of AC9 are stated, M11's branch, the empty pattern, the plain scalar and the dropped real-repository test
+      among them; both reviews of the high profile (an other_model_review and a separate decision_agent_review) are bound
+      to the evaluated commit before any fast-forward of main.
+  - AC9: >-
+      Closing and limits, stated at acceptance. DEF-0215, DEF-0216 and DEF-0217 are closed as done, each with a dated Log
+      line that says what was done: DEF-0215 the trailer rule and its kills (M9, M10, M16); DEF-0216 each docstring it
+      names, done or the reason why not; DEF-0217 the parts done (the hidden trailer-bearing commit, the write_set
+      entries, the finding-text assertions) and the value branch stated as a limit (M11 survives). Limits, each Blocks
+      v0.1 no unless the acceptance states otherwise: (a) contracts with no base key line that the reader does not show
+      are not checked (P1), and the CLI path refuses them at its policy_ref step; the acceptance replay of old tasks and
+      direct callers (the conformance stand-ins, the unit fixtures) are not covered; (b) the stopped contracts of AC7 are
+      refused if evaluated now; (c) a task rebased onto a later main with trailer-less commits that change write-set
+      paths, or farther than max_commits from its base, is refused; (d) evaluation_sources._walk is not changed and ends
+      at the same commit without the check, so evaluate_command step 7 can append CI, review and manifest records
+      computed over the short path list before step 8 refuses; (e) the bound costs up to max_commits more reads per
+      evaluation, and the base counts as one of them; (f) a commit between the ended commit and the base that has no
+      trailer or another task's trailer and changes only paths outside write_set.paths is accepted and its paths do not
+      reach the governor on the CLI path (the CI's G0 refuses a trailer-less one outside origin/main); option L2 is not
+      taken, and the acceptance states whether this needs its own item; (g) the value branch of the reader cross-check
+      in _walk_anchor cannot be reached (M11 survives; the exploration of AC3) and is kept as a defence; (h) among the
+      probe paths src/x.py, docs/a.md and the empty path, an empty write_set pattern matched only the empty path and the
+      pattern ** matched all three (the exploration of AC3), so a write set can make the hit rule match nothing or
+      everything; (i) a write_set.paths given as a plain scalar is refused by the list check, not by the str check; (j)
+      no real-repository test of the hidden task commit lands (AC3), and test_the_evaluation_of_task_026 runs the check
+      with the task id over real git objects (M10, no task id, failed it in the trial); (k) the trial ran on
+      Windows with Python 3.14.0 and the CI on ubuntu-24.04; (l) the GOV-003 base tests fail no test, as measured;
+      (m) DEF-0100 (A4) follows as its own task.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/evaluation.py, tests/integration/test_evaluation_repo.py, tests/unit/test_evaluation.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
