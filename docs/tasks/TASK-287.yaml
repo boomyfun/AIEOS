@@ -1,0 +1,215 @@
+# Task contract TASK-287 (the fix of DEF-0212, rule 19 B5a (c), the first of the four (c) defects in the order of D-10256: the evaluator's walk of a task's commits no longer ends silently at the first commit without the task's trailer; session a8e50aac, 2026-12-12; the decisions D-10250 to D-10294 and the decision that approves this text; the id TASK-287 is the next free id after docs/tasks/TASK-286.yaml).
+# every sha256, size and figure below was computed by command (assemble_287.py) from git, from the scratch clones and from the saved output files, never typed; the figures that only the screen showed (the scan, the rule steps) are read by the pins command from the session transcript (pins_287.txt, rule 17). Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base commit named under input_state below: the local main 1e9d00f9291e46a80be6adb90a318630fffa35bb, which holds the two records commits 51669d54 and 1e9d00f9 (neither is on GitHub yet). That commit holds this file alone; AC4 and the G0 scope check concern the task commit only. Push 1 (rule 15) carries the two records commits and this contract commit.
+# TRIAL: the first trial in the scratch clone t287a (the first design: refuse every walk that does not end at the base or the contract commit; withdrawn because it refused the replay of the real log's seq 113 and the repository test of TASK-026: D-10262, D-10266), the second in t287b (the write-set design, D-10269), the landing bytes in t287c, and the final bytes in t287d with the commit 51b9496bc02a5e742802443148c360f57990bf43 (parent: the base). The scripts are in the scratch folder d287b; their sha256: base_tests_287d.sh 84f332734892fc9009e471dd9974571b6707d23fb9afd2927889faa9f280ae39; commit_scratch_287d.sh d6232c20ba8a2249efdb5de04b469264660c8574eab2b45ecc06b095263e0152; hist_a3d.py 39ff432e589acd5c522a92b08116b825b9b133bc9a6c5fbce71812b21b4a8ad2; mutants_287d.py 4cdc42e68b9caa1ff0cc6190f132694983153ced7447cc447c38d4e5b501997c; patch_a3b_d.py 958aa05bb2b86f743ce9f283221517f1cca9e29716c907e386f3c79ef8270e68; patch_a3c_d.py d1ff1dd473a4666cb11f5dba956ab947993073eee026b6dd2af0aebff3b3767f; patch_a3d_d.py ca2f1eced6d0f70ad3b481d60c459f4ec27ca85654d550de47cf917a86d694e7; patch_a3e.py 918b0d6120567bfed009c87b5bbee456a6c77a51505e2fee20b90c7f00f80982; patch_tests_a3b_d.py d41aa477366ae20aff6d4345f441dfacce5e99b163f36bdf6295c9e19f724ac6; run_rules_287.py 6c046af52ce31db7b6c2c40358d05fe789658391dd075adae4a978793f5c92d7; suite_t287e.sh adfe8f75b276bf652986c62bdb50cbb5ad20bc6900cb075403a0dd9a79bc12c3; v0_287d.py d73065a08dd6e7537c35babfe889af74185d0098c5ef2b7ba3657e35f47b2173. Analysers (bandit over src and tests, pyflakes): no issue, file sha256 288d0b74805cd16b80917911f112fd88e3f76bc4c44dc64568fd60d912811925.
+# WHAT CHANGES: three files and no other. src/aieos_bootstrap/evaluation.py: the attribute ended of _Chain; _contract_base, _walk_anchor and _check_walk_end; the call in evaluate_task between _task_commits and _changed_paths; the module limit rewritten. tests/unit/test_evaluation.py: the class R4bWalkEnd (15 tests) and its helpers. tests/integration/test_evaluation_repo.py: the pin of the diff-tree reads of the TASK-026 test.
+# OUT OF SCOPE (stated so that it is not lost): evaluation_sources._walk (the CLI's source read ends at the same commit without the check); contracts that the contract reader cannot read (stated in AC9); DEF-0100 (A4, its own task after this one); the remainder item (below); the CI (no revision is needed: src/aieos_bootstrap/** is on the GOV-003 evaluator list, which reports and passes).
+# TOUCH LIST (master plan section 6 point (6) (b)): the item of this task is DEF-0212. Open items that name a file of the write set as whole words at the base commit, computed by command (git ls-tree and cat-file of docs/Deferred at the base; Status open, resumed or waiting-owner): evaluation.py: DEF-0030, DEF-0055, DEF-0071, DEF-0115, DEF-0117, DEF-0137, DEF-0156, DEF-0190, DEF-0212; test_evaluation.py: none; test_evaluation_repo.py: none. At acceptance each is done or the acceptance says why not.
+# BATCH (point (6) (c)): this is a product fix of an evaluator check (rule 19 B5a (c): a check of the product gives a wrong result) and the fourth task of batch 22 if accepted (TASK-284, TASK-285, TASK-286, TASK-287); open items at the base commit: 73.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches). owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the task commit.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src: measured 4855 run, 1 failed, only test_the_evaluation_of_task_026 (manifest sha256 65758c9a6fae90b3111d58e98ec98e3bd17f665368d29d76cc1c23b346485e45); any other failing name is a stop.
+# DEPARTURE: the first design (D-10257) was withdrawn after the trial (D-10262, D-10266) and replaced by the write-set rule (D-10269); the variant Y' (D-10271) and the boundary pin (D-10287) followed; the decisions D-10257, D-10262, D-10266 and D-10269 record it.
+task: TASK-287
+contract_version: v1
+task_type: implementation
+objective: >-
+  The evaluator's walk of a task's commits no longer ends silently at the first commit without the task's trailer: when
+  the approved contract bytes name an input_state.base_commit, evaluation.evaluate_task reads the first-parent commits
+  from the commit that ended the walk down to that base and refuses the evaluation when it meets a merge, a root, the
+  bound, or a commit that changes a path of the contract's write_set.paths (DEF-0212).
+traces_to:
+  - docs/Deferred/DEF-0212-the-evaluators-walk-ends-at-the-first-commit-without-the-trailer-and-the-cli-path-has-no-g0.md
+input_state:
+  base_commit: 1e9d00f9291e46a80be6adb90a318630fffa35bb
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0212-the-evaluators-walk-ends-at-the-first-commit-without-the-trailer-and-the-cli-path-has-no-g0.md: b8df2b1dcb3c8edbd9ba6e818226ff2779a41daf2d3650389207eec9ac0db859
+write_set:
+  paths:
+    - src/aieos_bootstrap/evaluation.py
+    - tests/integration/test_evaluation_repo.py
+    - tests/unit/test_evaluation.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0212-the-evaluators-walk-ends-at-the-first-commit-without-the-trailer-and-the-cli-path-has-no-g0.md
+    - docs/plan/master-plan.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/gitread.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The walk-end check. S1WalkEnd: evaluation._contract_base (the line form of the base: absent, ok or bad; bytes that
+      are not UTF-8 are read with each undecodable byte replaced), evaluation._walk_anchor (the line form and the contract
+      reader must agree on the base; a base only one of them shows, a line out of form and a write set that is not a
+      non-empty list of str refuse with reason git; a contract with no base key line that the reader does not show is not
+      checked) and evaluation._check_walk_end (the first-parent line from the commit that ended the walk down to the base
+      must reach it within max_commits, the base counting as one of the commits visited; a root, a failing read and a
+      commit that changes a path matching a write_set.paths pattern by governor.matches refuse with reason git, a merge
+      with reason merge, the bound with reason bound), called in evaluate_task between _task_commits and _changed_paths;
+      no state-folder name and no new import in evaluation.py; the module limit rewritten.
+  - AC2: >-
+      The tests. S2Tests: the class R4bWalkEnd of 15 tests with the helpers wcontract and run_with; the changed assertion of
+      test_the_base_by_the_line_form; in test_evaluation_repo.py the constant CONTRACT_COMMIT and the pin of the diff-tree
+      reads [BELOW, CONTRACT_COMMIT, HEAD, FIRST]; no other existing test changes; no test that cannot fail is added.
+  - AC3: >-
+      The tests fail where they should. V0, the two test modules on the base src in a clone of the base: unit ran 76 failures 19 errors 1, 20 FAIL/ERROR names; repository test ran 1 failures 1 errors 0, 1 (manifest sha256 e3db8d53c08983d6b9bae498aee432adcf813e49c7b8b0749779f933777e7923). Mutants of
+      evaluation.py on the working tree, each reverted and compared by sha256 after its run of the unit module: M1 the
+      write-set hit not refused, M2 a root accepted, M3 always accepted, M4 the reader cross-check removed, M5 a merge
+      accepted, M6 the bound one more, M7 strict decoding, M8 upper case accepted in the base line; all eight killed:
+      M0: ran 76 failures 0 errors 0, 0 failing; M1: ran 76 failures 1 errors 0, 1 failing; M2: ran 76 failures 1 errors 0, 1 failing; M3: ran 76 failures 9 errors 0, 9 failing; M4: ran 76 failures 1 errors 0, 1 failing; M5: ran 76 failures 1 errors 0, 1 failing; M6: ran 76 failures 1 errors 0, 1 failing; M7: ran 76 failures 2 errors 1, 3 failing; M8: ran 76 failures 1 errors 0, 1 failing (manifest sha256 c12b86865928f975eaa157a8562d07abc3c4ff10f02545dae9f901bddadfc549).
+  - AC4: >-
+      Scope and bytes. The task commit changes the three paths and no other file, with the bytes tried in the scratch clone
+      (the scratch commit 51b9496bc02a5e742802443148c360f57990bf43): src/aieos_bootstrap/evaluation.py 2a029073f9334ea9cb497dfde3984ddcca9e4e7a4c404f3457697aa6f653963b (58993 bytes), tests/integration/test_evaluation_repo.py
+      6655d6a63978fe062966247b0e9679aba645e9351e6a5feb78a48dde4e037ef9 (6103 bytes), tests/unit/test_evaluation.py 7b93082808875e65248d22755310fb070abd87dd7d773be3ffc1cc375423e8ea (67704 bytes). The tree of the task commit equals the tree of the contract commit
+      with those three files changed to those blobs. Size by the numstat of the scratch commit against the base (rule 15): evaluation.py +119 -4,
+      test_evaluation_repo.py +5 -1, test_evaluation.py +172 -0 (outside tests one file, within 8 files and 500 lines); no added line is
+      longer than 120 characters, none holds a CR, a tab or a non-ASCII character, by command.
+  - AC5: >-
+      The whole suite passes, one module per run, no module failing, in the re-run in a clone of the contract commit with the three
+      files at the AC4 blobs: unit 4335 tests in 134 modules, integration 287 in 50, property 248 in 53 (manifests ce3e862b77f486ebc0710e88bb5dd839d013e25aead5d2f574b7033d224ab447 28a1e836c29266a93f3a044ff0c3fe089416864d2a196aa47a154e12e4eb57c4 17ebccb2dbb2819cdbabd1c7f3785c73901abb56d29e7ffd8f6585faae40308a).
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with the counts of
+      AC5; the rule steps: deterministic_rule: files 351, changed paths 3, findings 0 and OPS-003: files 351, findings 0 (step files sha256 2d58d3f770aecfe650104938704327130f36664a061438bb0d6cecd407269fd9 and 27e62e86993f7edcabff9f6356cd8c8a02d4363dd82f0324177398519ae006e1; counts from the CH17 output, session a8e50aac transcript line 134462, read by the pins command); static analysis and lint succeed; the conformance base run passes; the INV-010 step prints the counts
+      of the shape file; the GOV-003 evaluator paths step prints "GOV-003 evaluator change: yes (3 of 3 changed paths)" and OPS-002
+      prints "0 of 3 changed paths are owner-kept"; the GOV-003 base tests step prints the figure of the BASE TESTS line; the shape file
+      is made before the push and its lines are compared by a machine command; any departure is brought to the decision agent.
+  - AC7: >-
+      The real history. S7History: the script hist_a3d.py on the clone of the task commit: the ten tips TASK-277 to TASK-286 and the real
+      cases TASK-233 (the acceptance record of the log, seq 113) and TASK-026 are accepted; the scan of docs/tasks at the base:
+      checked 243, unchecked (no base line) 0, stopped 24 (the stopped ones, TASK-028, TASK-036, TASK-114, TASK-117, TASK-118, TASK-119, TASK-120, TASK-121, TASK-122, TASK-123, TASK-124, TASK-139, TASK-146, TASK-147, TASK-149, TASK-150, TASK-151, TASK-156, TASK-198, TASK-200, TASK-202, TASK-203, TASK-208, TASK-222, are contracts that the contract reader cannot read or whose base line is out of form; they
+      are refused when evaluated, fail closed; none is a replayed record of the real log or among TASK-277 to TASK-286); at the task commit
+      the scan counts TASK-287 itself as checked, and TASK-287 is evaluated through the new check and accepted; the replay of the real log
+      (test_decision_replay_real_record) passes.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer asks whether each test checks what its docstring and this contract say and fails
+      on the defect it names (the variant and mutant runs of AC3 as evidence); whether the walk-end rule fails closed in each branch;
+      whether the limits of AC9 are stated; whether the module docstring says what the code does; both reviews of the high profile (an
+      other_model_review and a separate decision_agent_review) are bound to the evaluated commit before any fast-forward of main.
+  - AC9: >-
+      Closing and limits, stated at acceptance. DEF-0212 is closed as done with a dated Log line that gives the true and the false refusals of
+      the trial (the replay of seq 113 and the repository test of TASK-026 were false refusals of legitimate layouts) and the remainder; a new
+      Deferred item for the remainder (the next free number by command at the records commit), Blocks v0.1: yes: a trailer-less commit
+      between the commit that ended the walk and the base that changes only paths outside write_set.paths is accepted and its paths do not
+      reach the governor on the CLI path (the CI's G0 refuses such a commit outside main, aieos-checks.yml lines 453-454); its option L2 is to
+      refuse the contract's forbidden paths too. Limits, each Blocks v0.1: no unless stated: (a) contracts with no base key line that the reader
+      does not show are not checked (P1): the CLI path refuses them at policy_ref (evaluate_command.py lines 175-183); the acceptance replay of old
+      tasks and direct callers (the conformance stand-ins, the unit fixtures) are not covered; (b) the stopped contracts of AC7 are refused if
+      evaluated now; (c) a task rebased onto a later main with trailer-less commits that change write-set paths is refused; (d) evaluation_sources._walk
+      is not changed and ends at the same commit without the check: evaluate_command step 7 can append CI, review and manifest records computed
+      over the short path list before step 8 refuses; the acceptance decides whether that needs its own item; (e) the bound costs up to max_commits
+      more reads per evaluation, and the base counts as one of the max_commits commits; (f) the trial ran on Windows with Python 3.14.0 and the CI
+      on ubuntu-24.04; (g) the GOV-003 base tests fail one test by design, as measured; (h) DEF-0100 (A4) follows as its own task.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/evaluation.py, tests/integration/test_evaluation_repo.py, tests/unit/test_evaluation.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
