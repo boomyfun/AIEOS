@@ -10,7 +10,11 @@ recovery appends, the events it built, the leases whose expiry has passed, and f
   findings and no event (AC2; decision D-393 C2). A malformed value (an AIEOS-Task value that is not TASK- followed
   by digits, or an AIEOS-Fence value that is not <epoch>:<counter>) gives a finding, and that value is not used.
 - Step 2: a task.submitted event whose commit is not among the given commits is reported; Git wins, and the log is
-  never rewritten (AC4).
+  never rewritten (AC4). A task.submitted event names its commit only when the trailer of that commit gives the same
+  task and the same fencing token as the event (specification 1 section 8: every submission and its commit's trailer
+  carry the token of the lease; section 7 step 2: Git wins); an event that disagrees, or that names a commit whose
+  trailer gives no task, no fence or a finding, is reported and names nothing, and its commit is judged by step 1
+  (decision D-10369, DEF-0213).
 - Step 3 (an intent file against a projection) has nothing to act on: no projection exists in the bootstrap (AC10).
 - Step 4: an event the log already holds under its event_id is a duplicate and changes nothing (TASK-007's AC2).
 - Step 5: the leases whose expiry is at or before the recovery time are returned, never changed (AC5).
@@ -42,6 +46,12 @@ Limits (AC10):
 - It reads nothing and writes nothing: it opens, writes and removes no file, reads no clock (the recovery time is
   given) and expires no lease. How the commits are read from Git and the leases from the local store is not shown.
 - Whether an unfenced write blocks the task's acceptance stays open (specification 2 section 10 point 7).
+- The agreement check reads the trailer, which any pusher writes: an edited event that names a commit whose trailer
+  copies the logged task and token still counts, and the log is not tamper-evident (specification 1 section 10 point
+  3); a cut log gives the observation for the commits it no longer names. startup._submissions releases a lease by
+  (task, token) from every event and is not changed (DEF-0213).
+- An event whose fencing token's epoch is an integer never agrees with a trailer, whose epoch is always text
+  (decision D-391 C4 (i)): it is reported and names nothing, and its commit is judged by step 1.
 """
 
 import datetime
@@ -238,12 +248,25 @@ def reconcile(log, commits, leases, now, recorder):
     events = []
     given = {c['commit'] for c in commits}
     submitted = _submissions(log)
-    # Step 2: Git wins; a submission naming a commit that is not given is reported, nothing is appended.
-    for commit, task_id, _ in submitted:
+    # What each given commit's own trailer gives, when it gives a task and no finding: (task, token text), the token
+    # None for no fence. An event names a commit only when it agrees with this (DEF-0213).
+    own = {}
+    for c in commits:
+        trailer, bad = trailers(c['message'])
+        if not bad and trailer['task'] is not None:
+            own[c['commit']] = (trailer['task'], None if trailer['fence'] is None else _token_text(trailer['fence']))
+    # Step 2: Git wins; a submission naming a commit that is not given is reported, nothing is appended; one that
+    # disagrees with the trailer of the given commit it names is reported and names nothing.
+    for commit, task_id, token in submitted:
         if commit not in given:
             findings.append('step 2: the log\'s task.submitted of %s names the commit %s, which is not among the '
                             'given commits; nothing is appended' % (task_id, commit))
-    named = {commit for commit, _, _ in submitted}
+        elif token is None or own.get(commit) != (task_id, token):
+            findings.append('step 2: the log\'s task.submitted of %s names the commit %s, whose trailer does not give '
+                            'the same task and token; the event names nothing and nothing is appended'
+                            % (task_id, commit))
+    named = {commit for commit, task_id, token in submitted
+             if token is not None and own.get(commit) == (task_id, token)}
     used = {(task_id, token) for _, task_id, token in submitted}
 
     def add(event_type, payload, event_id, task_id, fencing_token=None, lease=None):

@@ -315,6 +315,61 @@ class StepTwoAndFourTest(unittest.TestCase):  # R4 AC4
         self.assertEqual(again.log, first.log)
 
 
+class StepTwoAgreementTest(unittest.TestCase):  # DEF-0213
+    """An event names its commit only when the commit's trailer gives the same task and the same token."""
+
+    def assert_one_step_two(self, r, cid):
+        found = [f for f in r.findings if f.startswith('step 2')]
+        self.assertEqual(len(found), 1, r.findings)
+        self.assertIn(cid, found[0])
+        self.assertIn('trailer does not give the same task and token', found[0])
+
+    def test_an_event_naming_a_commit_without_a_fence_is_reported(self):
+        """DEF-0213 (REPRO F1): the line of a submission names a commit that carries no fence: it is reported and names
+        nothing, and the commit gets the observation of an unfenced write."""
+        r = run(log=submitted(base_log(), C1), commits=[commit(C1, fence=None)], leases=[])
+        self.assert_one_step_two(r, C1)
+        self.assertEqual(kinds(r), [('record.added', TASK, 'appended')])
+
+    def test_an_event_naming_a_commit_of_another_task_is_reported(self):
+        """The event is of OTHER, the commit's trailer names TASK: reported; the commit is judged by step 1 under TASK
+        and its own held lease counts."""
+        r = run(log=submitted(base_log(TASK, OTHER), C1, task_id=OTHER), commits=[commit(C1)])
+        self.assert_one_step_two(r, C1)
+        self.assertEqual(kinds(r), [('task.submitted', TASK, 'appended')])
+
+    def test_an_event_with_another_token_than_the_trailer_is_reported(self):
+        """The event carries counter 4, the commit's trailer counter 3: reported; the commit is judged by step 1 under
+        its own token and the held lease of counter 3 counts."""
+        other = {'epoch': 'store-1', 'counter': 4}
+        r = run(log=submitted(base_log(), C1, token=other), commits=[commit(C1)])
+        self.assert_one_step_two(r, C1)
+        self.assertEqual(kinds(r), [('task.submitted', TASK, 'appended')])
+
+    def test_an_event_agreeing_with_its_commit_gives_no_finding(self):
+        r = run(log=submitted(base_log(), C1), commits=[commit(C1)])
+        self.assertEqual((r.events, r.findings), ((), ()))
+
+    def test_an_event_naming_a_commit_with_a_trailer_finding_is_reported(self):
+        r = run(log=submitted(base_log(), C1), commits=[commit(C1, fence='bad')])
+        self.assert_one_step_two(r, C1)
+        self.assertTrue(any(f.startswith('commit %s: trailer' % C1) for f in r.findings), r.findings)
+        self.assertEqual(r.events, ())
+
+    def test_a_disagreeing_event_still_uses_its_token(self):
+        """D2: the token of an event that names nothing is still used, so a second commit under that token gets the
+        observation, not a compensating submission."""
+        log = submitted(base_log(), C1)
+        r = run(log=log, commits=[commit(C1, fence=None), commit(C2)])
+        self.assert_one_step_two(r, C1)
+        self.assertEqual(kinds(r), [('record.added', TASK, 'appended'), ('record.added', TASK, 'appended')])
+
+    def test_the_module_states_the_agreement_rule(self):
+        doc = ' '.join(recovery.__doc__.split())
+        self.assertIn('names its commit only when the trailer of that commit gives the same task and the same fencing '
+                      'token', doc)
+
+
 class StepFiveAndAppendTest(unittest.TestCase):  # R5 AC5
     def test_expired_leases_are_returned_unchanged(self):
         leases = [lease(), lease(OTHER, expires_at=T0), lease(expires_at=T0 - datetime.timedelta(days=1))]
