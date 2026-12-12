@@ -26,3 +26,4 @@ Grep of docs/Deferred (AIEOS-Fence|fence|lease|compensat; case-insensitive; coun
 
 ## Log
 - 2026-12-12: opened (rule 19 B5a (c); D-10254).
+- 2026-12-12 (session a8e50aac; TASK-289 accepted as built, D-10391): stays open; TASK-289 does not change it. The answer of D-10369 to Q2: no core record ties a commit or a submission attempt to a lease (the store's leases row holds task_id, holder, session_id, epoch, counter, granted_at and expires_at, writer.py :557-559, and no commit id), so the fix needs a revision of specification 1 section 7 step 1 and section 8 and its own decision, and it bears on submit.py as well as recovery.py. TASK-289's agreement check does not reach this condition: a commit whose own trailer carries the fence of a live lease agrees with itself, so the check passes trivially (TASK-289 R1 F4 (b)). The forgery premise, that a pusher can know the counter of a live lease, is still not verified (:12).

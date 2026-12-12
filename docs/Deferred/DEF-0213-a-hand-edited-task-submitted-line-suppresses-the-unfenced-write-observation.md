@@ -16,7 +16,7 @@
 Found by a read-only review and verified by run after TASK-286; it is not TASK-286's.
 
 ## Resume when
-At a task contract that makes the log tamper-evident or makes recovery check a submission against Git (rule 19 B5a (c)).
+A task contract that makes the log tamper-evident (specification 1 section 10 point 3) or that ties a submission to its lease by a core record, with DEF-0214's specification revision.
 
 ## Depends on
 Nothing.
@@ -26,3 +26,4 @@ Grep of docs/Deferred (tamper|append-only|hand edit|by hand|task\.submitted|unfe
 
 ## Log
 - 2026-12-12: opened (rule 19 B5a (c); D-10254).
+- 2026-12-12 (session a8e50aac; TASK-289 accepted as built, D-10391; landed D-10393): partly done; stays open with 'Blocks v0.1: yes' (rule 18 B1: an open item is never turned into an accepted limit; lowering 'Blocks v0.1' needs its own decision). Done by TASK-289 (recovery.reconcile, src/aieos_bootstrap/recovery.py :251-270 at the task commit): a first task.submitted line that names a given commit whose trailer gives no fence, another task, another token or a trailer finding is reported by one step 2 finding and names nothing, so the commit is judged by step 1 (M1 to M4 and M6 killed; test_an_event_naming_a_commit_without_a_fence_is_reported has the shape of REPRO F1). Remaining: a form-valid line, edited or added, whose task and token copy the named commit's own trailer still names it, so a fenced commit under an expired or lost lease loses its observation with no finding (TASK-289 R2 F1; the repro run of D-10390, cases B and F, gave no event and no finding where cases A and E gave one record.added); a cut log gives a compensating task.submitted when a held, unexpired lease of that task and token exists (R1 F1; case C); startup._submissions releases every held lease whose (task, token) any logged task.submitted carries, including a line that recovery reports as disagreeing (startup.py :230-239, :335-350; R1 F2). A pusher can write both the log and the trailer, so no change inside reconcile can tell an added line from a genuine one. 'Resume when' is changed by this commit (D-10391 C-B R2); the docstring's statement of these limits is in DEF-0219 (docs/runs/TASK-289-acceptance.md).
