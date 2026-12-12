@@ -91,3 +91,5 @@ Stops and slips of the route, from the planning to these records, are each ruled
 - mig290r/pre_out.txt sha256 cd0f80b5620738906a94dc7c9d52f8d3abca5f1726d9a6088898427add8511f9
 - mig290r/run_out.txt sha256 26bd68f3871ce9115518ff807388d60246033dda80f39954b1bc4c8d7b5cda7d
 - rec290l/ff_out_main290.txt sha256 19053446eef1c8963c48386ae35ad5837095f58f58c4da39c221b0399c9f4086
+
+Correction (2026-12-13, D-10441): the decision that rules DEF-0213 and DEF-0219 after TASK-290, named D-10440 in this record (sections "Touch list and B5b", "Numbers", "Batches and running totals" and "Departures"), is D-10441, because the number D-10440 went to the ruling of a stop of the records chain of D-10439; the next clean-up task of the series is chosen by its own decision after D-10441. The text above is left as it was committed.

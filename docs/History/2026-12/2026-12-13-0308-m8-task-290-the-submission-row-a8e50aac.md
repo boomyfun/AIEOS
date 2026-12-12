@@ -5,3 +5,4 @@
 - TASK-290 (D-10395 to D-10439): the second task of the clean-up series for batch 22's rise of 9, planned, tried, contracted after specification 1 revision 6 and specification 2 revision 32 (D-10403), reviewed, accepted as built (D-10435) and landed (D-10437); the real local store was migrated to the five-table form and the local main fast-forwarded (D-10438); DEF-0214 is closed as done, DEF-0063 and DEF-0087 get dated entries, and DEF-0220 is opened. Full account: `docs/runs/TASK-290-acceptance.md`.
 - DEF-0213 and DEF-0219: their state after TASK-290 is ruled by its own decision (D-10440), with its own records.
 - Next: the next clean-up task of the series, by its own decision.
+- Correction (2026-12-13, D-10441): the decision named D-10440 in the line on DEF-0213 and DEF-0219 is D-10441, because the number D-10440 went to the ruling of a stop of the records chain of D-10439; the next clean-up task is chosen by its own decision after D-10441.
