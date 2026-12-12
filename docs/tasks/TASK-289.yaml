@@ -1,0 +1,246 @@
+# Task contract TASK-289 (the fix of DEF-0213, rule 19 B5a (c): recovery counts a task.submitted event as naming its commit only when that commit's trailer gives the same task and the same fencing token; session a8e50aac, 2026-12-12; the decisions D-10368 to D-10375 and the decision that approves this text; the id TASK-289 is the next free id after docs/tasks/TASK-288.yaml).
+# every sha256, size and figure below was computed by command (make_contract_289.py) from git, from the scratch clones and from the saved output files, never typed; the saved files are bound by the pin file pin_3_289.txt (sha256 9dfbc099fd22c7daee82b24c02455597ac3e5cd9a1998e6fed6ccd536cf94bf7), each of whose lines the script rechecked. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base commit named under input_state below: the local main 81deb06e10cca923920da2424af8c66336b48943, which holds the two commits 0ac797c3 (the records of TASK-288) and 81deb06e (the count of batch 22 in the TASK-288 acceptance), neither on GitHub yet (origin/main is c91b8518b14027d0bc199b219ee03a5528c7dcb5). That commit holds this file alone; AC4 and the G0 scope check concern the task commit only. Push 1 (rule 15) carries the two commits and this contract commit.
+# TRIAL: the final bytes in the scratch clone t289 with the commit d6b51da83d729afc78d2e9d85bd901fda1659548 (parent: the base), the V0 of the final unit module on the base src in t289v, and the GOV-003 base tests in t289b. The scripts and their sha256: patch289.py 114e311e2432e8c24775810f74ceb923dada3202cb5a277b4fbadac1fad4e13d; mutants289.py 49c9920374835012103c1c1f159d8213ba61e81d6cac0240fd7e7bda955118a6; hist289.py 8f807e257ab70043ea5f2964af16dcdcdea8c947a1ba4edeac4394a5bf1cc7f8; suite_t289.sh 6dfcea7f4bdc9b31fb1cb219a5bf8a84687ac0566f8855dd49a9c6e9f8b800f6; commit_scratch_289.sh 1cb3628c49be6662ef81112c979f53bbcb9232cf7fa361b902c18361c5ac25c9; base_tests_289.sh be4d1bb3d2fff4c8bf2b79575e0331050180bfa4811c308f68eea17d00874465; run_rules_289.py 85f1599db0416d6fd45d3e5db08bae77c2408720229bc05fe8cd1ff7983b6cfc; make_contract_289.py b019543496cefbad3e176e2a8ddc333f19cefc89142abaee43a6b362220f0627. Analysers (bandit over src and tests, pyflakes): no issue, file sha256 8d0da7ca9fe4b1b5cbef21d05e85c3edaf8eac99ccfca8b3f6ff4d35065652f8.
+# WHAT CHANGES: two files and no other. src/aieos_bootstrap/recovery.py: reconcile builds, from the given commits whose trailers give a task and no finding, what each one's trailer gives (the task and the token text, no token when the commit has no fence); a first task.submitted line names its commit only when it carries a token and that commit's trailer gives the same task and the same token; a line that names a given commit and disagrees adds one step 2 finding, appends nothing and names nothing, so its commit is judged by step 1; the module docstring states the rule and its limits. tests/unit/test_recovery.py: the class StepTwoAgreementTest of 7 tests after StepTwoAndFourTest; no line of the file is removed.
+# OUT OF SCOPE (stated so that it is not lost): DEF-0214 (no core record ties a commit or a submission to a lease, so its fix needs a revision of specification 1 section 7 step 1 and section 8 and its own decision; D-10369 Q2); startup.py, submit.py, eventlog.py and records.py (unchanged); a tamper-evident log (specification 1 section 10 point 3); a finding for two commits that carry one task and token (dropped in D-10370: two commits under one lease are legitimate, decision D-390 C2 (b)); tests/integration/test_recovery_log.py and tests/property/test_recovery_properties.py (unchanged); the CI (no revision is needed: src/aieos_bootstrap/** and tests/unit/** are on the GOV-003 evaluator list, which reports and passes).
+# TOUCH LIST (master plan section 6 point (6) (b)): the item of this task is DEF-0213. Open items that name a file of the write set as whole words at the base commit, computed by command (git ls-tree and cat-file of docs/Deferred at the base; Status open, resumed or waiting-owner): recovery.py: DEF-0030, DEF-0063, DEF-0213, DEF-0214; test_recovery.py: none. At acceptance each is done or the acceptance says why not.
+# BATCH (point (6) (c)): this is a product fix of the recovery check (rule 19 B5a (c): a check of the product gives a wrong result) and the first task of the clean-up series that D-10368 set for the rise of 9 of batch 22 (tasks one after another, no other task between them, until 9 items are closed as done); open items at the base commit: 74, of which Blocks v0.1 yes: 15.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches). owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the task commit.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src: measured 4873 run, 0 failed (manifest sha256 c13bbb35a6b80873c31ca912ee982e8984fa8a442713219916d1fb0651c17c18); any failing name is a stop.
+# DESIGN CHANGES (recorded; no departure from the last ruling): the finding for two commits with one task and token and its mutant M5 were dropped (D-10370); M7 is accepted as an equivalent mutant (D-10371); the expected history figure was corrected (D-10374: five submissions name commits outside the walk).
+task: TASK-289
+contract_version: v1
+task_type: implementation
+objective: >-
+  Recovery checks a submission against Git (DEF-0213): recovery.reconcile counts a first task.submitted line of the
+  event log as naming its commit only when the commit is given and its trailer gives the same task and the same
+  fencing token as the line (specification 1 section 8 read with section 7 steps 1 and 2); a line that disagrees is
+  reported by a step 2 finding and names nothing, so a line edited to name a commit whose trailer does not give its
+  task and token no longer suppresses the unfenced-write observation of that commit; the module docstring states the
+  rule and its limits.
+traces_to:
+  - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+input_state:
+  base_commit: 81deb06e10cca923920da2424af8c66336b48943
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md: 2c83934c95f56ba3c549ce34b6e0e9905095dbbf7bb358da980b80b3f983d347
+write_set:
+  paths:
+    - src/aieos_bootstrap/recovery.py
+    - tests/unit/test_recovery.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+    - docs/Deferred/DEF-0214-a-fence-line-in-a-commit-message-makes-reconcile-append-a-compensating-submission.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/plan/master-plan.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/eventlog.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/startup.py
+    - src/aieos_bootstrap/submit.py
+    - tests/integration/test_recovery_log.py
+    - tests/property/test_recovery_properties.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The rule. S1Agreement: recovery.reconcile builds, from the given commits whose trailers give a task and no
+      finding, what each commit's trailer gives (the task and the token text of _token_text; no token when the commit
+      has no fence); a first task.submitted line (recovery._submissions) names its commit only when the line carries a
+      token and the trailer of that commit gives exactly its task and token; a line that names a given commit and
+      disagrees (another task, another token, or a commit whose trailer gives no task, no fence or a finding) adds
+      exactly one step 2 finding that names the event's task and the commit and says that the trailer does not give the
+      same task and token, appends nothing and names nothing, so its commit is judged by step 1; the finding for a commit
+      that is not given is unchanged; the used task and token pairs are still taken from every first line (D2: no
+      compensation under a token that a logged event carries); the module docstring states the rule with its sources
+      (specification 1 section 8 and section 7 step 2) and the limits of AC9; no new import, no other module changes, and
+      every changed line of recovery.py lies in the module docstring or in reconcile (by command, AC4).
+  - AC2: >-
+      The tests. S2Tests: tests/unit/test_recovery.py gains the class StepTwoAgreementTest of 7 tests, directly
+      after StepTwoAndFourTest, and no line of the file is removed (AC4):
+      test_an_event_naming_a_commit_without_a_fence_is_reported (the shape of REPRO F1 of DEF-0213),
+      test_an_event_naming_a_commit_of_another_task_is_reported, test_an_event_with_another_token_than_the_trailer_is_reported,
+      test_an_event_naming_a_commit_with_a_trailer_finding_is_reported, test_an_event_agreeing_with_its_commit_gives_no_finding
+      (the control), test_a_disagreeing_event_still_uses_its_token (D2) and test_the_module_states_the_agreement_rule; the
+      four reported cases and the D2 test check exactly one step 2 finding that names the commit; the module runs
+      57 tests; no existing test is removed and no test that cannot fail is added.
+  - AC3: >-
+      The tests fail where they should. V0, the final unit module on the base src in a clone of the base (t289v):
+      ran 57 failures 6 errors 0, failing exactly test_a_disagreeing_event_still_uses_its_token, test_an_event_naming_a_commit_of_another_task_is_reported, test_an_event_naming_a_commit_with_a_trailer_finding_is_reported, test_an_event_naming_a_commit_without_a_fence_is_reported, test_an_event_with_another_token_than_the_trailer_is_reported, test_the_module_states_the_agreement_rule (file sha256 e9a2aefbedb23beb56e4649e5416388dffcb1126aebe0f0df9667c26d7843fcd); the agreeing control passes there, as it should. Mutants of recovery.py at the AC4 bytes (the start and end
+      sha256 of each run equal the AC4 blob), each restored after its run of the unit module: M1 every first line names
+      its commit (the agreement check removed), M2 the task comparison removed, M3 the token comparison removed, M4 the
+      step 2 disagreement finding removed, M6 the used pairs taken only from agreeing lines, M7 what a trailer gives taken
+      also from commits whose trailers give a finding, M8 the guard on a line with no token removed: M0: ran 57 failures 0 errors 0, 0 failing; M1: ran 57 failures 4 errors 0, 4 failing; M2: ran 57 failures 1 errors 0, 1 failing; M3: ran 57 failures 3 errors 0, 3 failing; M4: ran 57 failures 5 errors 0, 5 failing; M6: ran 57 failures 1 errors 0, 1 failing; M7: ran 57 failures 0 errors 0, 0 failing; M8: ran 57 failures 0 errors 0, 0 failing (files sha256 M0 0cda1519e3a5872da5c8b49fa49ac1cd9c96835f18963e2935ccabcb5cddbc4d, M1 97e6b683cdc27b32681b0d80186123843a24e5d6f836104162ff44d9a2be1b55, M2 f88d9e274760dd4ed64cc3b9e0d6bcd11f4a5bb14f088ec03f1bcde247a85159, M3 c46d7f987fcb24e59a09f981e976695224b77891ce440ecefcc723bf83c480be, M4 27ca84c22e9db1d2aaeaa3ed7fc2193508f4ec0dca3047ea377df5f291a0497a, M6 6d5df82b6d6e850a488dfa56e332e0036019dcb5a6e3c969a5ff987236b1363f, M7 c2a95c613b9a1b60b451b15ab5e224db150f79659566d3eff97c080e391937f0, M8 af550f436308d4c39654ab74489a08c5def39ab572710636d3da9b752b13dd36). M1 to M4 and
+      M6 are killed. M7 and M8 survive and are equivalent: M7 because every trailer finding is reported (recovery.py
+      :129-131 at the base), a finding on the task key gives no task (:176-179 at the base), and a finding on the fence
+      key alone gives a task with no token, which never equals a line's task and token; M8 because a log free of findings
+      holds no task.submitted without a well-formed fencing token (records.py :727-737), and reconcile returns before step
+      2 on any log finding. M5 (a finding for two commits with one task and token) is not run: that finding was dropped
+      (D-10370).
+  - AC4: >-
+      Scope and bytes. The task commit changes the two paths and no other file, with the bytes tried in the scratch clone
+      (the scratch commit d6b51da83d729afc78d2e9d85bd901fda1659548): src/aieos_bootstrap/recovery.py 3e48ffd77e231bf5652feab43ff8e16afec1305c5f77ef8d9e71f8b8fa48ccb3 (17218 bytes, 309 lines),
+      tests/unit/test_recovery.py e76b3883995b12fcdac10d3e1815de2b448d004abcfc251b5209c5bfced834b0 (23551 bytes, 463 lines). The tree of the task commit equals the
+      tree of the contract commit with those two files changed to those blobs. Size by the numstat of the scratch commit
+      against the base (rule 15): recovery.py +27 -4, test_recovery.py +55 -0 (outside tests one file, and its code
+      change in one function, reconcile, besides the module docstring; within 8 files and 500 lines); no added line is
+      longer than 120 characters, none holds a CR, a tab or a non-ASCII character, by command (82 added lines).
+  - AC5: >-
+      The whole suite passes, one module per run, no module failing, in a clone of the base with the two files at the AC4
+      blobs (the contract commit adds only this file): unit 4345 tests in 134 modules, integration 287 in 50, property 248 in 53 (manifests cd4e38f3844cc4b08de2ee3eaf09e35ce2fd22a0d5310128aedc31381905529e ed7c57bcc842cb9ff7d57c0470bf82836b8771ee4358aca45231bde6ede30700 5743354f365b9017fcf47b5eaa913245865ba2dd61500031f9bb638a6a759774); the changed module alone: unit ran 57 failures 0 errors 0.
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK with the counts of
+      AC5; the rule steps: deterministic_rule: files 351, changed paths 2, findings 0 and OPS-003: files 351, findings 0 (step files sha256 2d58d3f770aecfe650104938704327130f36664a061438bb0d6cecd407269fd9 and 27e62e86993f7edcabff9f6356cd8c8a02d4363dd82f0324177398519ae006e1; rr_289.txt sha256 e5e71a661842a68d1099855d6f2f789aa3ab3522fcd25c736f383e607c284b98); static analysis and lint succeed; the conformance base run passes; the INV-010 step prints the counts
+      of the shape file; the GOV-003 evaluator paths step prints "GOV-003 evaluator change: yes (2 of 2 changed paths)" and OPS-002
+      prints "0 of 2 changed paths are owner-kept"; the GOV-003 base tests step prints the figure of the BASE TESTS line; the shape file
+      is made before the push and its lines are compared by a machine command; any departure is brought to the decision agent.
+  - AC7: >-
+      The real history. S7History: the script hist289.py over the real .aieos/events.jsonl (sha256 4c7b79947ace6affef111a4f658ea4fc9ca627a1690c690bfc2ff60b35893619) and the
+      1437 commits of the walk of the base, run once with the patched module (t289) and once with the base module
+      (t289v), each loaded from its own clone's src: the two outputs are byte-equal (file sha256 6206ca4a61254b1e1275100bba504c8411669e1e5b1ce4b275ee45c5d5cd6b20);
+      records.check_log gives 0 findings on the real log (the replay of the real log, D-10371); the log holds 9
+      task.submitted lines, all with compensating false; the four whose commits are in the walk, TASK-209 (26018d2a2751), TASK-212 (d92065f57ba7), TASK-214 (380b92519bb5), TASK-215 (0718825bae59), agree with
+      their commits' trailers; the five others, TASK-232 (f623e81cbebe), TASK-233 (ad7eb871f3cc), TASK-234 (552bd8c8746a), TASK-237 (9a59041908d8), TASK-238 (d9784d57383d), name the tips of their task branches, which are not in the
+      walk of main (by command), and are reported before and after the change by the step 2 finding "which is not among
+      the given commits; nothing is appended", never as disagreeing with a trailer; the new finding "whose trailer does
+      not give the same task and token" occurs 0 times; reconcile gives the same 361 events and 50
+      findings with both modules.
+  - AC8: >-
+      Reviews. The review prompt of the Haiku 5.5 reviewer (a model other than the main session's and the decision
+      agent's; A97 (5), A98 (1)) asks whether each test checks what its docstring and this contract say and fails on the
+      defect it names (the V0 and mutant runs of AC3 as evidence); whether the agreement rule fails closed in each branch
+      (no token, another task, another token, a trailer finding, a commit not given); whether M7 and M8 are equivalent as
+      AC3 says; whether the module docstring says what the code does and states the limits of AC9; both reviews of the
+      high profile (an other_model_review and a separate decision_agent_review) are bound to the evaluated commit before
+      any fast-forward of main.
+  - AC9: >-
+      Closing and limits, stated at acceptance. DEF-0213 is closed as done with a dated Log line that says what was done:
+      the agreement rule, its kills (M1 to M4) and the test of the shape of REPRO F1; DEF-0214 stays open with a dated
+      entry that gives D-10369's answer to Q2 (no core record ties a commit or a submission to a lease; its fix needs a
+      revision of specification 1 section 7 step 1 and section 8 and its own decision); each item of the rule 19 B5b list
+      (b5b_list.txt sha256 74174ae073b51ce3c329d17553de34a555560a6ba583e9cdb06c604ab7617625: DEF-0030, DEF-0042, DEF-0050, DEF-0055, DEF-0056, DEF-0057, DEF-0058, DEF-0059, DEF-0063, DEF-0071, DEF-0095, DEF-0101, DEF-0115, DEF-0149, DEF-0152, DEF-0168, DEF-0181, DEF-0213, DEF-0214) is given a state; each item of the touch list is done or the acceptance says why not. Limits, each Blocks
+      v0.1 no unless the acceptance states otherwise: (a) a same-task line edited to name a commit whose trailer copies the
+      logged task and token still counts (the token is visible in the log and in the original commit's message); the
+      original commit is then unnamed and, its pair being used, gets the observation; full closure needs a tamper-evident
+      log (specification 1 section 10 point 3); (b) a log cut at a line boundary is a valid shorter log: the commits it no
+      longer names get the observation, and dropped events of other kinds are the same tamper-evidence limit; (c) a line
+      whose fencing token's epoch is an integer never agrees with a trailer, whose epoch is always text (decision D-391 C4
+      (i)): it is reported and names nothing; (d) startup._submissions releases a lease by task and token from every
+      event and is not changed; (e) M7 and M8 survive as equivalent (AC3); (f) whether (a) and (b) need their own item is
+      decided at acceptance after a rule 19 B5c search; (g) the trial ran on Windows with Python 3.14.0 and the CI on
+      ubuntu-24.04; (h) the GOV-003 base tests fail no test, as measured.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/recovery.py, tests/unit/test_recovery.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
