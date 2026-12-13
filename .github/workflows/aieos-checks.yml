@@ -339,6 +339,11 @@ jobs:
       # setting it does not accept a governor version; it is emptied by the next such step after the new version is
       # accepted.
       AIEOS_PINNED_GOVERNOR_PREVIOUS: ''
+      # AIEOS_HISTORICAL_RESUME_CHECKS (task TASK-291; DEF-0210; decision D-10443, its own A66 decision): the SHA-256 values of
+      # older Resume Checks whose byte-identical copies the replay may load, separated by spaces; the INV-010 step gives each one
+      # to the entry as --historical-engine. The first value is this job's AIEOS_PINNED_RESUME_CHECK, so every push checks the
+      # copy of the pinned version. The copies are in src/aieos_bootstrap/engines and are bound by hash by the entry.
+      AIEOS_HISTORICAL_RESUME_CHECKS: 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
     steps:
       - name: Fetch the pushed commit, its history and main (no third-party action, no token)
         env:
@@ -896,7 +901,7 @@ jobs:
         run: |
           # AIEOS CI: replay (INV-010) (D-181 P4; revision 21: TASK-139, accepted at decision D-6342, and its A66 step; revision 31). Standard library only. Run in the checkout of the pushed commit, on every push.
           # It runs the replay entry of the checked tree, src/aieos_bootstrap/decision_replay.py, as erratum E1.7 of TASK-139 sets: PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [--governor-pin <sha256>] [<accepted engine sha256> ...],
-          # with the job's AIEOS_PINNED_RESUME_CHECK as the first accepted engine and AIEOS_PINNED_RESUME_CHECK_PREVIOUS as the second only when it is set. The entry recomputes every decision.execution record of the tree, a record of the violation path excepted (below), with the Resume
+          # with the job's AIEOS_PINNED_RESUME_CHECK as the first accepted engine and AIEOS_PINNED_RESUME_CHECK_PREVIOUS as the second only when it is set. Each value of AIEOS_HISTORICAL_RESUME_CHECKS is given as --historical-engine (DEF-0210; decision D-10443; its own A66 decision): a byte-identical copy of an older Resume Check, checked by the entry. The entry recomputes every decision.execution record of the tree, a record of the violation path excepted (below), with the Resume
           # Check pinned by those values and fails on any difference, on a dirty or filter-configured tree and on any log it cannot read. A decision.acceptance record is recomputed only when AIEOS_PINNED_GOVERNOR is not empty, which the step then gives as --governor-pin; without it each such record fails (revision 31, which loosens this check once more). With no decision record it passes.
           # THE EXCEPTION (TASK-141): a decision.execution record that violation_path_record recognises (the form the violation path writes: the decision and recorder of violation.py, no head_commit, an event_id that is its refers_to followed by /decision, and an earlier violation.detected line whose event_id is that refers_to, for the same task) is reported "NOT REPLAYED: violation-path record", is counted apart and does not fail the step. With no accepted engine, or in a file that is not in the writer's form, it fails like any other. Limit: a forged pair of such lines is accepted by this exception, because nothing recomputes the record.
           # This step no longer fails on a decision record as such: it fails on a record that does not replay, a recognised record of the violation path excepted (revision 21 says so plainly: a loosening of this check). The entry and its reader modules run from the tree under check,
@@ -907,6 +912,8 @@ jobs:
           import subprocess
           import sys
 
+          # task TASK-291 (DEF-0210): each value of AIEOS_HISTORICAL_RESUME_CHECKS is given as --historical-engine, after the governor pin
+          HISTORICAL = [v for v in os.environ.get('AIEOS_HISTORICAL_RESUME_CHECKS', '').split() if v]
           PINS = [v for v in (os.environ.get('AIEOS_PINNED_RESUME_CHECK', ''), os.environ.get('AIEOS_PINNED_RESUME_CHECK_PREVIOUS', '')) if v]
           GOVERNOR = os.environ.get('AIEOS_PINNED_GOVERNOR', '')
 
@@ -923,6 +930,8 @@ jobs:
               print('replay: governor pin given: %s' % ('yes' if GOVERNOR else 'no'), flush=True)
               env = dict(os.environ, PYTHONPATH='src')
               flags = ['--governor-pin', GOVERNOR] if GOVERNOR else []
+              for value in HISTORICAL:
+                  flags += ['--historical-engine', value]
               return subprocess.run([sys.executable, '-B', '-P', '-m', 'aieos_bootstrap.decision_replay', os.getcwd()] + flags + PINS, env=env).returncode
 
 
