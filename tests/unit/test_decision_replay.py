@@ -2,7 +2,8 @@
 decision.execution record over stand-ins (a stand-in engine, a stand-in engine text, a stand-in inputs builder, a stand-in read), the
 refusals of the configuration read, the engine file comparison, the command-line entry's plumbing, the zero-pin case, the refusal of
 decision.acceptance lines, and what the module may not contain. The log of every case is the real log of the tree up to line 13, read
-with pathlib's read_bytes; the engine text is the real engine's file; no test runs Git, starts a process, imports tempfile, subprocess
+with pathlib's read_bytes; the engine text is the text of the older engine that wrote the real record, read from its byte-identical copy under
+src/aieos_bootstrap/engines (task TASK-294), so that the cases do not follow a change of the present engine; no test runs Git, starts a process, imports tempfile, subprocess
 or shutil, or writes a file."""
 
 import json
@@ -15,11 +16,12 @@ from aieos_bootstrap import decision_replay, resume_check, violation
 HERE = pathlib.Path(__file__).resolve()
 ROOT = HERE.parents[2]
 LOG = (ROOT / '.aieos' / 'events.jsonl').read_bytes().replace(b'\r\n', b'\n').split(b'\n')[:13]
-ENGINE_TEXT = (ROOT / 'src' / 'aieos_bootstrap' / 'resume_check.py').read_bytes().replace(b'\r\n', b'\n').decode('utf-8')
 LOG13 = b'\n'.join(LOG) + b'\n'
 RECORD = json.loads(LOG[12].decode('utf-8'))
 PAYLOAD = RECORD['payload']
 PIN = PAYLOAD['engine_identity']['code_sha256']
+# the engine text of every case: the older engine that wrote the real record (its SHA-256 is PIN), from its byte-identical copy (task TASK-294)
+ENGINE_TEXT = (ROOT / 'src' / 'aieos_bootstrap' / 'engines' / ('e_' + PIN + '.py')).read_bytes().replace(b'\r\n', b'\n').decode('utf-8')
 SRC = ROOT / 'src' / 'aieos_bootstrap' / 'decision_replay.py'
 HEAD = '1e15ed11892393f940d9000fed6c6060b83961d9'
 TIP = '7976d8a69a597d73ea77a4d321eff34dc2f95ee3'

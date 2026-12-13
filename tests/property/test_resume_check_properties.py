@@ -24,7 +24,7 @@ def well_formed(rng):
     deps = ['TASK-%d' % rng.randint(1, 9) for _ in range(rng.randint(0, 2))]
     budgets = {'retries': 2, 'tokens': '400k', 'wall_time': '2h', 'human_attention': '10m'}
     use = {'retries': {'used': rng.randint(0, 3), 'reported': rng.random() < 0.9},
-           'tokens': {'used': rng.choice(['10k', '500k', 'many']), 'reported': rng.random() < 0.9},
+           'tokens': {'used': rng.choice(['10k', '500k', '900k']), 'reported': rng.random() < 0.9},
            'wall_time': {'used': rng.choice(['10m', '3h']), 'reported': rng.random() < 0.9},
            'human_attention': {'used': '0m', 'reported': True}}
     return {

@@ -9,13 +9,17 @@ section 5) and direct_imports (the direct imports of section 4, one level).
 
 Readings (each marked "(reading)" in the task contract):
 - Every key of the inputs that is missing or not in its section 9 form gives a record with decision null and error.
-  Within well-formed values, a budget use that is not reported, an article with no result, observed_read_set null and
-  a budget form that cannot be parsed are uncovered, never an error.
+  So does a contract budget limit that is not in the form of specification 2 section 5.1, a budget name other than
+  tokens, wall_time, retries and human_attention, and a budget use that is reported and whose form cannot be parsed
+  (reading; decision D-10499). Within well-formed values, a budget use that is not reported, an article with no result
+  and observed_read_set null are uncovered, never an error.
 - log_seq is in its section 9 form only when it is an integer from 0 to 2**63 - 1 (decision D-361).
 - commits is base_commit..HEAD in the caller's order, each with its paths against its first parent; a path changed by
   several commits takes the last commit's change; renames are not detected.
 - Tokens, wall time and human attention are compared by a fixed parse of their forms: tokens a number with an optional
-  k (thousand) or m (million); times a number with s, m, h or d. A form that cannot be parsed is uncovered.
+  k (thousand) or m (million); times a number with s, m, h or d; retries a whole number, as an int from 0 or, for a
+  limit only, as text with no sign, space or leading zero. A form that cannot be parsed is an error (reading), never
+  uncovered.
 - source_class is deterministic_tool_local: the bootstrap's Resume Check runs locally.
 - engine_identity is {code_sha256, python}: code_sha256 is the caller's, since a pure module cannot hash its own file
   (null when not given, uncovered then naming it); python is the interpreter's version from sys.version_info.
@@ -67,6 +71,8 @@ _VERSION = re.compile(r'v[0-9]+')
 _AMOUNT = re.compile(r'([0-9]+)([a-z]*)')
 _TOKEN_UNITS = {'': 1, 'k': 1000, 'm': 1000000}
 _TIME_UNITS = {'s': 1, 'm': 60, 'h': 3600, 'd': 86400}
+_RETRIES_TEXT = re.compile(r'0|[1-9][0-9]*')
+_BUDGET_NAMES = frozenset({'tokens', 'wall_time', 'retries', 'human_attention'})
 
 
 class _Bad(Exception):
@@ -263,6 +269,9 @@ def _check_inputs(inp):
     for k, u in bu.items():
         _need(_str(k) and isinstance(u, dict) and set(u) == {'used', 'reported'} and isinstance(u['reported'], bool)
               and (_int(u['used']) or isinstance(u['used'], str)), 'a budget use is not {used, reported}')
+    for k, u in bu.items():
+        if k in inp['contract']['autonomy']['budgets'] and u['reported']:
+            _need(_parsed(k, u['used'], True) is not None, 'budget use %s is reported and not in a form that can be parsed (reading)' % k)
 
 
 def _schema_side(v):
@@ -297,6 +306,9 @@ def _check_contract(c):
     b = c['autonomy'].get('budgets') if isinstance(c['autonomy'], dict) else None
     _need(isinstance(b, dict) and all(_str(k) and (_int(v) or _str(v)) for k, v in b.items()),
           'contract autonomy.budgets is not an object of limits')
+    for k, v in b.items():
+        _need(k in _BUDGET_NAMES, 'contract autonomy.budgets has a name other than the four of specification 2 (reading)')
+        _need(_parsed(k, v, False) is not None, 'contract autonomy.budgets %s is not in the form of specification 2 (reading)' % k)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -491,6 +503,19 @@ def _amount(name, value):
     return int(m.group(1)) * units[m.group(2)]
 
 
+def _parsed(name, value, is_use):
+    """A budget's limit (is_use false) or use (is_use true) as a number, or None when its form cannot be parsed (reading):
+    tokens, wall_time and human_attention as _amount reads them; retries an int from 0 and, for a limit only, a text that
+    fully matches 0 or a whole number with no sign, space or leading zero."""
+    if name == 'retries':
+        if _int(value):
+            return value
+        if not is_use and isinstance(value, str) and _RETRIES_TEXT.fullmatch(value):
+            return int(value)
+        return None
+    return _amount(name, value)
+
+
 # ---------------------------------------------------------------------------------------------------------------
 # The record
 
@@ -646,13 +671,7 @@ def _decide(inp, code_sha256):
         if not reported:
             uncovered.append('budget %s: use not reported' % name)
             continue
-        lim, amt = _amount(name, limit), _amount(name, used)
-        if name == 'retries':
-            lim, amt = (limit if _int(limit) else None), (used if _int(used) else None)
-        if lim is None or amt is None:
-            uncovered.append('budget %s: a form that cannot be parsed' % name)
-            continue
-        if amt > lim:
+        if _parsed(name, used, True) > _parsed(name, limit, False):
             over.append(name)
     if over:
         put(8, 'fired', 'ESCALATE', 'a budget is used up: ' + ', '.join(over))

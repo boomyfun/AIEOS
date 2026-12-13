@@ -92,13 +92,21 @@ class R1Inputs(unittest.TestCase):
             self.assertEqual(records.check_decision('decision.execution', rec), [])
 
     def test_uncovered_cases_are_not_errors(self):
+        # TASK-294 D3: a reported use that cannot be parsed gives error; an unreported 'lots' stays uncovered; a null observed read-set stays an estimate
+        rec = rc.check(inputs(budget_use=dict(inputs()['budget_use'], tokens={'used': 'lots', 'reported': True})))
+        self.assertIsNone(rec['decision'])
+        self.assertTrue(rec['error'].startswith('an input is missing or malformed: '), rec['error'])
         rec = rc.check(inputs(observed_read_set=None,
-                              budget_use=dict(inputs()['budget_use'], tokens={'used': 'lots', 'reported': True},
+                              budget_use=dict(inputs()['budget_use'], tokens={'used': 'lots', 'reported': False},
                                               wall_time={'used': '10m', 'reported': False})))
         self.assertEqual(rec['decision'], 'CONTINUE')
+        self.assertNotIn('error', rec)
         self.assertTrue(rec['read_set']['estimate'])
-        self.assertTrue(any('tokens' in u for u in rec['uncovered']))
-        self.assertTrue(any('wall_time' in u for u in rec['uncovered']))
+        self.assertIn('budget tokens: use not reported', rec['uncovered'])
+        self.assertIn('budget wall_time: use not reported', rec['uncovered'])
+        rec = rc.check(inputs(observed_read_set=None))
+        self.assertEqual(rec['decision'], 'CONTINUE')
+        self.assertTrue(rec['read_set']['estimate'])
 
     def test_the_inputs_are_not_changed(self):
         inp = inputs(commits=changed('src/app/core/x.py'))
@@ -539,6 +547,125 @@ class R10CarriedGaps(unittest.TestCase):
         self.assertIsNone(rec['decision'])
         self.assertIn('approved_contract_hash is not 64 lowercase hex digits', rec['error'])
         self.assertEqual(records.check_decision('decision.execution', rec), [])
+
+
+class R11BudgetForms(unittest.TestCase):
+    """TASK-294 (DEF-0100 point A4; decision D-10499, D1 to D4): a budget form that cannot be parsed gives an error record, never a passed check 8; each case is built in memory."""
+    PREFIX = 'an input is missing or malformed: '
+
+    def contract(self, budgets):
+        return dict(inputs()['contract'], autonomy={'budgets': budgets})
+
+    def with_limit(self, name, limit):
+        budgets = dict(inputs()['contract']['autonomy']['budgets'])
+        budgets[name] = limit
+        return budgets
+
+    def with_use(self, name, used, reported=True):
+        use = dict(inputs()['budget_use'])
+        use[name] = {'used': used, 'reported': reported}
+        return use
+
+    def assert_error(self, rec):
+        self.assertIsNone(rec['decision'])
+        self.assertTrue(rec['error'].startswith(self.PREFIX), rec['error'])
+        self.assertEqual(records.check_decision('decision.execution', rec), [])
+
+    def test_the_repro_a4_input_gives_error(self):
+        """TASK-294 AC2 (D1, D3): the input of repro_A4.py, a tokens limit of 1m with the reported use abc, gives error."""
+        rec = rc.check(inputs(contract=self.contract({'tokens': '1m'}), observed_read_set=None,
+                              budget_use={'tokens': {'used': 'abc', 'reported': True}}))
+        self.assert_error(rec)
+
+    def test_a_reported_use_that_cannot_be_parsed_gives_error(self):
+        """TASK-294 AC2 (D3): for each of the four names a reported use out of its form gives error; a retries use given as text does too."""
+        cases = (('retries', '2'), ('retries', '0'), ('retries', 'x'), ('retries', 2.5), ('retries', True), ('retries', -1),
+                 ('tokens', 'abc'), ('tokens', '5q'), ('tokens', '1.5k'), ('tokens', ''),
+                 ('wall_time', 'soon'), ('wall_time', '3x'), ('wall_time', '10'),
+                 ('human_attention', 'abc'), ('human_attention', '1.5h'), ('human_attention', '5'))
+        for name, used in cases:
+            with self.subTest(name=name, used=used):
+                self.assert_error(rc.check(inputs(budget_use=self.with_use(name, used))))
+
+    def test_a_limit_that_cannot_be_parsed_gives_error_reported_or_not(self):
+        """TASK-294 AC2 (D1): a contract limit out of its form gives error, whether its use is reported or not."""
+        cases = (('tokens', 'lots'), ('tokens', '5q'), ('tokens', '1.5k'), ('wall_time', 'soon'), ('wall_time', '3x'),
+                 ('wall_time', '10'), ('human_attention', 'abc'), ('human_attention', '5'), ('retries', 'x'))
+        for name, limit in cases:
+            for reported in (True, False):
+                with self.subTest(name=name, limit=limit, reported=reported):
+                    used = 0 if name == 'retries' else '0m'
+                    rec = rc.check(inputs(contract=self.contract(self.with_limit(name, limit)),
+                                          budget_use=self.with_use(name, used, reported)))
+                    self.assert_error(rec)
+
+    def test_a_budget_name_outside_the_four_gives_error(self):
+        """TASK-294 AC2 (D1): a budget name other than tokens, wall_time, retries and human_attention gives error, with a limit that parses by its form too."""
+        for name, limit in (('cost', 5), ('cost', '5k'), ('Retries', 1), ('tokens ', '5k'), ('time', '2h')):
+            with self.subTest(name=name, limit=limit):
+                self.assert_error(rc.check(inputs(contract=self.contract(self.with_limit(name, limit)))))
+
+    def test_a_retries_limit_is_read_as_a_whole_number(self):
+        """TASK-294 AC2 (D2, D4): retries limits given as the int 2 or as text are read as numbers, and the used count is compared with >."""
+        cases = (('1', 0, False), ('1', 1, False), ('1', 2, True), (2, 2, False), (2, 3, True), ('0', 0, False), ('0', 1, True),
+                 ('10', 10, False), ('10', 11, True), ('9', 10, True))
+        for limit, used, over in cases:
+            with self.subTest(limit=limit, used=used):
+                rec = rc.check(inputs(contract=self.contract(self.with_limit('retries', limit)),
+                                      budget_use=self.with_use('retries', used)))
+                self.assertEqual(status(rec, 8), ('fired', 'ESCALATE') if over else ('passed', None))
+                self.assertEqual(rec['decision'], 'ESCALATE' if over else 'CONTINUE')
+                self.assertEqual(rec['checks'][7]['detail'],
+                                 'a budget is used up: retries' if over else 'every reported budget use is within its limit')
+                self.assertFalse(any('cannot be parsed' in u for u in rec['uncovered']))
+
+    def test_a_retries_limit_in_another_form_gives_error(self):
+        """TASK-294 AC2 (D2): a retries limit that is not an int from 0 or text of 0 or a whole number with no sign, space or leading zero gives error."""
+        for limit in ('01', '00', '-1', '+1', ' 1', '1 ', '1.0', '1e0', '', '1\n', '\u0661', True, 1.0, -1, None):
+            with self.subTest(limit=limit):
+                self.assert_error(rc.check(inputs(contract=self.contract(self.with_limit('retries', limit)))))
+
+    def test_the_budget_form_of_the_real_records_passes_check_8(self):
+        """TASK-294 AC2 (D1, D2): the form of the 18 real records, a retries limit '1' with the count 0 reported and the other three uses unreported, passes check 8 and gives no parse line."""
+        budgets = {'retries': '1', 'tokens': '400k', 'wall_time': '2h', 'human_attention': '0m'}
+        use = {'retries': {'used': 0, 'reported': True}, 'tokens': {'used': 0, 'reported': False},
+               'wall_time': {'used': 0, 'reported': False}, 'human_attention': {'used': 0, 'reported': False}}
+        rec = rc.check(inputs(contract=self.contract(budgets), budget_use=use))
+        self.assertEqual(status(rec, 8), ('passed', None))
+        self.assertEqual(rec['decision'], 'CONTINUE')
+        for name in ('tokens', 'wall_time', 'human_attention'):
+            self.assertIn('budget %s: use not reported' % name, rec['uncovered'])
+        self.assertFalse(any('cannot be parsed' in u for u in rec['uncovered']))
+        self.assertEqual(rec['budgets']['retries'], {'limit': '1', 'used': 0, 'reported': True})
+
+    def test_an_unreported_use_is_not_parsed(self):
+        """TASK-294 AC2 (D3): a use that is not reported is never parsed, so a form out of range stays an uncovered line and the decision is CONTINUE."""
+        for name in ('tokens', 'wall_time', 'human_attention', 'retries'):
+            with self.subTest(name=name):
+                rec = rc.check(inputs(budget_use=self.with_use(name, 'lots', False)))
+                self.assertEqual(rec['decision'], 'CONTINUE')
+                self.assertIn('budget %s: use not reported' % name, rec['uncovered'])
+                self.assertFalse(any('cannot be parsed' in u for u in rec['uncovered']))
+
+    def test_a_use_of_an_unlisted_name_is_ignored_and_fewer_names_are_no_error(self):
+        """TASK-294 AC2 (D1, D3): a use for a name that the contract does not list is ignored; a contract that lists fewer than the four names is no error."""
+        use = dict(inputs()['budget_use'], cost={'used': 'lots', 'reported': True})
+        rec = rc.check(inputs(budget_use=use))
+        self.assertEqual(rec['decision'], 'CONTINUE')
+        self.assertFalse(any('cost' in u for u in rec['uncovered']))
+        rec = rc.check(inputs(contract=self.contract({'tokens': '400k'})))
+        self.assertEqual(rec['decision'], 'CONTINUE')
+        self.assertEqual(sorted(rec['budgets']), ['tokens'])
+
+    def test_the_other_readings_are_unchanged(self):
+        """TASK-294 AC2 (D1, D4): the readings of tokens, wall_time and human_attention that TASK-008 fixed are as before."""
+        cases = (('wall_time', '1d', '24h', False), ('wall_time', '1d', '25h', True), ('tokens', '2m', '2000k', False),
+                 ('tokens', '2m', '2001k', True), ('tokens', 5, '1k', True), ('human_attention', '2m', '90s', False),
+                 ('human_attention', '90s', '2m', True))
+        for name, limit, used, over in cases:
+            with self.subTest(name=name, limit=limit, used=used):
+                rec = rc.check(inputs(contract=self.contract(self.with_limit(name, limit)), budget_use=self.with_use(name, used)))
+                self.assertEqual(status(rec, 8), ('fired', 'ESCALATE') if over else ('passed', None))
 
 
 if __name__ == '__main__':

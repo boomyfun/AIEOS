@@ -15,7 +15,7 @@ import unittest
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 HEXRE = r'[0-9a-f]{64}'
 PINNED_LINE = ' ' * 10 + "PINNED = os.environ.get('AIEOS_PINNED_GOVERNOR', '')"
-ENV_BEFORE = ' ' * 6 + "AIEOS_PINNED_RESUME_CHECK_PREVIOUS: ''"
+ENV_BEFORE = ' ' * 6 + 'AIEOS_PINNED_RESUME_CHECK_PREVIOUS:'
 ENV_LINE = ' ' * 6 + "AIEOS_PINNED_GOVERNOR_PREVIOUS: ''"
 COMMENT_FIRST = (' ' * 6 + '# AIEOS_PINNED_GOVERNOR_PREVIOUS qualifies the "Pinned:" sentence of AIEOS_PINNED_GOVERNOR'
                  ' above. Empty means off.')
@@ -59,9 +59,17 @@ def steps(lines):
 
 def comment_block(lines):
     """The lines after the Resume Check's previous value up to the governor's previous value line."""
-    i = lines.index(ENV_BEFORE)
+    i = before_index(lines)
     j = lines.index(ENV_LINE)
     return lines[i + 1:j]
+
+
+def before_index(lines):
+    """The place of the one line of the workflow that begins with ENV_BEFORE, whatever its value (the Resume Check's previous
+    value: empty at the code commit of TASK-294, the old pin at its workflow commit); more or fewer than one such line fails."""
+    at = [i for i, ln in enumerate(lines) if ln.startswith(ENV_BEFORE)]
+    assert len(at) == 1, len(at)
+    return at[0]
 
 
 def base_run_accepts_governor(P, Q, b, n, h, outcome):
@@ -100,7 +108,7 @@ class TheEnvValue(unittest.TestCase):
         lines = workflow_lines()
         hits = [ln for ln in lines if ln.strip().startswith('AIEOS_PINNED_GOVERNOR_PREVIOUS:')]
         self.assertEqual(hits, [ENV_LINE])
-        self.assertLess(lines.index(ENV_BEFORE), lines.index(ENV_LINE))
+        self.assertLess(before_index(lines), lines.index(ENV_LINE))
         block = comment_block(lines)
         self.assertTrue(block)
         for ln in block:
