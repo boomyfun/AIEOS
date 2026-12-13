@@ -318,10 +318,10 @@ jobs:
       # do not fail on a version. Pinned: the conformance base run fails unless the base's Resume Check file and the run
       # record's resume_check have this SHA-256, and a push to main that changes the file must leave it at this SHA-256.
       # Set it only once the set file names the Resume Check fixtures (TASK-005b): a pinned base run whose record names
-      # no Resume Check fails. Revision 6 first set it (D-363). The value here is the one that TASK-122 set (commit 837f4ec;
-      # decisions D-5007 and D-5008, accepted at D-5016). The one place; changing it is the decision agent's, each change
-      # its own decision (DM A66; decision D-317).
-      AIEOS_PINNED_RESUME_CHECK: 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
+      # no Resume Check fails. Revision 6 first set it (D-363); TASK-122 set it to the version that TASK-294 replaced. The
+      # value here is the one that TASK-294 set (DEF-0100 point A4; its own A66 decision). The one place; changing it is the
+      # decision agent's, each change its own decision (DM A66; decision D-317).
+      AIEOS_PINNED_RESUME_CHECK: 'a6d5842624ab82caad899f100630adfb687061068de71919bb5ae7bc5c6088c5'
       # AIEOS_PINNED_RESUME_CHECK_PREVIOUS qualifies the "Pinned:" sentence above. Empty means off. When a pinned upgrade of
       # the Resume Check file lands, this holds the version that the upgrade leaves (the SHA-256 of the file before the
       # upgrade). The conformance base run then also accepts that version as the base's Resume Check file and as the run
@@ -329,7 +329,7 @@ jobs:
       # head's file equals AIEOS_PINNED_RESUME_CHECK (TASK-121 AC2 and AC3); every other behaviour of the pin stays as
       # described above. The one place; changing it is the decision agent's, each change its own decision (DM A66;
       # decision D-317).
-      AIEOS_PINNED_RESUME_CHECK_PREVIOUS: ''
+      AIEOS_PINNED_RESUME_CHECK_PREVIOUS: 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
       # AIEOS_PINNED_GOVERNOR_PREVIOUS qualifies the "Pinned:" sentence of AIEOS_PINNED_GOVERNOR above. Empty means off.
       # This is revision 34 (TASK-177). When a new governor version lands, this holds the version that the landing leaves
       # (the SHA-256 of src/aieos_bootstrap/governor.py before it). The conformance base run then also accepts that
@@ -341,8 +341,8 @@ jobs:
       AIEOS_PINNED_GOVERNOR_PREVIOUS: ''
       # AIEOS_HISTORICAL_RESUME_CHECKS (task TASK-291; DEF-0210; decision D-10443, its own A66 decision): the SHA-256 values of
       # older Resume Checks whose byte-identical copies the replay may load, separated by spaces; the INV-010 step gives each one
-      # to the entry as --historical-engine. The first value is this job's AIEOS_PINNED_RESUME_CHECK, so every push checks the
-      # copy of the pinned version. The copies are in src/aieos_bootstrap/engines and are bound by hash by the entry.
+      # to the entry as --historical-engine. Since task TASK-294 (DEF-0100 point A4; DEF-0221 (iii)) it is the version that
+      # AIEOS_PINNED_RESUME_CHECK replaced, not the pinned one. The copies are in src/aieos_bootstrap/engines and are bound by hash.
       AIEOS_HISTORICAL_RESUME_CHECKS: 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
     steps:
       - name: Fetch the pushed commit, its history and main (no third-party action, no token)
