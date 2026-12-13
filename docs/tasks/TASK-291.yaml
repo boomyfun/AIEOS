@@ -1,0 +1,221 @@
+# Task contract TASK-291 (the historical-engine loader of DEF-0210, design A of D-10443: a pinned Resume Check change no longer fails every replayed record; session a8e50aac, 2026-12-13; the decisions D-10443 to D-10465 and the decision that approves this text; the id TASK-291 is the next free id after docs/tasks/TASK-290.yaml).
+# every sha256, size and figure below was computed by command, or checked by command against the saved output that holds it (make_contract_291_d.py), from git, from the scratch clone t291n/c and from the saved output files of the trial, never typed; the saved files and their sha256 are listed in the TRIAL line. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base commit named under input_state below: the local main 76da1a298649d0c39ae675a5ff2b0864360468e7, which holds the two commits 2b5e55ac (the records of TASK-290) and 76da1a29 (the records of DEF-0213 and DEF-0219), neither on GitHub yet (origin/main is c429016f040190a2b7698a312c2f076793022b7b). That commit holds this file alone (G0 refuses a contract commit that changes another path); the DEF-0213 and DEF-0210 scheduling lines go in the records commit of this task. Push 1 (rule 15) carries the two commits and this contract commit.
+# TRIAL: the scratch clone t291n/c: the code commit 2a8827312fedfb6e6efd9ddbc88794f2fec6acd9 (parent: the base) and the github commit 8a50e386bbc7eafb86366f21013c634a967adaf8 (parent: the code commit; the workflow change, which lands under its own A66 decision and never before the code). Scripts and their sha256: p291_e.py 73ce79b33e626deb33998e898ee0604d300b885a0b2881526e0005c6e1e743a5 (the drafting script of the code, tests and workflow draft); run_rules291_e.py d7a24070a68fe4b6f7fb8d6bbb6a9aaeab4b03301243c0a12868376a175fe24b (the rule and INV-010 steps); hist291_f.py 5c3d5c297183c2b2ecabaec1e74a87dd7bed54f861df7e6cbb819b7ccf42057a (the simulated A4 run; replaces hist291_e.py (D-10462: CR LF in the output)); mutants291_d.py f42b76f1b6b7e031c9d186a8cf1a36a009d1f7f588f469d7fabc11e7241fe2b7 (the mutant runner; replaces mutants291_c.py (D-10461: M08 anchor)); check291.py f8b5cf9e55176441715bda2811f154a1480bc149bc18170a039e34aae98eab18 (the format check); suite291_b.sh 272e8424be32b0aa04168194923ef11e08bb7baf9048dffa28a2f7f5f18f6b38 (the suite); base_tests291_b.sh e913d16714420033b80cd50d46eb06785d3b3f56b3922ca785935d735de803c1 (the GOV-003 base tests); commit_scratch291_c.sh e554ba5195319c98327f5b5865d49e1ae0a70c2ed4ceaba2b7325d61a978aee5 (the scratch commits); make_contract_291_d.py 4468480efc928146726022f0539337f571436c28c98d819efe6fc051bd67b73c. Saved trial files, name and sha256: pins_base.txt d6de4fa9c2a33840f447333417dd225fd5062335f92e2353480cc4aaab538ce3; dry_291.txt ba460214299a2ca38acfe84900a4945e8c6893b7e0c0e799b12cc1a76e03bd32; tests_291.txt fab3e2280971fba38e4a04413745bfd53fe19a68b5c56e0525c87dcc226651fb; v0_hist.txt de365447b1f7c7eb1c8ebfd9dbb21d5c4ff39c5875faee8ef35bcadbed852d3d; v0_integ.txt f16c50b5bb0bfb57ea29447f68fbddd874266de650cb80610567a587d8c3e27e; v0_record.txt 865c57e3e7cd219c334dc785c8694e3130460431e3c71be2e40e2d6da5a5ed17; src_291.txt 8d0a77992b8423640b928de722ef5c1825b2c90f2a2cf468327bd052b969aa9d; copy_path.txt fadd2631507751b3f2137454d51907c0599aee505f6d28c495450c650ea676ef; commit_code_291.txt 25505637b97fc35a3937dac844cf4fdcbc059627f6277d38d47e3ab516916917; commit_github_291.txt af301e131a856a10ae62f5c9b1f13202e38d58d4023bbb7939cb2dc45e0e9d9a; github_291.txt 09157ff64d7e19826ef739653ffc177a8818422ec32d93f2fc513f567cd03f9c; suite_patched_291.txt f5804f908d74d82b2cc8c60bb183f47e1acba3f1e7e033d91992eba3282f735f; m1_real_record.txt 6bf5d2255f8741dfaf728b7d1d496045b3f69e1a5fc8a25e757bfcfc6f98f486; rules_s1.txt 12dfe13236c5b4bb0c4c6764cca8d82e41a51b3c7913eb61d3f49a013eed5378; rules_s2.txt 6fb9f079842de1151722b33f5fabecaf8ff377af80d190a6c93b197773409c44; rules_s3.txt 8a86f8b249c73965edbaa11c11db4a5cea150043690f7331b5e8c7a5cb4430e4; rules_det.txt a4f309862a377653214564d6b8d1f3393fbf11cd3c3379eb37e6bd96090d8390; rules_ops.txt 9dcbac6ebb8270ba6afdc2f8261e1ab274506bcdf721b50c9ec28936d83b44e8; analysers_291.txt 8053a2f091f4cd49fb140d945d997a542458277c9ba89a1443f7874ee282c958; base_tests_291.txt 751e6675f1a89e5f778f52b05fc839f663f9327bfe731163f1c7898325df992a; hist_f_prepare.txt b494aa4074fd4127726f54f8d33d658b699815d96c0c125bf2d094bd52b10b6a; hist_f_base.txt 5c69f9c089dd31772c3dec737982f5cc7d34bda89732396c2be0501e91b2f8c8; hist_f_positive.txt 5afb737288691c37a9573fed7c38a3e58844ea8daf8ccd20d20780b352bc2549; hist_f_negative.txt a9d20f32ed75119b01a8b0fd6905290a35c6a27d3ea2234df701dbad8bbeaa3e; hist_f_unit.txt c5ac5a847f2b41ccad5016430809085b08cacce49de079f99fbb3998f8e506b9; hist_f_check.txt 966076c1dc2da8c0bf44b7e9577c59772774fc165a4ef572cbdd16e3614ce980; mutants_M01.txt 8e6a23e23df44cfd78d7507eea365da6e63215711d9f192fd7ece16a8d3b0cca; mutants_M02.txt 6276075fa88c8b4fa8ce45f2a1f47943a6a7ea1376e968cb5e6474f016e4578f; mutants_M03.txt 8f456bec3d38ba2c9272141fc3cea3fccca2873a876497e802bf29ff8193a21b; mutants_M04.txt bd16e3581b00844f17b416ffd679540d78231cadd66f341cbf97e2f91a0340dd; mutants_M05.txt 7d6bac88e716992273413c4b2f3bce358aaf1d8409b9d1de32dc36cc613d67a6; mutants_M06a.txt f3fe308e54f30461a93c58567c1f5ddee8b9592e314496dde84bb4e6bc936a8b; mutants_M06b.txt 533723000474bc23cdcf9740682af7a0f41474f2fb8fd35dd771aea2823782df; mutants_M06c.txt d0786b953bdef960794d2a33bf6fde75dabaa42442eece58a3d4a097c0315076; mutants_M06d.txt 66b3c77ffa8a59714a6f25cffb6732e3999b8cbc2b5d66448c76448bfe249396; mutants_M07.txt d47518e52039b47dbd72dc3f0fd8c45f4ce08d402eec21dc877252c4b8a2fa36; mutants_d_M08.txt 7fac6fbf2f9a2f0df8ce56144eb897c804223c0915fdd927cd1c7b23d90556da; mutants_d_M09.txt d0583316cfb6b2cfacd9d5c36f9cd68fa4f9959ae99c5d32bf6520950c4a4871; mutants_d_M10.txt 38a7bec4dd8678cc577b87a291c59e59df811ffc7582b94c54fca72e184ead5e. Replaced scripts: hist291_e.py by hist291_f.py (D-10462), mutants291_c.py by mutants291_d.py (D-10461); the first runs of both stopped at a defect of the tool, not of the code.
+# WHAT CHANGES: 7 paths. src/aieos_bootstrap/decision_replay.py: a repeatable flag --historical-engine, a literal table from the engine hash to a one-import function, the start gate, the generalised watch of the load of a copy, and the per-record historical path; src/aieos_bootstrap/engines/__init__.py (a docstring) and the copy src/aieos_bootstrap/engines/e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py (byte-identical to src/aieos_bootstrap/resume_check.py at c429016f, blob fdf2152416cc; rule 20 counts it as one file and no lines); tests: the unit module test_decision_replay_historical.py, the integration module test_decision_replay_historical_record.py and a change of test_decision_replay_real_record.py; and .github/workflows/aieos-checks.yml (a new job value AIEOS_HISTORICAL_RESUME_CHECKS and the INV-010 step), which reaches the task branch as its own commit after the code commit, under its own A66 decision, and never reaches main before the code (rules_s2: the base source fails on the new flag).
+# OUT OF SCOPE (stated so that it is not lost): A4, the pinned engine upgrade itself (its own planning decision, D-10443 (9)); DEF-0035's engine points (they need a change of resume_check.py, which this task unblocks); DEF-0137's governor analogue and its point (1); every change of resume_check.py; every pin value; permissions, secrets, tokens and triggers of the workflow.
+# TOUCH LIST (master plan section 6 point (6) (b)): the item of this task is DEF-0210. Open items that name, as a whole word at the base commit, the file name of one of the five write-set files that exist at the base (the engines package file and the copy are new), computed by command (git ls-tree and cat-file of docs/Deferred at the base; Status open, resumed or waiting-owner): decision_replay.py: DEF-0035, DEF-0137, DEF-0210; test_decision_replay_real_record.py: DEF-0137; aieos-checks.yml: DEF-0024, DEF-0030, DEF-0031, DEF-0035, DEF-0101, DEF-0115, DEF-0121, DEF-0137, DEF-0139, DEF-0148, DEF-0152, DEF-0155, DEF-0162, DEF-0168, DEF-0210, DEF-0211, DEF-0218; test_decision_replay_historical_record.py: none; test_decision_replay_historical.py: none; and the open items that name the prefix test_decision_replay (D-10446), computed the same way: DEF-0137, DEF-0188. At acceptance each is done or the acceptance says why not.
+# BATCH (point (6) (c)): this is a product fix (rule 19 B5a (c): DEF-0210 is the only route of the fix of DEF-0100 A4, D-10442) and the third task of the clean-up series that D-10368 set for the rise of 9 of batch 22 (DEF-0214 was closed done by TASK-290); open items at the base commit: 75, of which Blocks v0.1 yes: 14. The rule 19 B5b list, computed by search, is in AC9.
+# SIZE (rule 15 with rule 20): outside tests the task changes 3 files and 193 lines (added plus removed) without the copy; with the copy counted as one file and no lines: 4 files and 193 lines; raw, with the copy's 833 lines: 1026. The limits are 8 files and 500 lines.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches). owner_kept_act is false: the owner-kept list matches 0 of the 7 changed paths and the GOV-003 evaluator list matches 7 (computed from the base workflow's lists); the .github path is a change of the CI's own workflow and has its own A66 decision.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src: measured 4924 run, 0 failed, tests from the base and src from the code commit.
+# KNOWN LIMIT (D-10460): the old integration module test_decision_replay_real_record.py runs close to the local 110 s cap (its time in the base suite is stated in D-10460): 76.169 s alone at V0, 59.251 s alone on the patched clone (M1) and one exit 124 inside the patched suite; this is a limit of the local trial harness and not of the code or of CI.
+# DESIGN CHANGES (recorded): the workflow change is its own commit and its own A66 decision (D-10446), not part of the code commit; the contract commit holds the contract alone (D-10463).
+task: TASK-291
+contract_version: v1
+task_type: implementation
+objective: >-
+  A pinned Resume Check change no longer fails every replayed record (DEF-0210): decision_replay replays a record
+  written under an older engine when the entry is given that engine's hash with --historical-engine and the
+  repository holds a byte-identical copy of that engine under src/aieos_bootstrap/engines, loaded by a plain import
+  from a literal table, tied to the record's code_sha256 and to the flag value by its hash, and watched on the
+  command line.
+traces_to:
+  - docs/Deferred/DEF-0210-a-pinned-resume-check-change-fails-every-replayed-record-until-a-historical-engine-loader-exists.md
+input_state:
+  base_commit: 76da1a298649d0c39ae675a5ff2b0864360468e7
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0210-a-pinned-resume-check-change-fails-every-replayed-record-until-a-historical-engine-loader-exists.md: 7f79df25de515ecca1631dc96fddceb033178f62453a681aec6e9258824636ff
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/engines/__init__.py
+    - src/aieos_bootstrap/engines/e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py
+    - tests/integration/test_decision_replay_real_record.py
+    - tests/integration/test_decision_replay_historical_record.py
+    - tests/unit/test_decision_replay_historical.py
+    - .github/workflows/aieos-checks.yml
+read_set:
+  paths:
+    - docs/Deferred/DEF-0210-a-pinned-resume-check-change-fails-every-replayed-record-until-a-historical-engine-loader-exists.md
+    - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+    - docs/Deferred/DEF-0035-the-resume-checks-carried-review-findings.md
+    - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - docs/plan/master-plan.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_decision_replay_watch.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The design as built (each signature as Python's ast.unparse prints it). S1Design: (a) the flag --historical-engine
+      is repeatable and parsed like --governor-pin; a value that is not 64 lowercase hex, is not in the table, or is
+      given twice is a finding with exit 1; it is never an accepted engine. (b) the table is a literal dict from the
+      hash to a function whose body is one import of the copy and a return; there is no importlib, exec, eval,
+      compile, __import__ or computed getattr. (c) the start gate, _historical_gate(repo, head, flags, read, watch) (not in the base), runs after the
+      present engine gate and before any record: the copy at HEAD hashes to the value, the copy is the repository's
+      own file, and its load is watched once (_load_watched_copy(copy_file, expected, module_name, load), not in the base); any failure fails every record
+      (fail closed). (d) per record: a record whose code_sha256 equals the checked engine's hash takes the present
+      path unchanged; otherwise the historical path is taken only when the flag value's gate passed, the record's
+      code_sha256 equals the value and the engine text at head_commit hashes to it; else the record fails with a
+      finding that names the missing condition. replay_detail is replay_detail(repo, log_bytes, record_index, accepted_engines, checked_commit=None, read=None, engine=None, engine_text=None, build_inputs=None, historical=None) (the base: replay_detail(repo, log_bytes, record_index, accepted_engines, checked_commit=None, read=None, engine=None, engine_text=None, build_inputs=None)) and replay_execution
+      is replay_execution(repo, log_bytes, record_index, accepted_engines, checked_commit=None, read=None, engine=None, engine_text=None, build_inputs=None, historical=None) (the base: replay_execution(repo, log_bytes, record_index, accepted_engines, checked_commit=None, read=None, engine=None, engine_text=None, build_inputs=None)); without the new keyword the behaviour is as before. (e) the texts: the
+      module docstring step 3, the limit lines and LIMITS name the loader. No other module of src changes (by
+      command, AC4).
+  - AC2: >-
+      The tests. S2Tests: the new test classes and their test counts, by command over the final blobs: TheFlag in test_decision_replay_historical.py: 4 tests; TheStartGate in test_decision_replay_historical.py: 5 tests; TheWatch in test_decision_replay_historical.py: 4 tests; TheRecordPath in test_decision_replay_historical.py: 5 tests; TheTable in test_decision_replay_historical.py: 2 tests; HistoricalRecordTests in test_decision_replay_historical_record.py: 2 tests; helper classes with no test: Stand in test_decision_replay_historical.py, Raises in test_decision_replay_historical.py, Report in test_decision_replay_historical.py, Fresh in test_decision_replay_historical.py;
+      test_decision_replay_real_record.py is changed by +3 -4 lines; no test that cannot fail is
+      added; the tests use no subprocess, no tempfile and no file write (the deterministic rule).
+  - AC3: >-
+      The tests fail where they should. V0, the final test files on the base src: the unit module (ran 20 failures 7 errors 15), the new integration module (ran 2 failures 0 errors 1), the old integration module (ran 7 failures 0 errors 0). Mutants of
+      decision_replay.py at the AC4 bytes, one per run, each restored by the runner: M01 killed by test_the_copy_of_the_value_replays_the_record_when_the_checked_engine_differs; M02 killed by test_a_value_not_in_the_table_is_a_finding; M03 killed by test_a_copy_whose_text_does_not_hash_to_the_value_is_a_finding; M04 killed by test_a_copy_for_another_value_is_not_used; M05 killed by test_an_engine_at_head_commit_that_does_not_hash_to_the_value_fails; M06a killed by test_a_value_that_is_not_64_lowercase_hex_is_refused; M06b killed by test_a_value_that_is_not_in_the_table_is_refused; M06c killed by test_a_value_given_twice_is_refused; M06d killed by test_a_flag_without_its_value_is_refused; M07 killed by test_the_copy_file_must_be_the_repositorys_own_file; M08 killed by test_a_second_compile_of_the_copy_is_refused; M09 killed by test_a_finding_of_the_gate_fails_every_record_of_the_entry; M10 killed by test_the_present_path_is_unchanged_when_the_checked_engine_is_the_records. Every mutant is killed
+      by its named test and none survives.
+  - AC4: >-
+      Scope and bytes. The task commit changes the 6 paths of the code (all of the write set but the workflow) and
+      no other file, with the bytes tried in the scratch commit 2a8827312fedfb6e6efd9ddbc88794f2fec6acd9; the bytes of the seven paths at the scratch
+      commit 8a50e386bbc7eafb86366f21013c634a967adaf8, which adds the workflow change on the code commit as its own commit: src/aieos_bootstrap/decision_replay.py 0c116b11d1d141c346b56a5ba7b8e35687e81b4e9e3063df4a99f396e871f95f (72277 bytes, 1083 lines); src/aieos_bootstrap/engines/__init__.py 3a0f25158c0b2bd976e3ae6b16046444ae1f1f69737cff9964879a8e3a7a9aab (232 bytes, 2 lines); src/aieos_bootstrap/engines/e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76 (39710 bytes, 833 lines); tests/integration/test_decision_replay_real_record.py 40305da45ec164cdce0e4609394869f7a2f51cffabb56eb1dd7f733ab9d5e307 (5316 bytes, 89 lines); tests/integration/test_decision_replay_historical_record.py 6b51cae80560ea77380c22c8b563c929e48f6b76b891bd9497430ce892ea3b80 (4815 bytes, 95 lines); tests/unit/test_decision_replay_historical.py 09f6110b509afd1705bacfced58572fdee0eb1f044f11e56aa18562d9f38a76c (14696 bytes, 271 lines); .github/workflows/aieos-checks.yml 3c62a295041265d453fa1210db8d6a9b4c7dce50315c054b7eef05a9e8fb6098 (201999 bytes, 2649 lines). Size by the numstat against the base: decision_replay.py +148 -32, __init__.py +2 -0, e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py +833 -0, test_decision_replay_real_record.py +3 -4, test_decision_replay_historical_record.py +95 -0, test_decision_replay_historical.py +271 -0, aieos-checks.yml +10 -1; the copy equals the
+      source blob (rule 20: ANC 0 of c429016f in origin/main, source blob equal to the copy's blob and to the
+      hash-object of the copy file, one A line for the copy). No added line holds a CR or a tab (0, 0).
+  - AC5: >-
+      The whole suite passes, one module per run, in a clone of the base with the files at the AC4 blobs:
+      unit 4404 tests in 135 modules, integration 286 tests in 51 modules plus 7 in the module that timed out (293), property 249 in 53 modules (suite_patched_291.txt). The one module that ran out of the 110 s cap inside the suite, test_decision_replay_real_record.py,
+      passed alone: ran 7 failures 0 errors 0, Ran 7 tests in 59.251s. The base tests: the failing list of the base tests equals that of the patched suite (both
+      empty).
+  - AC6: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK;
+      the rule steps: deterministic_rule: files 355, changed paths 7, findings 0 and OPS-003: files 355, findings 0; the GOV-003 evaluator paths step reports 7 of the 7 changed paths and the OPS-002 step reports 0 of them owner-kept; the GOV-003 base tests step reports the figure of the BASE TESTS line; static analysis and lint succeed (bandit and pyflakes: no issue in the trial); the
+      INV-010 step in its three states: patched source with the new workflow: the totals line "replay: event logs 1, decision records: 21, replayed and passed: 19, failed: 0, not replayed (violation path): 2", exit 0; base source with the new
+      workflow: FAIL "an accepted engine argument is not 64 lowercase hex characters", exit 1; patched source with the old workflow: the same totals line, exit 0. The workflow change is therefore pushed only
+      together with or after the code.
+  - AC7: >-
+      The simulated A4 (S7History): the script hist291_f.py in a second clone whose resume_check.py differs by one
+      comment line: base run and positive run (with --historical-engine) both give the totals (logs, records,
+      passed, failed, violation path) (1, 21, 19, 0, 2); the negative control (the same clone without the flag) gives
+      (1, 21, 1, 18, 2): every non-violation execution record fails; the unit module run in that clone: ran 20 failures 0 errors 0.
+  - AC8: >-
+      Reviews. A Haiku 5.5 reviewer (a model other than the main session's and the decision agent's) and a
+      decision_agent_review, both told of the copy (rule 20): whether each test checks what its docstring and this
+      contract say; whether the start gate and the per-record path fail closed in every branch; whether the copy is
+      loaded only by the literal table and watched once; whether the texts say what the code does. Both reviews of
+      the high profile are bound to the evaluated commit before any fast-forward of main.
+  - AC9: >-
+      Closing and limits, stated at acceptance. DEF-0210 is closed as done with a dated Log line (the closing line is
+      in decision D-10465); each item of the touch list is done or the acceptance says why not;
+      each item of the rule 19 B5b list (computed by make_contract_291_d.py over the text of each open item at the base (git cat-file), ignoring case, with the pattern historical|engine gate|engine_gate|replay_detail|replay_execution|decision_replay|code_sha256|aieos_bootstrap/engines|resume_check|HISTORICAL_RESUME|erratum E1|pinned engine|AIEOS_PINNED: 20 items, DEF-0011, DEF-0024, DEF-0030, DEF-0031, DEF-0035, DEF-0042, DEF-0050, DEF-0055, DEF-0056, DEF-0059, DEF-0062, DEF-0063, DEF-0100, DEF-0101, DEF-0132, DEF-0137, DEF-0139, DEF-0152, DEF-0188, DEF-0210; the saved searches b5b4, b5b5 and b5b6 (lines, sha256): b5b4_d10446.txt 40 43e9b037fdf0f04044f18f34fa2f13640cf94ea40d6b4821322255aac22f370d; b5b5_d10446.txt 4 a1d9b12316fba73212b37ab512a23d8f97a2daed5e42fad905f8b09e88d30cf0; b5b6_d10463.txt 11 bc529dc2397f947ae0426c44d437f55d339cd66fe26e0d7683fb0482b6f14081) is given a state (planned states in decision D-10465). The known limit
+      of the KNOWN LIMIT line is named in the acceptance. The copies are read from the tree under check and not from
+      a base: the limit is printed by the entry.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/decision_replay.py, src/aieos_bootstrap/engines/__init__.py, src/aieos_bootstrap/engines/e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py, tests/integration/test_decision_replay_real_record.py, tests/integration/test_decision_replay_historical_record.py, tests/unit/test_decision_replay_historical.py, .github/workflows/aieos-checks.yml]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
