@@ -1,4 +1,4 @@
-"""The replay of logged decision.execution records (task TASK-139; constitution INV-010; specification 3 section 11 (a decision is
+"""The replay of logged decision.execution records (task TASK-139; constitution INV-010; specification 3 section 9 (a decision is
 recomputable from its record, the repository and the event log); decisions D-6310, D-6312, D-6314, D-6315, D-6316 and, for the
 erratum E1 to the contract, D-6325 and D-6327): it recomputes one logged decision.execution record with the Resume Check and reports
 every difference, and it fails closed on everything else.
@@ -28,10 +28,19 @@ What a replay does, in order (each step a failure with its finding when it does 
    they do not run; cached bytecode is set aside (a bytecode prefix under the engine file itself, where nothing can
    be), so the bytes that run are the bytes that were hashed. An engine imported before, or loaded without that
    event, fails every decision record.
-   The watch covers only the command line and only the engine file: replay_execution, replay_detail and main
+   The watch covers only the command line and only the engine file (and, from task TASK-291, each historical copy that the
+   command line loads; see the historical paragraph): replay_execution, replay_detail and main
    without watch, called in process, are not watched. Nor are the engine's imports, the entry's own modules, or a
    module of another form (an extension module or a package) put in the engine's place after the status read: such
    a module runs before the entry refuses it.
+   Historical engines (task TASK-291; DEF-0210; decision D-10443, design A). A record whose code_sha256 is not the
+   checked tree's engine takes the historical path only when the command line gave that value with --historical-engine
+   and the value is a key of the static table HISTORICAL (a literal mapping from the value to a function whose one
+   statement is a plain import of the copy src/aieos_bootstrap/engines/e_<value>.py). Then the copy's bytes at the checked
+   commit must hash to the value; the copy's compiled bytes are watched, must hash to it and are seen once when the copy
+   is first imported; the engine text at head_commit must hash to the value, which is the record's code_sha256; then the
+   copy's check runs. Any other record takes the present path, as before. The copies are read from the tree under check
+   and bound by hash to the flag list (a limit, in LIMITS).
 4. The 22 inputs of the Resume Check are built as launcher._inputs builds them (resume_inputs.git_inputs, resume_log_inputs.log_inputs,
    execution.task_view over the cut log with no held lease, and the runtime taken from the record) and the engine's check is called
    with the record's code_sha256.
@@ -101,8 +110,8 @@ decision_replay_texts repeats the checks that its own docstring lists outside CI
 re-fetch of CI runs, and its pass says nothing about what it does not list; task TASK-261). Open item, not an accepted limit (DEF-0137): after a
 change of the governor or of the governor pin, or of a reader in a way that changes a result, older records fail closed, with
 no loader of the old code. A record whose evaluated commit the checkout
-does not hold fails; the workflow's INV-010 step gives the governor pin when AIEOS_PINNED_GOVERNOR is not empty (revision
-31), and this module does not decide how a commit that the checkout lacks is fetched.
+does not hold fails. The workflow's INV-010 step gives the governor pin when AIEOS_PINNED_GOVERNOR is not empty (revision
+31); this module does not decide how a commit that the checkout lacks is fetched.
 
 The module violation is imported when this module is loaded, so before the gates of the entry.
 
@@ -114,8 +123,9 @@ Limits, stated (erratum E1; D-6314 C2 and C3; D-6313 C5):
   record that a reader change makes differ is to load the readers from head_commit, to be ruled on by the decision agent.
 - This module, the module violation (whose DECISION and RECORDER decide which record is recognised, task TASK-141) and the reader modules run from the tree under check, not from a base or a pinned ref, so GOV-003 is not met by them: a change that
   alters them can change what passes. Only the engine is pinned (decision D-6332).
-- After a pinned engine upgrade, records written under the old engine fail closed ("no historical-engine loader") until such a loader
-  exists; it is a later task, not this one.
+- After a pinned engine upgrade, records written under an older engine fail closed ("no historical-engine loader") unless
+  its copy is given with --historical-engine (task TASK-291; DEF-0210; the copies are read from the tree under check and
+  bound by hash to the flag list).
 - runtime.max_risk is taken from the record: the launcher reads it from the adapter declaration (launcher.py), which the replay does not
   repeat. The held lease is None and ``now`` is a fixed constant, which only the argument checks of task_view use.
 - The workflow of the CI passes the governor pin to this entry when AIEOS_PINNED_GOVERNOR is not empty (revision 31); with no
@@ -181,6 +191,9 @@ from aieos_bootstrap import base_files, eventlog, gitread, records, violation
 
 ENGINE_PATH = 'src/aieos_bootstrap/resume_check.py'
 ENGINE_MODULE = 'aieos_bootstrap.resume_check'
+ENGINES_DIR = 'src/aieos_bootstrap/engines'
+ENGINES_PACKAGE = 'aieos_bootstrap.engines'
+HISTORICAL_FLAG = '--historical-engine'
 NO_CACHE = '__no_cached_engine__'  # joined under the engine file: nothing can be there, so no cached bytecode is read
 GOVERNOR_PATH = 'src/aieos_bootstrap/governor.py'
 GOVERNOR_FLAG = '--governor-pin'
@@ -200,17 +213,18 @@ _ABSENT = object()
 LIMITS = (
     'the reader modules are those of the checked commit and only the engine is tied to head_commit by its hash: a pass shows reproducibility by those readers, NOT what head_commit\'s readers computed',
     'any difference fails closed, with no skip list; the remedy for a historical record that a reader change makes differ is to load the readers from head_commit (a decision of the decision agent)',
-    'after a pinned engine upgrade, records written under the old engine fail closed until a historical-engine loader exists (erratum E1)',
+    'after a pinned engine upgrade, records written under an older engine fail closed unless its copy is given with --historical-engine (the historical-engine loader, DEF-0210; erratum E1)',
     'runtime.max_risk is taken from the record; the held lease is None and the clock is a fixed constant',
     'a decision.acceptance record is replayed only with --governor-pin and fails without it; the python value of engine_identity is reported, not compared',
-    'a decision.acceptance replay trusts the CI and review records as logged and reads nothing from GitHub or a reviews file; it uses the readers, the evaluation modules and the governor of the tree under check (GOV-003 is not met by them; DEF-0110); a record whose evaluated commit this checkout does not hold fails, and the course for such a record is the decision of the later workflow step',
+    'a decision.acceptance replay trusts the CI and review records as logged and reads nothing from GitHub or a reviews file; it uses the readers, the evaluation modules and the governor of the tree under check (GOV-003 is not met by them; DEF-0110); a record whose evaluated commit this checkout does not hold fails (the fetch of a commit that the checkout lacks is not decided here)',
     'a decision.acceptance replay trusts a manifest record as logged beyond what it compares (its runs and log hashes, the contract commit and base of its detect line, files, reviews_sha256 and its recorder), so whoever writes the log can write a matching manifest, as the command trusts whoever writes the log; appended_at is not otherwise checked; no logged acceptance record of the self-build exists, so no real record has been replayed',
-    'accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated here; the module decision_replay_texts repeats the checks that its own docstring lists outside CI (not the re-fetch of CI runs). Open (DEF-0137), not an accepted limit: after a change of the governor or of its pin older acceptance records fail closed',
+    'accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated here; the module decision_replay_texts repeats the checks that its own docstring lists outside CI (not the re-fetch of CI runs). The violation.detected payload point of D-7613 C2 is repeated since task TASK-259. Open (DEF-0137), not an accepted limit: after a change of the governor or of its pin older acceptance records fail closed',
     'a record of the violation path is recognised by its form and by the violation.detected line that it names, and nothing recomputes it (task TASK-141): a forged pair of such lines is reported NOT REPLAYED: violation-path record and does not fail this entry; the module violation, read from the tree under check, decides what is recognised',
     'the status read does not see assume-unchanged or skip-worktree flags and counts untracked files that are not ignored: run in a clean checkout where no file shadows a library module',
     'this entry and its reader modules run from the tree under check, not from a base or a pinned ref: GOV-003 is not met by them, and a change to them can change what passes; only the engine is pinned (decision D-6332)',
     'the guard against a run without -P only detects a missing -P: a module that shadows a library module and is imported before the guard is not caught; the defence is the invocation with -P and -B (erratum E1.7)',
     'the limits of the configuration and status reads apply (two separate reads; keys matched by text; ignore, attributes, core.checkStat-type keys not refused; a git before 2.44 on a partial clone may lazy-fetch): see the module docstring',
+    'the copies of --historical-engine are read from the tree under check, not from a base: each is bound by its hash to its flag value and watched on the command line (task TASK-291; DEF-0210)',
 )
 
 
@@ -291,6 +305,79 @@ def _load_watched(engine_file, expected):
     if state['seen'] != 1:
         return None, 'engine: the engine was loaded without its bytes being compiled and checked'
     return eng, None
+
+
+def _historical_copy_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76():
+    """The byte-identical copy of an older Resume Check, reached by one plain import (task TASK-291; DEF-0210)."""
+    from aieos_bootstrap.engines import e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76
+    return e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76
+
+
+# the static table of the historical engines: the value of --historical-engine, to the function that imports its copy
+HISTORICAL = {
+    'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76': _historical_copy_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76,
+}
+
+
+def _load_watched_copy(copy_file, expected, module_name, load):
+    """(the copy's module, None), or (None, a finding): the copy is loaded as the engine is (_load_watched), its compiled bytes
+    watched, and seen exactly once; a copy imported before is refused (task TASK-291, R4 (vi))."""
+    package_name, leaf = module_name.rsplit('.', 1)
+    parent = sys.modules.get(package_name)
+    if module_name in sys.modules or (parent is not None and hasattr(parent, leaf)):
+        return None, 'historical engine: the copy was imported before its bytes could be checked'
+    if not os.path.isfile(copy_file):
+        return None, 'historical engine: the copy path is not a file, so cached bytecode cannot be set aside'
+    cache = os.path.join(os.path.abspath(copy_file), NO_CACHE)
+    state = {'armed': True, 'seen': 0}
+    prefix, writing = sys.pycache_prefix, sys.dont_write_bytecode
+    try:
+        _watch_engine(copy_file, expected, state)
+        sys.pycache_prefix, sys.dont_write_bytecode = cache, True
+        mod = load()
+    except Exception as exc:  # a refused compile, or any failure of the load
+        return None, 'historical engine: the copy was not loaded: %s' % type(exc).__name__
+    finally:
+        state['armed'] = False
+        sys.pycache_prefix, sys.dont_write_bytecode = prefix, writing
+    if state['seen'] != 1:
+        return None, 'historical engine: the copy was loaded without its bytes being compiled and checked'
+    return mod, None
+
+
+def _historical_gate(repo, head, flags, read, watch):
+    """(modules, findings) for the values of --historical-engine, in the order given (task TASK-291, R4): each value's copy file
+    must be the repository's own src/aieos_bootstrap/engines/e_<value>.py (computed from the package's own file), its text at
+    head must hash to the value (R4 (iii)), and, when watch, its load must be watched with seen == 1 (R4 (vi)). A value whose
+    gate fails is left out of modules, and its finding fails every decision record (fail closed)."""
+    modules, findings = {}, []
+    package_dir = os.path.dirname(os.path.abspath(aieos_bootstrap.__file__))
+    for h in flags:
+        tag = 'historical engine %s' % h[:12]
+        rel = ENGINES_DIR + '/e_' + h + '.py'
+        copy_file = os.path.join(package_dir, 'engines', 'e_' + h + '.py')
+        if h not in HISTORICAL:
+            findings.append('%s: not in the historical engine table' % tag)
+            continue
+        if not _own_file(copy_file, repo, rel):
+            findings.append('%s: the copy file is not the repository\'s %s' % (tag, rel))
+            continue
+        got, why = base_files.read_file(repo, head, rel, read)
+        if why is not None:
+            findings.append('%s: %s' % (tag, _cut('; '.join(why))))
+            continue
+        if _sha(got['text']) != h:
+            findings.append('%s: the copy at the checked commit does not hash to the value' % tag)
+            continue
+        if watch:
+            mod, why = _load_watched_copy(copy_file, h, ENGINES_PACKAGE + '.e_' + h, HISTORICAL[h])
+            if why is not None:
+                findings.append(why)
+                continue
+        else:
+            mod = HISTORICAL[h]()
+        modules[h] = mod
+    return modules, findings
 
 
 def _default_build_inputs(repo, head, task_id, cut_log, runtime, read):
@@ -402,7 +489,8 @@ def _form_findings(log_bytes, report):
     return found
 
 
-def _replay(repo, log_bytes, record_index, accepted_engines, checked_commit, read, engine, engine_text, build_inputs):
+def _replay(repo, log_bytes, record_index, accepted_engines, checked_commit, read, engine, engine_text, build_inputs,
+            historical=None):
     """(the findings, the notes); an empty findings list is a pass."""
     index = record_index
     if engine is None:
@@ -438,36 +526,42 @@ def _replay(repo, log_bytes, record_index, accepted_engines, checked_commit, rea
     if cut != lines[:index]:
         return ['log: the lines with seq <= log_seq (%d) are not exactly the %d lines before the record' % (rec['log_seq'], index)], []
     cut_log = b'\n'.join(cut) + b'\n'
-    findings = []
-    if rec['code_sha256'] not in accepted_engines:
-        findings.append('engine: the record\'s code_sha256 is not an accepted engine (%d accepted)' % len(accepted_engines))
     getter = engine_text if engine_text is not None else _default_engine_text
     at_head, why = getter(repo, rec['head'], read)
-    if why is not None:
-        findings.extend('engine at head_commit: %s' % w for w in why)
-    elif _sha(at_head) != rec['code_sha256']:
-        findings.append('engine: the SHA-256 of the engine at head_commit is not the record\'s code_sha256')
     if checked_commit is None:
         r = (read or gitread.run)(repo, ['rev-parse', '--verify', '--end-of-options', 'HEAD'], TIMEOUT)
         out = r.get('out') if isinstance(r, dict) else None
         checked_commit = out.decode('ascii', 'replace').strip() if isinstance(out, bytes) else None
-    if not (isinstance(checked_commit, str) and _COMMIT.fullmatch(checked_commit)):
+    checked_ok = isinstance(checked_commit, str) and _COMMIT.fullmatch(checked_commit) is not None
+    at_tree, why_tree = getter(repo, checked_commit, read) if checked_ok else (None, None)
+    # task TASK-291 (R5): the historical path only for a record whose code_sha256 is not the checked tree's engine and whose
+    # value was given a copy (its gate passed); every other record takes the present path, unchanged
+    hist = None
+    if historical and rec['code_sha256'] in historical and checked_ok and why_tree is None and _sha(at_tree) != rec['code_sha256']:
+        hist = historical[rec['code_sha256']]
+    findings = []
+    if hist is None and rec['code_sha256'] not in accepted_engines:
+        findings.append('engine: the record\'s code_sha256 is not an accepted engine (%d accepted)' % len(accepted_engines))
+    if why is not None:
+        findings.extend('engine at head_commit: %s' % w for w in why)
+    elif _sha(at_head) != rec['code_sha256']:
+        findings.append('engine: the SHA-256 of the engine at head_commit is not the record\'s code_sha256')
+    if not checked_ok:
         findings.append('engine: the checked commit is not a commit id')
-    else:
-        at_tree, why = getter(repo, checked_commit, read)
-        if why is not None:
-            findings.extend('engine at the checked commit: %s' % w for w in why)
-        elif at_head is not None and _sha(at_tree) != _sha(at_head):
-            findings.append('engine at head_commit differs from the checked tree\'s engine; no historical-engine loader (erratum E1)')
-        elif _sha(at_tree) != rec['code_sha256']:
-            findings.append('engine: the SHA-256 of the engine at the checked commit is not the record\'s code_sha256')
+    elif why_tree is not None:
+        findings.extend('engine at the checked commit: %s' % w for w in why_tree)
+    elif hist is None and at_head is not None and _sha(at_tree) != _sha(at_head):
+        findings.append('engine at head_commit differs from the checked tree\'s engine; no historical-engine loader (erratum E1): '
+                        'no --historical-engine value gives its code_sha256')
+    elif hist is None and _sha(at_tree) != rec['code_sha256']:
+        findings.append('engine: the SHA-256 of the engine at the checked commit is not the record\'s code_sha256')
     if findings:
         return findings, []
     builder = build_inputs if build_inputs is not None else _default_build_inputs
     inputs, why = builder(repo, rec['head'], rec['task_id'], cut_log, rec['runtime'], read)
     if why is not None:
         return ['inputs: %s' % w for w in why], []
-    eng = engine
+    eng = hist if hist is not None else engine
     if not isinstance(inputs, dict) or set(inputs) != set(eng.INPUT_KEYS):
         return ['inputs: the keys are not exactly the engine\'s INPUT_KEYS'], []
     out = eng.check(inputs, rec['code_sha256'])
@@ -494,19 +588,21 @@ def _replay(repo, log_bytes, record_index, accepted_engines, checked_commit, rea
 
 
 def replay_detail(repo, log_bytes, record_index, accepted_engines, checked_commit=None, read=None, engine=None, engine_text=None,
-                  build_inputs=None):
+                  build_inputs=None, historical=None):
     """(findings, notes), as _replay gives them, never raising."""
     try:
-        return _replay(repo, log_bytes, record_index, accepted_engines, checked_commit, read, engine, engine_text, build_inputs)
+        return _replay(repo, log_bytes, record_index, accepted_engines, checked_commit, read, engine, engine_text, build_inputs,
+                       historical)
     except Exception as exc:  # every failure is a finding
         return ['replay: a step raised %s' % type(exc).__name__], []
 
 
 def replay_execution(repo, log_bytes, record_index, accepted_engines, checked_commit=None, read=None, engine=None, engine_text=None,
-                     build_inputs=None):
+                     build_inputs=None, historical=None):
     """(True, []) when the record at ``record_index`` is recomputed equal, else (False, findings). Never raises. With no engine given it
     refuses and imports nothing."""
-    findings, notes = replay_detail(repo, log_bytes, record_index, accepted_engines, checked_commit, read, engine, engine_text, build_inputs)
+    findings, notes = replay_detail(repo, log_bytes, record_index, accepted_engines, checked_commit, read, engine, engine_text, build_inputs,
+                                    historical)
     return (not findings), [_cut(f) for f in findings]
 
 
@@ -836,6 +932,21 @@ def _main(argv, read, out, engine, watch=False):
             return 1
         governor_pin = pins[at + 1]
         pins = pins[:at] + pins[at + 2:]
+    historical = []
+    while HISTORICAL_FLAG in pins:
+        at = pins.index(HISTORICAL_FLAG)
+        if at + 1 >= len(pins) or _HEX64.fullmatch(pins[at + 1]) is None:
+            out('FAIL: %s is followed by 64 lowercase hex characters' % HISTORICAL_FLAG)
+            return 1
+        historical.append(pins[at + 1])
+        pins = pins[:at] + pins[at + 2:]
+    if len(set(historical)) != len(historical):
+        out('FAIL: %s is given twice for one value' % HISTORICAL_FLAG)
+        return 1
+    unknown = [h for h in historical if h not in HISTORICAL]
+    if unknown:
+        out('FAIL: %s %s is not in the historical engine table' % (HISTORICAL_FLAG, unknown[0]))
+        return 1
     bad = [p for p in pins if _HEX64.fullmatch(p) is None]
     if bad:
         out('FAIL: an accepted engine argument is not 64 lowercase hex characters')
@@ -872,6 +983,11 @@ def _main(argv, read, out, engine, watch=False):
         eng, why = _load_watched(engine_file, _sha(at_head))
         if why is not None:
             engine_gate = why
+    historical_modules = {}
+    if engine_gate is None and historical:
+        historical_modules, gate_findings = _historical_gate(repo, head, historical, read, watch)
+        if gate_findings:
+            engine_gate = '; '.join(gate_findings)
     total = replayed = failed = skipped = 0
     for path in files:
         got, found = base_files.read_file(repo, head, path, read)
@@ -933,7 +1049,7 @@ def _main(argv, read, out, engine, watch=False):
             else:
                 if eng is None:
                     eng = _engine_module()
-                findings, notes = replay_detail(repo, log_bytes, index, pins, head, read, eng)
+                findings, notes = replay_detail(repo, log_bytes, index, pins, head, read, eng, historical=historical_modules)
             if findings:
                 failed += 1
                 out('FAIL %s: %s' % (where, _safe(_cut('; '.join(findings)))))

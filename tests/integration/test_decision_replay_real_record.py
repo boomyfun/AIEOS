@@ -7,9 +7,8 @@ check would count, and that check has its own unit tests. No test writes a file 
 gitread. The record needs the repository's history: a shallow clone fails this test, as it should. The whole-repository assertion of the
 entry (exit 0) holds only while every decision record of the tree can be replayed. Task TASK-236 (DEF-0191): the entry is given the
 governor pin, as the CI's replay step gives it, so a decision.acceptance record is replayed too (line 113, of TASK-233); its evaluated
-commit is on the branch task/TASK-233, which the checkout must hold. A decision.execution record written under another engine than the
-pinned one, or a decision.acceptance record of another governor than the pinned one, makes the assertion fail by design until its pin
-here is changed or its replay exists."""
+commit is on the branch task/TASK-233, which the checkout must hold. A decision.execution record of an older engine replays through its byte-identical copy when the copy is given (task TASK-291; DEF-0210);
+a decision.acceptance record of another governor than the pinned one still fails by design (DEF-0137), and changing the pin here does not end that."""
 
 import hashlib
 import pathlib
@@ -64,7 +63,7 @@ class RealRecordTests(unittest.TestCase):
         self.assertFalse(ok)
 
     def test_the_entry_prints_replayed_for_the_record(self):
-        """TASK-236 AC2: with both pins the entry replays every record of the log, the acceptance record included."""
+        """TASK-236 AC2: with both pins the entry replays every record of the log except the records of the violation path, which are not recomputed, the acceptance record included."""
         def read(repo, args, timeout=30):
             if args[0] == 'status':
                 return {'exit': 0, 'out': b'', 'err': b'', 'error': None}
