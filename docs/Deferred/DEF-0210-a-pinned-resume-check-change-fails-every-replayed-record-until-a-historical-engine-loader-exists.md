@@ -1,6 +1,6 @@
 # DEF-0210: A pinned Resume Check change fails every replayed record until a historical-engine loader exists
 
-- Status: open
+- Status: done
 - Opened: 2026-12-11 (decisions D-10185 and D-10186)
 - Deferred by: decision agent (A41, A51), D-10185 and D-10186
 - Decision group: A (a self-build task; any change under .github/ is its own decision under DM A66)
@@ -25,3 +25,4 @@ Erratum E1 of the replay (decision D-6325, cited at decision_replay.py :19). Rel
 
 ## Log
 - 2026-12-11: opened, in the records commit of decisions D-10185 and D-10186; DEF-0035's open engine points wait on it.
+- 2026-12-13 (session a8e50aac; TASK-291 accepted as built, D-10494; landed D-10496, main at the tip 6a1b1ccb71ecf51e0ea2c5f0065afefc811ac9bb; decided by: decision agent (A41, A51), D-10494, D-10497): closed as done: the historical-engine loader exists (design A of D-10443: a repeatable flag, a literal table, a byte-identical copy of the pinned engine under src/aieos_bootstrap/engines, a start gate, a watched load); the trial showed the simulated A4 run replays all 19 replayable records and fails the 18 execution records without the flag; the ten mutant families were all killed; the known limit of the old integration module's closeness to the 110 s cap is named. Not covered: a historical record's inputs are still built by the checked tree's readers, which call the present engine's helpers; see DEF-0221.

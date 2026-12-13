@@ -1,0 +1,7 @@
+# Session 2026-12-13, stretch D-10440 to D-10497 (UTC+7): M8, TASK-291 (the historical-engine loader: a pinned Resume Check change no longer fails every replayed record; DEF-0210 closed as done)
+
+> - **Status:** working record, non-authoritative; written by Claude from the decision files and its own session, before the records commit that carries it; a claim, not evidence. Owner decisions are in `docs/pre-genesis/decision-matrix.md` (DM). Every D- decision below is decided by: decision agent (A41, A51), delegated, not an owner decision.
+
+- DEF-0213 and DEF-0219 after TASK-290 (D-10440 ruled a stop of the TASK-290 records chain; D-10441): DEF-0213 narrowed and still open with 'Blocks v0.1: yes'; DEF-0219's trigger fired and it stays open; recorded in their own records commit.
+- TASK-291 (D-10442 to D-10497): the third task of the clean-up series for batch 22's rise of 9: the loader's design (design A, D-10443), the rules-book reading of a byte-identical copy (rule 20, from D-10444), the contract, the workflow change under its own A66 decisions (D-10477, D-10479, D-10481), two reviews, accepted as built by a fresh decider (D-10494) and landed (D-10496); DEF-0210 is closed as done, DEF-0035, DEF-0100, DEF-0137 and DEF-0213 get dated entries, and DEF-0221, DEF-0222 and DEF-0223 are opened. Full account: `docs/runs/TASK-291-acceptance.md`.
+- Next: the planning decision of D-10443 (9): whether DEF-0100's A4 comes before the series' next clean-up task, and whether it joins DEF-0035's engine points, which would bring DEF-0221 in first.
