@@ -1,0 +1,246 @@
+# Task contract TASK-295 (DEF-0217 and DEF-0218 under rule 18 B1: the walk-end check's open tests and mutants, its module texts, and a finding that names the commit when _belongs refuses a commit on the walk below the commit that ended the task's commits; the next task of batch 22's clean-up series, master plan section 6 point (6) (c); session a8e50aac, 2026-12-14; the plan of D-10551 (c) and the text of D-10552; the id TASK-295 is the next free id after docs/tasks/TASK-294.yaml, shown by check295.py).
+# Written by the decision agent in D-10552 to the plan of D-10551 (c), at the worker's request, and released by D-10552 for its local commit: rule 15 approves a contract before any code is written. Seven values were filled by machine (fill295.py): the base commit (refs/heads/main, which had to be the main of the checkpoint part cp569, with origin/main its parent), the two intent_versions values (the SHA-256 of each blob at the base commit), the SHA-256 of the B5b search output, and the three quoted sentences of the BATCH line, each copied by script from its decision file and checked against it. Every byte, size, hash, count and figure of the code is computed by command at the code commit and stated in the code-commit request (rule 17); AC3 to AC7 name what each must show. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base commit named under input_state below: the local main when this contract was made, which holds the records of TASK-294 and was not yet on GitHub; origin/main was its parent, the workflow commit of TASK-294. That commit holds this file alone (G0 refuses a contract commit that changes another path). Push 1 (rule 15), under its own decision, carries the base commit and the contract commit.
+# THE DESIGN (D-10551 (c), E1 to E5). E1 (DEF-0218 (1)): the module text of src/aieos_bootstrap/evaluation.py at :138-140 is rewritten to say that the commit that ended the walk is read by the same trailer rule by the walk itself, and that when the approved contract bytes name an input_state.base_commit, every first-parent commit from the commit that ended the walk down to the base (the base not) is read by it too, so that a trailer finding on any of them refuses every evaluation of the task (fail closed); with no base_commit key line only the commit that ended the walk is read. E2 (DEF-0218 (2)): the module limit at :129-131 names as accepted, besides a trailer-less commit, a commit with another task's exact trailer, when either changes only paths outside write_set.paths, as the docstring of _check_walk_end (:502-506) does; the CI's G0 refuses both outside origin/main (DEF-0218 :12). E3 (DEF-0218 (3)): the module sentence at :134-135 says that the reading with each undecodable byte replaced is that of the line form only; the contract reader decodes strictly, so bytes that are not UTF-8 and show a base line are refused (as the docstring of _contract_base, :448-450, says), and with no base_commit key line the contract is not checked. E4 (DEF-0218 (4)): only in _check_walk_end, a _Stop that _belongs raises for a commit read on the way from the commit that ended the walk to the base is raised again with the same reason, git, and with each of its findings prefixed by "git: commit <the commit's id> lies on the walk from the commit that ended the task's commits to the contract base <the base>: ", the original finding text following unchanged; the docstring of _check_walk_end may say so in one sentence; _belongs and _task_commits and their texts are unchanged, and no reason, outcome or refusal changes. E5: nothing else in evaluation.py changes: no other function, constant, import or text.
+# WHAT CHANGES: at most 3 paths. src/aieos_bootstrap/evaluation.py (E1 to E5); tests/unit/test_evaluation.py (AC2); tests/integration/test_evaluation_repo.py only if a run at the code commit shows that it must change, each change stated with that run (D-10551 found the finding texts that E4 prefixes only in evaluation.py and tests/unit/test_evaluation.py).
+# OUT OF SCOPE (stated so that it is not lost): option L2 of DEF-0215 (refuse the contract's forbidden paths too); evaluation_sources._walk; the findings of _belongs raised inside _task_commits; DEF-0213 and DEF-0224 (their why-nots are in the BATCH line); the CI (no revision is needed: src/aieos_bootstrap/** is on the GOV-003 evaluator list, which reports and passes); TASK-288's accepted contract, which is not changed (AC9).
+# TOUCH LIST (master plan section 6 point (6) (b)): the items of this task are DEF-0217 and DEF-0218. Open items (Status open, resumed or waiting-owner at the base) that name evaluation.py, test_evaluation.py or test_evaluation_repo.py as a whole word, from the searches (3.4) and (3.2) of D-10551 at the base, crossed by check295.py (touch by machine: DEF-0030, DEF-0055, DEF-0071, DEF-0115, DEF-0117, DEF-0137, DEF-0156, DEF-0190, DEF-0218; the search does not say which of the three names each item matches). At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): the search, read-only, run by D-10551 (3.1) at the base commit: git grep -n -i -E '_belongs|_walk_anchor|_check_walk_end|_contract_base|walk.end|ended the walk|the ended commit|first commit below|another task.s (exact )?trailer|undecodable|strict decod|trailers give a finding|message with no body|reader cross-check' <the base commit> -- docs/Deferred; its output b5b_t295_d10551.txt, 26 lines, sha256 571901c734fc54ce874054fe5b2e0614d97e64644d8beb87f007ad72f52d33d0. The open items among its matches, by their Status line at the base (b5b open by machine: DEF-0055, DEF-0217, DEF-0218; crossed by check295.py with the search (3.2)): DEF-0055 (its point P9, the trailer finding in the first commit below the task, which E1's text restates) and this task's two items; the other matches, DEF-0212, DEF-0215 and DEF-0216, are closed items. At acceptance each listed item gets one state: done (with the closing evidence), still open (with the reason) or not related (with one line why).
+# BATCH (point (6) (c)): a clean-up task of batch 22's series (rise 9; 2 of 9 done before it: docs/runs/TASK-291-acceptance.md :71 and docs/runs/TASK-294-acceptance.md :85), DEF-0217 and DEF-0218 grouped under rule 18 B1 (D-10362 point (ix), D-10367; DEF-0217 :34, DEF-0218 :36). Both were open at the records commit of TASK-288, the end commit of batch 22's count (docs/runs/TASK-288-acceptance.md :239-249), so each counts (D-10443 Q6): 4 of 9 if both are closed as done. This is batch 23's fifth task (TASK-289, TASK-290, TASK-291, TASK-294 and this one): its acceptance makes batch 23's count with count_batches.py's command, path and output, and states batch 23's rise (master plan revision 19). The open items at the base: 81, of which Blocks v0.1 yes: 14 (the searches (3.2) and (3.3) of D-10551, crossed by check295.py). Why DEF-0224 is not this task, verbatim from D-10550: "DEF-0224 (Blocks v0.1 yes) is not the next task (D-10550): it closes no item counted toward batch 22's nine and batch 22's one deferral was used for TASK-294 alone (D-10498, D-10499), so it cannot come between the series' tasks under master plan point (6) (c); its Resume when can first be met by the CI of TASK-295's push 1; the base-run path it loosens needs a base whose Resume Check file is the older version, which no base from main now has, and the older engine's records already replay through the historical copy (aieos-checks.yml :325-:331, :346, :917). It counts toward batch 23's rise if a clean-up task closes it, and its place is ruled by the planning decision after batch 22's series or by batch 23's clean-up, whichever comes first; at the latest before the v0.1 exit." Why DEF-0213 is not this task, verbatim from D-10551: "DEF-0213 (Blocks v0.1 yes, rule 19 B5a (c)) is not TASK-295 (D-10551): its open conditions (1) and (2) need an event log that is tamper-evident against a pusher who can write both the log and the commit's trailer (DEF-0213 :29-:31), and specification 1 section 10 point 3 leaves a hash chain open and proposes none (spec-01 :127); a chain that the same pusher can recompute closes neither, a check of the committed log against Git history does not see an added line, and an anchor out of the pusher's reach (for example a key held by the core) may touch a matter kept with the owner; so the fix first needs a design decision on that anchor and the specification revision it implies, which no single task within rule 15 contains, and condition (3) alone closes nothing (D-10442). Its place: that design decision, read-only, requested with the planning decision after TASK-295's acceptance, and at the latest before the M8 exit (master plan point (5) (a))." The correction of D-10499, verbatim from D-10551: "Correction of D-10499 Q5 (D-10550): the series' end does not move to the end of batch 23; the deferral postponed when batch 22's clean-up is due, not when it ends, so the series runs on past batch 23's end with no other task between its tasks (master plan section 6 point (6) (c); revision 14's precedent)."
+# SIZE (rule 15): outside tests 1 file, evaluation.py (planned at most about 60 changed lines, added plus removed); no copy. The limits are 8 files and 500 lines (added plus removed) outside tests; the numstat of the code commit is stated in the code-commit request, and a count over a limit is a stop.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches). owner_kept_act is false: no .github, specification, pre-genesis or .aieos path is in the write set, and the OPS-002 step of the branch run must report 0 owner-kept paths (AC6).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src. E4 keeps every finding text of _belongs as the end of the new finding, so no base test is expected to fail; the failing list is computed by a local run at the code commit and stated in the code-commit request; a failing base test is a stop for the decision agent's ruling.
+# KNOWN LIMITS: (1) E4 names the commit only on the walk-end path; a finding of _belongs raised inside _task_commits keeps its text, which does not name the commit; (2) the sub-point of DEF-0217 that TASK-288's AC1 was broader than the code (R2 F6) is closed by a statement in this task's acceptance, not by a code change, and TASK-288's accepted contract is not changed; (3) evaluation_sources._walk is not changed and ends at the same commit without the check (TASK-288 AC9 (d)); (4) the tests are unit tests over the fake repository of tests/unit/test_evaluation.py; no real-repository test lands, as at TASK-288 (the CI's deterministic rule).
+# DESIGN CHANGES (recorded): none after D-10551 (c); D-10552 sets the exact prefix of E4's finding and the mutants M17 to M19.
+task: TASK-295
+contract_version: v1
+task_type: implementation
+objective: >-
+  The evaluator's walk-end check (TASK-287, TASK-288) gets the tests and mutants that DEF-0217 left open and the
+  texts that DEF-0218 names: the value branch of the reader cross-check, a one-paragraph message with the task's
+  trailer below the commit that ended the walk, finding-text assertions for the reader cross-check and for each
+  failing read, module texts that say what the check reads, and a refusal by _belongs on the walk below the commit
+  that ended the task's commits that names the commit; no reason, outcome or refusal of the evaluator changes.
+traces_to:
+  - docs/Deferred/DEF-0217-the-walk-end-checks-tests-untested-branches-and-weak-kills.md
+  - docs/Deferred/DEF-0218-the-walk-end-checks-texts-and-findings.md
+input_state:
+  base_commit: bbca54286a1e48f021735990e087a28205d3320d
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0217-the-walk-end-checks-tests-untested-branches-and-weak-kills.md: e4f37f64b70a8ba1e1ba6ed7aff6ed9d27d421b25899d8b326c32f80ffc0ce08
+    docs/Deferred/DEF-0218-the-walk-end-checks-texts-and-findings.md: 13a206ca5a84ddbffccf8095478a065325d01c342a95f76e03c2cb77f2274076
+write_set:
+  paths:
+    - src/aieos_bootstrap/evaluation.py
+    - tests/integration/test_evaluation_repo.py
+    - tests/unit/test_evaluation.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0217-the-walk-end-checks-tests-untested-branches-and-weak-kills.md
+    - docs/Deferred/DEF-0218-the-walk-end-checks-texts-and-findings.md
+    - docs/Deferred/DEF-0215-the-evaluators-walk-end-check-does-not-read-the-trailers-of-the-commits-below-the-ended-commit.md
+    - docs/Deferred/DEF-0216-two-docstrings-of-evaluation-misstate-the-walk-end-check-and-the-docstrings-of-its-tests-are-incomplete.md
+    - docs/plan/master-plan.md
+    - docs/tasks/TASK-287.yaml
+    - docs/tasks/TASK-288.yaml
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/recovery.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The design as built (E1 to E5). S1Design: (a) the module text of evaluation.py says what E1, E2 and E3 say;
+      the sentences, with their line numbers at the code commit, are quoted in the code-commit request from a search
+      of the file, and the old sentence that only the first commit below the task's commits is read by the trailer
+      rule is gone; (b) in _check_walk_end, a _Stop that _belongs raises is raised again with reason git, each of its
+      findings prefixed as E4 says, the original finding text following unchanged; (c) _belongs, _task_commits,
+      _walk_anchor, _contract_base, _read_failure and evaluate_task are unchanged, and no other function, constant or
+      import changes (by the diff, AC4); (d) no reason, outcome or refusal of the evaluator changes: an input that
+      was refused is refused with the same reason, and an input that was evaluated is evaluated.
+  - AC2: >-
+      The tests (DEF-0217's open points), in the class R4bWalkEnd of tests/unit/test_evaluation.py. (i) A new test: a
+      base_commit plain scalar continued on a more-indented line (the line form shows the base, the contract reader
+      the base and the continued word) is refused with reason git and the finding of evaluation.py :485-486 (the
+      contract reader does not show the base_commit that the line form shows), nothing appended. (ii) A new test: a
+      commit below the commit that ended the walk, whose message is one paragraph that is the task's exact AIEOS-Task
+      line, is refused with reason git and a finding that names that commit and holds the text "a message with no
+      body names", nothing appended. (iii) test_the_line_form_and_the_contract_reader_must_agree asserts in each
+      subtest its finding text, that of :478-479 for the flow map and that of :485-486 for the repeated input_state
+      key. (iv) test_a_failing_read_between_is_refused asserts in each subtest the finding text of its failing read,
+      the text "cat-file -p <id> exited with 128" or "diff-tree <id> exited with 128". (v) M4 is killed by an
+      assertion of a finding text of :478-479 or :485-486 (iii), not only through the AttributeError path. (vi)
+      test_a_trailer_finding_below_the_ended_commit_is_refused also asserts that its finding names the commit (E4).
+      (vii) TASK-288's AC1 (R2 F6): no test; the acceptance states the correction (AC9). The docstrings of the new and
+      changed tests say what each checks; no existing test is removed and no test that cannot fail is added; the
+      tests use no subprocess, no tempfile and no file write (the deterministic rule). The test classes and counts,
+      by command over the final blobs, are stated in the code-commit request.
+  - AC3: >-
+      The tests fail where they should. V0: the final unit module on the base src in a clone of the base, run alone;
+      the tests of (ii) and (vi) fail there (E4 is new); the tests of (i), (iii) and (iv) test code that exists at
+      the base and pass there, and their kills are mutants; the figures (ran, failures, errors) and the failing names
+      are stated in the code-commit request. Mutants of evaluation.py at the AC4 bytes, one per run of the unit
+      module, each restored by the runner, the start and end sha256 of each part equal to the AC4 blob, in a
+      manifest as at TASK-288's AC3: M0 (no change) fails no test; TASK-288's sixteen, M1 to M16 as its AC3 names
+      them, rebuilt at the AC4 bytes; M17 the refusal of a failing cat-file in _check_walk_end removed; M18 the
+      refusal of a failing diff-tree in _check_walk_end removed; M19 E4 removed (the _Stop of _belongs raised
+      unchanged). Each mutant fails at least one test, named in the code-commit request: M11 test (i); M4 test (iii),
+      with the failure message of a finding-text assertion shown; M17 and M18 test (iv) on its finding text; M19 tests
+      (ii) and (vi). A mutant that survives, or that cannot be built at the final bytes, is stated with why and is a
+      stop for the decision agent's ruling.
+  - AC4: >-
+      Scope and bytes, by machine at the code commit (rule 17). The code commit, whose one parent is the contract
+      commit, changes only paths of the write set; the code-commit request states, from command output, each changed
+      path's SHA-256, size, line count and numstat against the base. No added line is longer than 120 characters or
+      holds a CR, a tab or a non-ASCII character, by command. The diff of evaluation.py is read whole by the decision
+      agent.
+  - AC5: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code
+      commit's blobs: unit, integration and property, their counts stated in the code-commit request; a module that
+      runs out of the local 110 s cap inside the suite passes alone. Among them tests/unit/test_evaluation*.py,
+      tests/property/test_evaluation_properties.py and tests/integration/test_evaluation_repo.py pass. The base tests
+      of the BASE TESTS line: their failing list is stated.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the unit, integration and
+      property steps are OK; the rule steps report 0 findings; the GOV-003 evaluator paths step reports every changed
+      path and the OPS-002 step reports 0 of them owner-kept; the GOV-003 base tests step's failing list is that of
+      AC5; the conformance base run passes; the INV-010 step exits 0 and its totals line shows failed: 0. The code
+      commit reaches the task branch in push 2.
+  - AC7: >-
+      No record holds an old finding text. S7Records: a search, at the code commit, of the files under .aieos for the
+      texts "trailers give a finding" and "a message with no body names" is run by command and its output is stated
+      in the code-commit request; a record that holds one is a stop for the decision agent's ruling, since E4 changes
+      the text of such a finding. The replay of the real log (test_decision_replay_real_record) passes (AC5).
+  - AC8: >-
+      Reviews. A Haiku 5.5 reviewer (a model other than the main session's and the decision agent's) and a
+      decision_agent_review: whether each test checks what its docstring and this contract say and fails on the defect
+      it names (the V0 and mutant runs of AC3 as evidence); whether E4 changes no reason, outcome or refusal and keeps
+      each original finding text; whether the module texts now say what the code does (E1 to E3); whether the KNOWN
+      LIMITS are stated. Both reviews of the high profile are bound to the evaluated commit before any fast-forward of
+      main.
+  - AC9: >-
+      Closing and limits, stated at acceptance. DEF-0217 and DEF-0218 are closed as done, each with a dated Log line
+      that says what was done: DEF-0217 the value branch (test (i), M11 killed), the one-paragraph message (ii), the
+      finding-text assertions (iii) and (iv), M4 (v), the failing-read mutants M17 and M18, and the sub-point of
+      TASK-288's AC1 (R2 F6) closed by the correction that the acceptance states in one sentence naming what that AC1
+      said and what the code does; DEF-0218 each of its points (1) to (4) with the line numbers of the new text. Each
+      item of the touch list and of the B5b list gets one state. DEF-0213 and DEF-0224 each get a dated Log line that
+      carries its why-not of the BATCH line verbatim. The acceptance states batch 22's count (4 of 9 if both items
+      are done), batch 23's count and rise (master plan revision 19), and the push-1 read-back fact for DEF-0224
+      (whether main's base run read green with the base's Resume Check file; D-10550 (c)). Each point of the KNOWN
+      LIMITS line is named in the acceptance.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/evaluation.py, tests/integration/test_evaluation_repo.py, tests/unit/test_evaluation.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
