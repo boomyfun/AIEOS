@@ -457,6 +457,13 @@ def run_with(contract, table=None, **kw):
 
 class R4bWalkEnd(unittest.TestCase):
     """DEF-0212 (D-10269): where the walk ends is checked against the contract's base commit and write set."""
+    NOT_BY_LINE_FORM = ('git: the contract names a base_commit that the line form does not show; the end of '
+                        'the walk cannot be checked')
+    NOT_BY_READER = ('git: the contract reader does not show the base_commit that the line form shows; the end '
+                     'of the walk cannot be checked')
+    # DEF-0218 (4): the start of a finding of _belongs for a commit on the walk below the ended commit (commit, base)
+    WALK_PREFIX = ("git: commit %s lies on the walk from the commit that ended the task's commits to the "
+                   'contract base %s: ')
 
     def test_a_task_commit_hidden_below_a_commit_without_the_trailer_is_refused(self):
         """The repro of A3: C1 carries the trailer and changes src/x.py, C2 has no trailer and changes src/y.py, C3
@@ -570,13 +577,17 @@ class R4bWalkEnd(unittest.TestCase):
 
     def test_the_line_form_and_the_contract_reader_must_agree(self):
         """D-10269 M1: a base_commit that the reader shows and the line form does not (a flow map on one line), and a
-        base line that the reader refuses (a repeated input_state key), refuse with reason git."""
-        for body in ('task: TASK-027\ninput_state: {base_commit: %s}\nwrite_set:\n  paths: [src/**]\n' % cid(1),
-                     'task: TASK-027\ninput_state:\n  base_commit: %s\ninput_state:\n  x: 1\nwrite_set:\n'
-                     '  paths: [src/**]\n' % cid(1)):
+        base line that the reader refuses (a repeated input_state key), refuse with reason git, each with its own
+        finding text (so that M4, the cross-check removed, is killed by the text and not only through the error that
+        its removal raises)."""
+        flow = 'task: TASK-027\ninput_state: {base_commit: %s}\nwrite_set:\n  paths: [src/**]\n' % cid(1)
+        twice = ('task: TASK-027\ninput_state:\n  base_commit: %s\ninput_state:\n  x: 1\nwrite_set:\n'
+                 '  paths: [src/**]\n' % cid(1))
+        for body, want in ((flow, self.NOT_BY_LINE_FORM), (twice, self.NOT_BY_READER)):
             with self.subTest(body=body):
                 r, log, _ = run_with(body.encode('utf-8'))
                 self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+                self.assertIn(want, r['findings'])
 
     def test_a_write_set_that_cannot_be_read_is_refused(self):
         """A base line and no write_set (or an empty one): reason git."""
@@ -588,7 +599,8 @@ class R4bWalkEnd(unittest.TestCase):
                 self.assertTrue(any('write_set.paths' in f for f in r['findings']), r['findings'])
 
     def test_a_failing_read_between_is_refused(self):
-        """A failing cat-file or diff-tree of a commit between: reason git, nothing appended."""
+        """A failing cat-file or diff-tree of a commit between: reason git, nothing appended, and the finding of
+        _read_failure for that read (exit 128), so that a refusal that is removed is not hidden by a later one."""
         table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(5): ([cid(1)], PLAIN, ['docs/b.md']),
                  cid(6): ([cid(5)], PLAIN, ['docs/c.md']),
                  cid(2): ([cid(6)], MINE, ['src/x.py', 'tests/unit/test_x.py']),
@@ -600,6 +612,8 @@ class R4bWalkEnd(unittest.TestCase):
                 r, log, _ = run(log=log, git=Repo(table, {key: bad}), contract_bytes=wcontract(cid(1)))
                 self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
                 self.assertTrue(any(key[1] in f for f in r['findings']), (key, r['findings']))
+                name = ('cat-file -p %s' if key[0] == 'cat-file' else 'diff-tree %s') % key[1]
+                self.assertIn('git: %s exited with 128' % name, r['findings'])
 
     def test_non_utf8_bytes_with_a_base_line_are_refused(self):
         """D-10271 (variant Y'): contract bytes that are not UTF-8 and show an exact base line are refused, reason git,
@@ -636,13 +650,41 @@ class R4bWalkEnd(unittest.TestCase):
     def test_a_trailer_finding_below_the_ended_commit_is_refused(self):
         """DEF-0215: cid(2) below the ended commit has an AIEOS-Task line in another letter case (recovery.trailers
         gives the finding that it is not spelled AIEOS-Task): refused, reason git, a finding that says the trailers give
-        a finding, nothing appended."""
+        a finding, nothing appended. DEF-0218 (4): its finding starts with the prefix that names cid(2)."""
         table = {cid(1): ([], PLAIN, ['docs/a.md']),
                  cid(2): ([cid(1)], 'Records\n\nThe body.\n\naieos-task: TASK-027\n', ['docs/y.md']),
                  cid(4): ([cid(2)], PLAIN, ['docs/b.md']), cid(3): ([cid(4)], MINE, ['tests/unit/test_x.py'])}
         r, log, _ = run_with(wcontract(cid(1)), table, values=values(changed_paths=['tests/unit/test_x.py']))
         self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
         self.assertTrue(any('trailers give a finding' in f for f in r['findings']), r['findings'])
+        prefix = self.WALK_PREFIX % (cid(2), cid(1))
+        self.assertTrue(any(f.startswith(prefix) and 'trailers give a finding' in f for f in r['findings']),
+                        r['findings'])
+
+    def test_a_base_commit_continued_on_a_more_indented_line_is_refused(self):
+        """DEF-0217 (R2 F1): the line form shows the base on its own line, and the contract reader reads the plain
+        scalar with its more-indented continuation ("<base> x"), so the two disagree: refused, reason git, the finding
+        that the contract reader does not show the base_commit that the line form shows, nothing appended. It tests
+        the value comparison of _walk_anchor, code that exists at the base: its kill is M11."""
+        body = 'task: TASK-027\ninput_state:\n  base_commit: %s\n    x\nwrite_set:\n  paths: [src/**]\n' % cid(1)
+        r, log, _ = run_with(body.encode('utf-8'))
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+        self.assertIn(self.NOT_BY_READER, r['findings'])
+
+    def test_a_one_paragraph_message_with_the_trailer_below_the_ended_commit_is_refused(self):
+        """DEF-0217 and DEF-0218 (4): cid(2), below the ended commit cid(4), has a message of one paragraph that is the
+        task's exact AIEOS-Task line, so its trailer is not trusted (DEF-0052 F6): refused, reason git, a finding that
+        names cid(2) and says that a message with no body names the task, nothing appended. The control: a message of
+        one paragraph without the trailer line is evaluated."""
+        table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(2): ([cid(1)], 'AIEOS-Task: TASK-027\n', ['docs/y.md']),
+                 cid(4): ([cid(2)], PLAIN, ['docs/b.md']), cid(3): ([cid(4)], MINE, ['tests/unit/test_x.py'])}
+        given = values(changed_paths=['tests/unit/test_x.py'])
+        r, log, _ = run_with(wcontract(cid(1)), table, values=given)
+        self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
+        self.assertTrue(any(cid(2) in f and 'a message with no body names' in f for f in r['findings']), r['findings'])
+        control = dict(table, **{cid(2): ([cid(1)], 'Records only\n', ['docs/y.md'])})
+        r, _, _ = run_with(wcontract(cid(1)), control, values=given)
+        self.assertEqual(r['result'], 'evaluated', r['findings'])
 
     def test_a_write_set_with_a_non_string_entry_is_refused(self):
         """DEF-0217: write_set.paths must be a non-empty list of str: a nested list, a map entry and a plain scalar in

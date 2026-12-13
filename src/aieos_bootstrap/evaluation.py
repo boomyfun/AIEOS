@@ -126,18 +126,21 @@ Limits (AC13):
   When the approved contract bytes name an input_state.base_commit, the first-parent commits from the commit that ended
   the walk down to the base are read too, and a merge, a root, the bound, a commit that carries the task's trailer or a
   trailer finding (DEF-0215), or a commit that changes a path that matches the contract's write_set.paths refuses the
-  evaluation (reason git, merge or bound; DEF-0212). A trailer-less commit between that changes only other paths is
-  accepted, and its paths do not reach the governor on the CLI path: the CI's G0 refuses it outside origin/main and
-  does not judge commits already on origin/main. Contract
+  evaluation (reason git, merge or bound; DEF-0212). A commit between that has no trailer or another task's
+  exact trailer and changes only other paths is accepted, and its paths do not reach the governor on the CLI path:
+  the CI's G0 refuses both outside origin/main and does not judge commits already on origin/main. Contract
   bytes with no base_commit key line are not checked; the command aieos evaluate refuses them at its policy_ref step.
   A base_commit that the line form and the contract reader do not both show, or show differently, refuses; so does a
-  write_set.paths that is not a non-empty list of str. Bytes that are not UTF-8 are read with each undecodable byte
-  replaced (with no base_commit key line the contract is then not checked). A task
+  write_set.paths that is not a non-empty list of str. The line form reads bytes that are not UTF-8 with each
+  undecodable byte replaced; the contract reader decodes them strictly, so such bytes that show a base line are
+  refused, and with no base_commit key line the contract is not checked. A task
   rebased onto a later main, with trailer-less commits that change write-set paths, is refused. evaluation_sources._walk
   is not changed by DEF-0212 and ends at the same commit without the check. A merge in the task's commits is refused.
-  The first commit below the task's commits is read by the same trailer rule, so a trailer
-  finding there (an AIEOS-Task line in another case, or outside its message's last paragraph) refuses every
-  evaluation of the task (fail closed).
+  The commit that ended the walk is read by the same trailer rule by the walk itself, and when the approved
+  contract bytes name an input_state.base_commit every first-parent commit from it down to the base (the base not) is
+  read by that rule too, so a trailer finding on any of them (an AIEOS-Task line in another case, or outside its
+  message's last paragraph) refuses every evaluation of the task (fail closed). With no base_commit key line only the
+  commit that ended the walk is read.
 - State transitions are not checked: the state is the last state-setting event's, so a log that the writer let
   through out of the state machine's order (for example a decision with next_task_state IN_REVIEW after one with
   REWORK and no new submission) is evaluated on the last submission's commit. By erratum E1, two REWORK decisions with
@@ -503,7 +506,8 @@ def _check_walk_end(read, repo, commits, contract_bytes, max_commits, task_id):
     line are not checked; a commit between that has another task's trailer or none and changes only other paths is
     accepted and its paths do not reach the governor (for a trailer-less one the CI's G0 refuses it outside origin/main
     and does not judge commits already on origin/main); a task rebased onto a later main with such commits that change
-    write-set paths, or farther than max_commits from its base, is refused."""
+    write-set paths, or farther than max_commits from its base, is refused. A finding of _belongs for a commit on this
+    walk is raised with a prefix that names the commit and the contract base."""
     base, patterns = _walk_anchor(contract_bytes)
     if base is None:
         return
@@ -526,7 +530,13 @@ def _check_walk_end(read, repo, commits, contract_bytes, max_commits, task_id):
         if len(parsed['parents']) > 1:
             raise _Stop('merge', ['merge: commit %s has %d parents; a task has no merge'
                                   % (current, len(parsed['parents']))])
-        if _belongs(parsed['message'], task_id):
+        try:
+            belongs = _belongs(parsed['message'], task_id)
+        except _Stop as stop:
+            where = ('git: commit %s lies on the walk from the commit that ended the task\'s commits to the contract '
+                     'base %s: ' % (current, base))
+            raise _Stop('git', [where + f for f in stop.findings])
+        if belongs:
             raise _Stop('git', ['git: commit %s lies below the commit that ended the task\'s commits and carries the '
                                 'trailer of %s; its paths cannot reach the governor' % (current, task_id)])
         d = read(repo, DIFF_FORM + [current])
