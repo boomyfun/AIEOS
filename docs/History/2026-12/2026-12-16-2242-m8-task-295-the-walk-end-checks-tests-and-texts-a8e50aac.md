@@ -1,0 +1,7 @@
+# Session a8e50aac, stretch D-10550 to D-10576 (UTC+7, ending 2026-12-16): M8, TASK-295 (the walk-end check's open tests and mutants and its texts: DEF-0217 and DEF-0218 done)
+
+> - **Status:** working record, non-authoritative; written by Claude from the decision files and its own session, before the records commit that carries it; a claim, not evidence. Owner decisions are in `docs/pre-genesis/decision-matrix.md` (DM). Every D- decision below is decided by: decision agent (A41, A51), delegated, not an owner decision.
+
+- The planning after TASK-294 (D-10550, D-10551): batch 22's clean-up series resumes with DEF-0217 and DEF-0218, grouped under rule 18 B1, with the design E1 to E5 of D-10551 (c); DEF-0224 and DEF-0213 are not the next task, each with its why-not.
+- TASK-295 (D-10552 to D-10576): the contract (D-10552), push 1 (D-10555), the trial, the code commit, push 2 and two reviews; accepted as built by a fresh decider (D-10571) and landed (D-10574, D-10575, after a pause of the session). DEF-0217 and DEF-0218 are closed as done, DEF-0055, DEF-0213 and DEF-0224 get dated entries, DEF-0224's base-run condition is read on main as met, and DEF-0228 is opened for the points left. Full account: `docs/runs/TASK-295-acceptance.md`.
+- Next: the count commit of batch 23, whose fifth task this is, then the planning decision of the next task: batch 22's series (4 of 9, 5 owed), the place of DEF-0224, and the read-only design decision on the anchor of DEF-0213.
