@@ -89,3 +89,66 @@ The reading of AC3 for M18 (section "The acceptance criteria"). The decision num
 - rec295l/fetch_out_main295_1.txt sha256 f038e3cfd987bbc42ec9bc7e0b4fb69dc6f8d735a7753b13a17e9dfeeeec3950
 - rec295l/check_out_main295.txt sha256 7ea71f2944213370f935b7d7367d2a9a55492d0b351c07b4ee96fdc489a86e1e
 - rec295l/at_main295/log_49186805211.txt sha256 c2a9d5a535805925c9a320221ad39d50fa49af9d49ffc7e17b5b2756bb703cdb
+
+## The count of batch 23 (master plan section 6 point (6) (c), revision 19; decided by: decision agent (A41, A51), D-10577)
+This section is appended by the commit after the records commit of this acceptance, before any push, as at TASK-288 (docs/runs/TASK-288-acceptance.md :219-:235): the count script reads the records commit itself, so the end state of batch 23 could be counted only after that commit.
+- The command, with its lasting path: `timeout 110 python C:/Users/Admin/AIEOS-REG0-lite/records-route/count_batches.py < /dev/null`, run read-only on the repository after the records commit (D-10576 (13.9)). The script's sha256 is stated in docs/runs/batches-15-to-19-count.md :25 and was checked by `sha256sum -c` before the run (D-10576 (13.8)). No twin and no trial commit were used.
+- The output for batch 23 is quoted at the end of this section: lines 123 to 155 of the run's output (the lines of batch 23 and the script's end line), unedited but for the removal of the CR bytes that a Windows run prints. Lines 1 to 122, for batches 15 to 22, are not repeated here (rule 18 B4).
+- The counts: at the start of batch 23, 74 items open, resumed or waiting-owner (the end state of batch 22, the records commit of TASK-288; docs/runs/TASK-288-acceptance.md :223); at its end 99 by the script's raw reading (80 open + 19 entries + 0 dropped), a raw rise of 25; without entries, 6.
+- Which entries count, and why (the rule of docs/runs/TASK-288-acceptance.md :224): an entry counts only if it is a finding or a limit added to an existing item, or if there is doubt; a closing, a task-acceptance progress line, a touch-list status line, a triage, planning or scheduling line, a point opened as its own item and a wording line count nothing; accepted limits are left out under revision 14. The nineteen listed entries, by the item's Log line:
+  - DEF-0035 :41 (TASK-291): a progress line (the historical-engine loader exists, so its engine points may now be taken; none is taken); counts nothing.
+  - DEF-0035 :42 (TASK-294): a touch-list status line (none of its open points is taken), with a correction of how D-10542 read R2 e, which TASK-102 had settled; counts nothing.
+  - DEF-0055 :32 (TASK-295): a touch-list status line on its 'Resume when' event; the limit it names, that a finding of _belongs raised inside _task_commits names no commit, is carried by DEF-0228, opened as its own item; counts nothing.
+  - DEF-0063 :56 (TASK-290): besides the status of AC9 (a), it adds to the item of the benchmark ports the limits of the export route (AC9 (d): the no-row case is not exercised by the benchmark, and the ports keep the five-argument algorithm, so a port and the bootstrap differ in that case); a limit added to an existing item; COUNTS ONE. TASK-290 also states (d) as an accepted limit (docs/runs/TASK-290-acceptance.md :37, :67), which revision 14 leaves out of this count, so it is counted once, as this entry.
+  - DEF-0087 :27 (TASK-290): a touch-list status line (its trigger fired; none of its open points is taken); counts nothing.
+  - DEF-0100 :59 (TASK-291): a scheduling line (the loader serves the fix of point A4, which is its own later task); counts nothing.
+  - DEF-0100 :60 (TASK-294): besides the closing of its retries and check 8 points, it adds the findings F1 and F4 (b) of TASK-294's reviews and the reading of specification 3 :86 (docs/runs/TASK-294-acceptance.md :28, :31, :41); COUNTS ONE.
+  - DEF-0137 :50 (TASK-291): a progress line (wording points done, the rest unchanged); counts nothing.
+  - DEF-0210 :28 (TASK-291): a closing; counts nothing.
+  - DEF-0213 :29 (TASK-289): besides its progress, it adds the findings R2 F1, R1 F1 and R1 F2 of TASK-289's reviews (docs/runs/TASK-289-acceptance.md :85); COUNTS ONE.
+  - DEF-0213 :30 (TASK-290, D-10441): a progress line (condition (2) narrowed, conditions (1) and (3) unchanged, 'Resume when' restated); counts nothing.
+  - DEF-0213 :31 (TASK-291) and DEF-0213 :32 (TASK-295): scheduling lines (the rule 19 B5a (c) why-not); they count nothing.
+  - DEF-0214 :29 (TASK-289): it adds the finding R1 F4 (b) of TASK-289's reviews (the agreement check does not reach this condition) and the answer of D-10369 to Q2; a finding added to an existing item; COUNTS ONE, although TASK-290 later closed the item as done.
+  - DEF-0214 :30 (TASK-290): a closing; counts nothing.
+  - DEF-0217 :34 and DEF-0218 :36 (D-10367): scheduling lines under point (6) (f), written by batch 22's count commit after batch 23's start (docs/runs/TASK-288-acceptance.md :264-:265); they count nothing.
+  - DEF-0217 :35 and DEF-0218 :37 (TASK-295): closings; they count nothing.
+  - Listed entries counted: 4 (DEF-0063, DEF-0100, DEF-0213 and DEF-0214, one each).
+- The entries the script does not list: the script compares the Log lines only of items that existed at the batch's start (records-route/count_batches.py :88-94), while point (6) (c) counts every entry added under (a) to an existing item since the batch began. Read by hand (D-10577), the dated Log lines of the ten items opened in batch 23, DEF-0219 to DEF-0228, are their opening lines and three more: DEF-0219 :57 (TASK-290, D-10441), a touch-list status line (none of its points is taken; point (1)'s statement owed is restated for the code of TASK-290, and the missing sentence on a commit captured before its row is DEF-0220 (vi), its own point); DEF-0221 :30 (TASK-294), a progress line ((ii) and (iii) done, (i) open); DEF-0224 :34 (TASK-295), a scheduling line with the reading of its 'Resume when' condition. None counts. Counted entries in all: 4.
+- The rise of batch 23: open 80 + dropped 0 - start 74 + counted entries 4 = 10. Batch 23 has a rise of 10: under point (6) (c) a clean-up of at least 10 items closed as done, with cited evidence, is owed before new feature work (a series of clean-up tasks is allowed), unless the one deferral that point (6) (c) allows is used, with its reason, and the owner is told. How this rise stands beside batch 22's clean-up series (4 of 9, 5 owed; section "Batches and running totals" above) is set by the planning decision that follows this commit (D-10578). This section closes, drops or moves no item.
+- Accepted limits recorded in batch 23: 16 (section "Numbers" above), left out of this count under revision 14 and listed at the M8 exit review.
+- The output of the count script for batch 23 (lines 123 to 155, as above):
+```
+batch 23 (ended): tasks TASK-289 TASK-290 TASK-291 TASK-294 TASK-295
+  start 0ac797c38749 end 5103c5eb851a
+  count at start 74; count at end 99 (open 80 + entries 19 + dropped 0); rise 25; rise without entries 6
+    new: DEF-0219-the (open)
+    new: DEF-0220-the (open)
+    new: DEF-0221-the (open)
+    new: DEF-0222-the (open)
+    new: DEF-0223-a-f (open)
+    new: DEF-0224-the (open)
+    new: DEF-0225-the (open)
+    new: DEF-0226-the (open)
+    new: DEF-0227-the (open)
+    new: DEF-0228-the (open)
+    entry: DEF-0035-the: - 2026-12-13 (session a8e50aac; TASK-291 accepted as built, D-10494; landed D-10496; decided by: dec
+    entry: DEF-0035-the: - 2026-12-14 (session a8e50aac; TASK-294 accepted as built, D-10542; landed D-10546; decided by: dec
+    entry: DEF-0055-the: - 2026-12-16 (session a8e50aac; TASK-295 accepted as built on 2026-12-14, D-10571; landed D-10574, m
+    entry: DEF-0063-the: - 2026-12-13 (session a8e50aac; TASK-290 accepted as built, D-10435; decided by: decision agent (A41
+    entry: DEF-0087-the: - 2026-12-13 (session a8e50aac; TASK-290 accepted as built, D-10435; decided by: decision agent (A41
+    entry: DEF-0100-the: - 2026-12-13 (session a8e50aac; TASK-291 accepted as built, D-10494; landed D-10496; decided by: dec
+    entry: DEF-0100-the: - 2026-12-14 (session a8e50aac; TASK-294 accepted as built, D-10542; landed D-10546, main at the tip
+    entry: DEF-0137-the: - 2026-12-13 (session a8e50aac; TASK-291 accepted as built, D-10494; landed D-10496; decided by: dec
+    entry: DEF-0210-a-p: - 2026-12-13 (session a8e50aac; TASK-291 accepted as built, D-10494; landed D-10496, main at the tip
+    entry: DEF-0213-a-h: - 2026-12-12 (session a8e50aac; TASK-289 accepted as built, D-10391; landed D-10393): partly done; s
+    entry: DEF-0213-a-h: - 2026-12-13 (session a8e50aac; TASK-290 accepted as built, D-10435; landed D-10437; decided by: dec
+    entry: DEF-0213-a-h: - 2026-12-13 (session a8e50aac; TASK-291 accepted as built, D-10494; landed D-10496; decided by: dec
+    entry: DEF-0213-a-h: - 2026-12-16 (session a8e50aac; TASK-295 accepted as built on 2026-12-14, D-10571; decided by: decis
+    entry: DEF-0214-a-f: - 2026-12-12 (session a8e50aac; TASK-289 accepted as built, D-10391): stays open; TASK-289 does not 
+    entry: DEF-0214-a-f: - 2026-12-13 (session a8e50aac; TASK-290 accepted as built, D-10435; landed D-10437, main at the tas
+    entry: DEF-0217-the: - 2026-12-12 (session a8e50aac; decided by: decision agent (A41, A51), D-10367): moved to "v0.2 or l
+    entry: DEF-0217-the: - 2026-12-16 (session a8e50aac; TASK-295 accepted as built on 2026-12-14, D-10571; landed D-10574, m
+    entry: DEF-0218-the: - 2026-12-12 (session a8e50aac; decided by: decision agent (A41, A51), D-10367): moved to "v0.2 or l
+    entry: DEF-0218-the: - 2026-12-16 (session a8e50aac; TASK-295 accepted as built on 2026-12-14, D-10571; landed D-10574, m
+DONE count
+```
