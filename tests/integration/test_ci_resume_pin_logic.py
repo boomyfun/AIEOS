@@ -34,7 +34,7 @@ GOVERNOR_LINES = [
 ]
 PUSHED_FILE_LINE = ' ' * 18 + 'if PINNED_RC and RESUME_CHECK_FILE in touched and pushed_rc_sha != PINNED_RC:'
 ENV_PIN_LINE = ' ' * 6 + "AIEOS_PINNED_RESUME_CHECK: '" + NEW_PIN + "'"
-ENV_PREVIOUS_LINE = ' ' * 6 + "AIEOS_PINNED_RESUME_CHECK_PREVIOUS: '" + OLD_PIN + "'"
+ENV_PREVIOUS_LINE = ' ' * 6 + "AIEOS_PINNED_RESUME_CHECK_PREVIOUS: ''"
 COMMENT_FIRST = ' ' * 6 + '# AIEOS_PINNED_RESUME_CHECK_PREVIOUS qualifies the "Pinned:" sentence above. Empty means off.'
 # Words that must not appear in an added line (AC1, AC6); written in pieces so that this file does not hold them whole.
 FORBIDDEN = ['permis' + 'sions:', 'secr' + 'ets.', 'GITHUB_' + 'TOKEN', 'us' + 'es:', 'continue-on-' + 'error',
@@ -107,9 +107,9 @@ class AC1TheEnvValue(unittest.TestCase):
         self.assertTrue(lines[i - 9].startswith(' ' * 6 + "AIEOS_PINNED_GOVERNOR: '"))
 
     def test_the_previous_value_line_and_the_two_pins(self):
-        """TASK-122 AC2(c) and AC4: the one line of AIEOS_PINNED_RESUME_CHECK_PREVIOUS equals ENV_PREVIOUS_LINE (the old pin
-        since TASK-294, empty from TASK-123 to then); the constants NEW_PIN, the pin, and OLD_PIN, the version the pin left, are each 64 lowercase hex
-        digits and differ."""
+        """TASK-122 AC2(c) and AC4: the one line of AIEOS_PINNED_RESUME_CHECK_PREVIOUS equals ENV_PREVIOUS_LINE, whose
+        value is empty since TASK-296 (OLD_PIN from TASK-294 to then, empty from TASK-123 to TASK-294); the constants
+        NEW_PIN, the pin, and OLD_PIN, the version the pin left, are each 64 lowercase hex digits and differ."""
         hits = [ln for ln in workflow_lines() if ln.strip().startswith('AIEOS_PINNED_RESUME_CHECK_PREVIOUS:')]
         self.assertEqual(hits, [ENV_PREVIOUS_LINE])
         self.assertRegex(NEW_PIN, '^' + HEXRE + '$')
