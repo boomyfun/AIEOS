@@ -238,7 +238,8 @@ class R4Store(Case):
                        'expires_at'),
             'sessions': ('session_id', 'holder', 'started_at', 'ended_at'),
             'reads': ('session_id', 'task_id', 'seq', 'path'),
-            'submissions': ('task_id', 'fencing_epoch', 'fencing_counter', 'commit_id', 'recorded_at')})
+            'submissions': ('task_id', 'fencing_epoch', 'fencing_counter', 'commit_id', 'recorded_at'),
+            'log_watermark': ('length', 'sha256')})
 
     def test_a_random_epoch(self):
         epoch = writer.open_store(self.root)['epoch']
@@ -1106,8 +1107,8 @@ class R15ReadsTable(ReadsCase):
         self.store()
         names = self.sql("SELECT type, name FROM sqlite_master ORDER BY name")
         tables = sorted(n for t, n in names if t == 'table')
-        self.assertEqual(tables, ['leases', 'reads', 'sessions', 'store', 'submissions'])
-        self.assertEqual(sorted(t for t, n in names), ['index'] * (len(names) - 5) + ['table'] * 5)
+        self.assertEqual(tables, ['leases', 'log_watermark', 'reads', 'sessions', 'store', 'submissions'])
+        self.assertEqual(sorted(t for t, n in names), ['index'] * (len(names) - 6) + ['table'] * 6)
         self.assertTrue(all(n.startswith('sqlite_autoindex_') for t, n in names if t == 'index'))
         self.assertNotIn('sqlite_sequence', [n for _, n in names])
         self.assertEqual(writer.TABLES['reads'], ('session_id', 'task_id', 'seq', 'path'))
@@ -1583,7 +1584,7 @@ class R19MigrateAndTheWriteHelper(ReadsCase):
 
     def three_tables(self, rows=1):
         self.tied()
-        self.sql('DROP TABLE reads', 'DROP TABLE submissions')
+        self.sql('DROP TABLE reads', 'DROP TABLE submissions', 'DROP TABLE log_watermark')
         if rows != 1:
             self.sql("INSERT INTO store (epoch, counter) VALUES ('x', 0)")
 
@@ -1598,6 +1599,7 @@ class R19MigrateAndTheWriteHelper(ReadsCase):
         after = self.dump()
         self.assertEqual([x for x in after.pop('reads') if x.startswith('INSERT INTO ')], [])
         self.assertEqual([x for x in after.pop('submissions') if x.startswith('INSERT INTO ')], [])
+        self.assertEqual([x for x in after.pop('log_watermark') if x.startswith('INSERT INTO ')], [])
         self.assertEqual(after, before)
         self.assertEqual(writer.held_lease(self.root, 'TASK-067')['task_id'], 'TASK-067')
         self.assertEqual(self.add(['a']).value, 1)
@@ -1613,7 +1615,7 @@ class R19MigrateAndTheWriteHelper(ReadsCase):
         for setup in (lambda: self.sql('DROP TABLE reads', 'CREATE TABLE reads (x)'),
                       lambda: self.sql('CREATE TABLE extra (x)'), lambda: self.sql('DROP TABLE reads', 'DROP TABLE sessions'),
                       lambda: self.sql("INSERT INTO store (epoch, counter) VALUES ('x', 0)"),
-                      lambda: self.sql('DROP TABLE reads', 'DROP TABLE submissions',
+                      lambda: self.sql('DROP TABLE reads', 'DROP TABLE submissions', 'DROP TABLE log_watermark',
                                        "INSERT INTO store (epoch, counter) VALUES ('x', 0)")):
             with self.subTest(setup=setup):
                 self.tearDown()
@@ -2063,7 +2065,7 @@ class R21TheReviewPoints(ReadsCase):
         grant_lease, release_lease_token, release_lease, expire_leases, end_session, open_store and migrate_store
         ("current")."""
         self.tied()
-        self.sql('DROP TABLE reads', 'DROP TABLE submissions')
+        self.sql('DROP TABLE reads', 'DROP TABLE submissions', 'DROP TABLE log_watermark')
         self.assertEqual(writer.migrate_store(self.root).value, 'migrated')
         self.assertEqual(writer.session_lease(self.root, 's-1', T0).reason, 'tied')
         self.assertEqual(self.add(['a']).value, 1)
@@ -2241,7 +2243,7 @@ class R23TheNamesAtTheBase(unittest.TestCase):
         "_INIT_LAYOUT", "_write_contract", "_CONTRACT", "_write_policy" or "_POLICY", all above the TASK-066 marker. As
         TASK-161 AC1 widens it, the names APPEND_LOCK_TIMEOUT and _guard_refusal join, and no other. As task TASK-290
         widens it, record_submission, held_submissions, _CREATE_SUBMISSIONS, _PRE_SUBMISSIONS_TABLES and names that
-        begin "_submission" or "_SUBMISSION" join."""
+        begin "_submission" or "_SUBMISSION" join. As task TASK-297 widens it, the watermark's names join."""
         text = read(os.path.join(SRC, 'writer.py')).decode('utf-8')
         names = self.names(ast.parse(text))
         self.assertEqual(len(self.BASE), 94)
@@ -2255,7 +2257,12 @@ class R23TheNamesAtTheBase(unittest.TestCase):
         self.assertIn('write_policy', added)
         for name in added - {'session_leases', 'read_sessions', 'write_handoff', 'init_layout', 'write_contract',
                              'write_policy', 'APPEND_LOCK_TIMEOUT', '_guard_refusal', 'record_submission',
-                             'held_submissions', '_CREATE_SUBMISSIONS', '_PRE_SUBMISSIONS_TABLES'}:
+                             'held_submissions', '_CREATE_SUBMISSIONS', '_PRE_SUBMISSIONS_TABLES',
+                             '_PRE_WATERMARK_TABLES', '_CREATE_WATERMARK', '_WATERMARK', '_WATERMARK_REMOVE',
+                             '_WATERMARK_INSERT', '_SHA256', '_check_log_bytes', 'log_id', 'log_damaged',
+                             'submitted_count', '_mark_row', 'watermark_covers', '_unanchored', '_set_mark',
+                             '_advance', 'read_watermark', 'set_watermark', 'watermark_held_back',
+                             '_watermark_store'}:
             self.assertTrue(name.startswith(('_session_leases', '_SESSION_LEASES', '_read_sessions', '_READ_SESSIONS',
                                              '_write_handoff', '_HANDOFF', '_init_layout', '_INIT_LAYOUT',
                                              '_write_contract', '_CONTRACT', '_write_policy', '_POLICY', '_submission',
@@ -3856,12 +3863,12 @@ class TASK290Submissions(ReadsCase):
         added and every row unchanged by a dump, and its tables are then exactly TABLES; a second call is "current"
         with the store's bytes unchanged; then a row is recorded."""
         lease = self.tied()
-        self.sql('DROP TABLE reads', 'DROP TABLE submissions')
+        self.sql('DROP TABLE reads', 'DROP TABLE submissions', 'DROP TABLE log_watermark')
         before = self.dump()
         r = writer.migrate_store(self.root)
         self.assertEqual((r.result, r.value), ('done', 'migrated'))
         after = self.dump()
-        for name in ('reads', 'submissions'):
+        for name in ('reads', 'submissions', 'log_watermark'):
             self.assertEqual([x for x in after.pop(name) if x.startswith('INSERT INTO ')], [], name)
         self.assertEqual(after, before)
         con = sqlite3.connect(writer.store_path(self.root))
@@ -3880,11 +3887,12 @@ class TASK290Submissions(ReadsCase):
         "current"; then a row is recorded."""
         lease = self.tied()
         self.assertEqual(self.add(['a']).value, 1)
-        self.sql('DROP TABLE submissions')
+        self.sql('DROP TABLE submissions', 'DROP TABLE log_watermark')
         before = self.dump()
         self.assertEqual(writer.migrate_store(self.root).value, 'migrated')
         after = self.dump()
-        self.assertEqual([x for x in after.pop('submissions') if x.startswith('INSERT INTO ')], [])
+        for name in ('submissions', 'log_watermark'):
+            self.assertEqual([x for x in after.pop(name) if x.startswith('INSERT INTO ')], [], name)
         self.assertEqual(after, before)
         self.assertEqual(self.rows(), [('s-1', 'TASK-067', 0, 'a')])
         self.assertEqual(writer.migrate_store(self.root).value, 'current')
@@ -3895,7 +3903,7 @@ class TASK290Submissions(ReadsCase):
         a three-table store, migrate_store gives "unreadable" and the store holds neither new table: both are made in
         one transaction."""
         self.tied()
-        self.sql('DROP TABLE reads', 'DROP TABLE submissions')
+        self.sql('DROP TABLE reads', 'DROP TABLE submissions', 'DROP TABLE log_watermark')
         before = self.dump()
         real = sqlite3.connect
 
@@ -3927,6 +3935,142 @@ class TASK290Submissions(ReadsCase):
         before = self.dump()
         self.refused(writer.migrate_store(self.root), 'tables')
         self.assertEqual(self.dump(), before)
+
+
+class TASK297Watermark(ReadsCase):
+    """Task TASK-297 (DEF-0213; specification 1 revision 8 section 8): the watermark of the event log over real stores."""
+
+    TASK_ID = 'TASK-067'
+
+    def log(self):
+        return writer.read_log(self.root)
+
+    def mark_of(self, log):
+        return {'length': len(log), 'sha256': hashlib.sha256(log).hexdigest()}
+
+    def draft(self, event_id):
+        r = writer.append_event(self.root, 'task.drafted', DRAFTED, event_id, T0, REC, task_id=self.TASK_ID)
+        self.assertEqual(r.result, 'appended')
+
+    def submit(self, lease, event_id, record=True):
+        if record:
+            self.assertEqual(writer.record_submission(self.root, C40, self.TASK_ID, lease['fencing_token'], T0).result,
+                             'done')
+        r = writer.append_event(self.root, 'task.submitted', SUBMITTED, event_id, T0, REC, task_id=self.TASK_ID,
+                                fencing_token=lease['fencing_token'])
+        self.assertEqual(r.result, 'appended')
+
+    def foreign(self, lease):
+        """Append a task.submitted line without the writer and without a row."""
+        r = eventlog.append(self.log(), 'task.submitted', SUBMITTED, 'ev-foreign', T0, task_id=self.TASK_ID,
+                            fencing_token=lease['fencing_token'], lease=lease, recorder=REC, record_id='r-foreign')
+        self.assertEqual(r.result, 'appended')
+        with open(writer.log_path(self.root), 'ab') as f:
+            f.write(r.line)
+
+    def set_at_start(self):
+        lease = self.tied()
+        self.draft('ev-1')
+        self.assertEqual(writer.set_watermark(self.root, self.log()).result, 'done')
+        return lease
+
+    def test_no_row_sets_none(self):
+        """TASK-297 AC2: a store with no watermark row stays without one after appends."""
+        lease = self.tied()
+        self.draft('ev-1')
+        self.submit(lease, 'ev-2')
+        self.assertIsNone(writer.read_watermark(self.root))
+
+    def test_it_moves_over_an_append_and_an_anchored_submission(self):
+        """TASK-297 AC2: with the four conditions the watermark is the new log, also after a submission with its row."""
+        lease = self.set_at_start()
+        self.draft('ev-2')
+        self.assertEqual(writer.read_watermark(self.root), self.mark_of(self.log()))
+        self.submit(lease, 'ev-3')
+        self.assertEqual(writer.read_watermark(self.root), self.mark_of(self.log()))
+
+    def test_a_submission_without_its_row_does_not_move_it(self):
+        """TASK-297 AC2: task.submitted appended through append_event with no submission row leaves it unmoved."""
+        lease = self.set_at_start()
+        mark = writer.read_watermark(self.root)
+        self.submit(lease, 'ev-2', record=False)
+        self.assertEqual(writer.read_watermark(self.root), mark)
+        self.assertTrue(writer.watermark_held_back(self.root, self.log()))
+
+    def test_an_edit_below_it_is_not_moved_over(self):
+        """TASK-297 AC2: after an edit below the watermark an append does not move it."""
+        self.set_at_start()
+        mark = writer.read_watermark(self.root)
+        edited = self.log().replace(b'ev-1', b'ev-9', 1)
+        self.assertNotEqual(edited, self.log())
+        with open(writer.log_path(self.root), 'wb') as f:
+            f.write(edited)
+        self.draft('ev-2')
+        self.assertEqual(writer.read_watermark(self.root), mark)
+
+    def test_a_foreign_line_held_back_across_appends(self):
+        """TASK-297 AC6: a task.submitted line without its row past the watermark is not moved over by a later append
+        of the core, so the watermark still lies before it."""
+        lease = self.set_at_start()
+        before = self.log()
+        self.foreign(lease)
+        self.draft('ev-2')
+        self.assertEqual(writer.read_watermark(self.root), self.mark_of(before))
+        self.assertTrue(writer.watermark_held_back(self.root, self.log()))
+
+    def test_a_line_written_between_the_read_and_the_append(self):
+        """TASK-297 AC2: a foreign line written after the core's read makes the read-back raise and leaves the watermark
+        unchanged."""
+        lease = self.set_at_start()
+        mark = writer.read_watermark(self.root)
+        real = writer._append_line
+
+        def with_foreign(path, log, line):
+            self.foreign(lease)
+            real(path, log, line)
+        with mock.patch.object(writer, '_append_line', with_foreign):
+            with self.assertRaises(RuntimeError):
+                self.draft('ev-2')
+        self.assertEqual(writer.read_watermark(self.root), mark)
+
+    def test_an_earlier_form_store_appends_an_event_without_a_task(self):
+        """TASK-297 AC1: on a store without the six tables an event that names no task is appended as before."""
+        self.tied()
+        self.sql('DROP TABLE log_watermark')
+        record = {'record_id': 'r1', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                  'recorder': REC, 'subject': 'a subject'}
+        r = writer.append_event(self.root, 'record.added', record, 'ev-1', T0, REC)
+        self.assertEqual(r.result, 'appended')
+
+    def test_a_five_table_store_is_migrated(self):
+        """TASK-297 AC1: a store of the five-table form gets log_watermark, empty, and keeps every row."""
+        self.tied()
+        self.sql('DROP TABLE log_watermark')
+        before = self.dump()
+        self.assertEqual(writer.migrate_store(self.root).value, 'migrated')
+        after = self.dump()
+        self.assertEqual([x for x in after.pop('log_watermark') if x.startswith('INSERT INTO ')], [])
+        self.assertEqual(after, before)
+        self.assertIsNone(writer.read_watermark(self.root))
+
+    def test_set_and_read(self):
+        """TASK-297 AC1: set_watermark keeps one row; with no store nothing is created and None is read."""
+        with tempfile.TemporaryDirectory() as empty:
+            self.assertEqual(writer.set_watermark(empty, b'').reason, 'no_store')
+            self.assertIsNone(writer.read_watermark(empty))
+            self.assertFalse(writer.watermark_held_back(empty, b''))
+            self.assertEqual(files_under(empty), [])
+            missing = os.path.join(empty, 'no-such-root')
+            self.assertIsNone(writer.read_watermark(missing))
+            self.assertEqual(writer.set_watermark(missing, b'').reason, 'no_store')
+            self.assertFalse(writer.watermark_held_back(missing, b''))
+            self.assertEqual(files_under(empty), [])
+        self.store()
+        for log in (b'', b'abc\n'):
+            self.assertEqual(writer.set_watermark(self.root, log).value, self.mark_of(log))
+        self.assertEqual(writer.read_watermark(self.root), self.mark_of(b'abc\n'))
+        self.assertTrue(writer.watermark_covers(self.mark_of(b'abc\n'), b'abc\nmore\n'))
+        self.assertFalse(writer.watermark_covers(self.mark_of(b'abc\n'), b'abd\n'))
 
 
 if __name__ == '__main__':

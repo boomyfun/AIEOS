@@ -6,6 +6,7 @@ stands for in its own docstring."""
 
 import ast
 import datetime
+import hashlib
 import pathlib
 import unittest
 
@@ -29,6 +30,8 @@ FENCE = {'epoch': 'e0', 'counter': 3}
 LEASE = {'task_id': TASK, 'fencing_token': FENCE, 'expires_at': NOW + H1}
 # Task TASK-290: the submission row of the FENCED commit, which the histories below put second (cid(2)).
 ROW = {'commit': '%040x' % 2, 'task_id': TASK, 'fencing_token': FENCE}
+# Task TASK-297: the watermark of an empty log.
+EMPTY_MARK = {'length': 0, 'sha256': hashlib.sha256(b'').hexdigest()}
 PLAIN = 'Initial commit\n'
 WORK = 'Do some work\n\nThe body.\n'
 FENCED = 'Do the task\n\nThe body.\n\nAIEOS-Task: TASK-026\nAIEOS-Fence: e0:3\n'
@@ -122,6 +125,10 @@ class Store:
         self.calls.append(('submissions', root))
         return [dict(x) for x in self.rows]
 
+    def watermark(self, root):
+        """Task TASK-297: a watermark of length 0, which every log begins with; not recorded in ``calls``."""
+        return dict(EMPTY_MARK)
+
     def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None):
         self.calls.append(('append', event_type, payload, event_id, appended_at, recorder, task_id, fencing_token))
         if self.stop_after is not None and len([c for c in self.calls if c[0] == 'append']) > self.stop_after:
@@ -162,6 +169,7 @@ class Store:
 def run(table, top, store, **kw):
     reader = kw.pop('reader', None) or Repo(table, top)
     kw.setdefault('submissions', store.submissions)
+    kw.setdefault('watermark', store.watermark)
     r = startup.recover(FS_ROOT, REPO, REC, NOW, read=reader, read_log=store.read_log, append=store.append,
                         leases=store.held, release=store.release, expire=store.expire, **kw)
     return r, reader
@@ -782,8 +790,8 @@ class R12Purity(unittest.TestCase):
 
     def test_no_process_file_clock_environment_or_store_change(self):
         """TASK-026 AC12 and TASK-026 AC15: no open, process, clock, environment, dynamic code or assert; of the
-        writer only the five named functions and, as task TASK-290 widens it, writer.held_submissions; no string
-        naming the project-state directory."""
+        writer only the five named functions and, as task TASK-290 widens it, writer.held_submissions and, as task
+        TASK-297 widens it, the watermark functions; no string naming the project-state directory."""
         tree = self.tree()
         called = set()
         attrs = set()
@@ -799,7 +807,9 @@ class R12Purity(unittest.TestCase):
         writer_used = {a for a in attrs if a.startswith('writer.')}
         self.assertEqual(writer_used, {'writer.read_log', 'writer.append_event', 'writer.held_leases',
                                        'writer.release_lease_token', 'writer.expire_leases',
-                                       'writer.held_submissions'})
+                                       'writer.held_submissions', 'writer.read_watermark', 'writer.set_watermark',
+                                       'writer.watermark_covers', 'writer.watermark_held_back', 'writer.log_damaged',
+                                       'writer.submitted_count', 'writer.log_id'})
         os_used = {a for a in attrs if a.startswith('os.')}
         self.assertEqual(os_used, {'os.path'})
         for bad in ('subprocess', 'importlib', 'environ', 'getenv', 'now', 'utcnow', 'time', 'open_store',
@@ -882,6 +892,116 @@ class TASK290SubmissionRows(unittest.TestCase):
         self.assertEqual(r['result'], 'recovered')
         self.assertEqual(store.names().count('submissions'), 1)
         self.assertEqual([c[1] for c in store.appends()], ['task.submitted'])
+
+
+def mark_of(log):
+    return {'length': len(log), 'sha256': hashlib.sha256(log).hexdigest()}
+
+
+class TASK297Watermark(unittest.TestCase):
+    """Task TASK-297 (DEF-0213): step 0 of recover and the re-adoption, with stand-in writer functions."""
+
+    def setter(self, result=None):
+        seen = []
+
+        def set_mark(root, log):
+            seen.append(log)
+            return Done(mark_of(log)) if result is None else result
+        return set_mark, seen
+
+    def test_a_log_not_beginning_with_the_watermark_is_refused(self):
+        """TASK-297 AC3: a log edited below the watermark, and one cut below it, are each refused with reason "log",
+        with nothing appended, released or expired; lines past the watermark are not refused."""
+        log = submitted_line(cid(2))
+        table, head = line_history(PLAIN, FENCED)
+        for mark in (mark_of(log[:-1] + b' '), mark_of(log + b'x')):
+            with self.subTest(length=mark['length']):
+                store = Store(log=log, leases=[LEASE])
+                set_mark, seen = self.setter()
+                r, _ = run(table, head, store, watermark=lambda root: mark, set_mark=set_mark)
+                self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
+                self.assertEqual(r['findings'], [startup._REFUSED_WATERMARK])
+                self.assertEqual((store.appends(), seen), ([], []))
+                self.assertNotIn('release', store.names())
+                self.assertNotIn('expire', store.names())
+        store = Store(log=log, leases=[LEASE])
+        r, _ = run(table, head, store, watermark=lambda root: mark_of(log[:0]))
+        self.assertEqual(r['result'], 'recovered')
+
+    def test_no_row_adopts_the_log_as_read_with_the_count(self):
+        """TASK-297 AC4: with no watermark row the log as read, before any append of this start, is adopted and one
+        finding gives its number of task.submitted lines and says they are not verified."""
+        log = submitted_line(cid(9))
+        table, head = line_history(PLAIN)
+        store = Store(log=log)
+        set_mark, seen = self.setter()
+        r, _ = run(table, head, store, watermark=lambda root: None, set_mark=set_mark)
+        self.assertEqual(seen, [log])
+        self.assertEqual([f for f in r['findings'] if f.startswith('step 0: ')], [startup._ADOPTED % 1])
+        self.assertIn('not verified', startup._ADOPTED)
+
+    def test_a_damaged_log_is_not_adopted(self):
+        """TASK-297 AC4: a damaged log is refused by reconcile and never adopted."""
+        table, head = line_history(PLAIN)
+        store = Store(log=b'not an event\n')
+        set_mark, seen = self.setter()
+        r, _ = run(table, head, store, watermark=lambda root: None, set_mark=set_mark)
+        self.assertEqual((r['result'], r['reason'], seen), ('refused', 'log', []))
+
+    def test_no_store_gives_one_finding(self):
+        """TASK-297 AC4: with no local store nothing is checked and one finding says so."""
+        table, head = line_history(PLAIN)
+        store = Store()
+        r = startup.recover(FS_ROOT, REPO, REC, NOW, read=Repo(table, head), read_log=store.read_log,
+                            append=store.append, leases=lambda root: [], release=store.release,
+                            expire=store.expire, submissions=lambda root: [])
+        self.assertEqual(r['result'], 'recovered', r['findings'])
+        self.assertEqual(r['findings'], [startup._NO_STORE])
+
+    def readopt(self, store, mark, held=False):
+        set_mark, seen = self.setter()
+        r = startup.readopt(FS_ROOT, REC, NOW, read_log=store.read_log, append=store.append,
+                            watermark=lambda root: mark, set_mark=set_mark, held_back=lambda root, log: held)
+        self.assertEqual(set(r), startup.READOPT_KEYS)
+        return r, seen
+
+    def test_readopt_after_a_refusal_appends_the_observation_and_sets_the_mark(self):
+        """TASK-297 AC5: after a refusal every task.submitted line is uncovered; the observation is appended (eventlog
+        accepts it), its subject states that number, and the watermark is set to the log with it."""
+        log = submitted_line(cid(2))
+        store = Store(log=log)
+        r, seen = self.readopt(store, mark_of(log + b'x'))
+        self.assertEqual((r['result'], r['count']), ('done', 1))
+        self.assertEqual(len(store.appends()), 1)
+        self.assertEqual(store.appends()[0][1], 'record.added')
+        self.assertEqual(store.appends()[0][2]['subject'], startup._READOPT_SUBJECT % 1)
+        self.assertNotIn('text', store.appends()[0][2])
+        self.assertGreater(len(store.log), len(log))
+        self.assertEqual(seen, [store.log])
+
+    def test_readopt_while_held_back_counts_only_the_uncovered_lines(self):
+        """TASK-297 AC5: with the watermark covering the log and a line holding it back, only the lines past it count."""
+        first = submitted_line(cid(2))
+        store = Store(log=first)
+        r, seen = self.readopt(store, mark_of(first), held=True)
+        self.assertEqual((r['result'], r['count']), ('done', 0))
+        self.assertEqual(seen, [store.log])
+
+    def test_readopt_does_nothing_or_refuses(self):
+        """TASK-297 AC5: nothing held back gives "nothing"; no watermark row and a damaged log are refused; recover
+        never calls it."""
+        log = submitted_line(cid(2))
+        for name, store, mark, expected in (
+                ('nothing', Store(log=log), mark_of(log), ('nothing', None)),
+                ('no row', Store(log=log), None, ('refused', 'no_watermark')),
+                ('damaged', Store(log=b'bad\n'), mark_of(log), ('refused', 'log'))):
+            with self.subTest(name=name):
+                r, seen = self.readopt(store, mark)
+                self.assertEqual((r['result'], r['reason']), expected)
+                self.assertEqual((store.appends(), seen), ([], []))
+        tree = ast.parse(MODULE.read_text(encoding='utf-8'))
+        recover = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'recover')
+        self.assertNotIn('readopt', [n.id for n in ast.walk(recover) if isinstance(n, ast.Name)])
 
 
 if __name__ == '__main__':

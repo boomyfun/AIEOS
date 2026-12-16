@@ -13,7 +13,13 @@
    still give a task or any finding, its id is listed in ``left_out`` and a finding names it.
 4. Reconcile (AC4): the log and the held leases are read once through the writer, and so are the submission rows
    (writer.held_submissions; task TASK-290; DEF-0214), and recovery.reconcile decides every event; a damaged log
-   refuses the whole recovery.
+   refuses the whole recovery. Before it, step 0 (task TASK-297; specification 1 revision 8 sections 7 and 8;
+   DEF-0213) checks the log against the watermark of the local store (writer.read_watermark): a log that does not begin
+   with the watermark's bytes (cut or changed below it) refuses the whole recovery with reason "log" and nothing is
+   appended, released or expired; a store with no watermark row adopts the log as read (writer.set_watermark), unless it
+   is damaged, and a finding gives the number of its task.submitted lines, which are not verified; with no store nothing
+   is checked and one finding says so. ``readopt`` is the explicit re-adoption after such a refusal, or while a
+   task.submitted line without its submission row holds the watermark back; ``recover`` never calls it.
 5. The appends (AC5): each event reconcile appended is appended through writer.append_event with the line's own type,
    payload, event_id, task_id and fencing token, one at a time; the log is then read again and compared with
    reconcile's log.
@@ -59,6 +65,11 @@ Limits (AC13):
   run, which releases by token every held lease whose task and token a logged task.submitted names, or by the lease's
   own expiry.
 - Whether an unfenced write blocks the task's acceptance stays open (specification 2 section 10 point 7).
+- The watermark (task TASK-297): lines present when a watermark is adopted are not verified; a writer of the local
+  store is not guarded against; other lines appended past the watermark are not checked; while a task.submitted line
+  without its row lies past the watermark, the watermark does not move; appends made between the creation of a store
+  and its first recovery set no watermark, and recovery then adopts the whole log, reported; and no command of the
+  product calls recover today, so the check runs only where recovery is run.
 """
 
 import datetime
@@ -77,6 +88,13 @@ _ZERO = datetime.timedelta(0)
 DEFAULT_MAX_COMMITS = 10000
 MAX_COMMITS = 100000
 RESULT_KEYS = frozenset({'result', 'reason', 'findings', 'appended', 'released', 'expired', 'left_out'})
+READOPT_KEYS = frozenset({'result', 'reason', 'findings', 'count'})
+_REFUSED_WATERMARK = ('log: step 0: the log does not begin with the bytes of the watermark, so it was cut or changed '
+                      'below it; nothing is appended, released or expired')
+_NO_STORE = 'step 0: no local store exists, so the log is not checked against a watermark'
+_ADOPTED = ('step 0: the store held no watermark; the present log is adopted as the watermark, with %d task.submitted '
+            'lines, which are not verified')
+_READOPT_SUBJECT = ('re-adoption of the event log watermark: %d task.submitted lines not covered by the old watermark')
 
 
 class _Stop(Exception):
@@ -241,6 +259,52 @@ def _submissions(log):
     return out
 
 
+def readopt(root, recorder, now, read_log=None, append=None, watermark=None, set_mark=None, held_back=None):
+    """The explicit re-adoption of the watermark (task TASK-297; specification 1 revision 8 section 7 step 0); recover
+    never calls it. It is allowed after a refusal of step 0 (the log does not begin with the watermark's bytes) or while a
+    task.submitted line without its submission row holds the watermark back. It appends one record.added observation
+    whose subject states the act and the number of task.submitted lines the old watermark did not cover (all of them when
+    the log was refused), then sets the watermark to the log. Returns a mapping with READOPT_KEYS: result "done",
+    "nothing" (the watermark covers the log and nothing holds it back) or "refused" with reason "argument", "no_watermark"
+    (no store or no row), "log" (a damaged log) or "store"; count is that number for "done", else None. An exception of an
+    injected function becomes a result."""
+    read_log = writer.read_log if read_log is None else read_log
+    append = writer.append_event if append is None else append
+    watermark = writer.read_watermark if watermark is None else watermark
+    set_mark = writer.set_watermark if set_mark is None else set_mark
+    held_back = writer.watermark_held_back if held_back is None else held_back
+
+    def ended(result, reason=None, findings=(), count=None):
+        return {'result': result, 'reason': reason, 'findings': list(findings), 'count': count}
+
+    if not (_is_str(root) and os.path.isabs(root) and _is_str(recorder) and isinstance(now, datetime.datetime)
+            and now.tzinfo is not None and now.utcoffset() == _ZERO and now.microsecond == 0):
+        return ended('refused', 'argument', ['argument: root, recorder or now is out of form'])
+    try:
+        log = read_log(root)
+        mark = watermark(root)
+        if mark is None:
+            return ended('refused', 'no_watermark', ['store: no store or no watermark row; recovery adopts it'])
+        if writer.log_damaged(log):
+            return ended('refused', 'log', ['log: the log is damaged, so it is not adopted'])
+        covers = writer.watermark_covers(mark, log)
+        if covers and not held_back(root, log):
+            return ended('nothing')
+        count = writer.submitted_count(log, mark['length'] if covers else 0)
+        event_id = 'readopt-%s' % writer.log_id(log)
+        record = {'record_id': event_id, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                  'recorder': recorder, 'subject': _READOPT_SUBJECT % count}
+        outcome = _outcome(append(root, 'record.added', record, event_id, now, recorder))
+        if outcome not in ('appended', 'duplicate'):
+            return ended('refused', 'store', ['store: the writer gave %r for the re-adoption record' % outcome])
+        state = getattr(set_mark(root, read_log(root)), 'result', None)
+        if state != 'done':
+            return ended('refused', 'store', ['store: setting the watermark gave %r' % (state,)])
+    except Exception as exc:
+        return ended('refused', 'store', ['store: the re-adoption raised %s' % type(exc).__name__])
+    return ended('done', count=count)
+
+
 def _task_text(task_id):
     """A held lease's task_id as a finding shows it; it raises nothing (DEF-0054 M7)."""
     try:
@@ -250,9 +314,10 @@ def _task_text(task_id):
 
 
 def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMITS, read=None, read_log=None,
-            append=None, leases=None, release=None, expire=None, submissions=None):
+            append=None, leases=None, release=None, expire=None, submissions=None, watermark=None, set_mark=None):
     """Run recovery at start (TASK-026 AC1 to AC10); returns a mapping with RESULT_KEYS. ``submissions`` reads the
-    local store's submission rows once, for recovery.reconcile (task TASK-290)."""
+    local store's submission rows once, for recovery.reconcile (task TASK-290). ``watermark`` reads the store's
+    watermark and ``set_mark`` sets it, for step 0 (task TASK-297)."""
     read = gitread.run if read is None else read
     read_log = writer.read_log if read_log is None else read_log
     append = writer.append_event if append is None else append
@@ -260,6 +325,8 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
     release = writer.release_lease_token if release is None else release
     expire = writer.expire_leases if expire is None else expire
     submissions = writer.held_submissions if submissions is None else submissions
+    watermark = writer.read_watermark if watermark is None else watermark
+    set_mark = writer.set_watermark if set_mark is None else set_mark
     out = {'result': 'refused', 'reason': None, 'findings': [], 'appended': [], 'released': [], 'expired': [],
            'left_out': []}
 
@@ -300,6 +367,23 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
         rows = submissions(root)
     except Exception as exc:  # AC10
         return ended('refused', 'store', ['store: reading the submission rows raised %s' % type(exc).__name__])
+    # Step 0 (task TASK-297): the watermark, before reconcile and before any append of this start.
+    try:
+        mark = watermark(root)
+        if mark is not None:
+            if not writer.watermark_covers(mark, given):
+                return ended('refused', 'log', [_REFUSED_WATERMARK])
+        elif not writer.log_damaged(given):
+            adopted = set_mark(root, given)
+            state = getattr(adopted, 'result', None)
+            if state == 'done':
+                out['findings'].append(_ADOPTED % writer.submitted_count(given))
+            elif getattr(adopted, 'reason', None) == 'no_store':
+                out['findings'].append(_NO_STORE)
+            else:
+                return ended('refused', 'store', ['store: the adoption of the watermark gave %r' % (state,)])
+    except Exception as exc:  # AC10
+        return ended('refused', 'store', ['store: the watermark check raised %s' % type(exc).__name__])
     try:
         r = recovery.reconcile(given, commits, held, now, recorder, rows)
         rfindings = [f for f in r.findings]

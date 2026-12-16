@@ -102,6 +102,25 @@ the store holds a lease on its task with exactly its token and an expiry after t
 every other function refuses or raises on those two forms until it has run. No function removes a row (specification
 1 section 10 point 4).
 
+Task TASK-297 (specification 1 revision 8 section 8; specification 2 revision 33 section 3; DEF-0213) adds the sixth
+table log_watermark (length, sha256), at most one row: the length of the event log in bytes and the SHA-256 of its bytes
+up to that length. ``open_store`` creates it empty, ``migrate_store`` adds it to the three-, four- and five-table forms,
+``read_watermark`` reads the row, ``set_watermark`` writes it, and ``watermark_covers`` and ``watermark_held_back``
+compare it with a log. After an append that ``append_event`` made and read back, the row moves to the end of the
+appended line only when all four conditions of specification 1 section 8 hold: (1) the log read before the append
+begins with the bytes of the watermark; (2) past them that log holds no task.submitted line without a submission row of
+the commit, task and token that the line names; (3) the log read back after the append is exactly that log followed by
+the appended line; (4) when the appended line is a task.submitted line, the store holds its submission row, read
+together with the watermark. Otherwise the row stays. When the store holds no row, an append sets none. The append
+itself is never refused because of the watermark. On a present store without the six tables, an event that names no task
+is appended as before and nothing is read or moved.
+
+Known limits (task TASK-297): lines present when a watermark is adopted are not verified; a writer of the local store is
+not guarded against; other lines appended past the watermark are not checked; while a task.submitted line without its row
+lies past the watermark, the watermark does not move; appends made between the creation of a store and its first
+recovery set no watermark, and recovery then adopts the whole log, reported; and no command of the product calls
+startup.recover today, so the check at start runs only where recovery is run.
+
 Readings of the specifications that the contract marks "(reading)" are noted where they are applied.
 """
 
@@ -125,11 +144,16 @@ TABLES = {
     'sessions': ('session_id', 'holder', 'started_at', 'ended_at'),
     'reads': ('session_id', 'task_id', 'seq', 'path'),
     'submissions': ('task_id', 'fencing_epoch', 'fencing_counter', 'commit_id', 'recorded_at'),
+    'log_watermark': ('length', 'sha256'),
 }
-# The tables of the store before task TASK-067 (TABLES without reads and submissions) and before task TASK-290 (TABLES
-# without submissions), which migrate_store migrates from.
-_PRE_READS_TABLES = {name: columns for name, columns in TABLES.items() if name not in ('reads', 'submissions')}
-_PRE_SUBMISSIONS_TABLES = {name: columns for name, columns in TABLES.items() if name != 'submissions'}
+# The tables of the store before task TASK-067 (TABLES without reads, submissions and log_watermark), before task
+# TASK-290 (TABLES without submissions and log_watermark) and before task TASK-297 (TABLES without log_watermark), which
+# migrate_store migrates from.
+_PRE_READS_TABLES = {name: columns for name, columns in TABLES.items()
+                     if name not in ('reads', 'submissions', 'log_watermark')}
+_PRE_SUBMISSIONS_TABLES = {name: columns for name, columns in TABLES.items()
+                           if name not in ('submissions', 'log_watermark')}
+_PRE_WATERMARK_TABLES = {name: columns for name, columns in TABLES.items() if name != 'log_watermark'}
 # Task TASK-067: the reads table of specification 2 revision 7 section 3, an ordinary rowid table; the UNIQUE
 # constraints are a second guard to add_reads' own reads (the table check compares names only).
 _CREATE_READS = ('CREATE TABLE reads (session_id TEXT NOT NULL, task_id TEXT NOT NULL, seq INTEGER NOT NULL, '
@@ -138,6 +162,8 @@ _CREATE_READS = ('CREATE TABLE reads (session_id TEXT NOT NULL, task_id TEXT NOT
 _CREATE_SUBMISSIONS = ('CREATE TABLE submissions (task_id TEXT NOT NULL, fencing_epoch TEXT NOT NULL, '
                        'fencing_counter INTEGER NOT NULL, commit_id TEXT NOT NULL, recorded_at TEXT NOT NULL, '
                        'UNIQUE (commit_id))')
+# Task TASK-297: the log_watermark table of specification 2 revision 33 section 3, at most one row.
+_CREATE_WATERMARK = 'CREATE TABLE log_watermark (length INTEGER NOT NULL, sha256 TEXT NOT NULL)'
 _SCHEMA = (
     'CREATE TABLE store (epoch TEXT NOT NULL, counter INTEGER NOT NULL)',
     'CREATE TABLE leases (task_id TEXT PRIMARY KEY, holder TEXT NOT NULL, session_id TEXT NOT NULL, '
@@ -147,7 +173,12 @@ _SCHEMA = (
     'ended_at TEXT)',
     _CREATE_READS,
     _CREATE_SUBMISSIONS,
+    _CREATE_WATERMARK,
 )
+_WATERMARK = 'SELECT length, sha256 FROM log_watermark'
+_WATERMARK_REMOVE = 'DELETE FROM log_watermark'
+_WATERMARK_INSERT = 'INSERT INTO log_watermark (length, sha256) VALUES (?, ?)'
+_SHA256 = re.compile(r'[0-9a-f]{64}')
 # Every query is a constant text with ? parameters; no query is built from values.
 _LEASES = 'SELECT task_id, fencing_epoch, fencing_counter, expires_at FROM leases ORDER BY fencing_counter'
 _LEASE_OF_TASK = 'SELECT task_id, fencing_epoch, fencing_counter, expires_at FROM leases WHERE task_id = ?'
@@ -325,7 +356,9 @@ def append_event(root, event_type, payload, event_id, appended_at, recorder, tas
     function writes between the read, the comparison and the line. Under the lock, in this order: for an event that
     names a task in the writer's form, the table check; a statement that changes no row, which a store that cannot be
     written refuses; the log read; the guard; for such an event the lease read on the same connection; the append and
-    a fence refusal's record. The transaction changes no store row and ends in ROLLBACK. The call waits up to
+    a fence refusal's record. After an appended and read-back line the transaction moves the watermark when the
+    conditions of the module docstring hold (task TASK-297) and then commits; otherwise it changes no store row and ends
+    in ROLLBACK. A COMMIT or a read of the store that fails there raises after the line stands. The call waits up to
     APPEND_LOCK_TIMEOUT seconds for the lock and then raises sqlite3.OperationalError ("database is locked"); a call
     made inside a held write transaction of the same process on the same store waits and raises too.
 
@@ -351,7 +384,9 @@ def append_event(root, event_type, payload, event_id, appended_at, recorder, tas
     The project-state directory is created before ``eventlog.append`` decides, so a first append that is refused, or
     that raises, can leave that directory created without an event log (a fence refusal's record, when built, is
     still appended); a present store that does not hold exactly the writer's tables and one store row raises
-    ValueError for an event that names a task in the writer's form.
+    ValueError for an event that names a task in the writer's form. On a present store without the six tables, an event
+    that names no task in the writer's form is appended as before: the watermark is read only when the table check
+    passes, so nothing is moved and nothing new is raised (task TASK-297).
     """
     _check_root(root)
     if not _is_str(recorder):
@@ -391,6 +426,7 @@ def append_event(root, event_type, payload, event_id, appended_at, recorder, tas
                             record_id=record_id)
         if r.result == 'appended':
             _append_line(path, log, r.line)
+            _advance(con, log, r.line)
             return WriteResult(r)
         if r.result == 'refused' and r.reason == 'fence' and r.record is not None:
             # AC3: the refusal recorded as its own record.added event; it carries no fencing_token, so it needs no
@@ -399,6 +435,7 @@ def append_event(root, event_type, payload, event_id, appended_at, recorder, tas
                                   task_id=task_id, recorder=recorder)
             if rec.result == 'appended':
                 _append_line(path, log, rec.line)
+                _advance(con, log, rec.line)
             return WriteResult(r, refusal=rec)
         return WriteResult(r)
     finally:
@@ -426,8 +463,8 @@ def _tables(con):
 
 def _check_schema(con):
     if _tables(con) != TABLES:
-        raise ValueError('the store does not hold exactly the tables store, leases, sessions, reads and submissions '
-                         'of specification 2 section 3')
+        raise ValueError('the store does not hold exactly the tables store, leases, sessions, reads, submissions and '
+                         'log_watermark of specification 2 section 3')
     rows = con.execute('SELECT epoch, counter FROM store').fetchall()
     if len(rows) != 1 or not _is_str(rows[0][0]) or not (isinstance(rows[0][1], int) and rows[0][1] >= 0):
         raise ValueError('the store does not hold exactly one row with an epoch and a counter of 0 or more')
@@ -733,6 +770,135 @@ def held_submissions(root):
     if path is None:
         return []
     return _transaction(path, lambda con: [_submission(r) for r in con.execute(_SUBMISSIONS)])
+
+
+# ---- the watermark of the event log (task TASK-297) ----
+
+def _check_log_bytes(log):
+    if not isinstance(log, bytes):
+        raise ValueError('the log is not bytes')
+
+
+def log_id(log):
+    """The SHA-256 of the bytes ``log`` as 64 lowercase hex digits."""
+    _check_log_bytes(log)
+    return hashlib.sha256(log).hexdigest()
+
+
+def log_damaged(log):
+    """True when the event log's own check finds ``log`` damaged, or it does not end with LF."""
+    _check_log_bytes(log)
+    return bool(eventlog.records.check_log(log).findings()) or (bool(log) and not log.endswith(b'\n'))
+
+
+def submitted_count(log, start=0):
+    """The number of task.submitted lines of the undamaged ``log`` past its first ``start`` bytes."""
+    _check_log_bytes(log)
+    lines = eventlog.records.check_log(log).lines[log[:start].count(b'\n'):]
+    return sum(1 for line in lines if line.event is not None and line.event.get('type') == 'task.submitted')
+
+
+def _mark_row(con):
+    """The watermark row as {length, sha256}, or None when the table holds no row; another content raises ValueError."""
+    rows = con.execute(_WATERMARK).fetchall()
+    if not rows:
+        return None
+    if len(rows) != 1 or type(rows[0][0]) is not int or rows[0][0] < 0 or not isinstance(rows[0][1], str) \
+            or not _SHA256.fullmatch(rows[0][1]):
+        raise ValueError('the watermark table does not hold at most one row of a length and a SHA-256')
+    return {'length': rows[0][0], 'sha256': rows[0][1]}
+
+
+def watermark_covers(mark, log):
+    """True when ``log`` begins with the bytes of the watermark ``mark``: it has at least its length, and its first bytes
+    up to that length have its SHA-256."""
+    _check_log_bytes(log)
+    return len(log) >= mark['length'] and hashlib.sha256(log[:mark['length']]).hexdigest() == mark['sha256']
+
+
+def _unanchored(con, log, length):
+    """True when a line of ``log`` past its first ``length`` bytes is a task.submitted line without a submission row of
+    the commit, task and token that it names, or is not a readable event."""
+    for line in eventlog.records.check_log(log).lines[log[:length].count(b'\n'):]:
+        e = line.event
+        if e is None:
+            return True
+        if e.get('type') != 'task.submitted':
+            continue
+        payload, token = e.get('payload'), e.get('fencing_token')
+        commit = payload.get('commit') if isinstance(payload, dict) else None
+        if not (isinstance(commit, str) and isinstance(token, dict)):
+            return True
+        stored = con.execute(_SUBMISSION_OF_COMMIT, (commit,)).fetchone()
+        if stored != (e.get('task_id'), token.get('epoch'), token.get('counter')):
+            return True
+    return False
+
+
+def _set_mark(con, log):
+    con.execute(_WATERMARK_REMOVE)
+    con.execute(_WATERMARK_INSERT, (len(log), hashlib.sha256(log).hexdigest()))
+
+
+def _advance(con, before, line):
+    """append_event's move of the watermark, on its connection inside its BEGIN IMMEDIATE, after the read-back of
+    ``line`` over ``before`` passed (specification 1 revision 8 section 8). Without a store connection, on a store without
+    the six tables, without a row, with a row that ``before`` does not begin with, or with a task.submitted line past the
+    row, the appended one included, that has no submission row, nothing is changed. A move commits the transaction."""
+    if con is None or _tables(con) != TABLES:
+        return
+    mark = _mark_row(con)
+    if mark is None or not watermark_covers(mark, before) or _unanchored(con, before + line, mark['length']):
+        return
+    _set_mark(con, before + line)
+    con.execute('COMMIT')
+
+
+def _watermark_store(root):
+    """The store's path when it exists, for the watermark functions; None when it does not, a root that is not an
+    existing folder included, so that step 0 gives its one no-store finding there (task TASK-297). Nothing is
+    created; a root that is not a non-empty string raises TypeError, as in _check_root."""
+    if not isinstance(root, str) or not root:
+        raise TypeError('the root is given as a non-empty string')
+    path = store_path(root)
+    return path if os.path.isdir(root) and os.path.exists(path) else None
+
+
+def read_watermark(root):
+    """The watermark as {length, sha256}; None when the store or its row is absent, a root that is not an existing
+    folder included. It changes nothing and creates nothing."""
+    path = _watermark_store(root)
+    if path is None:
+        return None
+    return _transaction(path, _mark_row)
+
+
+def set_watermark(root, log):
+    """Set the watermark to the bytes ``log`` in one transaction. Returns StoreResult("done", value={length, sha256}), or
+    a refusal with reason "no_store" when no store exists, which is not created."""
+    _check_log_bytes(log)
+    path = _watermark_store(root)
+    if path is None:
+        return _refused('no_store', 'no_store: no store exists under the root, so no watermark is set')
+
+    def work(con):
+        _set_mark(con, log)
+        return StoreResult('done', value=_mark_row(con))
+    return _transaction(path, work)
+
+
+def watermark_held_back(root, log):
+    """True when the watermark covers ``log`` and a task.submitted line past it has no submission row, so no append moves
+    the watermark over it; False without a store or a row, or when the watermark does not cover ``log``."""
+    _check_log_bytes(log)
+    path = _watermark_store(root)
+    if path is None:
+        return False
+
+    def work(con):
+        mark = _mark_row(con)
+        return mark is not None and watermark_covers(mark, log) and _unanchored(con, log, mark['length'])
+    return _transaction(path, work)
 
 
 # ---- the reads table and the read-set accumulation (task TASK-067) ----
@@ -1232,11 +1398,11 @@ def read_sessions(root, task_id, timeout=5.0):
 
 
 def _migrate_work(con):
-    """migrate_store's work inside its one BEGIN IMMEDIATE transaction (AC5's table; task TASK-290): P1 the unchanged
-    table check ("current" when it passes); P2 the tables compared with the form before task TASK-067 and the form
-    before task TASK-290 ("tables" when they are neither); P3 the CREATE TABLE reads for the form before task TASK-067
-    only, then the CREATE TABLE submissions, both in this one transaction; P4 the unchanged table check again
-    ("migrated", or "tables" when it raises ValueError). An sqlite3.Error at P1, P3 or P4 reaches _write_store's handler
+    """migrate_store's work inside its one BEGIN IMMEDIATE transaction (AC5's table; tasks TASK-290 and TASK-297): P1
+    the unchanged table check ("current" when it passes); P2 the tables compared with the forms before tasks TASK-067,
+    TASK-290 and TASK-297 ("tables" when they are none of these); P3 the CREATE TABLE reads for the first form only, the
+    CREATE TABLE submissions for the first two, then the CREATE TABLE log_watermark, all in this one transaction; P4 the
+    unchanged table check again ("migrated", or "tables" when it raises ValueError). An sqlite3.Error at P1, P3 or P4 reaches _write_store's handler
     ("unreadable"), and every refusal is rolled back."""
     try:
         _check_schema(con)
@@ -1246,11 +1412,13 @@ def _migrate_work(con):
     if current:
         return StoreResult('done', value='current')
     form = _tables(con)
-    if form != _PRE_READS_TABLES and form != _PRE_SUBMISSIONS_TABLES:
+    if form != _PRE_READS_TABLES and form != _PRE_SUBMISSIONS_TABLES and form != _PRE_WATERMARK_TABLES:
         return _refused('tables', _TABLES_FINDING)
     if form == _PRE_READS_TABLES:
         con.execute(_CREATE_READS)
-    con.execute(_CREATE_SUBMISSIONS)
+    if form != _PRE_WATERMARK_TABLES:
+        con.execute(_CREATE_SUBMISSIONS)
+    con.execute(_CREATE_WATERMARK)
     try:
         _check_schema(con)
     except ValueError:
@@ -1259,9 +1427,10 @@ def _migrate_work(con):
 
 
 def migrate_store(root, timeout=5.0):
-    """Add the missing tables to a store in exactly the form before task TASK-067 (store, leases and sessions: reads
-    and submissions are added) or before task TASK-290 (those and reads: submissions is added), in one write
-    transaction, changing nothing else; a store already in the five-table form is left unchanged (task TASK-067;
+    """Add the missing tables to a store in exactly the form before task TASK-067 (store, leases and sessions: reads,
+    submissions and log_watermark are added), before task TASK-290 (those and reads: submissions and log_watermark are
+    added) or before task TASK-297 (those and submissions: log_watermark is added), in one write transaction, changing
+    nothing else; a store already in the six-table form is left unchanged (task TASK-067;
     specification 5 section 11 point 7, bullet 6: a store of the old form is refused until its migration; task
     TASK-290: specification 2 revision 32 section 3). Core-only; nothing calls it yet but the tests. open_store keeps
     its meaning (create, or open unchanged).
