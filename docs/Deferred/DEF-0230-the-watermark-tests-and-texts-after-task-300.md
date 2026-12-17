@@ -31,3 +31,4 @@ Run read-only on docs/Deferred by the records script make_records_300.py before 
 
 ## Log
 - 2026-12-17: opened (docs/runs/TASK-300-acceptance.md, D-10676, D-10677, D-10680).
+- 2026-12-17 (session a8e50aac; TASK-299 accepted as built, D-10691; decided by: decision agent (A41, A51), D-10690 and D-10691): its 'Resume when' fired (TASK-299 changed startup.py); TASK-299 takes none of its points (rule 15: one function). (5) now also covers specification 1 :107 and :112, which still say "not built" for the row clause of step 2 and the release only for an accepted line, both built by TASK-299, and recovery.py's docstring, which cites them (TASK-299 R1 6g, R2 4). Status open, 'Blocks v0.1: no' and 'Resume when' unchanged.
