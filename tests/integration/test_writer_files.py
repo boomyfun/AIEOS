@@ -1398,7 +1398,8 @@ class TASK300WatermarkFiles(unittest.TestCase):
 
     def test_a_line_without_its_row_stays_past_the_watermark(self):
         """TASK-300 AC3 and TASK-300 AC6: recovery adopts the first log, a foreign line and a later append leave the
-        watermark before the foreign line, a second recovery does not move it either, and a cut below it is refused."""
+        watermark before the foreign line, a second recovery does not move it either, and a cut below it, on a copy
+        of the store holding the cut log, is refused."""
         def read(repo, args, *rest):
             return {'exit': 0, 'out': self.COMMIT, 'err': b'', 'error': None}
 
@@ -1429,11 +1430,21 @@ class TASK300WatermarkFiles(unittest.TestCase):
             self.assertEqual(r['result'], 'recovered', r['findings'])
             self.assertEqual([f for f in r['findings'] if f.startswith('step 0: ')], [])
             self.assertEqual(writer.read_watermark(root), mark)
-            with open(writer.log_path(root), 'wb') as f:
-                f.write(before[:-1])
-            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
-            self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
-            self.assertEqual(r['findings'][-1], startup._REFUSED_WATERMARK)
+            with tempfile.TemporaryDirectory() as cut:
+                writer.open_store(cut)
+                source = sqlite3.connect(writer.store_path(root))
+                target = sqlite3.connect(writer.store_path(cut))
+                try:
+                    source.backup(target)
+                finally:
+                    target.close()
+                    source.close()
+                with open(writer.log_path(cut), 'ab') as f:
+                    f.write(before[:-1])
+                self.assertEqual(writer.read_watermark(cut), mark)
+                r = startup.recover(cut, cut, REC, T0, head='a' * 40, read=read)
+                self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
+                self.assertEqual(r['findings'][-1], startup._REFUSED_WATERMARK)
 
 
 if __name__ == '__main__':

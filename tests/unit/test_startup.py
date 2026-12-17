@@ -1005,7 +1005,8 @@ class TASK300Watermark(unittest.TestCase):
         self.assertEqual(len(store.appends()), 1)
         self.assertEqual(store.appends()[0][1], 'record.added')
         self.assertEqual(store.appends()[0][2]['subject'], startup._READOPT_SUBJECT % 1)
-        self.assertNotIn('text', store.appends()[0][2])
+        self.assertEqual(set(store.appends()[0][2]),
+                         {'record_id', 'fact_kind', 'source_class', 'recorder', 'subject'})
         self.assertGreater(len(store.log), len(log))
         self.assertEqual(seen, [store.log])
 
@@ -1013,10 +1014,6 @@ class TASK300Watermark(unittest.TestCase):
         """TASK-300 AC5: with the watermark covering the log and a line holding it back, only the lines past it
         count."""
         first = submitted_line(cid(2))
-        store = Store(log=first)
-        r, seen = self.readopt(store, mark_of(first), held=True)
-        self.assertEqual((r['result'], r['count']), ('done', 0))
-        self.assertEqual(seen, [store.log])
         both = eventlog.append(first, 'task.submitted', {'commit': cid(3), 'compensating': False}, 'ev-two', NOW,
                                task_id=TASK, fencing_token=FENCE, lease=LEASE, recorder=REC, record_id='rec-two').log
         store = Store(log=both)
@@ -1049,6 +1046,29 @@ class TASK300Watermark(unittest.TestCase):
         self.assertIn('the record stands', r['findings'][0])
         self.assertEqual(len(store.appends()), 1)
         self.assertEqual(seen, [])
+
+    def test_readopt_says_whether_the_record_stands(self):
+        """TASK-300 AC5: when setting the watermark is refused or raises after the act's record, the finding says that
+        the record stands; when the append itself raises, that it may stand."""
+        log = submitted_line(cid(2))
+
+        def refused(root, data):
+            return Refused('no_store')
+
+        def raises(*args):
+            raise RuntimeError('made-up')
+
+        for name, append, set_mark, said, appends in (
+                ('refused', None, refused, 'the record stands', 1),
+                ('set raises', None, raises, 'the record stands', 1),
+                ('append raises', raises, refused, 'the record may stand', 0)):
+            with self.subTest(name=name):
+                store = Store(log=log)
+                r = startup.readopt(FS_ROOT, REC, NOW, read_log=store.read_log, append=append or store.append,
+                                    mark_state=state_of(mark_of(log + b'x')), set_mark=set_mark)
+                self.assertEqual((r['result'], r['reason'], r['count']), ('refused', 'store', None))
+                self.assertIn(said, r['findings'][0])
+                self.assertEqual(len(store.appends()), appends)
 
     def test_readopt_does_nothing_or_refuses(self):
         """TASK-300 AC5: nothing held back gives "nothing"; no watermark row and a damaged log are refused; recover

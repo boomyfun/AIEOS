@@ -122,12 +122,18 @@ Known limits (task TASK-300):
 (3) the move checks the task.submitted lines past the watermark, recovery's step 0 checks no line past it, and other
     lines past it are not checked;
 (4) while a task.submitted line without its row, or with a malformed payload, or an unreadable line, lies past the
-    watermark, the watermark does not move, and a change or a cut after that line is not refused at start;
+    watermark, the watermark does not move, and a change or a cut after that line is not refused at start; such a
+    task.submitted line still releases its lease at start until TASK-299;
 (5) appends between the creation of a store and its first recovery set no watermark, and step 0 then adopts the whole
     log, reported;
 (6) no command of the product calls startup.recover today, so the guard is inert until one does;
 (7) the re-adoption has no command;
-(8) a COMMIT that fails after the line is written raises, with the line standing.
+(8) a COMMIT or a read of the store that fails after the line is written raises, with the line standing;
+(9) recovery's step 0 and startup.readopt read the log and the watermark in two steps, and step 0 reads a missing row
+    and sets it in two transactions, so an append between them can make them refuse a log that is not cut (they fail
+    closed) or leave the watermark at the shorter log that was read;
+(10) an unreadable line makes recovery and startup.readopt refuse the log until it is repaired by hand, and a
+    malformed watermark row refuses every start until startup.readopt, which has no command, replaces it.
 
 Readings of the specifications that the contract marks "(reading)" are noted where they are applied.
 """

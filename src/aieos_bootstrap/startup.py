@@ -37,7 +37,8 @@ by reading what it returns, is caught and becomes a result; none escapes.
 
 ``read``, ``read_log``, ``append``, ``leases``, ``release`` and ``expire`` default, at call time, to gitread.run,
 writer.read_log, writer.append_event, writer.held_leases, writer.release_lease_token and writer.expire_leases (AC9),
-and ``submissions`` to writer.held_submissions (task TASK-290); tests pass stand-ins.
+``submissions`` to writer.held_submissions (task TASK-290), and ``mark_state`` and ``set_mark`` to
+writer.watermark_state and writer.set_watermark (task TASK-300); tests pass stand-ins.
 
 Purity (AC12): this module starts no process except through ``read``, opens no file itself, reads no clock and no
 environment variable, grants no lease, creates no store (it never calls open_store, so DEF-0041 (c), never giving an
@@ -56,8 +57,8 @@ Readings (the implementer's, not the contract's own words; approved by the decis
 Limits (AC13):
 - The PATH git is found by is the caller's precondition (DEF-0052 G1): gitread refuses an empty or relative entry,
   which closes that route on POSIX only, and an absolute entry is trusted as given.
-- The tests use stand-ins for the writer except read_log's own unit test, so the real store's path is covered by the
-  writer's tests and not end to end with recover.
+- The unit tests use stand-ins for the writer except read_log's own test; recover runs end to end over a real store
+  only in the watermark's integration test, so the rest of the real store's path is covered by the writer's tests.
 - v0.1 runs one task at a time and recovery runs at start, before any new event, so nothing else writes the log or
   the store while it runs.
 - The walk reads every reachable commit each time: its cost grows with the history, and the bound refuses past it.
@@ -72,12 +73,18 @@ Limits (AC13):
   (3) the move checks the task.submitted lines past the watermark, step 0 checks no line past it, and other lines past
       it are not checked;
   (4) while a task.submitted line without its row, or with a malformed payload, or an unreadable line, lies past the
-      watermark, the watermark does not move, and a change or a cut after that line is not refused at start;
+      watermark, the watermark does not move, and a change or a cut after that line is not refused at start; such a
+      task.submitted line still releases its lease at start until TASK-299;
   (5) appends between the creation of a store and its first recovery set no watermark, and step 0 then adopts the whole
       log, reported;
   (6) no command of the product calls recover today, so the guard is inert until one does;
   (7) the re-adoption has no command;
-  (8) a COMMIT that fails after the line is written raises, with the line standing.
+  (8) a COMMIT or a read of the store that fails after the line is written raises, with the line standing;
+  (9) step 0 and ``readopt`` read the log and the watermark in two steps, and step 0 reads a missing row and sets it
+      in two transactions, so an append between them can make them refuse a log that is not cut (they fail closed) or
+      leave the watermark at the shorter log that was read;
+  (10) an unreadable line makes recovery and ``readopt`` refuse the log until it is repaired by hand, and a malformed
+      watermark row refuses every start until ``readopt``, which has no command, replaces it.
 """
 
 import datetime
@@ -300,6 +307,7 @@ def readopt(root, recorder, now, read_log=None, append=None, mark_state=None, se
     if not (_is_str(root) and os.path.isabs(root) and _is_str(recorder) and isinstance(now, datetime.datetime)
             and now.tzinfo is not None and now.utcoffset() == _ZERO and now.microsecond == 0):
         return ended('refused', 'argument', ['argument: root, recorder or now is out of form'])
+    standing = ''
     try:
         log = read_log(root)
         found = mark_state(root, log)
@@ -314,9 +322,11 @@ def readopt(root, recorder, now, read_log=None, append=None, mark_state=None, se
         event_id = 'readopt-%s' % writer.log_id(log)
         record = {'record_id': event_id, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
                   'recorder': recorder, 'subject': _READOPT_SUBJECT % count}
+        standing = '; the record may stand and the watermark is unchanged'
         outcome = _outcome(append(root, 'record.added', record, event_id, now, recorder))
         if outcome != 'appended':
             return ended('refused', 'store', ['store: the writer gave %r for the re-adoption record' % outcome])
+        standing = '; the record stands and the watermark is unchanged'
         after = read_log(root)
         if not _one_record_line(after, log, event_id):
             return ended('refused', 'store', ['store: the log is not the checked log followed by the re-adoption '
@@ -326,7 +336,7 @@ def readopt(root, recorder, now, read_log=None, append=None, mark_state=None, se
             return ended('refused', 'store', ['store: setting the watermark gave %r; the record stands and the '
                                               'watermark is unchanged' % (state,)])
     except Exception as exc:
-        return ended('refused', 'store', ['store: the re-adoption raised %s' % type(exc).__name__])
+        return ended('refused', 'store', ['store: the re-adoption raised %s%s' % (type(exc).__name__, standing)])
     return ended('done', count=count)
 
 

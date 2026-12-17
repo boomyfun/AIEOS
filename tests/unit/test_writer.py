@@ -4002,15 +4002,27 @@ class TASK300Watermark(ReadsCase):
         self.assertTrue(self.held_back())
 
     def test_an_edit_below_it_is_not_moved_over(self):
-        """TASK-300 AC2: after an edit below the watermark an append does not move it."""
+        """TASK-300 AC2: after an edit below the watermark an append does not move it. The edited log is a new file
+        beside a copy of the store."""
         self.set_at_start()
         mark = writer.read_watermark(self.root)
         edited = self.log().replace(b'ev-1', b'ev-9', 1)
         self.assertNotEqual(edited, self.log())
-        with open(writer.log_path(self.root), 'wb') as f:
-            f.write(edited)
-        self.draft('ev-2')
-        self.assertEqual(writer.read_watermark(self.root), mark)
+        with tempfile.TemporaryDirectory() as other:
+            writer.open_store(other)
+            source = sqlite3.connect(writer.store_path(self.root))
+            target = sqlite3.connect(writer.store_path(other))
+            try:
+                source.backup(target)
+            finally:
+                target.close()
+                source.close()
+            with open(writer.log_path(other), 'ab') as f:
+                f.write(edited)
+            self.assertEqual(writer.read_watermark(other), mark)
+            r = writer.append_event(other, 'task.drafted', DRAFTED, 'ev-2', T0, REC, task_id=self.TASK_ID)
+            self.assertEqual(r.result, 'appended')
+            self.assertEqual(writer.read_watermark(other), mark)
 
     def test_a_foreign_line_held_back_across_appends(self):
         """TASK-300 AC6: a task.submitted line without its row past the watermark is not moved over by a later append
