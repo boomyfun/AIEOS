@@ -139,8 +139,8 @@ Limits (AC13):
   The commit that ended the walk is read by the same trailer rule by the walk itself, and when the approved
   contract bytes name an input_state.base_commit every first-parent commit from it down to the base (the base not) is
   read by that rule too, so a trailer finding on any of them (an AIEOS-Task line in another case, or outside its
-  message's last paragraph) refuses every evaluation of the task (fail closed). With no base_commit key line only the
-  commit that ended the walk is read.
+  message's last paragraph), as does a message with no body that names the task, refuses every evaluation of the task
+  (fail closed). With no base_commit key line only the commit that ended the walk is read.
 - State transitions are not checked: the state is the last state-setting event's, so a log that the writer let
   through out of the state machine's order (for example a decision with next_task_state IN_REVIEW after one with
   REWORK and no new submission) is evaluated on the last submission's commit. By erratum E1, two REWORK decisions with
@@ -413,7 +413,8 @@ class _Chain(list):
 
 
 def _task_commits(read, repo, task_id, commit, max_commits):
-    """AC4: the task's commits, newest first (a _Chain: a list that also keeps the bytes of every commit the walk read)."""
+    """AC4: the task's commits, newest first (a _Chain: a list that also keeps the bytes of every commit the walk read).
+    A finding of _belongs raised here names the commit (DEF-0228 (iv))."""
     out = _Chain()
     current = commit
     while current is not None:
@@ -425,7 +426,11 @@ def _task_commits(read, repo, task_id, commit, max_commits):
         parsed = gitread.parse_commit(r['out'])
         if parsed['error'] is not None:
             raise _Stop('git', ['git: commit %s is out of form: %s' % (current, parsed['error'])])
-        if not _belongs(parsed['message'], task_id):
+        try:
+            belongs = _belongs(parsed['message'], task_id)
+        except _Stop as stop:
+            raise _Stop('git', ['git: commit %s: %s' % (current, f[len('git: '):]) for f in stop.findings])
+        if not belongs:
             if not out:
                 raise _Stop('git', ['git: the evaluated commit %s is not a commit of %s' % (current, task_id)])
             out.ended = current
@@ -507,7 +512,7 @@ def _check_walk_end(read, repo, commits, contract_bytes, max_commits, task_id):
     accepted and its paths do not reach the governor (for a trailer-less one the CI's G0 refuses it outside origin/main
     and does not judge commits already on origin/main); a task rebased onto a later main with such commits that change
     write-set paths, or farther than max_commits from its base, is refused. A finding of _belongs for a commit on this
-    walk is raised with a prefix that names the commit and the contract base."""
+    walk is raised with a prefix that names the commit and the contract base, in place of the finding's own "git: "."""
     base, patterns = _walk_anchor(contract_bytes)
     if base is None:
         return
@@ -535,7 +540,7 @@ def _check_walk_end(read, repo, commits, contract_bytes, max_commits, task_id):
         except _Stop as stop:
             where = ('git: commit %s lies on the walk from the commit that ended the task\'s commits to the contract '
                      'base %s: ' % (current, base))
-            raise _Stop('git', [where + f for f in stop.findings])
+            raise _Stop('git', [where + f[len('git: '):] for f in stop.findings])
         if belongs:
             raise _Stop('git', ['git: commit %s lies below the commit that ended the task\'s commits and carries the '
                                 'trailer of %s; its paths cannot reach the governor' % (current, task_id)])

@@ -416,6 +416,8 @@ class R4Walk(unittest.TestCase):
         table[cid(2)] = ([cid(1)], 'AIEOS-Task: TASK-027\n', ['src/x.py'])
         r = run(git=Repo(table))[0]
         self.assertEqual((r['result'], r['reason']), ('refused', 'git'))
+        self.assertIn('git: commit %s: a message with no body names TASK-027; its trailer is not trusted (DEF-0052 F6)'
+                      % cid(2), r['findings'])
 
     def test_a_trailer_finding_is_refused(self):
         """TASK-027 AC4 and TASK-027 AC15: a commit whose trailers give a finding (a mis-cased key) gives "refused",
@@ -424,6 +426,8 @@ class R4Walk(unittest.TestCase):
         table[cid(1)] = ([], 'Records\n\nThe body.\n\naieos-task: TASK-027\n', ['docs/a.md'])
         r = run(git=Repo(table))[0]
         self.assertEqual((r['result'], r['reason']), ('refused', 'git'))
+        self.assertIn("git: commit %s: a commit's trailers give a finding: trailer: 'aieos-task' is not spelled "
+                      "'AIEOS-Task'" % cid(1), r['findings'])
 
     def test_the_bound(self):
         """TASK-027 AC4: more task commits than max_commits give "refused", reason "bound"; exactly max_commits pass."""
@@ -660,6 +664,8 @@ class R4bWalkEnd(unittest.TestCase):
         prefix = self.WALK_PREFIX % (cid(2), cid(1))
         self.assertTrue(any(f.startswith(prefix) and 'trailers give a finding' in f for f in r['findings']),
                         r['findings'])
+        self.assertIn(prefix + "a commit's trailers give a finding: trailer: 'aieos-task' is not spelled 'AIEOS-Task'",
+                      r['findings'])
 
     def test_a_base_commit_continued_on_a_more_indented_line_is_refused(self):
         """DEF-0217 (R2 F1): the line form shows the base on its own line, and the contract reader reads the plain
@@ -682,6 +688,8 @@ class R4bWalkEnd(unittest.TestCase):
         r, log, _ = run_with(wcontract(cid(1)), table, values=given)
         self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
         self.assertTrue(any(cid(2) in f and 'a message with no body names' in f for f in r['findings']), r['findings'])
+        self.assertIn(self.WALK_PREFIX % (cid(2), cid(1))
+                      + 'a message with no body names TASK-027; its trailer is not trusted (DEF-0052 F6)', r['findings'])
         control = dict(table, **{cid(2): ([cid(1)], 'Records only\n', ['docs/y.md'])})
         r, _, _ = run_with(wcontract(cid(1)), control, values=given)
         self.assertEqual(r['result'], 'evaluated', r['findings'])
@@ -696,6 +704,31 @@ class R4bWalkEnd(unittest.TestCase):
                 r, log, _ = run_with(wcontract(cid(1), paths))
                 self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []))
                 self.assertTrue(any('write_set.paths' in f for f in r['findings']), r['findings'])
+
+    def test_each_failing_read_names_its_read(self):
+        """DEF-0228 (iii): the finding of each failing read of the task's commits and of their paths names the read, and
+        out-of-form paths of a commit between name that commit."""
+        cases = ((('cat-file', cid(3)), {'exit': 1, 'out': b'', 'err': b'', 'error': None},
+                  'git: cat-file -p %s exited with 1' % cid(3)),
+                 (('diff-tree', cid(2)), {'exit': 1, 'out': b'', 'err': b'', 'error': None},
+                  'git: diff-tree %s exited with 1' % cid(2)),
+                 (('cat-file', cid(2)), {'out': b''},
+                  "git: cat-file -p %s gave no result in gitread.run's form" % cid(2)),
+                 (('cat-file', cid(2)), {'exit': None, 'out': b'', 'err': b'', 'error': 'timeout'},
+                  'git: cat-file -p %s was not run or did not finish: timeout' % cid(2)))
+        for key, given, want in cases:
+            with self.subTest(want=want):
+                r = run(git=Repo(chain(), {key: given}))[0]
+                self.assertEqual((r['result'], r['reason']), ('refused', 'git'))
+                self.assertIn(want, r['findings'])
+        table = {cid(1): ([], PLAIN, ['docs/a.md']), cid(5): ([cid(1)], PLAIN, ['docs/b.md']),
+                 cid(2): ([cid(5)], MINE, ['src/x.py', 'tests/unit/test_x.py']), cid(3): ([cid(2)], MINE, ['src/x.py'])}
+        contract = wcontract(cid(1))
+        log = submitted(approved(Log(), chash=hashlib.sha256(contract).hexdigest()), cid(3))
+        r = run(log=log, git=Repo(table, {('diff-tree', cid(5)): ok(b'\0')}), contract_bytes=contract)[0]
+        self.assertEqual((r['result'], r['reason']), ('refused', 'git'))
+        start = 'git: the paths of %s are out of form: ' % cid(5)
+        self.assertTrue(any(f.startswith(start) for f in r['findings']), r['findings'])
 
 
 class R5Paths(unittest.TestCase):
