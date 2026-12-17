@@ -1,0 +1,155 @@
+# Task contract TASK-299 (DEF-0213, D-10584 C2 (ii): the row clause of section 7 step 2 and the release of a lease only for
+# an accepted line; after specification 1 revision 8 and specification 2 revision 33; session a8e50aac, 2026-12-17).
+# Drafted by the worker under the design of D-10681, amended by D-10682: rule 15 approves a contract before the code commit
+# is made. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base commit named under
+# input_state below: the local main when this contract was made.
+# THE DESIGN. One function: a task.submitted line names its commit, and releases its lease, only when step 2 accepts it.
+# F1 recovery.reconcile gains the keyword mark_length=None (None or an int at least 0, not a bool; _check_arguments). A
+#    first, form-valid task.submitted line whose LF-terminated bytes end after mark_length names its commit only when its
+#    trailer agrees, as today, and the submission rows hold the same commit, task_id and token. Else a step 2 finding says
+#    the line lies past the watermark with no row, so it names nothing and nothing is appended. A line that ends at or before
+#    mark_length needs no row. mark_length None means no line is past the watermark. The set "used" of step 1 is unchanged,
+#    so a forged line still keeps its commit from compensation and the commit gets the observation. The line ends come from
+#    the log bytes split at LF, in step with records.check_log's lines; reconcile reaches this only for a log free of
+#    findings that ends with LF.
+# F2 RecoveryResult gains the fifth slot "named": a frozenset of (task_id, token text) of every task.submitted line that
+#    named its commit, the compensating lines of this start included; its constructor default is the empty set.
+# F3 startup.recover passes mark_length only when the watermark covers a shorter prefix of the log; in every other case
+#    (a mark covering the whole log, a log adopted in this start, no store) no line can be past it, so the keyword is
+#    omitted. The release (TASK-026 AC6) tests membership in r.named; startup._submissions is removed.
+# F4 The docstrings of recovery.py and startup.py state the rule and the limits below.
+# NOT IN THIS TASK: every specification text (the "not built" sentences of spec-01 become stale; DEF-0230 (5) or its own
+#    change-set), writer.py, eventlog.py, records.py, any CLI command, the workflow files.
+# MUTANTS (each killed on the drafts): m1 no row clause past the mark; m2 the row clause also before the mark; m3 the
+#    boundary off by one; m4 the release from the raw lines (the old behaviour); m5 a disagreeing line releases; m6
+#    compensating lines left out of named; m7 recover omits mark_length; m8 the row match ignores the token; m9 the
+#    adoption branch sets mark_length 0; m10 the no-store branch sets mark_length 0.
+# TOUCH LIST (point (6) (b)): the item of this task is DEF-0213 (AC11). Open items (Status open, resumed or waiting-owner at the base) that name a path of the write set as a whole word, from the read-only search of fill299.py at the base: git grep -l -w -E 'recovery\.py|startup\.py|test_recovery\.py|test_startup\.py|test_writer_files\.py' <the base commit> -- docs/Deferred, crossed with the open items (touch by machine: DEF-0030, DEF-0063, DEF-0139, DEF-0213, DEF-0219, DEF-0220, DEF-0228, DEF-0230). At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): the search, read-only, run by fill299.py at the base commit: git grep -n -E 'reconcile|RecoveryResult|_submissions|held_submissions|release_lease_token|startup\.recover|watermark|step 2' <the base commit> -- docs/Deferred; its output b5b.txt, 110 lines, sha256 c2df3079928677ecfa25027e4889b4c3342f5e36dbae4500eab86fd3f1fb9a0a. The open items among its matches (b5b open by machine: DEF-0005, DEF-0030, DEF-0042, DEF-0050, DEF-0055, DEF-0056, DEF-0057, DEF-0058, DEF-0059, DEF-0063, DEF-0071, DEF-0115, DEF-0132, DEF-0152, DEF-0168, DEF-0213, DEF-0219, DEF-0220, DEF-0230). At acceptance each listed item gets one state: done (with the closing evidence), still open (with the reason) or not related (with one line why).
+# SIZE (rule 15): outside tests 2 files (recovery.py, startup.py), 106 changed lines (added plus removed) measured on the drafts; 5 paths in all. A count over 8 files or 500 lines outside tests is a stop; the numstat of each commit is stated in
+#    the code-commit request.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: the paths under tests/** match). owner_kept_act is false: no
+#    write-set path is an owner-kept path; the OPS-002 step of the branch run must report 0 owner-kept paths (AC9).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate
+#    decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. Measured on the drafts, this fails
+#    and no other (1 line). Any other failing base test is a stop.
+#    test_recovery.py:
+#    1. SubmissionsArgumentTest.test_a_five_argument_call_raises_type_error: it states reconcile's parameter list, which
+#       gains mark_length (F1). The new tree's test states the new list.
+# KNOWN LIMITS: (1) a line at or before the watermark, also one adopted unverified, needs no row and may release its lease
+#    (spec-01 section 7 step 2); (2) a lease whose line names nothing is not released at start and expires by its own
+#    expiry, which fails closed and costs only time; (3) reconcile's default mark_length None means no line is past the
+#    watermark, and recover passes it only when the watermark covers a shorter prefix of the log; (4) a writer of the
+#    local store is not guarded against (D-10584 C3; no P-LOC claim).
+task: TASK-299
+contract_version: v1
+task_type: implementation
+objective: >-
+  A task.submitted line names its commit, and releases its lease at start, only when recovery accepts it: its trailer
+  agrees and, past the watermark, the local store holds its submission row (DEF-0213).
+traces_to:
+  - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+input_state:
+  base_commit: 328530113596ad63e7e94f05301c83059b818420
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-01-state-and-event-model.md: 77c253ffbf79f6c31bd863ccda8ea6e84104efc44824716c42918e857cca4c73
+    docs/specs/spec-02-aieos-file-format.md: b8a83607fa9ae6396e802cdf2dec479d7761d973cf3a78a51a8513c35bc77255
+write_set:
+  paths:
+    - src/aieos_bootstrap/recovery.py
+    - src/aieos_bootstrap/startup.py
+    - tests/unit/test_recovery.py
+    - tests/unit/test_startup.py
+    - tests/integration/test_writer_files.py
+read_set:
+  paths:
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/writer.py
+    - src/aieos_bootstrap/eventlog.py
+    - tests/property/test_startup_properties.py
+    - tests/property/test_recovery_properties.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - .github/**
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/records.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      A first task.submitted line past mark_length with no submission row of its commit, task and token names nothing: a
+      step 2 finding says so, its commit is judged by step 1, and no lease is released for it. With the row it names its
+      commit. A line that ends at or before mark_length, and any line when mark_length is None, needs no row.
+  - AC2: >-
+      RecoveryResult.named holds (task_id, token text) of every line that named its commit, the compensating lines of the
+      start included, and no disagreeing line.
+  - AC3: >-
+      recover releases exactly the held leases whose task and token are in named, and gives reconcile the watermark's
+      length when the watermark covers a shorter prefix of the log; an adopted log, a whole-log watermark and a missing
+      store release as the lines name.
+  - AC4: >-
+      End to end over real files: a forged task.submitted line past the watermark, with a matching commit trailer and no
+      row, is reported, appends nothing beyond step 1's observation, and releases nothing.
+  - AC5: >-
+      A mark_length that is not None and not an int at least 0, a bool included, raises ValueError before anything is
+      decided.
+  - AC6: >-
+      Each new test that guards new behaviour fails on a mutant of its own: at least m1 to m10 of the MUTANTS line.
+  - AC7: >-
+      The docstrings and the acceptance state each point of the KNOWN LIMITS line. No added or changed line is longer
+      than 120 characters or holds a CR, a tab or a non-ASCII character.
+  - AC8: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request; a module that runs out of
+      the local 110 s cap inside the suite passes alone.
+  - AC9: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the unit, integration and
+      property steps are OK; the rule steps report 0 findings; the OPS-002 step reports 0 owner-kept paths; the
+      GOV-003 base tests step's failing list is that of the BASE TESTS line, by test name.
+  - AC10: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any
+      fast-forward of main.
+  - AC11: >-
+      Deferred items at acceptance. DEF-0213: whether condition (3) is met, and what then remains (conditions (2) and
+      (4) as its Log states them); DEF-0220 and DEF-0230: their "Resume when" fires, their texts and tests are clean-ups
+      of their own (rule 18 B1) and are not in this task (rule 15: one function). DEF-0219: its "Resume when" fires only
+      if the acceptance says so from its text. No hook of the user's Claude settings reads the store (checked by
+      machine). Each item of the touch list and of the B5b list gets one state, and the running totals of master plan
+      section 6 point (6) (c) are stated.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/recovery.py, src/aieos_bootstrap/startup.py, tests/unit/test_recovery.py, tests/unit/test_startup.py, tests/integration/test_writer_files.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC8]}
+  - {gate: G3, check: constitution, args: [AC7, AC9, AC10, AC11, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
