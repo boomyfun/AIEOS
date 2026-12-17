@@ -1,0 +1,105 @@
+# Task contract TASK-304 (a clean-up task of the series: DEF-0228; D-10783, D-10784). Drafted by the worker: rule 15
+# approves a contract before the code commit is made. Whether this contract is approved is recorded in the decision
+# files, not here. The CI's G0 reads it at the commit that adds this file, whose one parent must be the base commit
+# named under input_state below.
+# THE CHANGE: finding texts and docstrings of evaluation.py, and tests. No outcome, reason or refusal changes.
+# DEF-0228: (i) whole findings on the walk asserted; (ii) the diff-tree text assertion shown to fail by a mutant;
+#    (iii) the texts of failing reads and of out-of-form paths asserted; (iv) a finding of _belongs raised in
+#    _task_commits names the commit; (v) the module text names the no-body refusal; (vi) one "git:" per finding.
+# MUTANTS: m01 _task_commits raises the findings unnamed; m02 the walk site keeps the inner "git: "; m03 the
+#    _task_commits site keeps it; m04 the walk site appends "."; m05 the walk's diff-tree refusal gives another text;
+#    m06 the cat-file refusal of _task_commits gives another text; m07 the diff-tree refusal of
+#    _changed_paths gives another text; m08 "gave no result" changed; m09 "did not finish" changed; m10 the exit code
+#    printed as 128; m11 "are out of form" of the walk changed.
+# TOUCH LIST (point (6) (b)): Open items (at the base) naming a write path as a whole word, by git grep -l -w -E with the pattern of fill304.py: DEF-0030, DEF-0055, DEF-0071, DEF-0115, DEF-0117, DEF-0137, DEF-0156, DEF-0190, DEF-0213, DEF-0228. At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): git grep -l -w -E '_belongs|_task_commits|_check_walk_end|_read_failure|_changed_paths' over docs/Deferred at the base; open matches: DEF-0055, DEF-0228; each gets one state at acceptance.
+# SIZE (rule 15): 2 files, 1 outside tests; at most 30 changed lines outside tests (measured at the code commit).
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: the paths under tests/** match). owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base tests against the new tree; expected 0 FAIL or ERROR lines
+#    (the base assertions are substrings and a prefix that stay true). Any failing base test is a stop.
+# KNOWN LIMITS: (1) a finding of _belongs raised in _task_commits names the commit, not the contract base;
+#    (2) findings that evaluation_sources passes on from _task_commits change in text too; (3) DEF-0228 (ii) adds no
+#    test: the existing assertion's strength is shown by m05; (4) the texts are tested over a stand-in reader only.
+# BATCH: the second task after batch 24, a clean-up task of the combined series. Counting order (D-10755 (d), extracted): batch 22's 5, if the item was open at 0ac797c38749af756427dea5899dc68d3722f7ec; otherwise batch 23's 7, if it was open at 5103c5eb (the batch 23 end in count_out :156); otherwise batch 24's 8, if it was open at batch 24's accepting commit 81d4b394088b (the TASK-302 records commit; TASK-302-acceptance.md :110); otherwise nothing;
+task: TASK-304
+contract_version: v1
+task_type: implementation
+objective: >-
+  The points of DEF-0228 are done as tests and true finding texts, with no change of outcome, reason or refusal.
+traces_to:
+  - docs/Deferred/DEF-0228-the-walk-end-checks-remaining-tests-and-texts-after-task-295.md
+input_state:
+  base_commit: 4ed2c9206e5b52949bf5ee015c1833dc03e5459f
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0228-the-walk-end-checks-remaining-tests-and-texts-after-task-295.md: 7a9cf87b0a3220d77818d4386101bcedca9c1360717c96eb90c23d0eb4371586
+write_set:
+  paths:
+    - src/aieos_bootstrap/evaluation.py
+    - tests/unit/test_evaluation.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0228-the-walk-end-checks-remaining-tests-and-texts-after-task-295.md
+    - src/aieos_bootstrap/recovery.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/evaluation_sources.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - .github/**
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/engines/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      Each point (i) to (vi) of DEF-0228 has its text or test of the lines above; the acceptance states each point.
+  - AC2: >-
+      Only the texts of the findings of _belongs as raised by _task_commits and _check_walk_end change in behaviour.
+  - AC3: >-
+      Each mutant of the MUTANTS line fails a test on its own.
+  - AC4: >-
+      No added or changed line holds a CR, a tab or a non-ASCII character. The acceptance states each KNOWN LIMIT.
+  - AC5: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0
+      findings; the OPS-002 step reports 0 owner-kept paths; the GOV-003 base tests step's failing list is empty.
+  - AC7: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any
+      fast-forward of main.
+  - AC8: >-
+      Deferred items at acceptance: DEF-0228 is closed or its open points stated; each item of the touch list and of
+      the B5b list gets one state; the rise counts of master plan section 6 point (6) (c) are updated and stated.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/evaluation.py, tests/unit/test_evaluation.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC5]}
+  - {gate: G3, check: constitution, args: [AC4, AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
