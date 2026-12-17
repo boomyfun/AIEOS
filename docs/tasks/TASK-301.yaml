@@ -1,0 +1,149 @@
+# Task contract TASK-301 (clean-up of the recovery, startup and writer texts and tests: DEF-0219, DEF-0220, DEF-0230 and
+# DEF-0231; D-10695; after TASK-299 and TASK-300; session a8e50aac, 2026-12-17).
+# Drafted by the worker under the design of D-10695: rule 15 approves a contract before the code commit is made. Whether
+# this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base commit named under
+# input_state below: the local main when this contract was made.
+# THE DESIGN. Texts and tests of the four items, and two small changes that are not texts:
+# F1 recovery._check_arguments refuses a commit id given twice (DEF-0219 (5); fail closed; startup._walk gives each
+#    reachable commit once, so no caller of the product can give a duplicate). This is the one non-text change that rule
+#    18 B1 is stretched to cover (D-10695 K3).
+# F2 startup.recover's step 0 exception finding says "the adoption of the watermark may stand" when set_mark was called,
+#    and its reconcile exception finding names the submission rows (DEF-0230 (6); DEF-0220 (vii)): finding texts only.
+# DEF-0220 (i) (D-10695 K2): the behaviour is unchanged, the row is kept after an append that raises or is refused; the
+#    docstrings of submit.py and recovery.py say so and what follows.
+# NOT IN THIS TASK: every specification text (DEF-0230 (5): change-set S301, approved on its own); DEF-0220 (ix), whose
+#    sentences already say built (spec-01 sections 8 and 11, spec-02 sections 3 and 11); eventlog.py, records.py, any
+#    CLI command, the workflow files.
+# MUTANTS (each killed on the drafts; m0 is the control): m1, m2 DEF-0219 (4); m3 DEF-0219 (5); m4 DEF-0220 (iii); m5
+#    DEF-0220 (iv); m6 to m12 DEF-0220 (v); m13 DEF-0220 (vii); m14 DEF-0230 (1); m15 (2); m16 (3); m17 (6); m18 to m21
+#    (7); m22 DEF-0231 (1); m23 (2); m24 (3).
+# TOUCH LIST (point (6) (b)): the items of this task are DEF-0219, DEF-0220, DEF-0230 and DEF-0231. Open items (Status open, resumed or waiting-owner at the base) that name a path of the write set as a whole word, from the read-only search of fill301.py at the base: git grep -l -w -E 'recovery\.py|startup\.py|submit\.py|writer\.py|test_recovery\.py|test_startup\.py|test_writer\.py|test_writer_files\.py' <the base commit> -- docs/Deferred, crossed with the open items (touch by machine: DEF-0030, DEF-0059, DEF-0063, DEF-0087, DEF-0092, DEF-0139, DEF-0142, DEF-0213, DEF-0219, DEF-0220, DEF-0228, DEF-0230, DEF-0231). At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): the search, read-only, run by fill301.py at the base commit: git grep -n -E '_check_arguments|record_submission|held_submissions|read_watermark|migrate_store|startup\.recover|readopt|_NO_STORE|reconcile raised|watermark check raised|step 0' <the base commit> -- docs/Deferred; its output b5b.txt, 22 lines, sha256 ee1b6b0eb4ac1bb454b3367c4481052b1ba299edb9bcb5c2c4bdb450c73f610f. The open items among its matches (b5b open by machine: DEF-0087, DEF-0213, DEF-0219, DEF-0220, DEF-0230, DEF-0231). At acceptance each listed item gets one state: done (with the closing evidence), still open (with the reason) or not related (with one line why).
+# SIZE (rule 15): outside tests 4 files, 75 changed lines (added plus removed), and 164 changed test lines, measured on the drafts; 8 paths in all. A count over 8 files or 500 lines outside tests is a stop; the numstat of each commit is stated
+#    in the code-commit request.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: the paths under tests/** match). owner_kept_act is false: no
+#    write-set path is an owner-kept path; the OPS-002 step of the branch run must report 0 owner-kept paths (AC9).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate
+#    decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. Measured on the drafts, none fails
+#    (0 lines). Any failing base test is a stop.
+# KNOWN LIMITS: (1) the duplicate refusal guards a direct caller of reconcile only; (2) K2 leaves a row after a failed
+#    append, and past the watermark a hand-written line of that commit, task and token names the commit (DEF-0213 (d));
+#    (3) a writer of the local store is not guarded against; (4) no command of the product calls startup.recover.
+# BATCH: the fourth accepted task of batch 24; a clean-up task of the combined series; DEF-0219 and DEF-0220 count toward
+#    batch 23 (1 of 10 now); DEF-0230 and DEF-0231 count toward no rise but lower batch 24's count at its end.
+# DEF-0213 PLACEMENT: (e) DEF-0213: rule 19 B5a (c) and D-10584 C4. Both build tasks of design D3 (TASK-300 and TASK-299) are accepted, so C4's decision on 'Blocks v0.1' is now due. I keep 'Blocks v0.1: yes'. Two reasons: - The reason at DEF-0213 :7 still holds in two places. With no local store, every line counts as being before the watermark, so condition (1) is open (DEF-0213 :37). And no command of the product calls startup.recover; my Grep of src finds no caller, so the guard is inert (DEF-0213 :36-:37; TASK-300.yaml :82). - Why its remainder is not the next task contract: what is left is not one buildable fix inside rule 15. - The no-store case is spec-01 :118's adoption by design. D-10584 rejected refusing fresh clones. - (c), a writer of the local store, is a P-LOC matter kept with the owner and is not claimed. - (d) is harmless under K2's reading: the row names the commit its holder really made. - Two open questions need a read-only design reading first: (b), whether lines past the watermark other than task.submitted lines can suppress an observation, and the session-start caller of startup.recover, which DEF-0030 carries as M4 limit L-c and the session start of specification 3 section 1. - That reading is its own read-only request, made while TASK-301's push-1 CI runs, as D-10578 (d) did, so the route loses no time. C4 is decided again after it.
+task: TASK-301
+contract_version: v1
+task_type: implementation
+objective: >-
+  The texts and tests named by DEF-0219, DEF-0220, DEF-0230 and DEF-0231 say and check what the recovery, startup,
+  submission and writer code does, and reconcile refuses a commit id given twice.
+traces_to:
+  - docs/Deferred/DEF-0219-the-agreement-checks-texts-and-tests-in-recovery.md
+  - docs/Deferred/DEF-0220-the-submission-rows-texts-and-tests-and-a-row-left-after-a-failed-append.md
+  - docs/Deferred/DEF-0230-the-watermark-tests-and-texts-after-task-300.md
+  - docs/Deferred/DEF-0231-the-row-clause-tests-and-texts-after-task-299.md
+input_state:
+  base_commit: 4ad84a7eed04340a13809ad5938745668f4b4a56
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-01-state-and-event-model.md: 77c253ffbf79f6c31bd863ccda8ea6e84104efc44824716c42918e857cca4c73
+    docs/specs/spec-02-aieos-file-format.md: b8a83607fa9ae6396e802cdf2dec479d7761d973cf3a78a51a8513c35bc77255
+write_set:
+  paths:
+    - src/aieos_bootstrap/recovery.py
+    - src/aieos_bootstrap/startup.py
+    - src/aieos_bootstrap/submit.py
+    - src/aieos_bootstrap/writer.py
+    - tests/unit/test_recovery.py
+    - tests/unit/test_startup.py
+    - tests/unit/test_writer.py
+    - tests/integration/test_writer_files.py
+read_set:
+  paths:
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/eventlog.py
+    - tests/unit/test_submit.py
+    - tests/property/test_startup_properties.py
+    - tests/property/test_recovery_properties.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - .github/**
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/records.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      reconcile raises ValueError for a commit id given twice, before anything is decided.
+  - AC2: >-
+      An exception of step 0 raised once set_mark was called gives a finding that says the adoption may stand, and one
+      raised before does not say it; a reconcile that raises gives a finding that names the submission rows.
+  - AC3: >-
+      The docstrings of recovery.py, startup.py, submit.py and writer.py state each text point of the four items as the
+      conditions stand after TASK-299: the sentence citing specification 1 section 8 marked proposed; the limits of the
+      agreement check (a copied line, a cut log, no local store, a disagreeing line's pair); the kept row and what
+      follows; the commit captured before its row; that record_submission reads no trailer; the forms a function
+      refuses; read_watermark's ValueError raises; limit (4) of the watermark.
+  - AC4: >-
+      The tests of the points of DEF-0219 (4), DEF-0220 (iii) and (iv), DEF-0230 (1) to (3), (6) and (7) and DEF-0231
+      (1) and (3) are present and pass.
+  - AC5: >-
+      No line of recover's or reconcile's behaviour changes beyond F1 and F2; the base tests all pass on the new tree.
+  - AC6: >-
+      Each mutant of the MUTANTS line fails a test on its own.
+  - AC7: >-
+      No added or changed line is longer than 120 characters or holds a CR, a tab or a non-ASCII character. The
+      acceptance states each point of the KNOWN LIMITS line.
+  - AC8: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request; a module that runs out of
+      the local 110 s cap inside the suite passes alone.
+  - AC9: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the unit, integration and
+      property steps are OK; the rule steps report 0 findings; the OPS-002 step reports 0 owner-kept paths; the
+      GOV-003 base tests step's failing list is empty.
+  - AC10: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any
+      fast-forward of main.
+  - AC11: >-
+      Deferred items at acceptance. DEF-0219, DEF-0220, DEF-0230 and DEF-0231: each closes as done only when every one
+      of its points is done, with cited evidence; DEF-0220 (ix) is cited from the specifications' own sentences, and
+      DEF-0230 (5) needs S301 on main. DEF-0213: its conditions are unchanged by this task. No hook of the user's Claude
+      settings reads the store (checked by machine). Each item of the touch list and of the B5b list gets one state, and
+      the running totals of master plan section 6 point (6) (c) are stated.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/recovery.py, src/aieos_bootstrap/startup.py, src/aieos_bootstrap/submit.py, src/aieos_bootstrap/writer.py, tests/unit/test_recovery.py, tests/unit/test_startup.py, tests/unit/test_writer.py, tests/integration/test_writer_files.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC4, AC5, AC6, AC8]}
+  - {gate: G3, check: constitution, args: [AC3, AC7, AC9, AC10, AC11, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
