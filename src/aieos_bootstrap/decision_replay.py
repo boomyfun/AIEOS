@@ -19,8 +19,9 @@ What a replay does, in order (each step a failure with its finding when it does 
    fails). The cut log is the log of the recomputation, as the launcher read it when it granted the start.
 3. The engine (erratum E1.1, decision D-6325). The Resume Check is the checked tree's src/aieos_bootstrap/resume_check.py, reached
    by a plain import statement (no exec, no compile, no importlib: the deterministic_rule step of the CI refuses them). The replay
-   calls its check only when all four values are equal: (a) the SHA-256 of the engine text at head_commit, (b) the record's
-   engine_identity.code_sha256, (c) the SHA-256 of the same file at the checked commit, and (d) on the present path, one of ``accepted_engines``; each text
+   calls its check on the present path only when all four values are equal: (a) the SHA-256 of the engine text at head_commit, (b) the record's
+   engine_identity.code_sha256, (c) the SHA-256 of the same file at the checked commit, and (d) one of ``accepted_engines``; on the historical
+   path (below) (a) and (b) must be equal, (c) must differ from (b) and (d) is not asked; each text
    is read through base_files.read_file and hashed as launcher.py hashes it (raw git bytes are not used: the hash is of the text
    as base_files.read_file returns it, encoded as UTF-8). With no accepted engine every
    record fails. A head_commit engine that differs from the checked tree's fails with "no historical-engine loader (erratum E1)".
@@ -226,7 +227,7 @@ LIMITS = (
     'the guard against a run without -P only detects a missing -P: a module that shadows a library module and is imported before the guard is not caught; the defence is the invocation with -P and -B (erratum E1.7)',
     'the limits of the configuration and status reads apply (two separate reads; keys matched by text; ignore, attributes, core.checkStat-type keys not refused; a git before 2.44 on a partial clone may lazy-fetch): see the module docstring',
     'the copies of --historical-engine are read from the tree under check, not from a base: each is bound by its hash to its flag value and watched on the command line (task TASK-291; DEF-0210)',
-    'the package src/aieos_bootstrap/engines/__init__.py runs unwatched when a copy is imported (a substitution through it is caught only because the watched copy must be compiled and seen exactly once)',
+    'the package src/aieos_bootstrap/engines/__init__.py runs unwatched and is not itself checked when a copy is imported; only on the command line is the load of the copy watched (compiled and seen exactly once), and an in-process caller without watch imports the copy unwatched',
 )
 
 

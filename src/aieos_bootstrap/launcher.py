@@ -70,7 +70,7 @@ the grant):
    (DEF-0213); `aieos end` and the hooks do not run recovery; recovery walks every commit reachable from HEAD at every
    start, the time growing with the history up to startup's bound of commits, past which every start is refused; the
    first recovery on a repository whose commits name tasks without submissions appends one observation for each such
-   commit (on a clone of this repository with its log, a measured second run appended none).
+   commit.
 3b3. The core's expiry, expire(root, now) (writer.expire_leases): the core's expiry runs before a grant (specification
    5 :112).
 3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): after the
