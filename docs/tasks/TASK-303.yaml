@@ -1,0 +1,139 @@
+# Task contract TASK-303 (a clean-up task of the series: DEF-0222, DEF-0232, DEF-0234 and DEF-0237; D-10755). Drafted by
+# the worker: rule 15 approves a contract before the code commit is made. Whether this contract is approved is recorded in
+# the decision files, not here. The CI's G0 reads it at the commit that adds this file, whose one parent must be the base
+# commit named under input_state below.
+# THE CHANGE: texts and tests, and one text change in behaviour each in decision_replay.py (the usage line and one line of
+# LIMITS) and startup.py (the finding of a reconcile that raises). No other code line changes.
+# DEF-0222: (i) the historical-path test runs a present engine that raises; (ii) watched gate and the entry's watch;
+#    (iii) fail-closed branches and hex edges; (iv) each key of HISTORICAL loads e_<key>; (v) and (vi) the integration
+#    module's docstring and citations; (vii) the usage line and synopsis name --historical-engine; (viii) step 3 (d) is of
+#    the present path; (ix) a mapping given in process is trusted; (x) LIMITS names engines/__init__.py.
+# DEF-0232: (1) the reconcile finding names all its inputs; (2), (8), (9), (11) recovery.py's docstring; (3)
+#    read_watermark's docstring, with a test; (4) a no-store start with a submission line; (5) set_mark before any append
+#    by order; (6), (7) mutants of the assertions; (10) reconcile's docstring; (11) with a test.
+# DEF-0234: launcher.py's step 3b2 and test_launcher_repo.py's docstring.
+# DEF-0237: (1) a real store under a temporary root, in test_writer_files.py (feasibility run D-10755 (c)); (2) non-list
+#    findings are taken as recovered; (3) append, held, release, check and end_session are not called after a refusal.
+# MUTANTS (each killed on the drafts by mut.py, the clone restored and its diff hash unchanged): m01 present engine on
+#    the historical path; m02 watch ignored in the gate; m03 the entry passes watch False; m04 the accepted-engine guard
+#    loses "hist is None"; m05 checked_ok dropped; m06 copy-missing branch; m07 isfile check; m08 except RuntimeError
+#    only; m09 a key of HISTORICAL loading another module; m10 the old usage line; m11 an append before set_mark; m12 the
+#    compensating event with another token; m13 watermark_covers always true; m14 used.add removed; m15 the old finding
+#    text; m16 non-list findings refused; m17 to m20 held, append, release and end_session called after a refusal; m21
+#    hex accepting upper case; m22 the head read ignored; m23 why_tree dropped; m24 a lease held with no store; m25 the
+#    TypeError raise of read_watermark removed; m26 recovery's expiry dropped.
+# MEASURED on a scratch clone: the real-store test takes 15 to 18 s; test_writer_files alone 29 s locally.
+# TOUCH LIST (point (6) (b)): Open items (at the base) naming a write path as a whole word, by git grep -l -w -E with the pattern of fill303.py: DEF-0030, DEF-0031, DEF-0035, DEF-0059, DEF-0063, DEF-0087, DEF-0101, DEF-0131, DEF-0137, DEF-0139, DEF-0142, DEF-0152, DEF-0156, DEF-0188, DEF-0213, DEF-0221, DEF-0222, DEF-0223, DEF-0228, DEF-0232, DEF-0233, DEF-0234, DEF-0235, DEF-0236, DEF-0237. At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): git grep -l -w -E 'replay_detail|replay_execution|_historical_gate|_load_watched_copy|HISTORICAL|LIMITS|reconcile|startup\.recover|read_watermark|watermark_covers|_recover_lines|TASK302RealRecovery|test_a_start_with_no_store' over docs/Deferred at the base; open matches: DEF-0030, DEF-0042, DEF-0050, DEF-0055, DEF-0056, DEF-0057, DEF-0058, DEF-0059, DEF-0063, DEF-0071, DEF-0115, DEF-0137, DEF-0213, DEF-0221, DEF-0222, DEF-0223, DEF-0232, DEF-0233, DEF-0234, DEF-0235, DEF-0237; each gets one state at acceptance.
+# SIZE (rule 15): 13 files; src/aieos_bootstrap/decision_replay.py +8 -6, src/aieos_bootstrap/launcher.py +9 -8, src/aieos_bootstrap/recovery.py +11 -9, src/aieos_bootstrap/startup.py +2 -2, src/aieos_bootstrap/writer.py +3 -1, tests/integration/test_decision_replay_historical_record.py +4 -4, tests/integration/test_launcher_repo.py +6 -5, tests/integration/test_writer_files.py +76 -2, tests/unit/test_decision_replay.py +2 -1, tests/unit/test_decision_replay_historical.py +93 -6, tests/unit/test_launcher.py +9 -3, tests/unit/test_recovery.py +6 -0, tests/unit/test_startup.py +8 -2; 59 changed lines outside tests.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: the paths under tests/** match). owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base tests against the new tree; measured on the drafts over the unit and integration modules naming a changed module, 2 FAIL or ERROR lines, sha256 32b069e0517c92bbfafec403bd1da2f8d932d69e86440757e2374165499b52ca of the sorted list (the usage line and the finding wording). Any other failing base test is a stop.
+# KNOWN LIMITS: (1) DEF-0232 (4)'s test shows that a start with no store releases nothing and says so; it cannot show the
+#    stand-in's difference beyond that; (2) the docstring of read_watermark names sqlite3.DatabaseError as observed, not
+#    as a promise of SQLite; (3) the hex, head-read and why_tree tests strengthen existing branches and add no code;
+#    (4) the real-store test reads this repository's history at a fixed commit, f216376e75a25945d9056d195e7282b589457a0b,
+#    and needs the full history, as test_launcher_repo.py already does; (5) added lines of decision_replay.py and of
+#    test modules may exceed 120 characters where those files already hold longer lines.
+# BATCH: the first task after batch 24, a clean-up task of the combined series. Counting order (D-10755 (d), extracted): batch 22's 5, if the item was open at 0ac797c38749af756427dea5899dc68d3722f7ec; otherwise batch 23's 7, if it was open at 5103c5eb (the batch 23 end in count_out :156); otherwise batch 24's 8, if it was open at batch 24's accepting commit 81d4b394088b (the TASK-302 records commit; TASK-302-acceptance.md :110); otherwise nothing;
+task: TASK-303
+contract_version: v1
+task_type: implementation
+objective: >-
+  The points of DEF-0222, DEF-0232, DEF-0234 and DEF-0237 are done as tests and true texts, with no change of behaviour
+  beyond the usage line, one LIMITS line and one finding's wording.
+traces_to:
+  - docs/Deferred/DEF-0222-the-tests-and-texts-of-the-historical-engine-loader.md
+  - docs/Deferred/DEF-0232-the-test-strength-and-wording-points-of-task-301s-reviews.md
+  - docs/Deferred/DEF-0234-docstring-points-of-recovery-at-start.md
+  - docs/Deferred/DEF-0237-test-points-of-recovery-at-start.md
+input_state:
+  base_commit: 9b37870ab860347e6fd516d997bbad5a35cb7bb8
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 7da06109fc82c34bbbb515169b8d6859f50fd28cfbe5b5eb06c7abe616017637
+    docs/specs/spec-01-state-and-event-model.md: 9088a6a4cd7fa2d63664e91be57325ce8755ca15016a8fca1722739de46d8366
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/recovery.py
+    - src/aieos_bootstrap/startup.py
+    - src/aieos_bootstrap/writer.py
+    - tests/integration/test_decision_replay_historical_record.py
+    - tests/integration/test_launcher_repo.py
+    - tests/integration/test_writer_files.py
+    - tests/unit/test_decision_replay.py
+    - tests/unit/test_decision_replay_historical.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_recovery.py
+    - tests/unit/test_startup.py
+read_set:
+  paths:
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - src/aieos_bootstrap/eventlog.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/resume_check.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - .github/**
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/engines/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      Each point of DEF-0222, DEF-0232, DEF-0234 and DEF-0237 has its text or test of the lines above; the acceptance
+      states each point.
+  - AC2: >-
+      The usage line and synopsis of decision_replay name --historical-engine; LIMITS names engines/__init__.py; the
+      finding of a reconcile that raises names its inputs. No other behaviour changes.
+  - AC3: >-
+      Each mutant of the MUTANTS line fails a test on its own.
+  - AC4: >-
+      No added or changed line holds a CR, a tab or a non-ASCII character. The acceptance states each point of the KNOWN
+      LIMITS line.
+  - AC5: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0 findings;
+      the OPS-002 step reports 0 owner-kept paths; the GOV-003 base tests step's failing list is the BASE TESTS line's.
+  - AC7: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any
+      fast-forward of main.
+  - AC8: >-
+      Deferred items at acceptance: DEF-0222, DEF-0232, DEF-0234 and DEF-0237 are closed or their open points stated;
+      each item of the touch list and of the B5b list gets one state; the rise counts of master plan section 6 point (6)
+      (c) are updated and stated.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/decision_replay.py, src/aieos_bootstrap/launcher.py, src/aieos_bootstrap/recovery.py, src/aieos_bootstrap/startup.py, src/aieos_bootstrap/writer.py, tests/integration/test_decision_replay_historical_record.py, tests/integration/test_launcher_repo.py, tests/integration/test_writer_files.py, tests/unit/test_decision_replay.py, tests/unit/test_decision_replay_historical.py, tests/unit/test_launcher.py, tests/unit/test_recovery.py, tests/unit/test_startup.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC5]}
+  - {gate: G3, check: constitution, args: [AC4, AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
