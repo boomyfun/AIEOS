@@ -1,0 +1,6 @@
+# Session a8e50aac, stretch D-10641 to D-10680 (UTC+7, ending 2026-12-17): M8, TASK-300 (the watermark of the event log; DEF-0213 C2 (i))
+
+> - **Status:** working record, non-authoritative; written by Claude from the decision files and its own session, before the records commit that carries it; a claim, not evidence. Owner decisions are in `docs/pre-genesis/decision-matrix.md` (DM). Every D- decision below is decided by: decision agent (A41, A51), delegated, not an owner decision.
+
+- TASK-300 (D-10641 to D-10680), the redo of the void TASK-298: the contract, push 1, the code commit, push 2, a CI failure of the code commit in deterministic_rule and the first reviews, the fix commit, push 2b and the second reviews; accepted as built by a fresh decider (D-10677) and landed (D-10679). D-10584 C2 (i) of DEF-0213 is done: the core keeps a watermark of the event log, and step 0 of recovery refuses a log cut or changed below it; the guard is inert until a command of the product calls recovery. DEF-0213 stays open, and DEF-0230 is opened for the tests and texts left. Full account: `docs/runs/TASK-300-acceptance.md`.
+- Next: TASK-299 (D-10584 C2 (ii)): the row clause of section 7 step 2 and the release of a lease only for an accepted line.
