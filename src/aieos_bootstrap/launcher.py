@@ -57,11 +57,19 @@ the grant):
 3b2. Recovery at start (task TASK-302; DEF-0213; D-10698 (R)): recover(root, repo, recorder, now, head=<the head of
    step 3>, read, read_log, append and expire as given to start) (startup.recover) is called once, after the root
    check and before the core's expiry, since reconcile compensates only under an unexpired lease. A result other than
-   "recovered", or an answer that is not a mapping, gives "refused" with reason "recover", recover's findings each
-   prefixed "recover: ", no session row opened, no expiry by start and no lease granted. On "recovered" its findings
-   and one "recover: " line each for what it appended, released, expired and left out are kept in the findings of
-   every later result, after the gone records lines. What recover appended stands even when start refuses later. A
-   start refused at HEAD, base or root runs neither recovery nor the expiry.
+   "recovered", or an answer that is not a mapping, gives "refused" with reason "recover", with no session row opened,
+   no expiry by start and no lease granted. After the gone records lines, that refusal's findings are, for a mapping
+   answer, one "recover: result <r>, reason <r>" line, recover's findings each prefixed "recover: " and one "recover: "
+   line each for what it appended, released, expired and left out; for any other answer, one line naming its type. On
+   "recovered" the same lines without the result line are kept in the findings of every later result, after the gone
+   records lines. A line for a list shows at most 20 of its items: a mapping by its task_id, a text as it is, and
+   otherwise the type name (for a mapping, of its task_id); a finding that is not a text gives no line, and findings
+   that are not a list give none. What recover appended stands even when start refuses later. A start refused at
+   HEAD, base or root runs neither recovery
+   nor the expiry. Limits: a writer of the local store is not guarded against (DEF-0213); `aieos end` and the hooks do
+   not run recovery; recovery walks every commit reachable from HEAD at every start, the time growing with the history
+   up to startup's bound of commits, past which every start is refused; the first recovery on a repository whose
+   commits name tasks without submissions appends one observation for each such commit, and a second run appends none.
 3b3. The core's expiry, expire(root, now) (writer.expire_leases): the core's expiry runs before a grant (specification
    5 :112).
 3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): after the
@@ -366,7 +374,8 @@ def _result(result, reason=None, findings=(), session_id=None, head_commit=None,
 
 def _recover_lines(out):
     """The "recover: " lines of a recover answer: its findings and one line for each non-empty list (TASK-302)."""
-    lines = ['recover: %s' % f for f in out.get('findings') or () if isinstance(f, str)]
+    found = out.get('findings')
+    lines = ['recover: %s' % f for f in found if isinstance(f, str)] if isinstance(found, list) else []
     for key in ('appended', 'released', 'expired', 'left_out'):
         items = out.get(key)
         if isinstance(items, list) and items:

@@ -1439,14 +1439,47 @@ class TASK302Recovery(Base):
                                          'recover: released 1: TASK-7'])
 
     def test_an_answer_that_is_not_a_mapping_and_a_raise_are_refused(self):
-        """TASK-086 AC2 (as TASK-302 changes it): no answer or a raise is refused."""
-        repo, c, r = self.run_with('x')
-        self.assertEqual((r['result'], r['reason'], r['findings']),
-                         ('refused', 'recover', ['recover: recover gave str, not a mapping']))
-        repo, c, r = self.run_with(RuntimeError('x'))
-        self.assertEqual((r['result'], r['reason'], r['findings']),
-                         ('refused', 'recover', ['recover: a step raised RuntimeError']))
-        self.assertEqual(c.of('expire'), [])
+        """TASK-086 AC2 (as TASK-302 changes it): no answer or a raise is refused, with nothing after recovery."""
+        for answer, line in (('x', 'recover: recover gave str, not a mapping'),
+                             (RuntimeError('x'), 'recover: a step raised RuntimeError')):
+            with self.subTest(line=line):
+                repo, c, r = self.run_with(answer)
+                self.assertEqual((r['result'], r['reason'], r['findings']), ('refused', 'recover', [line]))
+                for name in ('expire', 'read_declaration', 'read_log', 'start', 'start_session', 'grant', 'end'):
+                    self.assertEqual(c.of(name), [], name)
+
+    def test_recover_gets_starts_own_callees(self):
+        """TASK-086 AC2 (as TASK-302 changes it): recovery reads, appends and expires through start's own callees."""
+        repo = world()
+        c = calls_for(repo, approved_log(repo), recover=RECOVERED)
+        own = {name: c.make(name, real) for name, real in (
+            ('read', gitread.run), ('read_log', writer.read_log), ('append', writer.append_event),
+            ('expire', writer.expire_leases))}
+        launch(c, stub=('start', 'end'), **own)
+        kwargs = c.of('recover')[0][2]
+        for name, stand_in in own.items():
+            self.assertIs(kwargs[name], stand_in, name)
+
+    def test_the_gone_records_lines_come_before_the_recover_lines(self):
+        """TASK-086 AC2 (as TASK-302 changes it): the gone records lines come first, on every later result."""
+        def unread(root, task_id):
+            raise RuntimeError('x')
+        refused = dict(RECOVERED, result='refused', reason='log', findings=['a finding'])
+        done = dict(RECOVERED, findings=['a finding'])
+        for answer, over in ((refused, {}), (done, {'expire': 'x'}), (done, {})):
+            with self.subTest(result=answer['result'], over=over):
+                repo = world()
+                c = calls_for(repo, approved_log(repo), recover=answer, **over)
+                found = launch(c, stub=('start', 'end'), read_sessions=unread)['findings']
+                self.assertTrue(found[0].startswith('gone_records: '), found)
+                first = next(i for i, f in enumerate(found) if f.startswith('recover: '))
+                self.assertEqual([f for f in found[first:] if f.startswith('gone_records: ')], [], found)
+
+    def test_findings_that_are_not_a_list_give_no_line_and_no_refusal(self):
+        """TASK-086 AC2 (as TASK-302 changes it): a recovered answer with findings out of form does not refuse."""
+        repo, c, r = self.run_with(dict(RECOVERED, findings=5))
+        self.assertNotEqual(r['reason'], 'recover', r['findings'])
+        self.assertEqual([f for f in r['findings'] if f.startswith('recover: ')], [])
 
     def test_the_recovered_lines_are_kept_after_the_gone_records(self):
         """TASK-086 AC2 (as TASK-302 changes it): what recovery did is shown."""
