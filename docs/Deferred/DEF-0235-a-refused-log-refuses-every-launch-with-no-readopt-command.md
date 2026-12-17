@@ -1,0 +1,30 @@
+# DEF-0235: since recovery runs at start, a cut or changed log refuses every launch and no command re-adopts it; startup.py's limit (6) is stale
+
+- Status: open
+- Opened: 2026-12-18 (docs/runs/TASK-302-acceptance.md; TASK-302's first decision-agent review, L1)
+- Deferred by: decision agent (A41, A51), D-10742 and D-10750
+- Decision group: A (src/aieos_bootstrap/startup.py and a command of the product, class high)
+- Blocks v0.1: no (it fails closed: nothing is granted over a refused log)
+- Scheduled in: before the M8 exit review (point (6) (g), when unsure: with no readopt command, one way out is losing the local store, which reopens DEF-0213's condition (1))
+
+## What
+startup.recover refuses a log cut or changed below its watermark and a malformed watermark row (startup.py limits (7) and (10)); since TASK-302 launcher.start runs it, so every `aieos launch` is then refused with reason "recover"; startup.readopt has no command. startup.py's limit (6) says no command of the product calls recover, which is now false.
+
+## Why deferred
+startup.py is outside TASK-302's write set.
+
+## Resume when
+At the next task contract whose write set holds src/aieos_bootstrap/startup.py, or the first launch refused with reason "recover".
+
+## Depends on
+TASK-302 (done). Related: DEF-0213.
+
+## Search before opening (rule 19 B5c)
+Run as in DEF-0233, with the pattern `readopt|re-adopt|calls recover|reason "recover"|malformed watermark`:
+```
+docs/Deferred/DEF-0230-the-watermark-tests-and-texts-after-task-300.md:17
+docs/Deferred/DEF-0230-the-watermark-tests-and-texts-after-task-300.md:30
+```
+
+## Log
+- 2026-12-18: opened (D-10742, D-10750).

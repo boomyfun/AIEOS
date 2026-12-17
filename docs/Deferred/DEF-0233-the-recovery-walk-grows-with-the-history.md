@@ -1,0 +1,33 @@
+# DEF-0233: recovery at start walks the whole history at every start, its first run appends observations, and it takes from the launch lease's spare time
+
+- Status: open
+- Opened: 2026-12-18 (docs/runs/TASK-302-acceptance.md; the contract's AC11; TASK-302's first decision-agent review, L3)
+- Deferred by: decision agent (A41, A51), D-10742 and D-10750
+- Decision group: A (src/aieos_bootstrap/startup.py and launcher.py, class high)
+- Blocks v0.1: no (starts are slower, and refusals fail closed; the repository has 1483 commits)
+- Scheduled in: v0.2 or later (concept section 16): the bound is far from the history's size and no launch is near the lease bound
+
+## What
+- (1) startup.recover walks every commit reachable from HEAD up to 10000 (DEFAULT_MAX_COMMITS): 24 to 31 s on 1483 commits, about 18 s on a second run; the first run on a clone with the project's log appended 375 observations, permanent once committed, and a second run none (worker-measured, D-10728). Past the bound every start is refused.
+- (2) The note at LAUNCH_LEASE (TASK-225, DEF-0151 done) counts 780 s spare for the reads before the session; recovery's walk, each git read with its own timeout, now comes out of it, and the note is not revised. expires_at and the now that expire(root, now) uses are read before the walk.
+
+## Why deferred
+The contract states (1) as KNOWN LIMITS (5) and (6): a walk bounded below by a recorded commit, with its adoption, is a separate task; (2) was found by review after the design.
+
+## Resume when
+When a recovery run takes a minute or more, the history passes 7000 commits, a launch is refused for an expired lease, or a task changes startup.recover's walk.
+
+## Depends on
+TASK-302 (done). Related: DEF-0213, DEF-0151 (done).
+
+## Search before opening (rule 19 B5c)
+Run read-only by the records script over docs/Deferred at the landed main, ignoring case, with the pattern `DEFAULT_MAX_COMMITS|max_commits|every commit reachable|bounded walk|LAUNCH_LEASE|780 s|expire\(root, now\)`; its hits, ruled by the records decision:
+```
+docs/Deferred/DEF-0151-the-capture-and-submit-step-of-aieos-launch-has-no-spare-time-in-the-lease-when-a-session-uses-its-whole-timeout.md:11
+docs/Deferred/DEF-0151-the-capture-and-submit-step-of-aieos-launch-has-no-spare-time-in-the-lease-when-a-session-uses-its-whole-timeout.md:17
+docs/Deferred/DEF-0151-the-capture-and-submit-step-of-aieos-launch-has-no-spare-time-in-the-lease-when-a-session-uses-its-whole-timeout.md:32
+docs/Deferred/DEF-0151-the-capture-and-submit-step-of-aieos-launch-has-no-spare-time-in-the-lease-when-a-session-uses-its-whole-timeout.md:33
+```
+
+## Log
+- 2026-12-18: opened (D-10750).

@@ -1,0 +1,37 @@
+# DEF-0237: test points of recovery at start: no real store write, a weak non-list assertion, and seven callees checked
+
+- Status: open
+- Opened: 2026-12-18 (docs/runs/TASK-302-acceptance.md; TASK-302's reviews; D-10742 (4), D-10749)
+- Deferred by: decision agent (A41, A51), D-10742 and D-10750
+- Decision group: A (tests of launcher.py and tests/integration, class high)
+- Blocks v0.1: no (test strength; recovery's store writes are tested by the watermark integration test of TASK-300)
+- Scheduled in: v0.2 or later (concept section 16): test strength only
+
+## What
+- TASK302RealRecovery uses an in-memory log and a root with no store: the store's creation, the read-back after appends and recovery's expiry are not exercised through launcher.start; HEAD is fixed at f216376e.
+- test_findings_that_are_not_a_list_give_no_line_and_no_refusal asserts only that the reason is not "recover" and that no "recover: " line stands, not that recovery is taken as recovered.
+- "Nothing follows" a non-mapping answer or a raise is checked for seven callees (expire, read_declaration, read_log, start, start_session, grant, end), not append, held, release, check or end_session.
+
+## Why deferred
+A real store needs a temporary root, which the deterministic rule allows only in the writer test modules, outside TASK-302's write set; the other two points change no behaviour.
+
+## Resume when
+At the next task contract whose write set holds tests/unit/test_launcher.py, tests/integration/test_writer_files.py or a new integration module with a temporary root.
+
+## Depends on
+TASK-302 (done).
+
+## Search before opening (rule 19 B5c)
+Run as in DEF-0233, with the pattern `real store|TASK302RealRecovery|tempfile|nothing follows`:
+```
+docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md:47
+docs/Deferred/DEF-0061-the-review-findings-and-limits-carried-from-task-034.md:36
+docs/Deferred/DEF-0087-the-findings-and-limits-carried-from-the-reads-table.md:14
+docs/Deferred/DEF-0092-the-findings-and-limits-carried-from-task-072.md:20
+docs/Deferred/DEF-0092-the-findings-and-limits-carried-from-task-072.md:39
+docs/Deferred/DEF-0095-the-handoff-file-of-the-claim-tools-for-the-launcher.md:31
+docs/Deferred/DEF-0166-the-points-left-after-task-192-two-review-nits-and-no-ci-test-reads-real-git-tree-output.md:14
+```
+
+## Log
+- 2026-12-18: opened (D-10742, D-10749, D-10750).
