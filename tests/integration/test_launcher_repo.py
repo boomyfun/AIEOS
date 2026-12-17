@@ -26,6 +26,11 @@ LATER = NOW + datetime.timedelta(hours=1)
 REC = 'aieos-launcher (integration)'
 
 
+def recovered(root, repo, recorder, now, **kwargs):
+    """A stand-in for recovery at start that recovers and does nothing (TASK-302)."""
+    return {'result': 'recovered', 'reason': None, 'findings': [], 'appended': [], 'released': [], 'expired': [],
+            'left_out': []}
+
 class Calls:
     """Stand-ins that record each call, bound to the real function's signature, and give a set answer."""
 
@@ -100,7 +105,7 @@ class TASK086AC11Repository(unittest.TestCase):
             ('release', writer.release_lease_token), ('start', adapter.start), ('end', adapter.end),
             ('read_declaration', adapter_declaration.read_declaration))}
         cls.result = launcher.start(ROOT, REPO, TASK, 'integration', 'agent-1', REC, NOW, LATER, read=cls.read,
-                                    **kw)
+                                    recover=recovered, **kw)
 
     def record(self):
         return next(call[1][2] for call in self.c.of('append') if call[1][1] == 'decision.execution')
@@ -140,7 +145,8 @@ class TASK086AC11Repository(unittest.TestCase):
             ('start_session', writer.start_session), ('append', writer.append_event), ('grant', writer.grant_lease),
             ('release', writer.release_lease_token), ('start', adapter.start), ('end', adapter.end),
             ('read_declaration', adapter_declaration.read_declaration))}
-        out = launcher.start(ROOT, REPO, TASK, 'integration', 'agent-1', REC, NOW, LATER, read=Intercept(), **kw)
+        out = launcher.start(ROOT, REPO, TASK, 'integration', 'agent-1', REC, NOW, LATER, read=Intercept(),
+                             recover=recovered, **kw)
         record = next(call[1][2] for call in c.of('append') if call[1][1] == 'decision.execution')
         self.assertIsNone(record['decision'])
         self.assertEqual(record['error'], 'check 0: the contract at HEAD is not the approved contract')
@@ -173,6 +179,44 @@ class TASK086AC11Repository(unittest.TestCase):
         self.assertEqual((calls[0][1], calls[0][2]), ((REPO, COMMIT, 'integration'), {}))
         args = self.c.of('start')[0][1]
         self.assertEqual(args[4]['runtime'], {'adapter': 'integration', 'max_risk': None})
+
+
+class TASK302RealRecovery(unittest.TestCase):
+    def test_the_real_recovery_runs_inside_start(self):
+        """TASK-086 AC11, as TASK-302 changes it: with recover left at its default, start runs the real recovery over
+        this repository on a root with no store; the call is in form, so no refusal comes from the recovery step. The
+        root is an existing folder of the tests that holds no state folder, the log is held in memory by stand-ins bound
+        to the real signatures, and no file is written."""
+        root = str(pathlib.Path(__file__).resolve().parent)
+        state = pathlib.Path(root) / writer.STATE_DIR
+        self.assertFalse(state.exists())
+        log = [b'']
+
+        def read_log(root):
+            return log[0]
+
+        def append(root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None):
+            if event_type == 'decision.execution':
+                return written()
+            r = eventlog.append(log[0], event_type, payload, event_id, appended_at, task_id=task_id,
+                                fencing_token=fencing_token, recorder=recorder)
+            if r.result == 'appended':
+                log[0] += r.line
+            return writer.WriteResult(r)
+
+        c = Calls({'read_log': read_log, 'expire': [], 'held': None, 'start_session': writer.StoreResult('done'),
+                   'append': append, 'grant': writer.StoreResult('done'), 'release': writer.StoreResult('done'),
+                   'start': adapter.start, 'end': ended, 'read_declaration': absent})
+        kw = {name: c.make(name, real) for name, real in (
+            ('read_log', writer.read_log), ('expire', writer.expire_leases), ('held', writer.held_lease),
+            ('start_session', writer.start_session), ('append', writer.append_event), ('grant', writer.grant_lease),
+            ('release', writer.release_lease_token), ('start', adapter.start), ('end', adapter.end),
+            ('read_declaration', adapter_declaration.read_declaration))}
+        out = launcher.start(root, REPO, TASK, 'integration', 'agent-1', REC, NOW, LATER, read=Intercept(), **kw)
+        self.assertFalse(state.exists())
+        self.assertEqual(out['head_commit'], COMMIT, out['findings'])
+        self.assertNotIn(out['reason'], ('recover', 'head', 'base', 'root'), out['findings'])
+        self.assertTrue(any(f.startswith('recover: ') for f in out['findings']), out['findings'])
 
 
 class TASK163TraceRepository(unittest.TestCase):

@@ -8,7 +8,8 @@ starts the pinned runtime; who decides each real launch is set by specification 
 START_KEYS and never raises once it is called with its signature (a keyword max_risk, which start no longer has, is a
 TypeError of the call itself). It has no tier argument (TASK-117): the runtime's tier is read from the declaration at the
 base, by the callee read_declaration (adapter_declaration.read_declaration), in the step "declaration" below. In order
-(specification 7 :47's order: the gone sessions' records, then the expiry, then the Resume Check, then the grant):
+(specification 7: the gone sessions' records, then recovery at start, then the expiry, then the Resume Check, then
+the grant):
 
 1. The arguments: root an absolute path (a drive letter followed by ":/" or ":\\", or a leading "/"), repo checked by
    gitread.form_error with the HEAD read's form and TIMEOUT, task_id TASK-<digits>, adapter_name, holder and recorder
@@ -25,8 +26,7 @@ base, by the callee read_declaration (adapter_declaration.read_declaration), in 
    no fencing token, written even when no read is stored; then remove_reads once the record is found present. Every
    outcome is a "gone_records: <session_id>: " line (the listing's own lines name the task), put first in the findings
    of every result after the arguments; a failure ends that session only, and start goes on.
-2. The core's expiry, expire(root, now) (writer.expire_leases): the core's expiry runs before a grant (specification
-   5 :112).
+2. (Task TASK-302: the core's expiry is step 3b3, after recovery at start.)
 3. HEAD, read once through read by gitread's fixed form; an answer that is not exactly 40 lowercase hex characters
    gives "refused". AIEOS_BASE is the head_commit read here; step 3a finds it equal to the base branch's tip at that
    read.
@@ -54,8 +54,19 @@ base, by the callee read_declaration (adapter_declaration.read_declaration), in 
    entry out of the form [two status characters][space][path][NUL], an unterminated answer or a "##" entry gives
    "refused" with reason "root" (_root_entries parses the answer and raises nothing). Either way no session row is
    opened and read_log, held, start and end are not called.
-3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): right after the
-   root check and before the log read, read_declaration(repo, head, adapter_name) is called once, with the repo
+3b2. Recovery at start (task TASK-302; DEF-0213; D-10698 (R)): recover(root, repo, recorder, now, head=<the head of
+   step 3>, read, read_log, append and expire as given to start) (startup.recover) is called once, after the root
+   check and before the core's expiry, since reconcile compensates only under an unexpired lease. A result other than
+   "recovered", or an answer that is not a mapping, gives "refused" with reason "recover", recover's findings each
+   prefixed "recover: ", no session row opened, no expiry by start and no lease granted. On "recovered" its findings
+   and one "recover: " line each for what it appended, released, expired and left out are kept in the findings of
+   every later result, after the gone records lines. What recover appended stands even when start refuses later. A
+   start refused at HEAD, base or root runs neither recovery nor the expiry.
+3b3. The core's expiry, expire(root, now) (writer.expire_leases): the core's expiry runs before a grant (specification
+   5 :112).
+3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): after the
+   recovery (3b2) and the expiry (3b3) and before the log read, read_declaration(repo, head, adapter_name) is called
+   once, with the repo
    path and the head commit that step 3 gave and no run, never with the root argument. Step "base" (3a) has already
    found that head equal to the base branch's tip, so the declaration is read at that head. Its result "absent" (no
    declaration for the adapter at the base) gives a runtime tier of null, so check 7 fires with "the runtime has no
@@ -320,6 +331,7 @@ from aieos_bootstrap import resume_inputs
 from aieos_bootstrap import resume_log_inputs
 from aieos_bootstrap import scope_drift
 from aieos_bootstrap import scope_reconcile
+from aieos_bootstrap import startup
 from aieos_bootstrap import writer
 
 START_KEYS = ('result', 'reason', 'findings', 'session_id', 'head_commit', 'decision', 'fencing_token', 'environment',
@@ -338,10 +350,9 @@ _ROOT = re.compile(r'[A-Za-z]:[/\\].*|/.*', re.DOTALL)
 _TASK = re.compile(r'TASK-[0-9]+')
 _HEX40 = re.compile(r'[0-9a-f]{40}')
 _ZERO = datetime.timedelta(0)
-_CALLEES = ('read', 'read_log', 'read_declaration', 'expire', 'start', 'end', 'check', 'append', 'grant', 'release',
-            'held',
-            'start_session', 'end_session', 'release_lease_token', 'read_sessions', 'session_leases', 'stored_reads',
-            'remove_reads', 'observe_gone')
+_CALLEES = ('read', 'read_log', 'read_declaration', 'expire', 'start', 'end', 'check', 'append', 'grant',
+            'release', 'held', 'start_session', 'end_session', 'release_lease_token', 'recover',
+            'read_sessions', 'session_leases', 'stored_reads', 'remove_reads', 'observe_gone')
 _GONE_FOR = ' at the next start, for session '
 
 
@@ -351,6 +362,21 @@ def _result(result, reason=None, findings=(), session_id=None, head_commit=None,
                                                              if isinstance(f, str)],
             'session_id': session_id, 'head_commit': head_commit, 'decision': decision, 'fencing_token': fencing_token,
             'environment': environment, 'start': started, 'end': ended}
+
+
+def _recover_lines(out):
+    """The "recover: " lines of a recover answer: its findings and one line for each non-empty list (TASK-302)."""
+    lines = ['recover: %s' % f for f in out.get('findings') or () if isinstance(f, str)]
+    for key in ('appended', 'released', 'expired', 'left_out'):
+        items = out.get(key)
+        if isinstance(items, list) and items:
+            shown = []
+            for item in items[:20]:
+                if isinstance(item, dict):
+                    item = item.get('task_id')
+                shown.append(item if isinstance(item, str) else type(item).__name__)
+            lines.append('recover: %s %d: %s' % (key, len(items), ', '.join(shown)))
+    return lines
 
 
 def _text(value):
@@ -627,14 +653,14 @@ def _gone_records(root, task_id, now, recorder, read_sessions, session_leases, s
 def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, read=None, read_log=None,
           read_declaration=None, expire=None, start=None, end=None, check=None, append=None, grant=None, release=None,
           held=None, start_session=None, end_session=None, release_lease_token=None, read_sessions=None,
-          session_leases=None, stored_reads=None, remove_reads=None, observe_gone=None, base='main'):
+          session_leases=None, stored_reads=None, remove_reads=None, observe_gone=None, base='main', recover=None):
     """Start one session (TASK-086 AC1 to AC7; TASK-090 AC3 to AC6; TASK-106 AC1 and AC2, the keyword base; TASK-117
     AC3, the keyword read_declaration in place of the argument max_risk): a mapping with exactly START_KEYS; never
     raises once it is called with its signature (a keyword max_risk, which start no longer has, is a TypeError of the
     call itself)."""
     callees = (read, read_log, read_declaration, expire, start, end, check, append, grant, release, held,
-               start_session, end_session, release_lease_token, read_sessions, session_leases, stored_reads,
-               remove_reads, observe_gone)
+               start_session, end_session, release_lease_token, recover, read_sessions, session_leases,
+               stored_reads, remove_reads, observe_gone)
     try:
         found = _argument_findings(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, callees, base)
     except Exception as exc:  # AC1: an argument whose own methods raise
@@ -645,6 +671,7 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
     read_log = writer.read_log if read_log is None else read_log
     read_declaration = adapter_declaration.read_declaration if read_declaration is None else read_declaration
     expire = writer.expire_leases if expire is None else expire
+    recover = startup.recover if recover is None else recover
     start = adapter.start if start is None else start
     end = adapter.end if end is None else end
     read_sessions = writer.read_sessions if read_sessions is None else read_sessions
@@ -657,14 +684,9 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
                              observe_gone)
     except Exception as exc:  # AC5: the step never stops start
         gone = ['gone_records: %s: the step raised %s' % (task_id, type(exc).__name__)]
-    step = 'expire'
+    step = 'head'
     head = session_id = None
     try:
-        expired = expire(root, now)
-        if not isinstance(expired, list):
-            return _result('refused', 'expire', ['expire: expire_leases gave %s, not a list' % type(expired).__name__],
-                           gone=gone)
-        step = 'head'
         head, found = _head(read, repo)
         if found:
             return _result('refused', 'head', found, gone=gone)
@@ -676,6 +698,21 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
         outcome, found = _root(read, repo)
         if outcome is not None:
             return _result(outcome, 'root', found, head_commit=head, gone=gone)
+        step = 'recover'
+        recovered = recover(root, repo, recorder, now, head=head, read=read, read_log=read_log, append=append,
+                            expire=expire)
+        if not isinstance(recovered, dict):
+            return _result('refused', 'recover', ['recover: recover gave %s, not a mapping' % type(recovered).__name__],
+                           head_commit=head, gone=gone)
+        if recovered.get('result') != 'recovered':
+            found = ['recover: result %r, reason %r' % (recovered.get('result'), recovered.get('reason'))]
+            return _result('refused', 'recover', found + _recover_lines(recovered), head_commit=head, gone=gone)
+        gone = list(gone) + _recover_lines(recovered)
+        step = 'expire'
+        expired = expire(root, now)
+        if not isinstance(expired, list):
+            return _result('refused', 'expire', ['expire: expire_leases gave %s, not a list' % type(expired).__name__],
+                           head_commit=head, gone=gone)
         step = 'declaration'
         max_risk, found = _declaration(read_declaration, repo, head, adapter_name)
         if found:

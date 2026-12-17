@@ -38,6 +38,15 @@ REAL = (('read_sessions', writer.read_sessions), ('session_leases', writer.sessi
 DECLARED = {'result': 'low', 'max_risk': 'critical', 'findings': []}   # TASK-117 AC3: a test-only tier above low
 
 
+RECOVERED = {'result': 'recovered', 'reason': None, 'findings': [], 'appended': [], 'released': [], 'expired': [],
+             'left_out': []}
+
+
+def recovered(root, repo, recorder, now, **kwargs):
+    """A stand-in for recovery at start that recovers and does nothing (TASK-302)."""
+    return dict(RECOVERED)
+
+
 def absent_declaration(repo, base, adapter_name, run=None):
     """A stand-in for the declaration read that finds no declaration (TASK-117 AC3)."""
     return {'result': 'absent', 'max_risk': None, 'findings': []}
@@ -111,7 +120,7 @@ def run(listing=(S1,), **answers):
     c = Calls(base)
     kw = {name: c.make(name, real) for name, real in REAL}
     r = launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER,
-                       read=c.make('read', gitread.run), **kw)
+                       read=ok_head, recover=recovered, **kw)
     return r, c
 
 
@@ -131,7 +140,7 @@ def full(c, state='READY', started=None, ended=None, expired=()):
                               lambda *a, **k: (dict.fromkeys(resume_log_inputs.KEYS), None)), \
             mock.patch.object(base_files, 'read_file', lambda *a, **k: ({'text': 'x'}, None)), \
             mock.patch.object(execution, 'task_view', lambda *a, **k: (dict(view), None)):
-        return launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER, read=ok_head,
+        return launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER, read=ok_head, recover=recovered,
                               read_log=lambda root: b'', expire=lambda root, now: list(expired),
                               start=lambda *a, **k: started, end=lambda *a, **k: ended, **kw)
 
@@ -164,7 +173,7 @@ class TASK090AC3Callees(Base):
                 mock.patch.object(read_set_record, 'observe_gone',
                                   c.make('observe_gone', read_set_record.observe_gone)):
             r = launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER,
-                               read=lambda *a, **k: None, expire=lambda root, now: 'stop',
+                               read=ok_head, recover=recovered, expire=lambda root, now: 'stop',
                                read_declaration=absent_declaration)
         self.stopped(r)
         self.assertEqual(c.names(), ['read_sessions', 'session_leases', 'stored_reads', 'observe_gone',
@@ -376,7 +385,7 @@ class TASK090AC6Findings(Base):
         granted result; the result has exactly START_KEYS."""
         skip = 'gone_records: %s: skipped, a lease row is unexpired' % S1
         answers = {'read_sessions': store(value=[S1]), 'session_leases': leases([row()])}
-        r = launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER, read=ok_head,
+        r = launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER, read=ok_head, recover=recovered,
                            expire=lambda root, now: 'x', **{n: Calls(answers).make(n, real)
                                                              for n, real in REAL if n != 'expire'})
         self.assert_form(r)
@@ -414,7 +423,7 @@ class TASK090AC6TheRootStep(Base):
         self.assert_form(r)
         self.assertEqual((r['result'], r['reason']), ('not granted', 'root'))
         self.assertEqual(c.names(), ['read_sessions', 'session_leases', 'stored_reads', 'observe_gone',
-                                     'remove_reads', 'expire', 'read', 'read', 'read', 'read'])
+                                     'remove_reads', 'read', 'read', 'read', 'read'])
         self.assertEqual(c.of('read_declaration'), [])
         self.assertEqual(c.of('read')[2][1][1][0], 'config')
         self.assertEqual(c.of('read')[3][1][1][0], 'status')
@@ -428,7 +437,8 @@ class TASK090AC6TheRootStep(Base):
 
     def test_a_gone_session_is_processed_before_a_config_non_grant(self):
         """TASK-090 AC6 and TASK-090 AC4 (amended by TASK-110): with one gone session listed and a configuration that
-        names a filter key, the gone session's callees come first, then the expiry, then three reads (HEAD, the base tip
+        names a filter key, the gone session's callees come first,
+        then (TASK-302: no expiry) three reads (HEAD, the base tip
         and the configuration); the result is "not granted" with reason "root", the gone session's line comes first in
         the findings, the key follows, the status is never read, and read_log, adapter.start and adapter.end are never
         called."""
@@ -446,7 +456,7 @@ class TASK090AC6TheRootStep(Base):
         self.assert_form(r)
         self.assertEqual((r['result'], r['reason']), ('not granted', 'root'))
         self.assertEqual(c.names(), ['read_sessions', 'session_leases', 'stored_reads', 'observe_gone',
-                                     'remove_reads', 'expire', 'read', 'read', 'read'])
+                                     'remove_reads', 'read', 'read', 'read'])
         self.assertEqual(c.of('read_declaration'), [])
         self.assertEqual(c.of('read')[2][1][1][0], 'config')
         self.assertTrue(r['findings'][0].startswith('gone_records: %s: ' % S1), r['findings'])

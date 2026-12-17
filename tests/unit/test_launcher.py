@@ -17,7 +17,7 @@ from unittest import mock
 from aieos_bootstrap import adapter, adapter_declaration, eventlog, execution, gitread, launcher, resume_check
 from aieos_bootstrap import resume_inputs
 from aieos_bootstrap import claude_code_shell_allow as shell_allow
-from aieos_bootstrap import resume_log_inputs, writer
+from aieos_bootstrap import resume_log_inputs, startup, writer
 
 HERE = pathlib.Path(__file__).resolve()
 REPO = str(HERE.parents[2])
@@ -228,13 +228,15 @@ def ended(result='done'):
 STORE = (('read_log', writer.read_log), ('expire', writer.expire_leases), ('held', writer.held_lease),
          ('start_session', writer.start_session), ('append', writer.append_event), ('grant', writer.grant_lease),
          ('release', writer.release_lease_token), ('end_session', writer.end_session),
-         ('release_lease_token', writer.release_lease_token))
+         ('release_lease_token', writer.release_lease_token), ('recover', startup.recover))
+RECOVERED = {'result': 'recovered', 'reason': None, 'findings': [], 'appended': [], 'released': [],
+             'expired': [], 'left_out': []}
 
 
 def calls_for(repo, log, **answers):
     base = {'read': repo, 'read_log': lambda root: log.data, 'expire': [], 'held': None, 'start_session': store(),
             'append': written, 'grant': store(value=LEASE), 'release': store(), 'end_session': store(value=[]),
-            'release_lease_token': store()}
+            'release_lease_token': store(), 'recover': RECOVERED}
     base.update(answers)
     return Calls(base)
 
@@ -367,7 +369,7 @@ class TASK086AC1Arguments(Base):
             r = launch(c, stub=('start', 'end'))
             self.closed(r)
             self.assertEqual(r['reason'], 'head')
-            self.assertEqual(c.names(), ['expire', 'read'])
+            self.assertEqual(c.names(), ['read'])
 
     def test_every_callee_defaults_at_call_time(self):
         """TASK-086 AC1: with no callee given, each default is the named function looked up at call time (a patch
@@ -381,14 +383,15 @@ class TASK086AC1Arguments(Base):
                 raise LookupError(name)
             return raising
         for module, name, reason in ((writer, 'expire_leases', 'expire'), (gitread, 'run', 'head'),
-                                     (writer, 'read_log', 'log')):
+                                     (writer, 'read_log', 'log'), (startup, 'recover', 'recover')):
             with mock.patch.object(writer, 'expire_leases', lambda root, now: []), \
+                    mock.patch.object(startup, 'recover', lambda *a, **k: RECOVERED), \
                     mock.patch.object(gitread, 'run', repo), mock.patch.object(module, name, mark(name)):
                 r = launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER,
                                    read_declaration=absent_declaration)
             self.closed(r)
             self.assertEqual(r['reason'], reason)
-        self.assertEqual(marks, ['expire_leases', 'run', 'read_log'])
+        self.assertEqual(marks, ['expire_leases', 'run', 'read_log', 'recover'])
         log = approved_log(repo)
         for module, name in ((adapter, 'start'), (execution, 'task_view')):
             seen = []
@@ -438,7 +441,7 @@ class TASK086AC1BaseTip(Base):
         self.assertEqual(repo.calls[1], (REPO, BASE_ARGS, 30))
         self.assertEqual(repo.calls[2], (REPO, CONFIG_ARGS, 30))
         self.assertEqual(repo.calls[3], (REPO, STATUS_ARGS, 30))
-        self.assertEqual(c.names()[:7], ['expire', 'read', 'read', 'read', 'read', 'read_declaration', 'read_log'])
+        self.assertEqual(c.names()[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
         self.assertIsNone(gitread.form_error(*repo.calls[1]))
 
     def test_a_non_default_base_names_its_own_ref(self):
@@ -471,7 +474,7 @@ class TASK086AC1BaseTip(Base):
         self.assertEqual((r['result'], r['reason']), ('not granted', 'base'))
         self.assertIn('base: HEAD %s is not the tip %s of refs/heads/main' % (repo.head, self.OTHER), r['findings'])
         self.assertEqual(r['head_commit'], repo.head)
-        self.assertEqual(c.names(), ['expire', 'read', 'read'])
+        self.assertEqual(c.names(), ['read', 'read'])
         self.assertIsNone(r['environment'])
 
     def test_an_unreadable_base_ref_is_refused(self):
@@ -490,7 +493,7 @@ class TASK086AC1BaseTip(Base):
             self.assertEqual((r['result'], r['reason']), ('refused', 'base'), answer)
             self.assertTrue(r['findings'][0].startswith('base:'), r['findings'])
             self.assertEqual(r['head_commit'], repo.head)
-            self.assertEqual(c.names(), ['expire', 'read', 'read'], answer)
+            self.assertEqual(c.names(), ['read', 'read'], answer)
 
     def test_a_raise_in_the_base_read_is_refused(self):
         """TASK-086 AC1: the HEAD read succeeds and the base read raises: "refused" with reason "base" and no later
@@ -502,7 +505,7 @@ class TASK086AC1BaseTip(Base):
         r = launch(c, stub=('start', 'end'))
         self.assert_form(r)
         self.assertEqual((r['result'], r['reason']), ('refused', 'base'))
-        self.assertEqual(c.names(), ['expire', 'read', 'read'])
+        self.assertEqual(c.names(), ['read', 'read'])
 
 
     def test_a_raise_in_the_inputs_reads_is_refused(self):
@@ -546,7 +549,7 @@ class TASK086AC1Root(Base):
         self.assertEqual(repo.calls[3], (REPO, list(gitread.STATUS_HEAD) + [':(exclude)' + writer.STATE_DIR], 30))
         self.assertEqual([a for _, a, _ in repo.calls[:4]], [HEAD_ARGS, BASE_ARGS, CONFIG_ARGS, STATUS_ARGS])
         self.assertIsNone(gitread.form_error(*repo.calls[3]))
-        self.assertEqual(c.names()[:7], ['expire', 'read', 'read', 'read', 'read', 'read_declaration', 'read_log'])
+        self.assertEqual(c.names()[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
         self.assertEqual(sum(1 for _, a, _ in repo.calls if a[0] == 'status'), 1)
 
     def test_a_clean_root_goes_on(self):
@@ -567,7 +570,7 @@ class TASK086AC1Root(Base):
             "root: b'src/a.py'", "root: b'b.txt'", "root: b'c d.md'"])
         self.assertEqual(r['head_commit'], repo.head)
         self.assertIsNone(r['environment'])
-        self.assertEqual(c.names(), ['expire', 'read', 'read', 'read', 'read'])
+        self.assertEqual(c.names(), ['read', 'read', 'read', 'read'])
 
     def test_the_findings_show_at_most_twenty_paths(self):
         """TASK-086 AC1 (amended by TASK-109): 25 entries give the count 25 and the first 20 paths only."""
@@ -615,7 +618,7 @@ class TASK086AC1Root(Base):
             self.assertEqual((r['result'], r['reason']), ('refused', 'root'), answer)
             self.assertTrue(r['findings'][0].startswith('root:'), r['findings'])
             self.assertEqual(r['head_commit'], repo.head)
-            self.assertEqual(c.names(), ['expire', 'read', 'read', 'read', 'read'], answer)
+            self.assertEqual(c.names(), ['read', 'read', 'read', 'read'], answer)
             self.assertIsNone(r['environment'])
 
     def test_a_raise_in_the_status_read_is_refused(self):
@@ -629,13 +632,13 @@ class TASK086AC1Root(Base):
         r = launch(c, stub=('start', 'end'))
         self.assert_form(r)
         self.assertEqual((r['result'], r['reason']), ('refused', 'root'))
-        self.assertEqual(c.names(), ['expire', 'read', 'read', 'read', 'read'])
+        self.assertEqual(c.names(), ['read', 'read', 'read', 'read'])
 
     def test_the_gone_records_still_come_first_and_no_session_is_opened(self):
         """TASK-086 AC2 (amended by TASK-109): a non-grant at "root" calls neither read_log, held, start nor end, and the
-        gone sessions' lines and the expiry still ran before it."""
+        gone sessions' lines still ran before it; recovery and the expiry did not run (TASK-302)."""
         repo, c, r = self.run_with(b'?? x\0')
-        self.assertEqual(c.names()[0], 'expire')
+        self.assertEqual(c.of('recover') + c.of('expire'), [])
         for name in ('read_log', 'held', 'start', 'end', 'start_session', 'end_session'):
             self.assertEqual(c.of(name), [], name)
 
@@ -678,7 +681,7 @@ class TASK086AC1RootConfig(Base):
         self.assertEqual([a for _, a, _ in repo.calls[:4]], [HEAD_ARGS, BASE_ARGS, CONFIG_ARGS, STATUS_ARGS])
         self.assertEqual(sum(1 for _, a, _ in repo.calls if a[0] == 'config'), 1)
         self.assertEqual(sum(1 for _, a, _ in repo.calls if a[0] == 'status'), 1)
-        self.assertEqual(c.names()[:7], ['expire', 'read', 'read', 'read', 'read', 'read_declaration', 'read_log'])
+        self.assertEqual(c.names()[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
 
     def test_a_clean_configuration_goes_on_to_the_status_read(self):
         """TASK-086 AC1 (amended by TASK-110): no output, and records none of which is a refused key (a valueless key, a
@@ -703,7 +706,7 @@ class TASK086AC1RootConfig(Base):
                                          "root: key b'filter.lfs.clean'", "root: key b'core.worktree'"])
         self.assertEqual(r['head_commit'], repo.head)
         self.assertIsNone(r['environment'])
-        self.assertEqual(c.names(), ['expire', 'read', 'read', 'read'])
+        self.assertEqual(c.names(), ['read', 'read', 'read'])
         self.assertEqual(sum(1 for _, a, _ in repo.calls if a[0] == 'status'), 0)
         for name in ('read_log', 'held', 'start', 'end', 'start_session', 'end_session'):
             self.assertEqual(c.of(name), [], name)
@@ -766,7 +769,7 @@ class TASK086AC1RootConfig(Base):
             self.assertEqual(r['findings'], want, answer)
             self.assertEqual(r['head_commit'], repo.head)
             self.assertIsNone(r['environment'])
-            self.assertEqual(c.names(), ['expire', 'read', 'read', 'read'], answer)
+            self.assertEqual(c.names(), ['read', 'read', 'read'], answer)
         for answer in ({'exit': 128, 'out': b'', 'err': b'fatal', 'error': None},
                        {'exit': None, 'out': b'', 'err': b'', 'error': 'refused'}, 'x', None, 3, [],
                        {'exit': 1, 'out': b'', 'error': None}, {'exit': 0, 'out': b'', 'error': 'timeout'}):
@@ -774,7 +777,7 @@ class TASK086AC1RootConfig(Base):
             self.assertEqual((r['result'], r['reason']), ('refused', 'root'), answer)
             self.assertEqual(len(r['findings']), 1, answer)
             self.assertTrue(r['findings'][0].startswith('root: git config gave no answer ('), r['findings'])
-            self.assertEqual(c.names(), ['expire', 'read', 'read', 'read'], answer)
+            self.assertEqual(c.names(), ['read', 'read', 'read'], answer)
         repo, c, r = self.run_with(lambda repo, args, timeout: 'x')
         self.assertEqual(r['findings'], ["root: git config gave no answer ('str')"])
         repo, c, r = self.run_with(lambda repo, args, timeout: {'exit': 1, 'out': b'', 'error': None})
@@ -787,7 +790,7 @@ class TASK086AC1RootConfig(Base):
             raise RuntimeError('x')
         repo, c, r = self.run_with(boom)
         self.assertEqual((r['result'], r['reason']), ('refused', 'root'))
-        self.assertEqual(c.names(), ['expire', 'read', 'read', 'read'])
+        self.assertEqual(c.names(), ['read', 'read', 'read'])
         self.assertEqual(sum(1 for _, a, _ in repo.calls if a[0] == 'status'), 0)
 
     def test_the_parser_is_pure_and_total(self):
@@ -818,23 +821,25 @@ class TASK086AC2Order(Base):
         c = calls_for(repo, approved_log(repo), start=ended(), end=ended())
         r = launch(c, stub=('start', 'end'))
         names = c.names()
-        self.assertEqual(names[:8], ['expire', 'read', 'read', 'read', 'read', 'read_declaration', 'read_log', 'held'])
+        self.assertEqual(names[:9], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration',
+                                     'read_log', 'held'])
         self.assertEqual(names[-2:], ['start', 'end'])
-        self.assertTrue(set(names[8:-2]) == {'read'} and len(names) > 10, names)
+        self.assertTrue(set(names[9:-2]) == {'read'} and len(names) > 11, names)
         self.assert_form(r)
         self.assertEqual(r['result'], 'not granted')
         c = calls_for(repo, approved_log(repo))
         r = launch(c, max_risk=None)
         names = c.names()
-        self.assertEqual(names[:8], ['expire', 'read', 'read', 'read', 'read', 'read_declaration', 'read_log', 'held'])
+        self.assertEqual(names[:9], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration',
+                                     'read_log', 'held'])
         first = names.index('start_session')
         self.assertEqual(names[first:first + 3], ['start_session', 'read_log', 'held'])
         self.assertEqual(names[-1], 'end_session')
         self.assertEqual(r['result'], 'not granted')
         c = calls_for(repo, approved_log(repo), read_sessions=store(value=[]))
         r = launch(c, max_risk=None, read_sessions=c.make('read_sessions', writer.read_sessions))
-        self.assertEqual(c.names()[:9], ['read_sessions', 'expire', 'read', 'read', 'read', 'read', 'read_declaration',
-                                         'read_log', 'held'])
+        self.assertEqual(c.names()[:10], ['read_sessions', 'read', 'read', 'read', 'read', 'recover', 'expire',
+                                          'read_declaration', 'read_log', 'held'])
         self.assertEqual(c.of('read_sessions')[0][1], (ROOT, TASK))
         self.assertEqual(r['result'], 'not granted')
 
@@ -847,7 +852,7 @@ class TASK086AC2Order(Base):
             c = calls_for(repo, approved_log(repo), **answers)
             r = launch(c, stub=('start', 'end'))
             self.assertIn(r['result'], ('refused', 'not granted'))
-            self.assertEqual(c.names()[0], 'expire')
+            self.assertEqual(c.names()[0], 'read')
             self.assertEqual(c.names()[-1], last)
 
 
@@ -1166,7 +1171,7 @@ class TASK086AC1Declaration(Base):
         self.assertLess(launcher._CALLEES.index('read_declaration'), len(launcher._CALLEES) - 5)
         self.assertEqual(launcher._CALLEES[-5:], ('read_sessions', 'session_leases', 'stored_reads', 'remove_reads',
                                                   'observe_gone'))
-        self.assertEqual(len(launcher._CALLEES), 19)
+        self.assertEqual(len(launcher._CALLEES), 20)
         with self.assertRaises(TypeError):
             launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER, max_risk='low')
 
@@ -1322,7 +1327,7 @@ class TASK086AC1Declaration(Base):
         self.closed(r)
         self.assertEqual(r['reason'], 'declaration')
         self.assertTrue(any('git: exit 128' in f for f in r['findings']), r['findings'])
-        self.assertEqual(c.names(), ['expire', 'read', 'read', 'read', 'read', 'read_declaration'])
+        self.assertEqual(c.names(), ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
         for name in ('read_log', 'start', 'start_session', 'append', 'grant', 'end', 'end_session'):
             self.assertEqual(c.of(name), [], name)
 
@@ -1377,7 +1382,7 @@ class TASK086AC1Declaration(Base):
         self.assertLess(names.index('read_declaration'), names.index('read_log'))
         self.assertLess(names.index('read_log'), names.index('held'))
         self.assertLess(names.index('held'), names.index('start'))
-        self.assertEqual(names[:6], ['expire', 'read', 'read', 'read', 'read', 'read_declaration'])
+        self.assertEqual(names[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
 
     def test_the_launchers_adapter_name_is_a_declaration_id(self):
         """TASK-086 AC1, as TASK-118 AC2 adds it: the adapter name the launcher gives (launcher.LAUNCH_ADAPTER) is a
@@ -1391,6 +1396,74 @@ class TASK086AC1Declaration(Base):
         self.assertEqual((got['result'], got['max_risk']), ('low', 'low'), got)
         old = adapter_declaration.declared_max_risk('adapters:\n' + item % 'claude_code', 'claude_code')
         self.assertEqual(old['result'], 'error', old)
+
+
+class TASK302Recovery(Base):
+    """TASK-302: recovery at start runs after the root check and before the core's expiry."""
+
+    def run_with(self, answer, **over):
+        repo = world()
+        c = calls_for(repo, approved_log(repo), recover=answer, **over)
+        return repo, c, launch(c, stub=('start', 'end'))
+
+    def test_recover_gets_the_head_and_the_callees_and_runs_before_the_expiry(self):
+        """TASK-086 AC2 (as TASK-302 changes it): recovery runs
+        after the root check with the head, before the expiry."""
+        repo, c, r = self.run_with(RECOVERED)
+        names = c.names()
+        self.assertEqual(names[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
+        _, args, kwargs = c.of('recover')[0]
+        self.assertEqual(args, (ROOT, REPO, REC, NOW))
+        self.assertEqual(kwargs['head'], repo.head)
+        self.assertEqual(sorted(kwargs), ['append', 'expire', 'head', 'read', 'read_log'])
+        self.assertEqual(c.of('expire')[0][1], (ROOT, NOW))
+
+    def test_a_recovery_that_does_not_recover_is_refused_with_no_expiry_and_no_session(self):
+        """TASK-086 AC2 (as TASK-302 changes it): a refused or partial recovery grants no lease."""
+        for result in ('refused', 'partial'):
+            with self.subTest(result=result):
+                answer = dict(RECOVERED, result=result, reason='log', findings=['log: damaged'])
+                repo, c, r = self.run_with(answer)
+                self.assertEqual((r['result'], r['reason']), ('refused', 'recover'))
+                self.assertEqual(r['findings'], ["recover: result '%s', reason 'log'" % result,
+                                                 'recover: log: damaged'])
+                self.assertEqual(r['head_commit'], repo.head)
+                for name in ('expire', 'read_declaration', 'read_log', 'start', 'start_session', 'grant', 'end'):
+                    self.assertEqual(c.of(name), [], name)
+
+    def test_a_partial_recovery_shows_what_it_did(self):
+        """TASK-086 AC2 (as TASK-302 changes it): a refused start shows what recovery appended and released."""
+        answer = dict(RECOVERED, result='partial', reason='store', appended=['ev-1'], released=[{'task_id': 'TASK-7'}])
+        repo, c, r = self.run_with(answer)
+        self.assertEqual(r['findings'], ["recover: result 'partial', reason 'store'", 'recover: appended 1: ev-1',
+                                         'recover: released 1: TASK-7'])
+
+    def test_an_answer_that_is_not_a_mapping_and_a_raise_are_refused(self):
+        """TASK-086 AC2 (as TASK-302 changes it): no answer or a raise is refused."""
+        repo, c, r = self.run_with('x')
+        self.assertEqual((r['result'], r['reason'], r['findings']),
+                         ('refused', 'recover', ['recover: recover gave str, not a mapping']))
+        repo, c, r = self.run_with(RuntimeError('x'))
+        self.assertEqual((r['result'], r['reason'], r['findings']),
+                         ('refused', 'recover', ['recover: a step raised RuntimeError']))
+        self.assertEqual(c.of('expire'), [])
+
+    def test_the_recovered_lines_are_kept_after_the_gone_records(self):
+        """TASK-086 AC2 (as TASK-302 changes it): what recovery did is shown."""
+        answer = dict(RECOVERED, findings=['a finding'], appended=['ev-1'], released=[{'task_id': 'TASK-7'}],
+                      expired=[{'task_id': 'TASK-8'}], left_out=['c' * 40])
+        repo, c, r = self.run_with(answer)
+        self.assertEqual(r['findings'][:5], ['recover: a finding', 'recover: appended 1: ev-1',
+                                             'recover: released 1: TASK-7', 'recover: expired 1: TASK-8',
+                                             'recover: left_out 1: ' + 'c' * 40])
+
+    def test_a_refusal_before_the_root_check_runs_no_recovery_and_no_expiry(self):
+        """TASK-086 AC2 (as TASK-302 changes it): a start refused early writes nothing by recovery."""
+        repo = world()
+        c = calls_for(repo, approved_log(repo), read=lambda r, a, t=30: ok(b'nothex\n'))
+        r = launch(c, stub=('start', 'end'))
+        self.assertEqual(r['reason'], 'head')
+        self.assertEqual(c.of('recover') + c.of('expire'), [])
 
 
 class TASK086AC10Modules(Base):
@@ -1408,7 +1481,7 @@ class TASK086AC10Modules(Base):
                              'adapter', 'adapter_declaration', 'base_files', 'base_inputs', 'capture_submit', 'eventlog',
                              'execution', 'gitread', 'handoff_file', 'intent_map',
                              'read_set_record', 'records', 'resume_check', 'resume_inputs', 'resume_log_inputs',
-                             'scope_drift', 'scope_reconcile', 'writer')})
+                             'scope_drift', 'scope_reconcile', 'startup', 'writer')})
 
     def test_what_the_new_module_names(self):
         """TASK-086 AC10, as TASK-094 AC5 changes it: launcher.py names no open, exec, eval, compile, __import__,
