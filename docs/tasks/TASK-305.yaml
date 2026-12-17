@@ -1,0 +1,119 @@
+# Task contract TASK-305 (a clean-up task of the series: DEF-0209; D-10801, D-10802). Drafted by the worker: rule 15
+# approves a contract before the code commit is made. Whether this contract is approved is recorded in the decision
+# files, not here. The CI's G0 reads it at the commit that adds this file, whose one parent must be the base commit
+# named under input_state below.
+# THE CHANGE: src/aieos_bootstrap/listed_change_check.py: ('unittest', 'main') leaves _PAIRS; a changed top-level
+#    statement that binds the name of a value pair (the second item of a pair of _VALUE_PAIRS) is refused unless it is
+#    an Assign whose value is a tuple display whose items are, at every depth, constants or tuple displays; reading R2
+#    of the module docstring states both, and states that a value pair is seeded only for a value immutable through and
+#    through. tests/unit/test_listed_change_check.py: a new class TASK305Gaps with three tests.
+# DEF-0209: points 1 to 4 (For target, comprehension target, nested def parameter, unbound method argument) are closed
+#    by the invariant: every value pair is immutable at the base, shown by a test over every value pair, and the check
+#    refuses a changed statement that rebinds a value pair's name to anything else, so no reach can change it in place;
+#    point 5 (unittest.main(...).module) is closed by refusing unittest.main in a changed statement.
+# MUTANTS: m01 ('unittest', 'main') back in _PAIRS fails the point-5 test; m02 METRIC_NAMES made a list in
+#    metrics_report.py (in the scratch clone only) fails the immutability test; m03 the rebinding rule taken out of
+#    the module fails the rebinding test.
+# TOUCH LIST (point (6) (b)): Open items (at the base) naming a write path as a whole word, by git grep -l -w -E with the pattern of fill305.py: DEF-0194, DEF-0209. At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): git grep -l -w -E '_PAIRS|_VALUE_PAIRS|receiver_ok|unittest\.main' over docs/Deferred at the base; open matches: DEF-0209; each gets one state at acceptance.
+# SIZE (rule 15): 2 files, 1 outside tests; at most 20 changed lines outside tests (measured at the code commit).
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: the paths under tests/** match). owner_kept_act is true, fail
+#    closed, as for TASK-280.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base tests against the new tree; expected 0 FAIL or ERROR lines
+#    (no base test calls unittest.main or binds a value pair's name in a changed statement). Any failing base test is a stop.
+# KNOWN LIMITS: (1) the reaches of points 1 to 4 stay accepted by the check; the closing rests on the invariant, which
+#    the rebinding rule keeps for every changed statement and a test keeps for the base (the check reads no file); (2) the
+#    immutability test reads the values of the tree under check; (3) the point-5 reading is of CPython 3.14's
+#    unittest/main.py; CI runs another minor version; (4) the rebinding rule goes by name, in every listed file.
+# BATCH: the first task after TASK-304, a clean-up task of the combined series. Counting order (D-10755 (d), extracted): batch 22's 5, if the item was open at 0ac797c38749af756427dea5899dc68d3722f7ec; otherwise batch 23's 7, if it was open at 5103c5eb (the batch 23 end in count_out :156); otherwise batch 24's 8, if it was open at batch 24's accepting commit 81d4b394088b (the TASK-302 records commit; TASK-302-acceptance.md :110); otherwise nothing;
+task: TASK-305
+contract_version: v1
+task_type: implementation
+objective: >-
+  DEF-0209 is closed: no reach of a value pair through a name no import binds can change it, and a changed statement
+  cannot read a module object through unittest.main.
+traces_to:
+  - docs/Deferred/DEF-0209-the-receiver-rule-of-listed-change-check-bypassed-through-a-name-no-import-binds.md
+input_state:
+  base_commit: 389a3cc39bc37c6bf833e90694420fe6ec8960b7
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0209-the-receiver-rule-of-listed-change-check-bypassed-through-a-name-no-import-binds.md: e3fcf00f6c8354d5701e674212eb5a9e7796c8fb21e1e974cb6ac13717232e29
+write_set:
+  paths:
+    - src/aieos_bootstrap/listed_change_check.py
+    - tests/unit/test_listed_change_check.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0209-the-receiver-rule-of-listed-change-check-bypassed-through-a-name-no-import-binds.md
+    - docs/runs/TASK-280-acceptance.md
+    - src/aieos_bootstrap/metrics_report.py
+    - tests/unit/test_metrics_report.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - .github/**
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      Each point of DEF-0209 is stated closed with its evidence: points 1 to 4 by
+      TASK305Gaps.test_every_value_pair_is_immutable_through_and_through,
+      TASK305Gaps.test_a_value_pair_name_is_rebound_only_to_a_tuple_of_constants, which refuses METRIC_NAMES bound to a
+      list display, to a tuple display that holds a list display, and as a def name and a class name, and accepts
+      METRIC_NAMES bound to another tuple of str constants, and the sentences of reading R2; point 5 by
+      TASK305Gaps.test_a_call_of_unittest_main_in_a_changed_statement_is_refused, which refuses a def that returns
+      unittest.main(exit=False).module, a def that binds unittest.main(exit=False) to a name and returns that name's
+      module, and a def that calls unittest.main(), and accepts a class whose base is unittest.TestCase.
+  - AC2: >-
+      The only behaviour changes are two: a changed statement may not call unittest.main, and a changed top-level
+      statement that binds a value pair's name is refused unless it is an Assign of a tuple display of constants.
+  - AC3: >-
+      Each mutant of the MUTANTS line fails a test on its own.
+  - AC4: >-
+      No added or changed line holds a CR, a tab or a non-ASCII character. The acceptance states each KNOWN LIMIT.
+  - AC5: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0
+      findings; the OPS-002 step reports 0 owner-kept paths; the GOV-003 base tests step's failing list is empty.
+  - AC7: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any
+      fast-forward of main.
+  - AC8: >-
+      Deferred items at acceptance: DEF-0209 is closed or its open points stated; each item of the touch list and of
+      the B5b list gets one state; the rise counts of master plan section 6 point (6) (c) are updated and stated.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/listed_change_check.py, tests/unit/test_listed_change_check.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC5]}
+  - {gate: G3, check: constitution, args: [AC4, AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: true
