@@ -1508,8 +1508,8 @@ class TASK300WatermarkFiles(unittest.TestCase):
         with self.assertRaises(TypeError):
             writer.read_watermark('')
         with tempfile.TemporaryDirectory() as root:
-            writer.open_store(root)
-            with open(writer.store_path(root), 'wb') as f:
+            self.assertEqual(writer.init_layout(root).result, 'done')
+            with open(writer.store_path(root), 'ab') as f:
                 f.write(b'not a database, not a database, not a database\n' * 4)
             with self.assertRaises(sqlite3.DatabaseError):
                 writer.read_watermark(root)
