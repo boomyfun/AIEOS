@@ -18,7 +18,9 @@ built, the leases whose expiry has passed, and findings that change no state.
   task and the same fencing token as the event (specification 1 section 8: every submission and its commit's trailer
   carry the token of the lease; section 7 step 2: Git wins); an event that disagrees, or that names a commit whose
   trailer gives no task, no fence or a finding, is reported and names nothing, and its commit is judged by step 1
-  (decision D-10369, DEF-0213).
+  (decision D-10369, DEF-0213). Since task TASK-299 (specification 1 revision 8 section 7 step 2): an agreeing event
+  whose line ends past the watermark also needs a submission row of the same commit, task and token; without one it is
+  reported, names nothing and its commit is judged by step 1.
 - Step 3 (an intent file against a projection) has nothing to act on: no projection exists in the bootstrap (AC10).
 - Step 4: an event the log already holds under its event_id is a duplicate and changes nothing (TASK-007's AC2).
 - Step 5: the leases whose expiry is at or before the recovery time are returned, never changed (AC5).
@@ -53,8 +55,14 @@ Limits (AC10):
 - Whether an unfenced write blocks the task's acceptance stays open (specification 2 section 10 point 7).
 - The agreement check reads the trailer, which any pusher writes: an edited event that names a commit whose trailer
   copies the logged task and token still counts, and the log is not tamper-evident (specification 1 section 10 point
-  3); a cut log gives the observation for the commits it no longer names. startup._submissions releases a lease by
-  (task, token) from every event and is not changed (DEF-0213).
+  3); a cut log gives the observation for the commits it no longer names.
+- A line at or before the watermark needs no submission row, a line adopted unverified too (specification 1 section 7
+  step 2), so it still releases its lease at start.
+- A lease whose line names nothing (it disagrees, its commit is not given, or it lies past the watermark without its
+  row) is not released at start; it expires by its own expiry, which fails closed and costs only time.
+- ``mark_length`` None, the default, means that no line is past the watermark; startup.recover gives it whenever a
+  line can be past it.
+- A writer of the local store is not guarded against.
 - An event whose fencing token's epoch is an integer never agrees with a trailer, whose epoch is always text
   (decision D-391 C4 (i)): it is reported and names nothing, and its commit is judged by step 1.
 """
@@ -89,15 +97,18 @@ class RecoveryResult:
       in the order they were built.
     - ``expired``: the given leases whose expires_at is at or before the recovery time, in the given order.
     - ``findings``: what changes no state, as text.
+    - ``named``: (task_id, token text) of every task.submitted line that named its commit, the compensating lines of
+      this start included.
     """
 
-    __slots__ = ('log', 'events', 'expired', 'findings')
+    __slots__ = ('log', 'events', 'expired', 'findings', 'named')
 
-    def __init__(self, log, events, expired, findings):
+    def __init__(self, log, events, expired, findings, named=frozenset()):
         self.log = log
         self.events = tuple(events)
         self.expired = tuple(expired)
         self.findings = tuple(findings)
+        self.named = frozenset(named)
 
     def __repr__(self):
         return 'RecoveryResult(events=%r, expired=%d, findings=%r)' % (self.events, len(self.expired), self.findings)
@@ -196,7 +207,7 @@ def trailers(message):
     return trailer, findings
 
 
-def _check_arguments(log, commits, leases, now, recorder, submissions):
+def _check_arguments(log, commits, leases, now, recorder, submissions, mark_length=None):
     if not isinstance(log, (bytes, bytearray)):
         raise TypeError('the log is given as bytes, not %s' % type(log).__name__)
     if not isinstance(commits, list):
@@ -233,15 +244,21 @@ def _check_arguments(log, commits, leases, now, recorder, submissions):
                 and token['epoch'] and type(token['counter']) is int and token['counter'] >= 0):
             raise ValueError('a submission row\'s fencing_token is not {epoch: a non-empty string, counter: an int at '
                              'least 0}')
+    if mark_length is not None and not (type(mark_length) is int and mark_length >= 0):
+        raise ValueError('mark_length is not None or an int at least 0')
 
 
 def _submissions(log):
-    """The task.submitted events of a log free of findings: (commit, task_id, token text) of each first line."""
+    """The task.submitted events of a log free of findings: (commit, task_id, token text, end) of each first line,
+    where end is the number of bytes of the log up to and with the line's LF. check_log splits at LF, so its lines and
+    the parts of the split are in step, ignored duplicates included."""
     out = []
-    for line in records.check_log(log).lines:
+    end = 0
+    for line, raw in zip(records.check_log(log).lines, log.split(b'\n')):
+        end += len(raw) + 1
         e = line.event
         if line.duplicate_of is None and e is not None and e.get('type') == 'task.submitted':
-            out.append((e['payload'].get('commit'), e.get('task_id'), _token_text(e.get('fencing_token'))))
+            out.append((e['payload'].get('commit'), e.get('task_id'), _token_text(e.get('fencing_token')), end))
     return out
 
 
@@ -252,11 +269,13 @@ def observation(commit, task_id, recorder):
             'evidence_type': 'unfenced_write', 'outcome': 'fail', 'refers_to': commit}
 
 
-def reconcile(log, commits, leases, now, recorder, submissions):
+def reconcile(log, commits, leases, now, recorder, submissions, mark_length=None):
     """Recover the event log against the given commits at the given time. Returns a RecoveryResult (AC1).
     ``submissions``, required (task TASK-290; DEF-0214), is the local store's submission rows, each {commit, task_id,
-    fencing_token}; step 1 compensates a commit only when one of them has its commit, its task and its token."""
-    _check_arguments(log, commits, leases, now, recorder, submissions)
+    fencing_token}; step 1 compensates a commit only when one of them has its commit, its task and its token.
+    ``mark_length`` (task TASK-299) is the watermark's length in bytes of the log: a task.submitted line that ends past
+    it names its commit only when one of the rows has that commit, task and token."""
+    _check_arguments(log, commits, leases, now, recorder, submissions, mark_length)
     log = bytes(log)
     expired = [lease for lease in leases if not lease['expires_at'] > now]
     report = records.check_log(log)
@@ -278,8 +297,12 @@ def reconcile(log, commits, leases, now, recorder, submissions):
         if not bad and trailer['task'] is not None:
             own[c['commit']] = (trailer['task'], None if trailer['fence'] is None else _token_text(trailer['fence']))
     # Step 2: Git wins; a submission naming a commit that is not given is reported, nothing is appended; one that
-    # disagrees with the trailer of the given commit it names is reported and names nothing.
-    for commit, task_id, token in submitted:
+    # disagrees with the trailer of the given commit it names, or lies past the watermark without its submission row,
+    # is reported and names nothing.
+    rows = {(s['commit'], s['task_id'], _token_text(s['fencing_token'])) for s in submissions}
+    named = set()  # the commits a line names
+    named_leases = set()  # (task, token) of the lines that name their commit
+    for commit, task_id, token, end in submitted:
         if commit not in given:
             findings.append('step 2: the log\'s task.submitted of %s names the commit %s, which is not among the '
                             'given commits; nothing is appended' % (task_id, commit))
@@ -287,9 +310,14 @@ def reconcile(log, commits, leases, now, recorder, submissions):
             findings.append('step 2: the log\'s task.submitted of %s names the commit %s, whose trailer does not give '
                             'the same task and token; the event names nothing and nothing is appended'
                             % (task_id, commit))
-    named = {commit for commit, task_id, token in submitted
-             if token is not None and own.get(commit) == (task_id, token)}
-    used = {(task_id, token) for _, task_id, token in submitted}
+        elif mark_length is not None and end > mark_length and (commit, task_id, token) not in rows:
+            findings.append('step 2: the log\'s task.submitted of %s names the commit %s past the watermark, and the '
+                            'local store holds no submission row of that commit, task and token; the event names '
+                            'nothing and nothing is appended' % (task_id, commit))
+        else:
+            named.add(commit)
+            named_leases.add((task_id, token))
+    used = {(task_id, token) for _, task_id, token, _ in submitted}
 
     def add(event_type, payload, event_id, task_id, fencing_token=None, lease=None):
         nonlocal log
@@ -331,6 +359,7 @@ def reconcile(log, commits, leases, now, recorder, submissions):
                    task_id, fencing_token=trailer['fence'], lease=lease):
                 used.add((task_id, token))
                 named.add(c['commit'])
+                named_leases.add((task_id, token))
         else:
             add('record.added', observation(c['commit'], task_id, recorder), _id(c['commit'], 'record.added'), task_id)
-    return RecoveryResult(log, events, expired, findings)
+    return RecoveryResult(log, events, expired, findings, named_leases)

@@ -1089,5 +1089,37 @@ class TASK300Watermark(unittest.TestCase):
         self.assertNotIn('readopt', used)
 
 
+class TASK299Release(unittest.TestCase):
+    """Task TASK-299 (DEF-0213): a lease is released only for a task.submitted line that named its commit."""
+
+    def recovered(self, mark_state, rows=()):
+        table, head = line_history(PLAIN, FENCED)
+        store = Store(log=submitted_line(cid(2)), leases=[LEASE], rows=list(rows))
+        r, _ = run(table, head, store, mark_state=mark_state, set_mark=lambda root, log: Done(mark_of(log)))
+        self.assertEqual(r['result'], 'recovered', r['findings'])
+        return r, store
+
+    def test_a_line_past_the_watermark_without_its_row_releases_nothing(self):
+        """TASK-299: a line past the watermark without its row releases no lease and is reported."""
+        r, store = self.recovered(state_of(mark_of(b'')))
+        self.assertEqual((r['released'], store.leases), ([], [LEASE]))
+        self.assertNotIn('release', store.names())
+        self.assertEqual([c[1] for c in store.appends()], ['record.added'])
+        self.assertTrue(any('past the watermark' in f for f in r['findings']), r['findings'])
+
+    def test_a_line_past_the_watermark_with_its_row_releases(self):
+        """TASK-299: with its row the line names its commit and the lease is released."""
+        r, _ = self.recovered(state_of(mark_of(b'')), rows=[dict(ROW)])
+        self.assertEqual(r['released'], [LEASE])
+
+    def test_a_line_that_needs_no_row_releases(self):
+        """TASK-299: a line below the watermark, a line of an adopted log and, with no store, any line need no row."""
+        for name, mark_state in (('covered', state_of(mark_of(submitted_line(cid(2))))), ('adopted', state_of(None)),
+                                 ('no store', lambda root, log: None)):
+            with self.subTest(name=name):
+                r, _ = self.recovered(mark_state)
+                self.assertEqual(r['released'], [LEASE])
+
+
 if __name__ == '__main__':
     unittest.main()

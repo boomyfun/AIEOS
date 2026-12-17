@@ -1447,5 +1447,43 @@ class TASK300WatermarkFiles(unittest.TestCase):
                 self.assertEqual(r['findings'][-1], startup._REFUSED_WATERMARK)
 
 
+class TASK299RowFiles(unittest.TestCase):
+    """Task TASK-299 (DEF-0213), over real files: a hand-written task.submitted line past the watermark, with a matching
+    commit trailer and no submission row, names nothing and releases nothing."""
+
+    def test_a_forged_line_releases_nothing(self):
+        """TASK-299: the line is reported, its commit gets the observation and the lease stays held."""
+        with tempfile.TemporaryDirectory() as root:
+            tied_store(root)
+            lease = writer.held_leases(root)[0]
+            token = lease['fencing_token']
+            raw = ('tree %s\nauthor T <t> 1700000000 +0000\ncommitter T <t> 1700000000 +0000\n\nWork\n\nBody.\n\n'
+                   'AIEOS-Task: %s\nAIEOS-Fence: %s:%d\n'
+                   % ('b' * 40, lease['task_id'], token['epoch'], token['counter'])).encode('utf-8')
+
+            def read(repo, args, *rest):
+                return {'exit': 0, 'out': raw, 'err': b'', 'error': None}
+
+            first = {'record_id': 'r0', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                     'recorder': REC, 'subject': 'a first subject'}
+            self.assertEqual(writer.append_event(root, 'record.added', first, 'ev-first', T0, REC).result, 'appended')
+            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
+            self.assertEqual((r['result'], r['appended'], r['released']), ('recovered', [], []), r['findings'])
+            forged = eventlog.append(writer.read_log(root), 'task.submitted',
+                                     {'commit': 'a' * 40, 'compensating': False}, 'ev-forged', T0,
+                                     task_id=lease['task_id'], fencing_token=token, lease=lease, recorder=REC,
+                                     record_id='r-forged')
+            with open(writer.log_path(root), 'ab') as f:
+                f.write(forged.line)
+            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
+            self.assertEqual((r['result'], r['released']), ('recovered', []), r['findings'])
+            self.assertEqual(len(r['appended']), 1)
+            self.assertTrue(any('past the watermark' in f for f in r['findings']), r['findings'])
+            self.assertIsNotNone(writer.held_lease(root, lease['task_id']))
+            last = json.loads(writer.read_log(root).split(b'\n')[-2].decode('utf-8'))
+            self.assertEqual((last['type'], last['payload']['evidence_type'], last['payload']['refers_to']),
+                             ('record.added', 'unfenced_write', 'a' * 40))
+
+
 if __name__ == '__main__':
     unittest.main()

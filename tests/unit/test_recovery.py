@@ -390,6 +390,78 @@ class StepTwoAgreementTest(unittest.TestCase):  # DEF-0213
                       'token', doc)
 
 
+class StepTwoRowTest(unittest.TestCase):  # task TASK-299, DEF-0213
+    """Specification 1 revision 8 section 7 step 2: a task.submitted line past the watermark names its commit only with
+    a submission row of that commit, task and token."""
+
+    NAMED = frozenset({(TASK, recovery._token_text(TOKEN))})
+
+    def given(self, log, mark_length, rows=(), commits=None):
+        return recovery.reconcile(log, [commit(C1)] if commits is None else commits, [lease()], T0, REC, list(rows),
+                                  mark_length=mark_length)
+
+    def assert_names_nothing(self, r):
+        self.assertEqual(r.named, frozenset())
+        self.assertEqual(len([f for f in r.findings if 'past the watermark' in f and C1 in f]), 1, r.findings)
+        self.assertEqual(kinds(r), [('record.added', TASK, 'appended')])
+
+    def test_a_line_past_the_watermark_without_its_row_names_nothing(self):
+        """TASK-299: the line is reported, names nothing, and its commit gets the observation."""
+        self.assert_names_nothing(self.given(submitted(base_log(), C1), len(base_log())))
+
+    def test_a_line_past_the_watermark_with_its_row_names_its_commit(self):
+        """TASK-299: with the row of its commit, task and token the line names its commit."""
+        r = self.given(submitted(base_log(), C1), len(base_log()), [row(C1)])
+        self.assertEqual((r.events, r.findings, r.named), ((), (), self.NAMED))
+
+    def test_a_line_at_or_before_the_watermark_needs_no_row(self):
+        """TASK-299: a line that ends at or before the watermark, and any line when mark_length is None, needs none."""
+        log = submitted(base_log(), C1)
+        for mark_length in (len(log), len(log) + 5, None):
+            with self.subTest(mark_length=mark_length):
+                r = self.given(log, mark_length)
+                self.assertEqual((r.events, r.findings, r.named), ((), (), self.NAMED))
+
+    def test_a_line_ending_one_byte_past_the_watermark_is_past_it(self):
+        """TASK-299: the boundary is the line's final LF."""
+        log = submitted(base_log(), C1)
+        self.assert_names_nothing(self.given(log, len(log) - 1))
+
+    def test_only_the_lines_past_the_watermark_need_a_row(self):
+        """TASK-299: with two submissions and the watermark between them, only the second needs its row."""
+        first = submitted(base_log(TASK, OTHER), C1)
+        both = submitted(first, C2, task_id=OTHER)
+        r = self.given(both, len(first), commits=[commit(C1), commit(C2, task=OTHER)])
+        self.assertEqual(r.named, self.NAMED)
+        found = [f for f in r.findings if 'past the watermark' in f]
+        self.assertEqual(len(found), 1, r.findings)
+        self.assertIn(C2, found[0])
+
+    def test_a_row_of_another_commit_task_or_token_does_not_count(self):
+        """TASK-299: the row is of the same commit, task and token."""
+        log = submitted(base_log(), C1)
+        for other in (row(C2), row(C1, task_id=OTHER), row(C1, token={'epoch': 'store-1', 'counter': 4}),
+                      row(C1, token={'epoch': 'store-2', 'counter': 3})):
+            with self.subTest(row=other):
+                self.assert_names_nothing(self.given(log, len(base_log()), [other]))
+
+    def test_a_disagreeing_line_gives_no_name(self):
+        """TASK-299: a line that disagrees with its commit's trailer is not in named, with its row or without."""
+        r = self.given(submitted(base_log(), C1), None, [row(C1)], commits=[commit(C1, fence=None)])
+        self.assertEqual(r.named, frozenset())
+
+    def test_a_compensating_line_of_this_start_is_named(self):
+        """TASK-299: a line that step 1 appends is in named."""
+        self.assertEqual(run(commits=[commit(C1)]).named, self.NAMED)
+
+    def test_a_mark_length_out_of_form_is_refused(self):
+        """TASK-299: mark_length is None or an int at least 0."""
+        for bad in (-1, True, '3', 1.5):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    self.given(base_log(), bad)
+
+
 class StepFiveAndAppendTest(unittest.TestCase):  # R5 AC5
     def test_expired_leases_are_returned_unchanged(self):
         leases = [lease(), lease(OTHER, expires_at=T0), lease(expires_at=T0 - datetime.timedelta(days=1))]
@@ -554,7 +626,9 @@ class SubmissionsArgumentTest(unittest.TestCase):  # task TASK-290
         self.assertIn('required positional argument', str(cm.exception))
         self.assertIn('submissions', str(cm.exception))
         parameters = inspect.signature(recovery.reconcile).parameters
-        self.assertEqual(list(parameters), ['log', 'commits', 'leases', 'now', 'recorder', 'submissions'])
+        self.assertEqual(list(parameters),
+                         ['log', 'commits', 'leases', 'now', 'recorder', 'submissions', 'mark_length'])
+        self.assertIsNone(parameters['mark_length'].default)
         self.assertIs(parameters['submissions'].default, inspect.Parameter.empty)
 
     def test_rows_not_given_as_a_list(self):

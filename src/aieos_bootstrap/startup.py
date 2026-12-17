@@ -24,9 +24,10 @@
 5. The appends (AC5): each event reconcile appended is appended through writer.append_event with the line's own type,
    payload, event_id, task_id and fencing token, one at a time; the log is then read again and compared with
    reconcile's log.
-6. The release (AC6): every held lease whose task and token equal those of a task.submitted event in the log after the
-   appends is released by its token through writer.release_lease_token, so a run or a submission that stopped between
-   its append and its release is completed here.
+6. The release (AC6): every held lease whose task and token equal those of a task.submitted line that named its commit
+   in reconcile (its ``named``; task TASK-299) is released by its token through writer.release_lease_token, so a run or
+   a submission that stopped between its append and its release is completed here. recover gives reconcile the
+   watermark's length, so a line past it without its submission row releases nothing.
 7. The expiry (AC7): only after a complete replay, the leases whose expiry has passed are expired through
    writer.expire_leases.
 
@@ -64,8 +65,8 @@ Limits (AC13):
 - The walk reads every reachable commit each time: its cost grows with the history, and the bound refuses past it.
 - A commit left out by the body rule stands in Git with no observation.
 - The release and the expiry are separate calls after the appends, so a stop between them is completed by the next
-  run, which releases by token every held lease whose task and token a logged task.submitted names, or by the lease's
-  own expiry.
+  run, which releases by token every held lease whose task and token a naming task.submitted line gives, or by the
+  lease's own expiry.
 - Whether an unfenced write blocks the task's acceptance stays open (specification 2 section 10 point 7).
 - The watermark (task TASK-300), with the four conditions of its move in the writer's module docstring:
   (1) lines present when a watermark is adopted are not verified;
@@ -74,7 +75,7 @@ Limits (AC13):
       it are not checked;
   (4) while a task.submitted line without its row, or with a malformed payload, or an unreadable line, lies past the
       watermark, the watermark does not move, and a change or a cut after that line is not refused at start; such a
-      task.submitted line still releases its lease at start until TASK-299;
+      task.submitted line without its row names nothing and releases no lease (task TASK-299);
   (5) appends between the creation of a store and its first recovery set no watermark, and step 0 then adopts the whole
       log, reported;
   (6) no command of the product calls recover today, so the guard is inert until one does;
@@ -85,6 +86,8 @@ Limits (AC13):
       leave the watermark at the shorter log that was read;
   (10) an unreadable line makes recovery and ``readopt`` refuse the log until it is repaired by hand, and a malformed
       watermark row refuses every start until ``readopt``, which has no command, replaces it.
+- The release (task TASK-299): a line at or before the watermark needs no submission row, a line adopted unverified too,
+  so it releases its lease; a lease whose line names nothing is not released at start and expires by its own expiry.
 """
 
 import datetime
@@ -264,18 +267,6 @@ def _outcome(w):
     return outcome
 
 
-def _submissions(log):
-    """AC6: (task_id, token text) of every task.submitted event in the log."""
-    out = set()
-    for raw in log.split(b'\n'):
-        if not raw:
-            continue
-        line = json.loads(raw.decode('utf-8'))
-        if isinstance(line, dict) and line.get('type') == 'task.submitted':
-            out.add((line.get('task_id'), _token_text(line.get('fencing_token'))))
-    return out
-
-
 def _one_record_line(after, log, event_id):
     """True when ``after`` is ``log`` followed by exactly one LF-terminated line whose event_id is ``event_id``."""
     rest = after[len(log):]
@@ -405,6 +396,7 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
     # Step 0 (task TASK-300): the watermark, before reconcile and before any append of this start.
     try:
         found = mark_state(root, given)
+        mark_length = None  # no line is past the watermark: an adopted log and a missing store count whole
         if found is None:
             out['findings'].append(_NO_STORE)
         elif found['malformed']:
@@ -412,6 +404,8 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
         elif found['mark'] is not None:
             if not found['covers']:
                 return ended('refused', 'log', [_REFUSED_WATERMARK])
+            if found['mark']['length'] < len(given):
+                mark_length = found['mark']['length']
         elif not writer.log_damaged(given):
             adopted = set_mark(root, given)
             state = getattr(adopted, 'result', None)
@@ -424,7 +418,8 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
     except Exception as exc:  # AC10
         return ended('refused', 'store', ['store: the watermark check raised %s' % type(exc).__name__])
     try:
-        r = recovery.reconcile(given, commits, held, now, recorder, rows)
+        beyond = {} if mark_length is None else {'mark_length': mark_length}
+        r = recovery.reconcile(given, commits, held, now, recorder, rows, **beyond)
         rfindings = [f for f in r.findings]
     except Exception as exc:  # AC10
         return ended('refused', 'store', ['store: reconcile raised %s on the log or the leases read'
@@ -463,15 +458,11 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
         return ended('partial', 'store', ['store: the log after the appends is not reconcile\'s log; nothing is '
                                           'repaired, released or expired'])
 
-    # AC6: the release by token of every held lease a logged task.submitted names.
-    try:
-        named = _submissions(after)
-    except Exception as exc:  # AC10
-        return ended('partial', 'store', ['store: reading the log\'s submissions raised %s' % type(exc).__name__])
+    # AC6: the release by token of every held lease that a task.submitted line naming its commit gives (TASK-299).
     for lease in held:
         try:
             task_id, token = lease['task_id'], lease['fencing_token']
-            if (task_id, _token_text(token)) not in named:
+            if (task_id, _token_text(token)) not in r.named:
                 continue
         except Exception as exc:  # AC10: a lease whose task cannot be compared (for example an unhashable task_id)
             out['findings'].append('store: a held lease could not be compared with the logged submissions (%s); it '
