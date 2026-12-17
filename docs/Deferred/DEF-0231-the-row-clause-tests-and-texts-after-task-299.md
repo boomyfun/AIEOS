@@ -1,6 +1,6 @@
 # DEF-0231: the row clause's tests and texts after TASK-299
 
-- Status: open
+- Status: done
 - Opened: 2026-12-17 (docs/runs/TASK-299-acceptance.md; reviews R1 1, R1 6b, R1 6d, R1 6e and R1 6f, and R2 2, R2 3 and R2 4; D-10690 (c); D-10691)
 - Deferred by: decision agent (A41, A51), D-10690, D-10691 and the decision that approves the records commit (D-10694)
 - Decision group: A (tests of src/aieos_bootstrap/recovery.py and startup.py, and the docstrings of startup.py, recovery.py and writer.py, class high)
@@ -35,3 +35,4 @@ Ruling (D-10691): no match names a point of this item, so none goes under rule 1
 
 ## Log
 - 2026-12-17: opened (docs/runs/TASK-299-acceptance.md, D-10690, D-10691, D-10694).
+- 2026-12-17 (session a8e50aac; TASK-301 accepted as built, D-10711; landed D-10713; decided by: decision agent (A41, A51), D-10704, D-10710, D-10711 and D-10714): done (c301/points301.txt :24-:28). (1) m22; (2) m23; (3) m24, its stronger case is DEF-0232 (4); (4) texts and tests; (5) writer.py docstring. docs/runs/TASK-301-acceptance.md.

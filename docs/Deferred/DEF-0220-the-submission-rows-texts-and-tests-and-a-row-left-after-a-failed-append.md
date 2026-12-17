@@ -1,6 +1,6 @@
 # DEF-0220: the submission row's texts and tests: a row left after a failed append, the docstrings, test gaps and branches no mutant covers, and stale specification sentences
 
-- Status: open
+- Status: done
 - Opened: 2026-12-13 (docs/runs/TASK-290-acceptance.md; reviews R1 F1 and F2 and R2 Gaps 1 and 2, Q2 and Q4; D-10433, D-10435)
 - Deferred by: decision agent (A41, A51), D-10435 and the decision that approves the records commit (D-10439)
 - Decision group: A (src/aieos_bootstrap/submit.py, recovery.py, startup.py and writer.py, their tests, and specifications 1 and 2, class high)
@@ -34,3 +34,4 @@ Run read-only on docs/Deferred by the records script make_records_290.py before 
 
 ## Log
 - 2026-12-13: opened (docs/runs/TASK-290-acceptance.md, D-10435, D-10439).
+- 2026-12-17 (session a8e50aac; TASK-301 accepted as built, D-10711; landed D-10713; decided by: decision agent (A41, A51), D-10704, D-10710, D-10711 and D-10714): done (c301/points301.txt :7-:15 and c301/points301b.txt :2). (i) docstrings of submit.py and recovery.py (the row is kept, D-10695 K2); (ii) docstring; (iii) m4; (iv) m5; (v) m6 to m12; (vi) docstring; (vii) m13; (viii) docstrings; (ix) spec-01 :117 and :151, spec-02 :44 and :334; (x) no older test's expected result changed (c301/x_diff.txt). docs/runs/TASK-301-acceptance.md.

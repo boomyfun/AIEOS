@@ -1,6 +1,6 @@
 # DEF-0230: the watermark's tests and texts after TASK-300
 
-- Status: open
+- Status: done
 - Opened: 2026-12-17 (docs/runs/TASK-300-acceptance.md; the second review pair R1 7, R1 11, R2 Q2 and Q3; the first pair R1 4, R1 10, R1 13 and R2 F3, F6, F7, F8, F11; D-10676 (c); D-10677)
 - Deferred by: decision agent (A41, A51), D-10677 and the decision that approves the records commit (D-10680)
 - Decision group: A (tests of src/aieos_bootstrap/writer.py and startup.py, their docstrings and messages, and specifications 1 and 2)
@@ -32,3 +32,4 @@ Run read-only on docs/Deferred by the records script make_records_300.py before 
 ## Log
 - 2026-12-17: opened (docs/runs/TASK-300-acceptance.md, D-10676, D-10677, D-10680).
 - 2026-12-17 (session a8e50aac; TASK-299 accepted as built, D-10691; decided by: decision agent (A41, A51), D-10690 and D-10691): its 'Resume when' fired (TASK-299 changed startup.py); TASK-299 takes none of its points (rule 15: one function). (5) now also covers specification 1 :107 and :112, which still say "not built" for the row clause of step 2 and the release only for an accepted line, both built by TASK-299, and recovery.py's docstring, which cites them (TASK-299 R1 6g, R2 4). Status open, 'Blocks v0.1: no' and 'Resume when' unchanged.
+- 2026-12-17 (session a8e50aac; TASK-301 accepted as built, D-10711; landed D-10713; decided by: decision agent (A41, A51), D-10704, D-10710, D-10711 and D-10714): done (c301/points301.txt :17-:23). (1) m14 (c301/mut/m14_unit_test_startup.txt :136-:143); (2) both cuts as subtests (m15, killed again on the fix commit); (3) m16; (4) docstring; (5) S301 (specification 1 revision 9, specification 2 revision 34, F158, F159), on main; (6) m17; (7) m18 to m21, the stand-ins; its stronger cases are DEF-0232 (5) to (7). docs/runs/TASK-301-acceptance.md.
