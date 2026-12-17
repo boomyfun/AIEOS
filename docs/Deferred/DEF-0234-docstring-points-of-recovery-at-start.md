@@ -1,6 +1,6 @@
 # DEF-0234: docstring points of recovery at start in launcher.py and test_launcher_repo.py
 
-- Status: open
+- Status: done
 - Opened: 2026-12-18 (docs/runs/TASK-302-acceptance.md; the reviews of TASK-302's fix commit; D-10749)
 - Deferred by: decision agent (A41, A51), D-10749 and D-10750
 - Decision group: A (docstrings of src/aieos_bootstrap/launcher.py and tests/integration/test_launcher_repo.py, class high)
@@ -30,3 +30,4 @@ no hit
 
 ## Log
 - 2026-12-18: opened (D-10749, D-10750).
+- 2026-12-18 (session a8e50aac; TASK-303 accepted as built, D-10778; landed D-10779; decided by: decision agent (A41, A51), D-10778): done: the step 3b2 lines, the raise line, the measured claim dropped, the module docstring of test_launcher_repo.py; its new wording of observe_gone is DEF-0238 (1). docs/runs/TASK-303-acceptance.md.

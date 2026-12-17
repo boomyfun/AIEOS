@@ -35,3 +35,4 @@ docs/Deferred/DEF-0166-the-points-left-after-task-192-two-review-nits-and-no-ci-
 
 ## Log
 - 2026-12-18: opened (D-10742, D-10749, D-10750).
+- 2026-12-18 (session a8e50aac; TASK-303 accepted as built, D-10778; landed D-10779; decided by: decision agent (A41, A51), D-10778): partly done: (2) by the expire-count assertion; (3) for append, held, release and end_session. Open: (1), the store is created by the test (writer.open_store), not through launcher.start; (3) for check, which cannot fail while launch stubs start. Status open, 'Blocks v0.1: no' and 'Resume when' unchanged.

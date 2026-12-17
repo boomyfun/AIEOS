@@ -1,6 +1,6 @@
 # DEF-0222: the tests and texts of the historical-engine loader of TASK-291
 
-- Status: open
+- Status: done
 - Opened: 2026-12-13 (docs/runs/TASK-291-acceptance.md; reviews R1 4 to 10, 12 and 13, R2 F1 to F5 and F9; D-10493, D-10494)
 - Deferred by: decision agent (A41, A51), D-10493, D-10494 and the decision that approves the records commit (D-10497)
 - Decision group: A (src/aieos_bootstrap/decision_replay.py, src/aieos_bootstrap/engines/__init__.py and their tests, class high)
@@ -36,3 +36,4 @@ Run read-only on docs/Deferred by the records script make_records_291.py before 
 
 ## Log
 - 2026-12-13: opened (docs/runs/TASK-291-acceptance.md, D-10493, D-10494, D-10497).
+- 2026-12-18 (session a8e50aac; TASK-303 accepted as built, D-10778; landed D-10779; decided by: decision agent (A41, A51), D-10777 and D-10778): done: (i), (ii), (iv), (v), (vi), (vii), (viii), (ix), (x) by text or test; (iii) by tests and mutants m04 to m08 and m21 to m23, the compile-hash raise by the existing test_other_bytes_of_the_copy_do_not_run; what remains is test strength (DEF-0238 (6), (7)). docs/runs/TASK-303-acceptance.md.

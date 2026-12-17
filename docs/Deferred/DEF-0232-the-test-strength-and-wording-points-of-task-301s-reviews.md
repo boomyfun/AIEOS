@@ -45,3 +45,4 @@ Ruling (D-10714): DEF-0032 :12 and DEF-0214 :30 are in items that are not open; 
 
 ## Log
 - 2026-12-17: opened (docs/runs/TASK-301-acceptance.md, D-10710, D-10711, D-10714).
+- 2026-12-18 (session a8e50aac; TASK-303 accepted as built, D-10778; landed D-10779; decided by: decision agent (A41, A51), D-10778): partly done: (2), (3), (4) within TASK-303's KNOWN LIMITS (1), (5), (6), (8), (9), (10), (11). Open: (1), the reconcile finding does not name now and recorder; (7), m13 runs only against TASK300WatermarkFiles and the stand-in's length-0 mark still always covers. Status open, 'Blocks v0.1: no' and 'Resume when' unchanged.
