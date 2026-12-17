@@ -1,0 +1,209 @@
+# Task contract TASK-300 (DEF-0213, D-10584 C2 (i): the watermark of the event log; redo of TASK-298, which is VOID; after
+# specification 1 revision 8 and specification 2 revision 33; session a8e50aac, 2026-12-17). TASK-299 is D-10584 C2 (ii).
+# WHY TASK-298 IS VOID (D-10640): its BASE TESTS line did not name a base test that its own AC4 makes fail
+# (R4Reconcile.test_damaged_log_refused: on a root with no store step 0 gives its finding also for a damaged log), so AC4
+# and AC10 could not both hold. TASK-298 is never accepted or landed. TASK-297 is VOID too (D-10627: a quoted base_commit
+# line). TASK-300 does the same function; its code is the drafts of TASK-298 with only the task number changed. The BASE
+# TESTS line below names the failing base tests measured on those drafts.
+# Drafted by the worker: rule 15 approves a contract before the code commit is made.
+# Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file, whose one parent must be the base commit named under
+# input_state below: the local main when this contract was made.
+# THE DESIGN.
+# W1 writer.py: a sixth table log_watermark (length INTEGER, sha256 TEXT), in TABLES and in the schema; open_store
+#    creates it empty. migrate_store adds it to the three-table, four-table and five-table forms.
+# W2 writer.py: a reader of the watermark (None when the store or the row is absent) and a function that sets it to
+#    given bytes of the log.
+# W3 writer.py, append_event: the watermark moves only on an "appended" result (the event, or a fence refusal's record),
+#    only after the read-back of _append_line passes, and only when all four conditions of specification 1 section 8
+#    hold: (a) the log read before the append begins with the watermark's bytes; (b) past them that log holds no
+#    task.submitted line without a submission row of the commit, task and token that the line names; (c) the log read
+#    back after the append is exactly that log followed by the appended line; (d) when the appended line is a
+#    task.submitted line, the store holds a submission row of the commit, task and token that it names, read together
+#    with the watermark. The rows and the watermark are read on the same connection inside the same BEGIN IMMEDIATE,
+#    which commits when and only when it sets the row (else ROLLBACK, as today). With no watermark row the append sets
+#    none. With a malformed watermark row the append moves nothing and raises nothing new (F2). The append itself is
+#    never refused by the watermark. A COMMIT that fails after the line is written raises, with the line standing
+#    (limit 8). An event that names no task, on a present store without the six tables: nothing is moved and nothing new
+#    is raised.
+# W4 startup.py, recover, step 0: a log shorter than the watermark's length, or whose first bytes of that length do not
+#    have the digest, gives "refused" with reason "log" and one finding; nothing is appended, released or expired. A
+#    malformed watermark row is refused with reason "log" (fail closed; specification 1 section 8 names no rule for it,
+#    so this is the choice of this contract). A store with no watermark row adopts the present log unless the event
+#    log's own check finds it damaged; the adoption writes the row and gives one finding with the number of
+#    task.submitted lines in the adopted log, stated as not verified. With no store, the one finding that says so is
+#    given whether or not the log is damaged (F4).
+# W5 the re-adoption act: a library function, never called by recover. It is allowed after a refusal, or while a
+#    task.submitted line without its row holds the watermark back; otherwise it does nothing. It refuses a damaged log.
+#    It appends one record.added observation whose subject states the act and the number (no new key, no new
+#    evidence_type), and sets the watermark only to the log it checked followed by its own record line, verified by the
+#    read after its append; otherwise it gives "refused" with the record standing (F3). The watermark and the held-back
+#    state are read in one transaction. It returns the number: the task.submitted lines the old watermark did not cover
+#    as a prefix (all of them when the log was refused). No CLI command in this task.
+# NOT IN THIS TASK (TASK-299, D-10584 C2 (ii)): the row clause of section 7 step 2 and the release of a lease only for
+#    an accepted line.
+# MIGRATION: an existing store of an earlier form is refused by the schema check until migrate_store runs. Running it on
+#    a real store is not part of this task and is decided on its own (specification 2 section 3).
+# OUT OF SCOPE: recovery.py, eventlog.py, every specification text, any CLI command, the workflow files.
+# TOUCH LIST (point (6) (b)): the item of this task is DEF-0213, which stays open until TASK-299 (AC12). Open items (Status open, resumed or waiting-owner at the base) that name a path of the write set as a whole word, from the read-only search of fill300.py (D-10641) at the base: git grep -l -w -E 'writer\.py|startup\.py|test_writer\.py|test_startup\.py|test_writer_files\.py|test_startup_repo\.py' <the base commit> -- docs/Deferred, crossed with the open items (touch by machine: DEF-0030, DEF-0059, DEF-0087, DEF-0092, DEF-0139, DEF-0142, DEF-0213, DEF-0219, DEF-0220, DEF-0228). At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): the search, read-only, run by fill300.py (D-10641) at the base commit: git grep -n -E 'watermark|Watermark|append_event|_append_line|migrate_store|open_store|TABLES|startup\.recover|step 0' <the base commit> -- docs/Deferred; its output b5b.txt, 15 lines, sha256 2999f7fc19b841ab22976ff8270ccbad8255f81f6c19f90881afc95cd69d08dd. The open items among its matches (b5b open by machine: DEF-0087, DEF-0142, DEF-0152, DEF-0213, DEF-0220). At acceptance each listed item gets one state: done (with the closing evidence), still open (with the reason) or not related (with one line why).
+# SIZE (rule 15): outside tests 2 files (writer.py, startup.py), about 346 changed lines measured on the drafts; 6 paths
+#    in all. A count over 8 files or 500 lines outside tests is a stop; the numstat of each commit is stated in the
+#    code-commit request.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: the paths under tests/** match). owner_kept_act is false: no
+#    write-set path is an owner-kept path; the OPS-002 step of the branch run must report 0 owner-kept paths (AC10).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate
+#    decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. Measured on the drafts, these fail
+#    and no other (15 lines; a subtest is one line). Any other failing base test is a stop.
+#    test_startup.py:
+#    1. R4Reconcile.test_damaged_log_refused (log=b'not json\n'); 2. the same test (log= one task.submitted line of
+#       TASK-026 without its final LF): on a root with no store step 0 now gives its finding also for a damaged log
+#       (AC4), so a finding does not start "log: ".
+#    3. R12Purity.test_no_process_file_clock_environment_or_store_change: startup calls the new writer functions.
+#    4. R3OrderAndBody.test_one_paragraph_without_trailer_left_out_silently: a root with no store now gives one finding.
+#    test_writer.py, the store now has six tables, so a base store form built from the five-table form is another form:
+#    5. TASK290Submissions.test_a_failing_second_create_leaves_no_table.
+#    6. TASK290Submissions.test_a_four_table_store_is_migrated_with_its_reads_kept.
+#    7. TASK290Submissions.test_a_three_table_store_is_migrated_in_one_transaction.
+#    8, 9, 10. R19MigrateAndTheWriteHelper.test_every_cell_of_the_table (effects={2: OperationalError('x')}),
+#       (error=OperationalError('x')) and (error=RuntimeError('x')).
+#    11. R21TheReviewPoints.test_every_writer_function_reads_a_migrated_store.
+#    12. R19MigrateAndTheWriteHelper.test_migrated_and_current.
+#    13. R23TheNamesAtTheBase.test_only_the_new_function_and_its_helpers_are_added: writer.py has the new names.
+#    14. R15ReadsTable.test_the_four_table_form_is_created: the table list is stated.
+#    15. R4Store.test_the_tables_are_the_specified_ones: the table list is stated.
+#    In the new tree the corresponding tests are updated; R3OrderAndBody keeps reaching its real no-store path.
+# KNOWN LIMITS: (1) lines present at adoption are not verified; (2) a writer of the local store is not guarded against;
+#    (3) the move checks the task.submitted lines past the watermark, step 0 checks no line past it, and other lines past
+#    it are not checked; (4) while a task.submitted line without its row, or with a malformed payload, or an unreadable
+#    line, lies past the watermark, the watermark does not move, and a change or a cut after that line is not refused at
+#    start; (5) appends between the creation of a store and its first recover set no watermark, and step 0 then adopts
+#    the whole log, reported; (6) no command of the product calls startup.recover today, so the guard is inert until one
+#    does; (7) the re-adoption has no command; (8) a COMMIT that fails after the line is written raises, with the line
+#    standing.
+# DESIGN CHANGES (recorded): the fourth condition of W3 and limit (5) (D-10606); F2 to F5 (D-10627); BASE TESTS named
+#    from a measurement (D-10640).
+task: TASK-300
+contract_version: v1
+task_type: implementation
+objective: >-
+  The core keeps a watermark of the event log in the local store, moves it over its own appends only under the four
+  conditions of specification 1 section 8, refuses at recovery a log that was cut or changed below it, adopts the
+  present log visibly when no watermark exists, and offers an explicit re-adoption act (DEF-0213).
+traces_to:
+  - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+input_state:
+  base_commit: 52ab5efbbfe110c2afd3e7ef0b1710e4b6024137
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-01-state-and-event-model.md: 77c253ffbf79f6c31bd863ccda8ea6e84104efc44824716c42918e857cca4c73
+    docs/specs/spec-02-aieos-file-format.md: b8a83607fa9ae6396e802cdf2dec479d7761d973cf3a78a51a8513c35bc77255
+write_set:
+  paths:
+    - src/aieos_bootstrap/writer.py
+    - src/aieos_bootstrap/startup.py
+    - tests/unit/test_writer.py
+    - tests/unit/test_startup.py
+    - tests/integration/test_writer_files.py
+    - tests/integration/test_startup_repo.py
+read_set:
+  paths:
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+    - src/aieos_bootstrap/eventlog.py
+    - src/aieos_bootstrap/recovery.py
+    - src/aieos_bootstrap/submit.py
+    - tests/property/test_startup_properties.py
+    - tests/property/test_recovery_properties.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - .github/**
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/submit.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The store form: a new store has the six tables; migrate_store brings a three-table, four-table and five-table
+      store to it and keeps every row; any other form is refused, one with reads and log_watermark but no submissions
+      included; a failing CREATE TABLE log_watermark leaves the store unchanged. An event that names no task on a store
+      of an earlier form is appended as today and raises nothing new.
+  - AC2: >-
+      The move: after an append the watermark is the new log when the four conditions hold, also after a fence refusal's
+      record; it does not move over a task.submitted line without its row, after an edit below it, with no watermark row
+      or with a malformed one, and a malformed row raises nothing. A foreign line written between the core's read and its
+      append makes the read-back raise and leaves the watermark unchanged.
+  - AC3: >-
+      Step 0: an edited byte below the watermark, a log cut below it, and a malformed row are each refused with nothing
+      appended, released or expired; lines added after it are not refused.
+  - AC4: >-
+      Adoption: a store with no watermark row adopts the present log, writes the row and gives one finding with the
+      number of task.submitted lines and says they are not verified; a damaged log is not adopted; a second run gives no
+      such finding; with no store one finding says so, also with a damaged log.
+  - AC5: >-
+      Re-adoption: only the explicit function adopts, after a refusal or while a line without its row holds the watermark
+      back; it refuses a damaged log; it appends the observation with the number (also a positive number past the mark);
+      a line written between its append and its read gives "refused" and leaves the watermark unchanged; recover never
+      calls it, by name or by attribute.
+  - AC6: >-
+      The hole of revision 7, end to end: a task.submitted line without its row past the watermark, then an append by
+      the core, then a later recover; the watermark still lies before that line.
+  - AC7: >-
+      Each new test that guards new behaviour fails on a mutant of its own, named in the code-commit request: at least no
+      check at start; adoption without a finding; a move after every append; a move without the read-back; a move after
+      an edit below the watermark; a move that does not check the appended line's row; a move on a fence refusal's record
+      without the check; a malformed row that raises; a re-adoption that sets the watermark to an unchecked log.
+  - AC8: >-
+      The docstrings and the acceptance state each point of the KNOWN LIMITS line and the four conditions of the move. No
+      added line is longer than 120 characters or holds a CR, a tab or a non-ASCII character.
+  - AC9: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request; a module that runs out of
+      the local 110 s cap inside the suite passes alone.
+  - AC10: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the unit, integration and
+      property steps are OK; the rule steps report 0 findings; the OPS-002 step reports 0 owner-kept paths; the
+      GOV-003 base tests step's failing list is that of the BASE TESTS line, by test name and subtest.
+  - AC11: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any
+      fast-forward of main.
+  - AC12: >-
+      Deferred items at acceptance. DEF-0220: its "Resume when" fires (startup.py and writer.py change); its texts and
+      tests are a clean-up of their own (rule 18 B1) and are not in this task (rule 15: one function). DEF-0219: its
+      "Resume when" does not fire. DEF-0213 stays open for condition (2) and the rest of condition (3) until TASK-299,
+      and gets a dated Log line. No hook of the user's Claude settings reads the store (checked by machine). Each item of
+      the touch list and of the B5b list gets one state, and the running totals of master plan section 6 point (6) (c)
+      are stated.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/writer.py, src/aieos_bootstrap/startup.py, tests/unit/test_writer.py, tests/unit/test_startup.py, tests/integration/test_writer_files.py, tests/integration/test_startup_repo.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC9]}
+  - {gate: G3, check: constitution, args: [AC8, AC10, AC11, AC12, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
