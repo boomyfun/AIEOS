@@ -1371,6 +1371,15 @@ class TASK290RealStoreFiles(unittest.TestCase):
         self.assertEqual(self.types(), ['record.added'])
         self.assertIsNotNone(writer.held_lease(self.root, self.TASK))
 
+    def test_the_lease_is_checked_before_the_row(self):
+        """TASK-301: a wrong token is refused "lease" also when the store holds a conflicting row of the commit."""
+        other = writer.grant_lease(self.root, 'TASK-026', 'READY', 'agent-1', 's-1', self.NOW,
+                                   self.NOW + datetime.timedelta(hours=1)).value
+        self.assertEqual(writer.record_submission(self.root, self.COMMIT, 'TASK-026', other['fencing_token'],
+                                                  self.NOW).reason, 'recorded')
+        r = writer.record_submission(self.root, self.COMMIT, self.TASK, {'epoch': 'e0', 'counter': 9}, self.NOW)
+        self.assertEqual((r.result, r.reason), ('refused', 'lease'))
+
     def test_an_expired_lease_records_no_row(self):
         """TASK-290: at the lease's expiry no row is recorded and the append's fence refuses the submission."""
         r = self.submit_at(self.NOW + datetime.timedelta(hours=1))
@@ -1409,6 +1418,9 @@ class TASK300WatermarkFiles(unittest.TestCase):
             first = {'record_id': 'r0', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
                      'recorder': REC, 'subject': 'a first subject'}
             self.assertEqual(writer.append_event(root, 'record.added', first, 'ev-first', T0, REC).result, 'appended')
+            second = dict(first, record_id='r0b', subject='a second subject')
+            r = writer.append_event(root, 'record.added', second, 'ev-second', T0, REC)
+            self.assertEqual(r.result, 'appended')
             self.assertIsNone(writer.read_watermark(root))
             r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
             self.assertEqual(r['result'], 'recovered', r['findings'])
@@ -1440,11 +1452,27 @@ class TASK300WatermarkFiles(unittest.TestCase):
                     target.close()
                     source.close()
                 with open(writer.log_path(cut), 'ab') as f:
-                    f.write(before[:-1])
+                    f.write(before[:before.index(b'\n') + 1])  # cut at a line boundary
                 self.assertEqual(writer.read_watermark(cut), mark)
                 r = startup.recover(cut, cut, REC, T0, head='a' * 40, read=read)
                 self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
                 self.assertEqual(r['findings'][-1], startup._REFUSED_WATERMARK)
+
+
+    def test_a_start_with_no_store(self):
+        """TASK-301: over real files with no local store one finding says so, nothing is released or expired and no
+        store is created."""
+        def read(repo, args, *rest):
+            return {'exit': 0, 'out': self.COMMIT, 'err': b'', 'error': None}
+
+        with tempfile.TemporaryDirectory() as root:
+            first = {'record_id': 'r0', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                     'recorder': REC, 'subject': 'a first subject'}
+            self.assertEqual(writer.append_event(root, 'record.added', first, 'ev-first', T0, REC).result, 'appended')
+            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
+            self.assertEqual((r['result'], r['released'], r['expired']), ('recovered', [], []), r['findings'])
+            self.assertEqual(r['findings'], [startup._NO_STORE])
+            self.assertFalse(os.path.exists(writer.store_path(root)))
 
 
 class TASK299RowFiles(unittest.TestCase):

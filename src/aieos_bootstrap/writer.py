@@ -38,11 +38,13 @@ Task TASK-067 (specification 2 revision 7 section 3; specification 5 sections 7 
 reads (session_id, task_id, seq, path) and four functions: ``add_reads``, the read-set accumulation under the session's
 one live lease (the only one meant for a later hook-side caller); ``stored_reads`` and ``remove_reads``, core-only, for
 the launcher's record and its clean-up; ``migrate_store``, core-only, which adds the table to a store of the earlier
-form. From this task on ``open_store`` creates the four-table form, and every existing function refuses or raises on a
-three-table store until ``migrate_store`` has run (no store exists in this repository and no hook is placed).
+form. From this task on ``open_store`` created the four-table form; later tasks added the fifth and sixth tables
+(below), and ``migrate_store`` brings an earlier form to the current one (no store exists in this repository and no
+hook is placed).
 Limits of task TASK-067:
-- The table check compares table and column names only: a reads table without its UNIQUE constraints passes it; "each
-  once" and the next seq are held by add_reads' own reads inside its transaction.
+- The table check compares table and column names only: a reads table without its UNIQUE constraints passes it, and so
+  does a submissions table without UNIQUE (commit_id); "each once" and the next seq are held by add_reads' own reads
+  inside its transaction, and one row for each commit by record_submission's.
 - At most 10000 stored paths per session and task and 4096 characters per path; a call that would exceed either is
   refused whole, so a long session's later reads are refused and the record stays a lower bound; the table's total size
   stays unbounded across sessions and tasks; stored_reads has no row cap.
@@ -97,10 +99,10 @@ Task TASK-290 (specification 1 revision 6 sections 7 and 8; specification 2 revi
 fifth table submissions (task_id, fencing_epoch, fencing_counter, commit_id, recorded_at), at most one row for each
 commit_id, and two functions: ``record_submission``, which records the row of a commit taken for submission only while
 the store holds a lease on its task with exactly its token and an expiry after the given time, and
-``held_submissions``, which reads the rows for recovery. From this task on ``open_store`` creates the five-table form,
-``migrate_store`` adds the missing tables to a store of the three-table or the four-table form in one transaction, and
-every other function refuses or raises on those two forms until it has run. No function removes a row (specification
-1 section 10 point 4).
+``held_submissions``, which reads the rows for recovery. From this task on ``open_store`` created the five-table form,
+and ``migrate_store`` adds the missing tables of an earlier form in one transaction; until it has run, a function that
+checks the tables refuses or raises on that form (``append_event`` only for an event that names a task). No function
+removes a submission row (specification 1 section 10 point 4).
 
 Task TASK-300 (specification 1 revision 8 section 8; specification 2 revision 33 section 3; DEF-0213) adds the sixth
 table log_watermark (length, sha256), at most one row: the length of the event log in bytes and the SHA-256 of its bytes
@@ -123,7 +125,7 @@ Known limits (task TASK-300):
     lines past it are not checked;
 (4) while a task.submitted line without its row, or with a malformed payload, or an unreadable line, lies past the
     watermark, the watermark does not move, and a change or a cut after that line is not refused at start; such a
-    task.submitted line still releases its lease at start until TASK-299;
+    task.submitted line without its row names nothing and releases no lease at start (task TASK-299);
 (5) appends between the creation of a store and its first recovery set no watermark, and step 0 then adopts the whole
     log, reported;
 (6) no command of the product calls startup.recover today, so the guard is inert until one does;
@@ -745,7 +747,9 @@ def record_submission(root, commit_id, task_id, fencing_token, now):
     token; or one whose expiry is at or before ``now``) or ``conflict`` (a row of the commit under another task or
     token). The lease is checked before the row, so a submission whose fence the append refuses records nothing and
     meets no conflict. The row is in recovery.reconcile's form {commit, task_id, fencing_token}; the table keeps
-    ``now`` as recorded_at. Arguments out of form raise ValueError before the store is looked at, as grant_lease's do;
+    ``now`` as recorded_at. It reads no commit and no trailer: that the commit is the task's and carries the token is
+    checked by its caller (submit.submit) before the row. Arguments out of form raise ValueError before the store is
+    looked at, as grant_lease's do;
     a store of another form raises ValueError, as every function through _transaction does. No function removes a
     row, whether the append that follows succeeds, is refused or fails (specification 1 section 10 point 4)."""
     _check_task(task_id)
@@ -884,7 +888,8 @@ def _watermark_store(root):
 
 def read_watermark(root):
     """The watermark as {length, sha256}; None when the store or its row is absent, a root that is not an existing
-    folder included. It changes nothing and creates nothing."""
+    folder included. It changes nothing and creates nothing. It raises ValueError for a malformed row, and on a present
+    store that does not hold exactly the writer's tables and one store row, the earlier forms included."""
     path = _watermark_store(root)
     if path is None:
         return None

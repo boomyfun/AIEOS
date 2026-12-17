@@ -3906,6 +3906,7 @@ class TASK290Submissions(ReadsCase):
         self.sql('DROP TABLE reads', 'DROP TABLE submissions', 'DROP TABLE log_watermark')
         before = self.dump()
         real = sqlite3.connect
+        creates = []
 
         class Wrap:
             def __init__(self, con):
@@ -3916,6 +3917,8 @@ class TASK290Submissions(ReadsCase):
                 return self.con.in_transaction
 
             def execute(self, s, *a):
+                if s.startswith('CREATE TABLE'):
+                    creates.append(s.split(' (')[0])
                 if s.startswith('CREATE TABLE submissions'):
                     raise sqlite3.OperationalError('made-up')
                 return self.con.execute(s, *a)
@@ -3925,6 +3928,7 @@ class TASK290Submissions(ReadsCase):
         with mock.patch.object(writer.sqlite3, 'connect', lambda *a, **k: Wrap(real(*a, **k))):
             r = writer.migrate_store(self.root)
         self.assertEqual((r.result, r.reason, r.findings), ('refused', 'unreadable', ('unreadable: OperationalError',)))
+        self.assertEqual(creates, ['CREATE TABLE reads', 'CREATE TABLE submissions'])
         self.assertEqual(self.dump(), before)
 
     def test_only_the_two_earlier_forms_are_migrated(self):
@@ -4096,6 +4100,38 @@ class TASK300Watermark(ReadsCase):
         self.assertEqual((r.result, r.reason), ('refused', 'unreadable'))
         self.assertEqual(self.dump(), before)
 
+    def test_a_failing_third_create_leaves_a_three_table_store_unchanged(self):
+        """TASK-301: when the CREATE TABLE log_watermark raises after the two earlier CREATEs of a three-table store,
+        the store holds no new table."""
+        self.tied()
+        self.sql('DROP TABLE reads', 'DROP TABLE submissions', 'DROP TABLE log_watermark')
+        before = self.dump()
+        real = sqlite3.connect
+        creates = []
+
+        class Wrap:
+            def __init__(self, con):
+                self.con = con
+
+            @property
+            def in_transaction(self):
+                return self.con.in_transaction
+
+            def execute(self, s, *a):
+                if s.startswith('CREATE TABLE'):
+                    creates.append(s.split(' (')[0])
+                if s.startswith('CREATE TABLE log_watermark'):
+                    raise sqlite3.OperationalError('made-up')
+                return self.con.execute(s, *a)
+
+            def close(self):
+                self.con.close()
+        with mock.patch.object(writer.sqlite3, 'connect', lambda *a, **k: Wrap(real(*a, **k))):
+            r = writer.migrate_store(self.root)
+        self.assertEqual((r.result, r.reason), ('refused', 'unreadable'))
+        self.assertEqual(creates, ['CREATE TABLE reads', 'CREATE TABLE submissions', 'CREATE TABLE log_watermark'])
+        self.assertEqual(self.dump(), before)
+
     def test_reads_and_watermark_without_submissions_is_refused(self):
         """TASK-300 AC1: a store with log_watermark and reads but no submissions is none of the earlier forms."""
         self.tied()
@@ -4125,8 +4161,10 @@ class TASK300Watermark(ReadsCase):
         self.sql('DROP TABLE log_watermark')
         record = {'record_id': 'r1', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
                   'recorder': REC, 'subject': 'a subject'}
+        before = self.dump()
         r = writer.append_event(self.root, 'record.added', record, 'ev-1', T0, REC)
         self.assertEqual(r.result, 'appended')
+        self.assertEqual(self.dump(), before)
 
     def test_a_five_table_store_is_migrated(self):
         """TASK-300 AC1: a store of the five-table form gets log_watermark, empty, and keeps every row."""

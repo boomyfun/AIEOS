@@ -365,12 +365,31 @@ class StepTwoAgreementTest(unittest.TestCase):  # DEF-0213
         r = run(log=submitted(base_log(), C1, token=other), commits=[commit(C1)])
         self.assert_one_step_two(r, C1)
         self.assertEqual(kinds(r), [('task.submitted', TASK, 'appended')])
+        event = records.check_log(r.log).lines[-1].event
+        self.assertEqual((event['payload']['commit'], event['fencing_token']['counter']), (C1, 3))
+
+    def test_an_event_naming_a_commit_that_gives_no_task_is_reported(self):
+        """TASK-301: a commit with no task line, or with a finding on the task key, is named by no event."""
+        for message in (msg(task=None), 'Do the work\n\nAIEOS-Task:TASK-009\nAIEOS-Fence: store-1:3\n'):
+            with self.subTest(message=message):
+                r = run(log=submitted(base_log(), C1), commits=[{'commit': C1, 'message': message}])
+                self.assert_one_step_two(r, C1)
+                self.assertEqual(r.named, frozenset())
+
+    def test_an_integer_epoch_of_an_event_disagrees_with_the_trailer(self):
+        """TASK-301: the event's epoch 1 and the trailer's epoch text "1" are different tokens."""
+        log = submitted(base_log(), C1, token={'epoch': 1, 'counter': 3})
+        r = run(log=log, commits=[commit(C1, fence='1:3')], leases=[])
+        self.assert_one_step_two(r, C1)
+        self.assertEqual(kinds(r), [('record.added', TASK, 'appended')])
 
     def test_an_event_agreeing_with_its_commit_gives_no_finding(self):
+        """The control of the reports above: an agreeing event gives no finding and no event."""
         r = run(log=submitted(base_log(), C1), commits=[commit(C1)])
         self.assertEqual((r.events, r.findings), ((), ()))
 
     def test_an_event_naming_a_commit_with_a_trailer_finding_is_reported(self):
+        """A fence finding alone: the event is reported, the trailer finding is given and nothing is appended."""
         r = run(log=submitted(base_log(), C1), commits=[commit(C1, fence='bad')])
         self.assert_one_step_two(r, C1)
         self.assertTrue(any(f.startswith('commit %s: trailer' % C1) for f in r.findings), r.findings)
@@ -447,8 +466,15 @@ class StepTwoRowTest(unittest.TestCase):  # task TASK-299, DEF-0213
 
     def test_a_disagreeing_line_gives_no_name(self):
         """TASK-299: a line that disagrees with its commit's trailer is not in named, with its row or without."""
-        r = self.given(submitted(base_log(), C1), None, [row(C1)], commits=[commit(C1, fence=None)])
-        self.assertEqual(r.named, frozenset())
+        for rows in ([row(C1)], []):
+            with self.subTest(rows=rows):
+                r = self.given(submitted(base_log(), C1), None, rows, commits=[commit(C1, fence=None)])
+                self.assertEqual(r.named, frozenset())
+
+    def test_a_commit_given_twice_is_refused(self):
+        """TASK-301: one commit id twice raises ValueError before anything is decided."""
+        with self.assertRaises(ValueError):
+            self.given(base_log(), None, commits=[commit(C1), commit(C1, fence=None)])
 
     def test_a_compensating_line_of_this_start_is_named(self):
         """TASK-299: a line that step 1 appends is in named."""

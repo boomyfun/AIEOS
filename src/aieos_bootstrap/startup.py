@@ -27,7 +27,8 @@
 6. The release (AC6): every held lease whose task and token equal those of a task.submitted line that named its commit
    in reconcile (its ``named``; task TASK-299) is released by its token through writer.release_lease_token, so a run or
    a submission that stopped between its append and its release is completed here. recover gives reconcile the
-   watermark's length, so a line past it without its submission row releases nothing.
+   watermark's length when the watermark covers a shorter prefix of the log, so a line past it without its submission
+   row releases nothing.
 7. The expiry (AC7): only after a complete replay, the leases whose expiry has passed are expired through
    writer.expire_leases.
 
@@ -53,7 +54,8 @@ Readings (the implementer's, not the contract's own words; approved by the decis
   reconcile's log that does not match its own events gives "refused" with reason "log"; in both cases nothing is
   appended.
 - When the log read after the appends differs from reconcile's log, the result is "partial", reason "store", and
-  nothing is released or expired, since the release is decided on that log.
+  nothing is released or expired, since reconcile's ``named``, on which the release is decided, is of reconcile's log
+  and not of the log read.
 
 Limits (AC13):
 - The PATH git is found by is the caller's precondition (DEF-0052 G1): gitread refuses an empty or relative entry,
@@ -394,6 +396,7 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
     except Exception as exc:  # AC10
         return ended('refused', 'store', ['store: reading the submission rows raised %s' % type(exc).__name__])
     # Step 0 (task TASK-300): the watermark, before reconcile and before any append of this start.
+    adopting = ''  # says that an adoption row may have been written when step 0 raises after set_mark is called
     try:
         found = mark_state(root, given)
         mark_length = None  # no line is past the watermark: an adopted log and a missing store count whole
@@ -407,6 +410,7 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
             if found['mark']['length'] < len(given):
                 mark_length = found['mark']['length']
         elif not writer.log_damaged(given):
+            adopting = '; the adoption of the watermark may stand'
             adopted = set_mark(root, given)
             state = getattr(adopted, 'result', None)
             if state == 'done':
@@ -416,14 +420,14 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
             else:
                 return ended('refused', 'store', ['store: the adoption of the watermark gave %r' % (state,)])
     except Exception as exc:  # AC10
-        return ended('refused', 'store', ['store: the watermark check raised %s' % type(exc).__name__])
+        return ended('refused', 'store', ['store: the watermark check raised %s%s' % (type(exc).__name__, adopting)])
     try:
         beyond = {} if mark_length is None else {'mark_length': mark_length}
         r = recovery.reconcile(given, commits, held, now, recorder, rows, **beyond)
         rfindings = [f for f in r.findings]
     except Exception as exc:  # AC10
-        return ended('refused', 'store', ['store: reconcile raised %s on the log or the leases read'
-                                          % type(exc).__name__])
+        return ended('refused', 'store', ['store: reconcile raised %s on the log, the leases or the submission rows '
+                                          'read' % type(exc).__name__])
     damaged = [f for f in rfindings if isinstance(f, str) and f.startswith('log: ')]
     if damaged:
         return ended('refused', 'log', damaged)

@@ -16,7 +16,8 @@ built, the leases whose expiry has passed, and findings that change no state.
 - Step 2: a task.submitted event whose commit is not among the given commits is reported; Git wins, and the log is
   never rewritten (AC4). A task.submitted event names its commit only when the trailer of that commit gives the same
   task and the same fencing token as the event (specification 1 section 8: every submission and its commit's trailer
-  carry the token of the lease; section 7 step 2: Git wins); an event that disagrees, or that names a commit whose
+  carry the token of the lease (proposed; spelling: specification 2);
+  section 7 step 2: Git wins); an event that disagrees, or that names a commit whose
   trailer gives no task, no fence or a finding, is reported and names nothing, and its commit is judged by step 1
   (decision D-10369, DEF-0213). Since task TASK-299 (specification 1 revision 8 section 7 step 2): an agreeing event
   whose line ends past the watermark also needs a submission row of the same commit, task and token; without one it is
@@ -53,15 +54,27 @@ Limits (AC10):
   given) and expires no lease. How the commits are read from Git and the leases and the submission rows from the local
   store is not shown.
 - Whether an unfenced write blocks the task's acceptance stays open (specification 2 section 10 point 7).
-- The agreement check reads the trailer, which any pusher writes: an edited event that names a commit whose trailer
-  copies the logged task and token still counts, and the log is not tamper-evident (specification 1 section 10 point
-  3); a cut log gives the observation for the commits it no longer names.
+- The agreement check reads the trailer, which any pusher writes: a form-valid line, edited or added, whose task and
+  token copy the named commit's own trailer still names it (at or before the watermark with no row, past it only with
+  its row), so a fenced commit under an expired or lost lease then loses its observation with no finding; the log is
+  not tamper-evident (specification 1 section 10 point 3; DEF-0213).
+- A cut log no longer names some commits: each gets the observation, or a compensating task.submitted when a held,
+  unexpired lease of its task and token and its submission row are both given; reconcile gives no finding for the cut
+  itself (startup.recover's step 0 checks the log against the watermark).
+- A line that disagrees with its commit's trailer names nothing, but its task and token stay used: no compensating
+  submission is made under that pair, and a second commit under it gets the observation.
+- The submission row is recorded before the append and kept when the append raises or is refused (submit's module
+  docstring), so a later start under the counting lease compensates the commit its holder made, and past the watermark
+  a hand-written line of that commit, task and token names it. A commit captured before its row is recorded is no
+  longer compensated and may get the observation (specification 1 section 10 point 6, a reading of the specification
+  and not of the concept).
 - A line at or before the watermark needs no submission row, a line adopted unverified too (specification 1 section 7
   step 2), so it still releases its lease at start.
 - A lease whose line names nothing (it disagrees, its commit is not given, or it lies past the watermark without its
   row) is not released at start; it expires by its own expiry, which fails closed and costs only time.
-- ``mark_length`` None, the default, means that no line is past the watermark; startup.recover gives it whenever a
-  line can be past it.
+- ``mark_length`` None, the default, means that no line is past the watermark. startup.recover gives it only when the
+  watermark covers a shorter prefix of the log; with no local store every line counts as lying before the watermark,
+  so no line then needs a row (DEF-0213).
 - A writer of the local store is not guarded against.
 - An event whose fencing token's epoch is an integer never agrees with a trailer, whose epoch is always text
   (decision D-391 C4 (i)): it is reported and names nothing, and its commit is judged by step 1.
@@ -212,6 +225,7 @@ def _check_arguments(log, commits, leases, now, recorder, submissions, mark_leng
         raise TypeError('the log is given as bytes, not %s' % type(log).__name__)
     if not isinstance(commits, list):
         raise TypeError('the commits are given as a list')
+    seen = set()
     for c in commits:
         if not isinstance(c, dict) or set(c) != COMMIT_KEYS:
             raise ValueError('a commit is not a mapping with exactly commit and message')
@@ -219,6 +233,9 @@ def _check_arguments(log, commits, leases, now, recorder, submissions, mark_leng
             raise ValueError('a commit id is not 40 lowercase hex digits')
         if not isinstance(c['message'], str):
             raise ValueError('a commit message is not a string')
+        if c['commit'] in seen:
+            raise ValueError('a commit id is given twice')
+        seen.add(c['commit'])
     if not isinstance(leases, list):
         raise TypeError('the leases are given as a list')
     for lease in leases:

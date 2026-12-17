@@ -22,7 +22,10 @@
    token, given the same ``now`` as the append's appended_at. A row recorded or unchanged, and a refusal with reason
    "lease" (no lease, another token or an expired one, so no row), go on to the append, whose fence decides as before;
    any other refusal of the row, a conflict among them, gives "refused", reason "submission", and an exception gives
-   "refused", reason "store", both with nothing appended.
+   "refused", reason "store", both with nothing appended. The row is kept when the append that follows raises or is
+   refused: the commit is its holder's own, and removing the row would be a second write of the store after a failed
+   append. So a later start under the counting lease compensates that commit (specification 1 section 7 step 1), and
+   past the watermark a hand-written task.submitted line of that commit, task and token names it (DEF-0213).
 5. The lease (AC5): after an appended event the lease is released; after a duplicate (the same event appended
    before, for example when a run stopped between the append and the release) it is released only when the store
    still holds a lease with the commit's token, so a lease granted to another holder since is never released.
