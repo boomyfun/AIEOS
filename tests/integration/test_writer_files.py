@@ -12,8 +12,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import (base_files, base_inputs, evaluate_command, evaluation_sources, handoff_file, launcher,
-                             read_set_record, records, recovery, submit, violation, writer)
+from aieos_bootstrap import (base_files, base_inputs, eventlog, evaluate_command, evaluation_sources, handoff_file,
+                             launcher, read_set_record, records, recovery, startup, submit, violation, writer)
 
 
 # TASK-192: trees for the read stand-in of this module (a test module may import only the standard library and the own
@@ -1388,6 +1388,52 @@ class TASK290RealStoreFiles(unittest.TestCase):
         self.assertEqual((r['result'], r['reason']), ('refused', 'submission'))
         self.assertEqual(writer.read_log(self.root), b'')
         self.assertIsNotNone(writer.held_lease(self.root, self.TASK))
+
+
+class TASK300WatermarkFiles(unittest.TestCase):
+    """Task TASK-300 (DEF-0213): the hole of specification 1 revision 7 end to end, over real files: a task.submitted
+    line without its row past the watermark, then an append by the core, then recovery."""
+
+    COMMIT = b'tree ' + b'b' * 40 + b'\nauthor T <t> 1700000000 +0000\ncommitter T <t> 1700000000 +0000\n\nInitial\n'
+
+    def test_a_line_without_its_row_stays_past_the_watermark(self):
+        """TASK-300 AC3 and TASK-300 AC6: recovery adopts the first log, a foreign line and a later append leave the
+        watermark before the foreign line, a second recovery does not move it either, and a cut below it is refused."""
+        def read(repo, args, *rest):
+            return {'exit': 0, 'out': self.COMMIT, 'err': b'', 'error': None}
+
+        with tempfile.TemporaryDirectory() as root:
+            tied_store(root)
+            lease = writer.held_leases(root)[0]
+            first = {'record_id': 'r0', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                     'recorder': REC, 'subject': 'a first subject'}
+            self.assertEqual(writer.append_event(root, 'record.added', first, 'ev-first', T0, REC).result, 'appended')
+            self.assertIsNone(writer.read_watermark(root))
+            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
+            self.assertEqual(r['result'], 'recovered', r['findings'])
+            self.assertEqual(len([f for f in r['findings'] if f.startswith('step 0: the store held no watermark')]), 1)
+            before = writer.read_log(root)
+            mark = {'length': len(before), 'sha256': hashlib.sha256(before).hexdigest()}
+            self.assertEqual(writer.read_watermark(root), mark)
+            foreign = eventlog.append(before, 'task.submitted', {'commit': 'c' * 40, 'compensating': False},
+                                      'ev-foreign', T0, task_id=lease['task_id'],
+                                      fencing_token=lease['fencing_token'], lease=lease, recorder=REC,
+                                      record_id='r-foreign')
+            with open(writer.log_path(root), 'ab') as f:
+                f.write(foreign.line)
+            record = {'record_id': 'r1', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                      'recorder': REC, 'subject': 'a subject'}
+            self.assertEqual(writer.append_event(root, 'record.added', record, 'ev-after', T0, REC).result, 'appended')
+            self.assertEqual(writer.read_watermark(root), mark)
+            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
+            self.assertEqual(r['result'], 'recovered', r['findings'])
+            self.assertEqual([f for f in r['findings'] if f.startswith('step 0: ')], [])
+            self.assertEqual(writer.read_watermark(root), mark)
+            with open(writer.log_path(root), 'wb') as f:
+                f.write(before[:-1])
+            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
+            self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
+            self.assertEqual(r['findings'][-1], startup._REFUSED_WATERMARK)
 
 
 if __name__ == '__main__':
