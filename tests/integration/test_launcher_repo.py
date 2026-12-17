@@ -1,11 +1,12 @@
 """Integration tests of aieos_bootstrap.launcher over this repository's history (TASK-086 AC11): start for TASK-088
 with HEAD fixed at f216376e by a stand-in read that answers only the exact HEAD form, the exact base form
 (refs/heads/main), the exact config form (TASK-110, b'') and the exact status form (TASK-109, clean) and forwards
-every other call to gitread.run unchanged; the log is a stand-in holding TASK-088's task.approved. Every store
-function that start is given is a stand-in bound to the real function's signature; in TASK302RealRecovery, recover's
-other store functions (held_leases, held_submissions, watermark_state, set_watermark, release_lease_token) are the
-real writer functions, which write nothing there only because the root has no store. The repository must hold the
-full history, as
+every other call to gitread.run unchanged. In TASK086AC11Repository the log is a stand-in holding TASK-088's
+task.approved; in TASK302RealRecovery it is an in-memory log that starts empty. Every store function that start is
+given is a stand-in bound to the real function's signature; the others are the real writer functions (start's
+read_sessions, session_leases, stored_reads, remove_reads and observe_gone, and, in TASK302RealRecovery, recover's
+held_leases, held_submissions, watermark_state, set_watermark and release_lease_token), which write nothing there only
+because the root has no store. The repository must hold the full history, as
 tests/integration/test_resume_log_inputs_repo.py needs. Each test names its criteria in its own docstring."""
 
 import datetime

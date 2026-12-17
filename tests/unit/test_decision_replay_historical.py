@@ -74,10 +74,10 @@ def builder_ok(repo, head, task_id, cut_log, runtime, read):
     return {'task_id': task_id}, None
 
 
-def replay(historical=None, getter=None, pins=None):
-    return decision_replay.replay_detail('/repo', LOG13, 12, [PIN] if pins is None else pins, checked_commit=CHECKED,
-                                         engine=Stand(), engine_text=getter or texts(), build_inputs=builder_ok,
-                                         historical=historical)
+def replay(historical=None, getter=None, pins=None, engine=None, checked=CHECKED, read=None):
+    return decision_replay.replay_detail('/repo', LOG13, 12, [PIN] if pins is None else pins, checked_commit=checked,
+                                         read=read, engine=engine or Stand(), engine_text=getter or texts(),
+                                         build_inputs=builder_ok, historical=historical)
 
 
 def entry(argv, watch):
@@ -143,6 +143,17 @@ class TheFlag(unittest.TestCase):
         self.assertEqual((code, lines), (1, ['FAIL: --historical-engine is followed by 64 lowercase hex characters']))
 
 
+class TheFlagForm(unittest.TestCase):
+
+    def test_the_hex_edge_cases_are_refused(self):
+        """DEF-0222 (iii): upper case, 63 and 65 characters are not 64 lowercase hex characters."""
+        for value in (PIN.upper(), PIN[:63], PIN + '0'):
+            with self.subTest(value=value):
+                lines = []
+                code = decision_replay.main(['/repo', '--historical-engine', value], out=lines.append)
+                self.assertEqual((code, lines), (1, ['FAIL: --historical-engine is followed by 64 lowercase hex characters']))
+
+
 class TheStartGate(unittest.TestCase):
 
     def test_the_copy_file_must_be_the_repositorys_own_file(self):
@@ -170,6 +181,35 @@ class TheStartGate(unittest.TestCase):
             modules, findings = decision_replay._historical_gate(str(ROOT), CHECKED, [PIN], None, False)
         self.assertEqual(findings, [])
         self.assertEqual(modules[PIN].__name__, COPY_NAME)
+
+    def test_a_copy_missing_at_the_checked_commit_is_a_finding(self):
+        """DEF-0222 (iii): a refused read of the copy at the checked commit is a finding and gives no module."""
+        with mock.patch.object(decision_replay.base_files, 'read_file', return_value=(None, ['no such file'])):
+            modules, findings = decision_replay._historical_gate(str(ROOT), CHECKED, [PIN], None, False)
+        self.assertEqual(modules, {})
+        self.assertEqual(findings, ['historical engine %s: no such file' % PIN[:12]])
+
+    def test_a_watched_gate_loads_the_copy_through_the_watched_load(self):
+        """DEF-0222 (ii): with watch, the copy is loaded by _load_watched_copy, and its finding leaves the copy out."""
+        with mock.patch.object(decision_replay.base_files, 'read_file', return_value=({'text': COPY_TEXT}, None)), \
+                mock.patch.object(decision_replay, '_load_watched_copy', return_value=(None, 'MARK')) as load:
+            modules, findings = decision_replay._historical_gate(str(ROOT), CHECKED, [PIN], None, True)
+        self.assertEqual((modules, findings), ({}, ['MARK']))
+        self.assertEqual(load.call_args.args[1:3], (PIN, COPY_NAME))
+
+    def test_the_entry_passes_watch_to_the_gate(self):
+        """DEF-0222 (ii): the command line's watch reaches the start gate."""
+        engine = Stand()
+        engine.__file__ = str(ENGINE_FILE)
+
+        def read_file(repo, commit, path, read=None):
+            return ({'blob': 'b', 'text': ENGINE_TEXT}, None)
+        with mock.patch.object(decision_replay.base_files, 'list_paths', return_value=([], None)), \
+                mock.patch.object(decision_replay.base_files, 'read_file', side_effect=read_file), \
+                mock.patch.object(decision_replay, '_historical_gate', return_value=({}, [])) as gate:
+            decision_replay.main([str(ROOT), ENGINE_SHA, '--historical-engine', PIN], read=clean_read,
+                                 out=lambda line: None, engine=engine, watch=True)
+        self.assertIs(gate.call_args.args[4], True)
 
     def test_a_finding_of_the_gate_fails_every_record_of_the_entry(self):
         """TASK-291 R4: a finding of the start gate fails every decision record of the entry (fail closed)."""
@@ -212,6 +252,23 @@ class TheWatch(unittest.TestCase):
         self.assertIsNone(mod)
         self.assertEqual(why, 'historical engine: the copy was loaded without its bytes being compiled and checked')
 
+    def test_a_copy_path_that_is_not_a_file_is_refused(self):
+        """DEF-0222 (iii): a copy path that is not a file is refused before the load."""
+        with Fresh():
+            mod, why = decision_replay._load_watched_copy(str(COPY_FILE) + '.absent', PIN, COPY_NAME,
+                                                          decision_replay.HISTORICAL[PIN])
+        self.assertIsNone(mod)
+        self.assertEqual(why, 'historical engine: the copy path is not a file, so cached bytecode cannot be set aside')
+
+    def test_an_import_error_of_the_load_is_a_finding(self):
+        """DEF-0222 (iii): a load that raises an exception other than RuntimeError is a finding with its type."""
+        def load():
+            raise ImportError('no copy')
+        with Fresh():
+            mod, why = decision_replay._load_watched_copy(str(COPY_FILE), PIN, COPY_NAME, load)
+        self.assertIsNone(mod)
+        self.assertEqual(why, 'historical engine: the copy was not loaded: ImportError')
+
     def test_a_copy_imported_before_is_refused(self):
         """TASK-291 R4 (vi): a copy already imported is refused before the load, as the engine is."""
         with Fresh():
@@ -225,9 +282,33 @@ class TheRecordPath(unittest.TestCase):
 
     def test_the_copy_of_the_value_replays_the_record_when_the_checked_engine_differs(self):
         """TASK-291 R5 (i)-(v): a record whose code_sha256 is the value, with a copy given and the checked tree's engine
-        differing, takes the historical path and has no finding."""
+        differing, takes the historical path and has no finding; the present engine, which raises, is not run."""
         self.assertEqual(RECORD_PAYLOAD['engine_identity']['code_sha256'], PIN)
-        findings, notes = replay(historical={PIN: Stand()}, getter=texts(True))
+        findings, notes = replay(historical={PIN: Stand()}, getter=texts(True), engine=Raises())
+        self.assertEqual(findings, [])
+
+    def test_the_historical_path_needs_no_accepted_engine(self):
+        """DEF-0222 (iii): on the historical path the record's code_sha256 need not be an accepted engine."""
+        findings, notes = replay(historical={PIN: Stand()}, getter=texts(True), pins=[])
+        self.assertEqual(findings, [])
+
+    def test_a_checked_commit_that_is_not_a_commit_id_fails_the_historical_record(self):
+        """DEF-0222 (iii): with a copy given and a checked commit that is no commit id, the record fails with that finding."""
+        findings, notes = replay(historical={PIN: Stand()}, getter=texts(True), checked='main')
+        self.assertEqual(findings, ['engine: the checked commit is not a commit id'])
+
+    def test_a_refused_read_at_the_checked_commit_fails_the_historical_record(self):
+        """DEF-0222 (iii): a refused read of the engine at the checked commit keeps the record off the historical path."""
+        def getter(repo, commit, read):
+            return (None, ['refused']) if commit == CHECKED else (COPY_TEXT, None)
+        findings, notes = replay(historical={PIN: Stand()}, getter=getter)
+        self.assertEqual(findings, ['engine at the checked commit: refused'])
+
+    def test_without_a_checked_commit_the_head_read_gives_it(self):
+        """DEF-0222 (iii): with no checked commit, HEAD is read and the engine at that commit decides the path."""
+        def read(repo, args, timeout):
+            return {'exit': 0, 'out': (CHECKED + '\n').encode('ascii'), 'err': b'', 'error': None}
+        findings, notes = replay(historical={PIN: Stand()}, getter=texts(True), checked=None, read=read, engine=Raises())
         self.assertEqual(findings, [])
 
     def test_without_a_copy_the_record_fails_with_the_missing_loader_finding(self):
@@ -258,6 +339,12 @@ class TheTable(unittest.TestCase):
         resume_check.py: rule 20 checks that at each commit, not this module)."""
         self.assertEqual(set(decision_replay.HISTORICAL), {PIN})
         self.assertEqual(hashlib.sha256(COPY_FILE.read_bytes()).hexdigest(), PIN)
+
+    def test_each_value_of_the_table_loads_its_own_copy(self):
+        """DEF-0222 (iv): the function of each key of HISTORICAL imports the module engines/e_<key>."""
+        for key, load in decision_replay.HISTORICAL.items():
+            with self.subTest(key=key[:12]), Fresh():
+                self.assertEqual(load().__name__, 'aieos_bootstrap.engines.e_' + key)
 
     def test_the_docstring_states_the_historical_path_and_its_limit(self):
         """TASK-291 R7: the module docstring states the historical path, the flag, and that the copies are bound by hash to the flag list."""

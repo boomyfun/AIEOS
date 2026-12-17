@@ -1,6 +1,6 @@
 """Integration tests of the historical-engine path of aieos_bootstrap.decision_replay over the real record
-(task TASK-291; DEF-0210; decision D-10443, D4); moved out of test_decision_replay_real_record.py by D-10455, so that each module
-runs within the local 110-second cap; the repository root is taken from this file's path; Git runs only through gitread
+(task TASK-291; DEF-0210; decision D-10443, D4); their drafts were in test_decision_replay_real_record.py until D-10455 gave
+them this module, so that each module runs within the local 110-second cap (test_decision_replay_real_record.py keeps its own tests); the repository root is taken from this file's path; Git runs only through gitread
 and base_files; no test writes a file or starts a process of its own; the records need the repository's history, so a shallow
 clone fails these tests, as it should."""
 
@@ -47,7 +47,7 @@ class HistoricalRecordTests(unittest.TestCase):
         return getter
 
     def test_every_real_execution_record_of_the_pin_replays_through_the_copy(self):
-        """TASK-291 AC4 (D4): with the checked tree's engine made to differ, each real decision.execution record whose
+        """TASK-291 AC2 (D4): with the checked tree's engine made to differ, each real decision.execution record whose
         code_sha256 is the historical value (the value of the byte-identical copy) replays through the historical copy of that
         version, every one of them, and the number of such records is counted from the log, not typed."""
         from aieos_bootstrap.engines import e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76 as copy_module
@@ -81,7 +81,7 @@ class HistoricalRecordTests(unittest.TestCase):
         self.assertEqual(spy.calls, len(indexes))
 
     def test_without_the_historical_value_the_record_fails_with_the_missing_loader(self):
-        """TASK-291 AC4 (D4) negative control: the same record, with the checked tree's engine made to differ and no
+        """TASK-291 AC2 (D4) negative control: the same record, with the checked tree's engine made to differ and no
         historical value, fails with the finding of the missing loader."""
         head = head_of_repo()
         getter = self.historical_getter(head)

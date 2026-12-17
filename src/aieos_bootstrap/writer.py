@@ -889,7 +889,9 @@ def _watermark_store(root):
 def read_watermark(root):
     """The watermark as {length, sha256}; None when the store or its row is absent, a root that is not an existing
     folder included. It changes nothing and creates nothing. It raises ValueError for a malformed row, and on a present
-    store that does not hold exactly the writer's tables and one store row, the earlier forms included."""
+    store that does not hold exactly the writer's tables and one store row, the earlier forms included. It also raises
+    TypeError for a root that is not a non-empty string, and sqlite3.DatabaseError for a store file that is not a
+    database."""
     path = _watermark_store(root)
     if path is None:
         return None

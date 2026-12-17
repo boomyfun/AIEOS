@@ -1088,8 +1088,13 @@ class TASK300Watermark(unittest.TestCase):
         table, head = line_history(PLAIN, FENCED)
         store = Store(leases=[LEASE])
         set_mark, seen = self.setter()
-        r, _ = run(table, head, store, mark_state=state_of(None), set_mark=set_mark)
+
+        def ordered(root, log):
+            store.calls.append(('set_mark',))
+            return set_mark(root, log)
+        r, _ = run(table, head, store, mark_state=state_of(None), set_mark=ordered)
         self.assertEqual((r['result'], len(store.appends()), seen), ('recovered', 1, [b'']))
+        self.assertLess(store.names().index('set_mark'), store.names().index('append'))
 
     def test_a_raising_step_0_says_whether_an_adoption_may_stand(self):
         """TASK-301: the finding says so only when the raise comes once set_mark was called."""
@@ -1109,7 +1114,8 @@ class TASK300Watermark(unittest.TestCase):
         table, head = line_history(PLAIN, FENCED)
         r, _ = run(table, head, Store(leases=[LEASE], rows=[{'commit': 'x'}]))
         self.assertEqual(r['findings'][-1],
-                         'store: reconcile raised ValueError on the log, the leases or the submission rows read')
+                         'store: reconcile raised ValueError on the commits, the log, the leases, the submission rows or the '
+                         'watermark length')
 
     def test_readopt_does_nothing_or_refuses(self):
         """TASK-300 AC5: nothing held back gives "nothing"; no watermark row and a damaged log are refused; recover

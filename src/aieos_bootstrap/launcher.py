@@ -60,16 +60,17 @@ the grant):
    "recovered", or an answer that is not a mapping, gives "refused" with reason "recover", with no session row opened,
    no expiry by start and no lease granted. After the gone records lines, that refusal's findings are, for a mapping
    answer, one "recover: result <r>, reason <r>" line, recover's findings each prefixed "recover: " and one "recover: "
-   line each for what it appended, released, expired and left out; for any other answer, one line naming its type. On
-   "recovered" the same lines without the result line are kept in the findings of every later result, after the gone
+   line for each non-empty list of what it appended, released, expired and left out; for any other answer, one line
+   naming its type; a raise of recover gives the one line "recover: a step raised <type>".
+   On "recovered" the same lines without the result line are kept in the findings of every later result, after the gone
    records lines. A line for a list shows at most 20 of its items: a mapping by its task_id, a text as it is, and
    otherwise the type name (for a mapping, of its task_id); a finding that is not a text gives no line, and findings
-   that are not a list give none. What recover appended stands even when start refuses later. A start refused at
-   HEAD, base or root runs neither recovery
-   nor the expiry. Limits: a writer of the local store is not guarded against (DEF-0213); `aieos end` and the hooks do
-   not run recovery; recovery walks every commit reachable from HEAD at every start, the time growing with the history
-   up to startup's bound of commits, past which every start is refused; the first recovery on a repository whose
-   commits name tasks without submissions appends one observation for each such commit, and a second run appends none.
+   that are not a list give none. What recover appended stands even when start refuses later. A start refused at HEAD,
+   base or root runs neither recovery nor the expiry. Limits: a writer of the local store is not guarded against
+   (DEF-0213); `aieos end` and the hooks do not run recovery; recovery walks every commit reachable from HEAD at every
+   start, the time growing with the history up to startup's bound of commits, past which every start is refused; the
+   first recovery on a repository whose commits name tasks without submissions appends one observation for each such
+   commit (on a clone of this repository with its log, a measured second run appended none).
 3b3. The core's expiry, expire(root, now) (writer.expire_leases): the core's expiry runs before a grant (specification
    5 :112).
 3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): after the

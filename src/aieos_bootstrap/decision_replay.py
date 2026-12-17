@@ -4,10 +4,11 @@ erratum E1 to the contract, D-6325 and D-6327): it recomputes one logged decisio
 every difference, and it fails closed on everything else.
 
 ``replay_execution(repo, log_bytes, record_index, accepted_engines, checked_commit=None, read=None, engine=None, engine_text=None,
-build_inputs=None)`` returns (True, []) or (False, findings), findings being non-empty strs, and never raises; with no ``engine`` given it
-refuses and imports nothing (erratum E1.7). ``record_index`` is the 0-based position of the record among the lines of the log
+build_inputs=None, historical=None)`` returns (True, []) or (False, findings), findings being non-empty strs, and never raises; with no
+``engine`` given it refuses and imports nothing (erratum E1.7). ``historical`` maps a code_sha256 to a module that replays its records
+(the historical engines, below); a mapping given in process is trusted, as ``engine`` is. ``record_index`` is the 0-based position of the record among the lines of the log
 (``log_bytes`` is the whole log). ``main(argv, read=None, out=print, engine=None, watch=False)``
-is the command-line entry (run as ``PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [--governor-pin <sha256>] [<accepted engine sha256> ...]``, erratum E1.7)
+is the command-line entry (run as ``PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [--governor-pin <sha256>] [--historical-engine <sha256>] ... [<accepted engine sha256> ...]``, erratum E1.7)
 and returns the exit code, 0 only when every decision record of the checked tree was replayed and passed, a recognised record of the violation path excepted (task TASK-141).
 
 What a replay does, in order (each step a failure with its finding when it does not hold):
@@ -19,7 +20,7 @@ What a replay does, in order (each step a failure with its finding when it does 
 3. The engine (erratum E1.1, decision D-6325). The Resume Check is the checked tree's src/aieos_bootstrap/resume_check.py, reached
    by a plain import statement (no exec, no compile, no importlib: the deterministic_rule step of the CI refuses them). The replay
    calls its check only when all four values are equal: (a) the SHA-256 of the engine text at head_commit, (b) the record's
-   engine_identity.code_sha256, (c) the SHA-256 of the same file at the checked commit, and (d) one of ``accepted_engines``; each text
+   engine_identity.code_sha256, (c) the SHA-256 of the same file at the checked commit, and (d) on the present path, one of ``accepted_engines``; each text
    is read through base_files.read_file and hashed as launcher.py hashes it (raw git bytes are not used: the hash is of the text
    as base_files.read_file returns it, encoded as UTF-8). With no accepted engine every
    record fails. A head_commit engine that differs from the checked tree's fails with "no historical-engine loader (erratum E1)".
@@ -58,7 +59,7 @@ and base_files.read_file; a refused listing or read is a failure, never a skip. 
 decision.acceptance line is replayed as the next paragraph says, or fails; no record is
 skipped or counted as passing without a replay, with ONE exception (task TASK-141): a record of the violation path, recognised by violation_path_record
 (the form that violation.py writes and the earlier violation.detected line that it names), is reported "NOT REPLAYED: violation-path record (no Resume Check ran)"
-and counted apart; it is neither replayed nor counted as passed or as failed, because no Resume Check ran for it (violation.py UNCOVERED). In a file with no finding of form (the sentence of the next paragraph that begins "Every line of a log must be in the form") the engine gate comes first: when the engine is not an accepted one, every decision.execution line fails, a recognised record included.
+and counted apart; it is neither replayed nor counted as passed or as failed, because no Resume Check ran for it (violation.py UNCOVERED). In a file with no finding of form (the sentence of the next paragraph that begins "Every line of a log must be in the form") the engine gate comes first: when the engine is not an accepted one, every decision.execution line fails, a recognised record included. After that gate, the historical gate loads each copy that --historical-engine names (the historical engines, above), and a finding of it fails every decision.execution line in the same way.
 
 The replay of a decision.acceptance line (task TASK-167; DEF-0137 task B; decisions D-7557 and D-7558). The entry takes
 --governor-pin <sha256> after the repository, at most once; it is never an accepted engine, and an engine pin is never read as
@@ -225,6 +226,7 @@ LIMITS = (
     'the guard against a run without -P only detects a missing -P: a module that shadows a library module and is imported before the guard is not caught; the defence is the invocation with -P and -B (erratum E1.7)',
     'the limits of the configuration and status reads apply (two separate reads; keys matched by text; ignore, attributes, core.checkStat-type keys not refused; a git before 2.44 on a partial clone may lazy-fetch): see the module docstring',
     'the copies of --historical-engine are read from the tree under check, not from a base: each is bound by its hash to its flag value and watched on the command line (task TASK-291; DEF-0210)',
+    'the package src/aieos_bootstrap/engines/__init__.py runs unwatched when a copy is imported (a substitution through it is caught only because the watched copy must be compiled and seen exactly once)',
 )
 
 
@@ -921,7 +923,7 @@ def _main(argv, read, out, engine, watch=False):
     eng = engine
     args = list(argv)
     if not args:
-        out('usage: decision_replay <repo> [%s <sha256>] [<accepted engine sha256> ...]' % GOVERNOR_FLAG)
+        out('usage: decision_replay <repo> [%s <sha256>] [%s <sha256>] ... [<accepted engine sha256> ...]' % (GOVERNOR_FLAG, HISTORICAL_FLAG))
         return 1
     repo, pins = args[0], args[1:]
     governor_pin = None

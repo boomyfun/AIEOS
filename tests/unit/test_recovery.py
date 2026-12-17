@@ -291,6 +291,12 @@ class StepOneTest(unittest.TestCase):  # R3 AC3
         ev = [l.event for l in records.check_log(r.log).lines[-2:]]
         self.assertEqual((ev[0]['payload']['commit'], ev[1]['payload']['refers_to']), (C1, C2))
 
+    def test_a_line_appended_in_this_start_counts_its_pair_as_used(self):
+        """DEF-0232 (11) (TASK-303): with a row for both commits, the second commit of the pair gets the observation,
+        since the compensating line appended for the first counts as a task.submitted line."""
+        r = run(commits=[commit(C1), commit(C2)], submissions=[row(C1), row(C2)])
+        self.assertEqual(kinds(r), [('task.submitted', TASK, 'appended'), ('record.added', TASK, 'appended')])
+
     def test_the_commits_are_judged_in_the_given_order(self):  # D-390 C2 (c)
         r = run(commits=[commit(C2), commit(C1)])
         ev = [l.event for l in records.check_log(r.log).lines[-2:]]

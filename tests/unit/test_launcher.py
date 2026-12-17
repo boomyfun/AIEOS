@@ -1404,7 +1404,8 @@ class TASK302Recovery(Base):
     def run_with(self, answer, **over):
         repo = world()
         c = calls_for(repo, approved_log(repo), recover=answer, **over)
-        return repo, c, launch(c, stub=('start', 'end'))
+        self.checked = []
+        return repo, c, launch(c, stub=('start', 'end'), check=lambda *a, **k: self.checked.append(a))
 
     def test_recover_gets_the_head_and_the_callees_and_runs_before_the_expiry(self):
         """TASK-086 AC2 (as TASK-302 changes it): recovery runs
@@ -1428,8 +1429,10 @@ class TASK302Recovery(Base):
                 self.assertEqual(r['findings'], ["recover: result '%s', reason 'log'" % result,
                                                  'recover: log: damaged'])
                 self.assertEqual(r['head_commit'], repo.head)
-                for name in ('expire', 'read_declaration', 'read_log', 'start', 'start_session', 'grant', 'end'):
+                for name in ('expire', 'read_declaration', 'read_log', 'start', 'start_session', 'grant', 'end', 'append',
+                             'held', 'release', 'end_session'):
                     self.assertEqual(c.of(name), [], name)
+                self.assertEqual(self.checked, [])
 
     def test_a_partial_recovery_shows_what_it_did(self):
         """TASK-086 AC2 (as TASK-302 changes it): a refused start shows what recovery appended and released."""
@@ -1445,8 +1448,10 @@ class TASK302Recovery(Base):
             with self.subTest(line=line):
                 repo, c, r = self.run_with(answer)
                 self.assertEqual((r['result'], r['reason'], r['findings']), ('refused', 'recover', [line]))
-                for name in ('expire', 'read_declaration', 'read_log', 'start', 'start_session', 'grant', 'end'):
+                for name in ('expire', 'read_declaration', 'read_log', 'start', 'start_session', 'grant', 'end', 'append',
+                             'held', 'release', 'end_session'):
                     self.assertEqual(c.of(name), [], name)
+                self.assertEqual(self.checked, [])
 
     def test_recover_gets_starts_own_callees(self):
         """TASK-086 AC2 (as TASK-302 changes it): recovery reads, appends and expires through start's own callees."""
@@ -1479,6 +1484,7 @@ class TASK302Recovery(Base):
         """TASK-086 AC2 (as TASK-302 changes it): a recovered answer with findings out of form does not refuse."""
         repo, c, r = self.run_with(dict(RECOVERED, findings=5))
         self.assertNotEqual(r['reason'], 'recover', r['findings'])
+        self.assertEqual(len(c.of('expire')), 1, r['findings'])  # DEF-0237 (2): taken as recovered, start goes on
         self.assertEqual([f for f in r['findings'] if f.startswith('recover: ')], [])
 
     def test_the_recovered_lines_are_kept_after_the_gone_records(self):

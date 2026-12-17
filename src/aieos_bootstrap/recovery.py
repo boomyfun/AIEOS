@@ -60,16 +60,18 @@ Limits (AC10):
   not tamper-evident (specification 1 section 10 point 3; DEF-0213).
 - A cut log no longer names some commits, and step 1 judges each of them like any commit that no line names: a
   compensating task.submitted when its trailer's fence gives a pair that no task.submitted line uses, a held, unexpired
-  lease of that task and token is given and its submission row is given; nothing at this start when such a lease is
-  given and no row is given; else the observation. reconcile gives no finding for the cut itself (startup.recover's
+  lease of that task and token is given and its submission row is given; nothing at this start when its pair is unused,
+  such a lease is given and no row is given; else the observation. An event that eventlog.append refuses gives a
+  finding instead of the line, as everywhere in step 1. reconcile gives no finding for the cut itself (startup.recover's
   step 0 checks the log against the watermark).
 - Every task.submitted line gives its task and token to the used pairs, whether or not it names its commit: a line that
-  disagrees with its commit's trailer, a line whose commit is not given, and a line past the watermark without its row
-  too. No compensating submission is made under that pair, and a commit of that pair that no line names gets the
-  observation.
+  disagrees with its commit's trailer, a line whose commit is not given, a line past the watermark without its row and a
+  compensating line appended earlier in this same start too. No compensating submission is made under that pair, and a
+  commit of that pair that no line names gets the observation.
 - The submission row is recorded before the append and kept when the append raises or is refused (submit's module
-  docstring), so a later start under the counting lease compensates the commit its holder made, and past the watermark
-  a hand-written line of that commit, task and token names it. A commit captured before its row is recorded is no
+  docstring), so a later start under the counting lease compensates the commit its holder made, or, when the line stands
+  after a raise, names the commit through that line and releases the lease; past the watermark a hand-written line of
+  that commit, task and token names it. A commit captured before its row is recorded is no
   longer compensated and may get the observation (specification 1 section 10 point 6, a reading of the specification
   and not of the concept).
 - A line at or before the watermark needs no submission row, a line adopted unverified too (specification 1 section 7
@@ -296,8 +298,8 @@ def reconcile(log, commits, leases, now, recorder, submissions, mark_length=None
     fencing_token}; step 1 compensates a commit only when one of them has its commit, its task and its token.
     ``mark_length`` (task TASK-299) is the watermark's length in bytes of the log: a task.submitted line that ends past
     it names its commit only when one of the rows has that commit, task and token.
-    A commit id given twice raises ValueError before anything is decided; only a direct caller can give one, since
-    startup._walk gives each commit once."""
+    A commit id given twice raises ValueError before anything is decided, an earlier argument check raising first;
+    only a direct caller can give one, since startup._walk gives each commit once."""
     _check_arguments(log, commits, leases, now, recorder, submissions, mark_length)
     log = bytes(log)
     expired = [lease for lease in leases if not lease['expires_at'] > now]

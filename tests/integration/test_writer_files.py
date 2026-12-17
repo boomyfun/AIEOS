@@ -6,14 +6,16 @@ import datetime
 import hashlib
 import json
 import os
+import pathlib
 import re
 import sqlite3
 import tempfile
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import (base_files, base_inputs, eventlog, evaluate_command, evaluation_sources, handoff_file,
-                             launcher, read_set_record, records, recovery, startup, submit, violation, writer)
+from aieos_bootstrap import (base_files, base_inputs, eventlog, evaluate_command, evaluation_sources, gitread,
+                             handoff_file, launcher, read_set_record, records, recovery, startup, submit, violation,
+                             writer)
 
 
 # TASK-192: trees for the read stand-in of this module (a test module may import only the standard library and the own
@@ -1476,6 +1478,42 @@ class TASK300WatermarkFiles(unittest.TestCase):
             self.assertEqual(r['findings'], [startup._NO_STORE])
             self.assertFalse(os.path.exists(writer.store_path(root)))
 
+    def test_a_start_with_no_store_releases_no_lease_of_a_submission(self):
+        """DEF-0232 (4) (TASK-303): a task.submitted line and its trailer commit over real files with no local store
+        give no release, since the real store holds no lease, where a stand-in store could give one."""
+        token = {'epoch': 'store-1', 'counter': 3}
+        lease = {'task_id': 'TASK-009', 'fencing_token': token, 'expires_at': T0 + datetime.timedelta(hours=1)}
+        raw = ('tree %s\nauthor T <t> 1700000000 +0000\ncommitter T <t> 1700000000 +0000\n\nWork\n\nBody.\n\n'
+               'AIEOS-Task: TASK-009\nAIEOS-Fence: store-1:3\n' % ('b' * 40)).encode('utf-8')
+
+        def read(repo, args, *rest):
+            return {'exit': 0, 'out': raw, 'err': b'', 'error': None}
+
+        with tempfile.TemporaryDirectory() as root:
+            first = {'record_id': 'r0', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                     'recorder': REC, 'subject': 'a first subject'}
+            self.assertEqual(writer.append_event(root, 'record.added', first, 'ev-first', T0, REC).result, 'appended')
+            line = eventlog.append(writer.read_log(root), 'task.submitted', {'commit': 'a' * 40, 'compensating': False},
+                                   'ev-sub', T0, task_id='TASK-009', fencing_token=token, lease=lease, recorder=REC,
+                                   record_id='r-sub').line
+            with open(writer.log_path(root), 'ab') as f:
+                f.write(line)
+            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
+            self.assertEqual((r['result'], r['released'], r['expired']), ('recovered', [], []), r['findings'])
+            self.assertEqual(r['findings'], [startup._NO_STORE])
+            self.assertFalse(os.path.exists(writer.store_path(root)))
+
+    def test_read_watermark_raises_on_a_root_that_is_no_string_and_on_a_file_that_is_no_database(self):
+        """DEF-0232 (3) (TASK-303): the two further raises that read_watermark's docstring names."""
+        with self.assertRaises(TypeError):
+            writer.read_watermark('')
+        with tempfile.TemporaryDirectory() as root:
+            writer.open_store(root)
+            with open(writer.store_path(root), 'wb') as f:
+                f.write(b'not a database, not a database, not a database\n' * 4)
+            with self.assertRaises(sqlite3.DatabaseError):
+                writer.read_watermark(root)
+
 
 class TASK299RowFiles(unittest.TestCase):
     """Task TASK-299 (DEF-0213), over real files: a hand-written task.submitted line past the watermark, with a matching
@@ -1513,6 +1551,42 @@ class TASK299RowFiles(unittest.TestCase):
             last = json.loads(writer.read_log(root).split(b'\n')[-2].decode('utf-8'))
             self.assertEqual((last['type'], last['payload']['evidence_type'], last['payload']['refers_to']),
                              ('record.added', 'unfenced_write', 'a' * 40))
+
+
+class TASK303RealStoreAtStart(unittest.TestCase):
+    def test_start_recovers_over_a_real_store(self):
+        """DEF-0237 (1): with a real store under a temporary root, recovery at start appends to the log, the writer
+        reads it back and the recovery expires the past lease; start reads the repository at a fixed commit."""
+        repo = str(pathlib.Path(__file__).resolve().parents[2])
+        commit = 'f216376e75a25945d9056d195e7282b589457a0b'
+        heads = [['rev-parse', '--verify', '--end-of-options', ref] for ref in ('HEAD', 'refs/heads/main')]
+        clean = [list(gitread.CONFIG_LIST), list(gitread.STATUS_HEAD) + [':(exclude)' + writer.STATE_DIR]]
+
+        def read(where, args, timeout=30):
+            if list(args) in heads:
+                return {'exit': 0, 'out': (commit + '\n').encode('ascii'), 'err': b'', 'error': None}
+            if list(args) in clean:
+                return {'exit': 0, 'out': b'', 'err': b'', 'error': None}
+            return gitread.run(where, args, timeout)
+
+        now = datetime.datetime(2026, 10, 24, 12, 0, 0, tzinfo=UTC)
+        past = now - datetime.timedelta(hours=2)
+        with tempfile.TemporaryDirectory() as root:
+            writer.open_store(root)
+            self.assertEqual(writer.start_session(root, 's0', 'h', past).result, 'done')
+            self.assertEqual(writer.grant_lease(root, 'TASK-088', 'READY', 'h', 's0', past,
+                                                now - datetime.timedelta(hours=1)).result, 'done')
+            out = launcher.start(root, repo, 'TASK-088', 'integration', 'agent-1', REC, now,
+                                 now + datetime.timedelta(hours=1), read=read,
+                                 read_declaration=lambda *a, **k: {'result': 'absent', 'max_risk': None,
+                                                                  'findings': []})
+            self.assertNotIn(out['reason'], ('recover', 'head', 'base', 'root'), out['findings'])
+            self.assertEqual(out['head_commit'], commit)
+            lines = [f for f in out['findings'] if f.startswith('recover: ')]
+            self.assertTrue(any(f.startswith('recover: appended ') for f in lines), lines)
+            self.assertIn('recover: expired 1: TASK-088', lines)
+            self.assertTrue(writer.read_log(root))
+            self.assertEqual(writer.held_leases(root), [])
 
 
 if __name__ == '__main__':

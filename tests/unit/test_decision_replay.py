@@ -432,7 +432,8 @@ class MainTests(unittest.TestCase):
         # every case uses a log text that passes (LOG13), so the exit code and the printed lines come from the argument gate alone
         good = LOG13.decode('utf-8')
         rc, lines = self.run_main([], files=good)
-        self.assertEqual((rc, lines), (1, ['usage: decision_replay <repo> [--governor-pin <sha256>] [<accepted engine sha256> ...]']))
+        self.assertEqual((rc, lines), (1, ['usage: decision_replay <repo> [--governor-pin <sha256>] [--historical-engine <sha256>] ... '
+                                           '[<accepted engine sha256> ...]']))
         rc, lines = self.run_main([str(ROOT), 'zz'], files=good)
         self.assertEqual((rc, lines), (1, ['FAIL: an accepted engine argument is not 64 lowercase hex characters']))
         rc, lines = self.run_main(['relative/path'], files=good)
