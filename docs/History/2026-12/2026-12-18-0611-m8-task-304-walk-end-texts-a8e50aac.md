@@ -1,0 +1,6 @@
+# Session a8e50aac, stretch D-10783 to D-10800 (UTC+7, ending 2026-12-18): M8, TASK-304 (clean-up: the walk-end check's remaining tests and texts)
+
+> - **Status:** working record, non-authoritative; written by Claude from the decision files and its own session, before the records commit that carries it; a claim, not evidence. Owner decisions are in `docs/pre-genesis/decision-matrix.md` (DM). Every D- decision below is decided by: decision agent (A41, A51), delegated, not an owner decision.
+
+- TASK-304 (D-10783 to D-10799): a clean-up task closing DEF-0228: the contract and push 1, the code commit, push 2 with branch CI and two reviews, the acceptance by a fresh decider (D-10795) and the landing. DEF-0228 is closed as done; DEF-0239 is opened. Owed clean-up goes from 53 to 52. A scoping of the older open items found at most three that one task could close, against the five batch 22 needs. Many stops were the worker's own grouped calls and several the decision agent's wording or count slips, each ruled where it arose. Full account: `docs/runs/TASK-304-acceptance.md`.
+- Next: the planning that names batch 22's planned items from that scoping and proposes the remainder (D-10788 (2)), under the clean-up series of master plan section 6 point (6) (c).

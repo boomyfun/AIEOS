@@ -1,6 +1,6 @@
 # DEF-0228: the walk-end check's remaining tests and texts after TASK-295
 
-- Status: open
+- Status: done
 - Opened: 2026-12-16 (docs/runs/TASK-295-acceptance.md; reviews R1 3 and 11 and R2 T1, T3, X1 and E-a; KNOWN LIMIT (1) of docs/tasks/TASK-295.yaml :14; D-10570, D-10571)
 - Deferred by: decision agent (A41, A51), D-10571 and the decision that approves the records commit (D-10576)
 - Decision group: A (tests/unit/test_evaluation.py and the texts of src/aieos_bootstrap/evaluation.py, class high)
@@ -32,3 +32,4 @@ Run read-only on docs/Deferred by the records script make_records_295.py before 
 
 ## Log
 - 2026-12-16: opened (docs/runs/TASK-295-acceptance.md, D-10570, D-10571, D-10576).
+- 2026-12-18 (session a8e50aac; TASK-304 accepted as built, D-10795; landed D-10796; decided by: decision agent (A41, A51), D-10794 and D-10795): done: (i), (iii) by tests; (ii) by mutant m05 over the existing assertion; (iv), (v), (vi) by text; the gaps left are DEF-0239. docs/runs/TASK-304-acceptance.md.
