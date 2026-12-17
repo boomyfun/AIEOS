@@ -1,0 +1,133 @@
+# Task contract TASK-302 (recovery at start wired into launcher.start; DEF-0213; D-10698; D-10726; D-10728; the
+# roadmap's T1). Drafted by the worker: rule 15 approves a contract before the code commit is made. Whether this contract
+# is approved is recorded in the decision files, not here. The CI's G0 reads it at the commit that adds this file, whose
+# one parent must be the base commit named under input_state below.
+# THE DESIGN (D-10726 R1 to R8, D-10728). launcher.start runs startup.recover once, after the root check and before the
+# core's expiry, with the head it read; its own expiry stays after it (idempotent). A result other than "recovered"
+# gives "refused" with reason "recover": one "recover: result <r>, reason <r>" line, recover's findings and a line each
+# for what it appended, released, expired and left out; an answer that is not a mapping or a raise gives the same reason.
+# Then no expiry by start, no session row, no lease. On "recovered", recover's findings and those lines follow the
+# gone-records lines in every later result. One new keyword, recover (default startup.recover); recover gets start's
+# read, read_log, append and expire. START_KEYS is unchanged. launch_outside calls start with its defaults, so recovery
+# runs at every launch.
+# THE ORDER CHANGE: the expiry moves after HEAD, base and root; a start refused there runs no expiry (spec 7 revision
+# 31, committed before this contract).
+# MUTANTS (each killed on the drafts; m0 control): m1 expiry before recovery; m2 a refused recovery goes on; m3
+#    recovery's lines dropped; m4 head not passed; m5 the recover keyword ignored; m6 the lists dropped on a refusal;
+#    m7 the call's expire keyword renamed (killed by the real-recovery integration test).
+# MEASURED on a scratch clone (1483 commits): the real recovery takes 24 to 31 s; over a copy of the project's event log
+#    (140 lines, no local store) it gives "recovered" and appends 375 lines.
+# TOUCH LIST (point (6) (b)): Open items (at the base) naming a write path as a whole word, by git grep -l -w -E with the pattern of fill302.py: DEF-0031, DEF-0101, DEF-0131, DEF-0142, DEF-0152, DEF-0156. At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): git grep -l -E 'startup\.recover|launcher\.start|recovery at start|condition \(1\)|condition \(3\)|DEF-0213' over docs/Deferred at the base; open matches: DEF-0030, DEF-0101, DEF-0213, DEF-0232; each gets one state at acceptance.
+# SIZE (rule 15): 4 files; src/aieos_bootstrap/launcher.py +55 -18, tests/integration/test_launcher_repo.py +21 -2, tests/unit/test_launcher.py +104 -31, tests/unit/test_launcher_gone.py +17 -7; 73 changed lines outside tests.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: the paths under tests/** match). owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base tests against the new tree; measured on the drafts, 72 FAIL or ERROR lines, sha256 7e3fc6481be874839e1f0161a157b24a4dcf001ee1a3f939e7e86d9a39ec0c80 of the sorted list (the order change and the recovery stand-in). Any other failing base test is a stop.
+# KNOWN LIMITS: (1) a start refused at HEAD, base or root runs neither recovery nor the expiry; (2) what recovery
+#    appended stands when start refuses later; (3) a writer of the local store is not guarded against (DEF-0213);
+#    (4) `aieos end` and the hooks do not run recovery; (5) recovery walks every commit reachable from HEAD at every
+#    start: measured on a scratch clone of 1483 commits, 24 to 31 s, about 18 s on a second run; the time grows with the
+#    history up to the bound of 10000 commits, past which every start is refused; (6) the first recovery on a repository
+#    whose commits name tasks without submissions appends one observation for each such commit (measured: 375 on the
+#    clone with its log), permanently once committed; a second run appends none. A walk bounded below by a recorded
+#    commit, with the adoption that goes with it, is a separate later task (the acceptance opens a DEF item for it).
+# BATCH: the fifth accepted task of batch 24; the batch ends at its acceptance and its count is made then.
+# DEF-0232 does not ride: its points are in recovery.py, startup.py and writer.py and their tests, outside this write set.
+task: TASK-302
+contract_version: v1
+task_type: implementation
+objective: >-
+  Recovery at start runs in launcher.start before the core's expiry, and a recovery that does not recover grants no lease.
+traces_to:
+  - docs/Deferred/DEF-0213-a-hand-edited-task-submitted-line-suppresses-the-unfenced-write-observation.md
+input_state:
+  base_commit: aab9e6922e76d360808db67c6157b178aaf5544b
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 7da06109fc82c34bbbb515169b8d6859f50fd28cfbe5b5eb06c7abe616017637
+    docs/specs/spec-01-state-and-event-model.md: 9088a6a4cd7fa2d63664e91be57325ce8755ca15016a8fca1722739de46d8366
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_launcher_gone.py
+    - tests/integration/test_launcher_repo.py
+read_set:
+  paths:
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - src/aieos_bootstrap/startup.py
+    - src/aieos_bootstrap/writer.py
+    - tests/unit/test_launcher_end.py
+    - tests/unit/test_launcher_outside.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - .github/**
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/writer.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      start calls recover once after the root check and before the expiry, with its head and its read, read_log, append
+      and expire.
+  - AC2: >-
+      A recover result other than "recovered", an answer that is not a mapping and a raise each give "refused" with
+      reason "recover", with no expiry, no declaration read, no session and no lease.
+  - AC3: >-
+      On "recovered", recover's findings and one line each for appended, released, expired and left_out follow the gone
+      records lines; on a refusal of a mapping answer the findings give its result and reason, then those lines.
+  - AC4: >-
+      A start refused at HEAD, base or root calls neither recover nor the expiry; START_KEYS is unchanged.
+  - AC5: >-
+      The docstring of launcher.py states the order of the steps with recovery, and its limits.
+  - AC6: >-
+      Each mutant of the MUTANTS line fails a test on its own.
+  - AC7: >-
+      No added or changed line is longer than 120 characters or holds a CR, a tab or a non-ASCII character. The
+      acceptance states each point of the KNOWN LIMITS line.
+  - AC8: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request.
+  - AC9: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0 findings;
+      the OPS-002 step reports 0 owner-kept paths; the GOV-003 base tests step's failing list is the BASE TESTS line's.
+  - AC10: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any
+      fast-forward of main.
+  - AC11: >-
+      Deferred items at acceptance: a new item for the bounded recovery walk of KNOWN LIMITS (5) and (6) is opened; DEF-0213 gets its Log line and its 'Blocks v0.1' is decided again (D-10698); each item
+      of the touch list and of the B5b list gets one state; the batch 24 count of master plan section 6 point (6) (c) is
+      made and its running totals stated.
+  - AC12: >-
+      With recover left at its default, start on this repository and a new store root is not refused by the recovery step.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/launcher.py, tests/unit/test_launcher.py, tests/unit/test_launcher_gone.py, tests/integration/test_launcher_repo.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC6, AC8, AC12]}
+  - {gate: G3, check: constitution, args: [AC5, AC7, AC9, AC10, AC11, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
