@@ -58,11 +58,15 @@ Limits (AC10):
   token copy the named commit's own trailer still names it (at or before the watermark with no row, past it only with
   its row), so a fenced commit under an expired or lost lease then loses its observation with no finding; the log is
   not tamper-evident (specification 1 section 10 point 3; DEF-0213).
-- A cut log no longer names some commits: each gets the observation, or a compensating task.submitted when a held,
-  unexpired lease of its task and token and its submission row are both given; reconcile gives no finding for the cut
-  itself (startup.recover's step 0 checks the log against the watermark).
-- A line that disagrees with its commit's trailer names nothing, but its task and token stay used: no compensating
-  submission is made under that pair, and a second commit under it gets the observation.
+- A cut log no longer names some commits, and step 1 judges each of them like any commit that no line names: a
+  compensating task.submitted when its trailer's fence gives a pair that no task.submitted line uses, a held, unexpired
+  lease of that task and token is given and its submission row is given; nothing at this start when such a lease is
+  given and no row is given; else the observation. reconcile gives no finding for the cut itself (startup.recover's
+  step 0 checks the log against the watermark).
+- Every task.submitted line gives its task and token to the used pairs, whether or not it names its commit: a line that
+  disagrees with its commit's trailer, a line whose commit is not given, and a line past the watermark without its row
+  too. No compensating submission is made under that pair, and a commit of that pair that no line names gets the
+  observation.
 - The submission row is recorded before the append and kept when the append raises or is refused (submit's module
   docstring), so a later start under the counting lease compensates the commit its holder made, and past the watermark
   a hand-written line of that commit, task and token names it. A commit captured before its row is recorded is no
@@ -291,7 +295,9 @@ def reconcile(log, commits, leases, now, recorder, submissions, mark_length=None
     ``submissions``, required (task TASK-290; DEF-0214), is the local store's submission rows, each {commit, task_id,
     fencing_token}; step 1 compensates a commit only when one of them has its commit, its task and its token.
     ``mark_length`` (task TASK-299) is the watermark's length in bytes of the log: a task.submitted line that ends past
-    it names its commit only when one of the rows has that commit, task and token."""
+    it names its commit only when one of the rows has that commit, task and token.
+    A commit id given twice raises ValueError before anything is decided; only a direct caller can give one, since
+    startup._walk gives each commit once."""
     _check_arguments(log, commits, leases, now, recorder, submissions, mark_length)
     log = bytes(log)
     expired = [lease for lease in leases if not lease['expires_at'] > now]

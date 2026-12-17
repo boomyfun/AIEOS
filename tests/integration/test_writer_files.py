@@ -1442,21 +1442,23 @@ class TASK300WatermarkFiles(unittest.TestCase):
             self.assertEqual(r['result'], 'recovered', r['findings'])
             self.assertEqual([f for f in r['findings'] if f.startswith('step 0: ')], [])
             self.assertEqual(writer.read_watermark(root), mark)
-            with tempfile.TemporaryDirectory() as cut:
-                writer.open_store(cut)
-                source = sqlite3.connect(writer.store_path(root))
-                target = sqlite3.connect(writer.store_path(cut))
-                try:
-                    source.backup(target)
-                finally:
-                    target.close()
-                    source.close()
-                with open(writer.log_path(cut), 'ab') as f:
-                    f.write(before[:before.index(b'\n') + 1])  # cut at a line boundary
-                self.assertEqual(writer.read_watermark(cut), mark)
-                r = startup.recover(cut, cut, REC, T0, head='a' * 40, read=read)
-                self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
-                self.assertEqual(r['findings'][-1], startup._REFUSED_WATERMARK)
+            for name, kept in (('one byte short', before[:-1]),
+                               ('at a line boundary', before[:before.index(b'\n') + 1])):
+                with self.subTest(cut=name), tempfile.TemporaryDirectory() as cut:
+                    writer.open_store(cut)
+                    source = sqlite3.connect(writer.store_path(root))
+                    target = sqlite3.connect(writer.store_path(cut))
+                    try:
+                        source.backup(target)
+                    finally:
+                        target.close()
+                        source.close()
+                    with open(writer.log_path(cut), 'ab') as f:
+                        f.write(kept)
+                    self.assertEqual(writer.read_watermark(cut), mark)
+                    r = startup.recover(cut, cut, REC, T0, head='a' * 40, read=read)
+                    self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
+                    self.assertEqual(r['findings'][-1], startup._REFUSED_WATERMARK)
 
 
     def test_a_start_with_no_store(self):
