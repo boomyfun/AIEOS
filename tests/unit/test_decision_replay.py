@@ -428,6 +428,26 @@ class MainTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertTrue(any(l.startswith('NOTE: no tracked file is named events.jsonl') for l in lines))
 
+    def test_a_failed_engine_gate_with_no_decision_record_fails(self):
+        # TASK-306 (DEF-0223): no accepted engine pin, and a log with no decision record
+        gate = 'engine: the engine at the checked commit is not an accepted engine (0 accepted); it is not imported'
+        rc, lines = self.run_main([str(ROOT)], files=(b'\n'.join(LOG[:12]) + b'\n').decode('utf-8'))
+        self.assertEqual(rc, 1, lines)
+        self.assertIn('FAIL: ' + gate, lines)
+        self.assertIn('decision records: 0', lines[-1])
+        self.assertIn('failed: 1', lines[-1])
+
+    def test_a_failed_historical_gate_with_no_decision_record_fails(self):
+        # TASK-306 (DEF-0223): _historical_gate replaced by a stand-in that returns one finding
+        argv = [str(ROOT), PIN, decision_replay.HISTORICAL_FLAG, next(iter(decision_replay.HISTORICAL))]
+        text = (b'\n'.join(LOG[:12]) + b'\n').decode('utf-8')
+        with mock.patch.object(decision_replay, '_historical_gate', return_value=({}, ['stand-in finding'])):
+            rc, lines = self.run_main(argv, files=text)
+        self.assertEqual(rc, 1, lines)
+        self.assertIn('FAIL: stand-in finding', lines)
+        self.assertIn('decision records: 0', lines[-1])
+        self.assertIn('failed: 1', lines[-1])
+
     def test_arguments(self):
         # every case uses a log text that passes (LOG13), so the exit code and the printed lines come from the argument gate alone
         good = LOG13.decode('utf-8')

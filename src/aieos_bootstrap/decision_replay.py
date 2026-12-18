@@ -61,6 +61,8 @@ decision.acceptance line is replayed as the next paragraph says, or fails; no re
 skipped or counted as passing without a replay, with ONE exception (task TASK-141): a record of the violation path, recognised by violation_path_record
 (the form that violation.py writes and the earlier violation.detected line that it names), is reported "NOT REPLAYED: violation-path record (no Resume Check ran)"
 and counted apart; it is neither replayed nor counted as passed or as failed, because no Resume Check ran for it (violation.py UNCOVERED). In a file with no finding of form (the sentence of the next paragraph that begins "Every line of a log must be in the form") the engine gate comes first: when the engine is not an accepted one, every decision.execution line fails, a recognised record included. After that gate, the historical gate loads each copy that --historical-engine names (the historical engines, above), and a finding of it fails every decision.execution line in the same way.
+When either gate fails and no decision record was counted (a tree with no event log too), the entry prints one line
+"FAIL: " and the finding, and exits 1 (task TASK-306; DEF-0223).
 
 The replay of a decision.acceptance line (task TASK-167; DEF-0137 task B; decisions D-7557 and D-7558). The entry takes
 --governor-pin <sha256> after the repository, at most once; it is never an accepted engine, and an engine pin is never read as
@@ -228,6 +230,7 @@ LIMITS = (
     'the limits of the configuration and status reads apply (two separate reads; keys matched by text; ignore, attributes, core.checkStat-type keys not refused; a git before 2.44 on a partial clone may lazy-fetch): see the module docstring',
     'the copies of --historical-engine are read from the tree under check, not from a base: each is bound by its hash to its flag value and watched on the command line (task TASK-291; DEF-0210)',
     'the package src/aieos_bootstrap/engines/__init__.py runs unwatched and is not itself checked when a copy is imported; only on the command line is the load of the copy watched (compiled and seen exactly once), and an in-process caller without watch imports the copy unwatched',
+    'with no decision record, a failed engine or historical gate fails once per run, not per log (TASK-306)',
 )
 
 
@@ -1061,6 +1064,9 @@ def _main(argv, read, out, engine, watch=False):
                 out('REPLAYED %s ok' % where)
             for note in notes:
                 out('NOTE %s' % _safe(note))
+    if engine_gate is not None and total == 0:
+        failed += 1
+        out('FAIL: %s' % engine_gate)
     if not files:
         out('NOTE: no tracked file is named %s' % EVENTS_NAME)
     for limit in LIMITS:
