@@ -426,8 +426,9 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
         r = recovery.reconcile(given, commits, held, now, recorder, rows, **beyond)
         rfindings = [f for f in r.findings]
     except Exception as exc:  # AC10
-        return ended('refused', 'store', ['store: reconcile raised %s on the commits, the log, the leases, the submission '
-                                          'rows or the watermark length' % type(exc).__name__])
+        return ended('refused', 'store', ['store: reconcile raised %s on the commits, the log, the leases, the '
+                                          'recovery time, the recorder, the submission rows or the watermark length'
+                                          % type(exc).__name__])
     damaged = [f for f in rfindings if isinstance(f, str) and f.startswith('log: ')]
     if damaged:
         return ended('refused', 'log', damaged)

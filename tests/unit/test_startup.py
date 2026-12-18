@@ -104,10 +104,12 @@ class Store:
     """A stand-in writer that keeps a log and the leases; append decides with eventlog.append and the held lease, as
     writer.append_event does; ``stop_after`` raises on the append after that many have been made."""
 
-    def __init__(self, log=b'', leases=None, stop_after=None, release_gives=None, release_raises=None, rows=None):
+    def __init__(self, log=b'', leases=None, stop_after=None, release_gives=None, release_raises=None, rows=None,
+                 mark=None):
         self.log = log
         self.leases = list(leases or [])
         self.rows = [dict(ROW)] if rows is None else list(rows)
+        self.mark = dict(EMPTY_MARK) if mark is None else dict(mark)
         self.stop_after = stop_after
         self.release_gives = release_gives
         self.release_raises = release_raises
@@ -126,9 +128,11 @@ class Store:
         return [dict(x) for x in self.rows]
 
     def mark_state(self, root, log):
-        """Task TASK-300: a watermark of length 0, which every log begins with; not recorded in ``calls``."""
-        return {'mark': dict(EMPTY_MARK), 'malformed': False,
-                'covers': writer.watermark_covers(EMPTY_MARK, log), 'held_back': False}
+        """Task TASK-300: the watermark row of the stand-in. With no mark given, a watermark of length 0: every
+        log begins with it and it covers every log, so every line is past it (the strictest case; not recorded in
+        ``calls``). TASK-308: a given mark is the row that mark_state returns."""
+        return {'mark': dict(self.mark), 'malformed': False,
+                'covers': writer.watermark_covers(self.mark, log), 'held_back': False}
 
     def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None):
         self.calls.append(('append', event_type, payload, event_id, appended_at, recorder, task_id, fencing_token))
@@ -1114,8 +1118,8 @@ class TASK300Watermark(unittest.TestCase):
         table, head = line_history(PLAIN, FENCED)
         r, _ = run(table, head, Store(leases=[LEASE], rows=[{'commit': 'x'}]))
         self.assertEqual(r['findings'][-1],
-                         'store: reconcile raised ValueError on the commits, the log, the leases, the submission rows or the '
-                         'watermark length')
+                         'store: reconcile raised ValueError on the commits, the log, the leases, the recovery '
+                         'time, the recorder, the submission rows or the watermark length')
 
     def test_readopt_does_nothing_or_refuses(self):
         """TASK-300 AC5: nothing held back gives "nothing"; no watermark row and a damaged log are refused; recover
@@ -1169,6 +1173,25 @@ class TASK299Release(unittest.TestCase):
         store = Store(log=both, leases=[LEASE], rows=[])
         r, _ = run(table, head, store, mark_state=state_of(mark_of(first)))
         self.assertEqual((r['result'], r['released']), ('recovered', [LEASE]), r['findings'])
+        self.assertEqual(store.appends(), [])
+
+    def test_the_stand_in_store_holds_its_own_watermark(self):
+        """TASK-308 (DEF-0232 (7)): with no mark_state given, Store's own mark_state decides: a mark of a shorter
+        prefix of the log covers, a mark of another log does not."""
+        first = submitted_line(cid(2))
+        record = {'record_id': 'r-after', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                  'recorder': REC, 'subject': 'a subject'}
+        both = eventlog.append(first, 'record.added', record, 'ev-after', NOW, recorder=REC).log
+        table, head = line_history(PLAIN, FENCED)
+        store = Store(log=both, leases=[LEASE], rows=[], mark=mark_of(first))
+        r, _ = run(table, head, store)
+        self.assertEqual((r['result'], r['released']), ('recovered', [LEASE]), r['findings'])
+        self.assertEqual(store.appends(), [])
+        log = submitted_line(cid(2))
+        store = Store(log=log, leases=[LEASE], mark=mark_of(log[:-1] + b' '))
+        r, _ = run(table, head, store)
+        self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
+        self.assertEqual(r['findings'], [startup._REFUSED_WATERMARK])
         self.assertEqual(store.appends(), [])
 
     def test_a_line_that_needs_no_row_releases(self):
