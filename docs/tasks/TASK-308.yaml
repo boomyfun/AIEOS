@@ -1,0 +1,138 @@
+# Task contract TASK-308 (DEF-0232 points (1) and (7): the clean-up task that master plan section 6 point (6) (c) asks after
+# batch 25; the roadmap's order of v0.1 keeps it as the item that missed T1's ride; D-10854, D-10856, D-10857). Drafted by the
+# worker: rule 15 approves a contract before the code commit is made. Whether this contract is approved is recorded in the
+# decision files, not here. The CI's G0 reads it at the commit that adds this file, whose one parent must be the base commit
+# named under input_state below.
+# THE CHANGE: (1) src/aieos_bootstrap/startup.py, the finding of a reconcile that raises (:429-430), becomes
+#    'store: reconcile raised %s on the commits, the log, the leases, the recovery time, the recorder, the submission rows
+#    or the watermark length' (reconcile's argument order, recovery.py :295, :252-:255), split over two string literals as now.
+#    Its only reader outside docs is tests/unit/test_startup.py :1117-1118, whose expected string changes the same way.
+#    docs/tasks/TASK-301.yaml quotes the old text; it is a historical contract and is not changed.
+#    (7) tests/unit/test_startup.py: (7b) class Store gains the keyword mark=None; self.mark is dict(EMPTY_MARK) when it is
+#    None, else dict(mark); mark_state returns {'mark': dict(self.mark), 'malformed': False, 'covers':
+#    writer.watermark_covers(self.mark, log), 'held_back': False}; its docstring says that the default length-0 mark is the
+#    strictest case, with every line past it; the 63 existing uses keep the default. One new test goes through run() with no
+#    mark_state given, so Store's own mark_state is used: (i) Store(log=both, leases=[LEASE], rows=[], mark=mark_of(first)),
+#    built as at test_startup.py :1164-:1169, gives 'recovered', released [LEASE] and no appends; (ii) Store(log=
+#    submitted_line(cid(2)), leases=[LEASE], mark=mark_of(log[:-1] + b' ')) gives ('refused', 'log'), findings
+#    [startup._REFUSED_WATERMARK] and no appends. (7a) No test code for the watermark_covers mutant: by the worker's and the
+#    decision agent's reading it is already killed in the unit runs alone (test_startup.py :921-:935, :1069, :1082 and
+#    test_writer.py :4197); the mutant run below must SHOW it, in each module alone (D-10857 C1 to C3).
+# DEF-0232: closed as done at acceptance when the points are met as above; the default length-0 mark of Store is KNOWN LIMIT (1).
+# MUTANTS (clone only; each killed by the named run, judged per module): mA the old finding text, killed by
+#    test_rows_out_of_form_are_named_in_the_finding; mB watermark_covers returns True (writer.py :834), run twice, against
+#    tests/unit/test_startup.py alone and against tests/unit/test_writer.py alone, killed in each; mC Store.mark_state ignores
+#    self.mark and uses EMPTY_MARK, killed by the new test. A mB that survives in either module is a stop, brought alone.
+# TOUCH LIST (point (6) (b)): open items naming a write path as a whole word, by git grep -l -w -E 'startup[.]py|test_startup[.]py'
+#    over docs/Deferred at the base (D-10857 (g2a)): DEF-0030, DEF-0213, DEF-0232, DEF-0233, DEF-0235, DEF-0238 (open; the
+#    others hit are done: DEF-0052, 0054, 0219, 0220, 0228, 0230, 0231). At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): git grep -l -w -E 'startup[.]recover|reconcile raised|watermark_covers|mark_state|DEF-0232' over
+#    docs/Deferred at the base (D-10857 (g2b)), open matches only: DEF-0213, DEF-0232, DEF-0233, DEF-0235, DEF-0238; each gets
+#    one state at acceptance.
+# SIZE (rule 15): 2 files, 1 outside tests; about 2 changed lines outside tests and about +45 in tests/unit/test_startup.py.
+#    If the code needs more, stop and bring it back; it is not split silently.
+# CHANGE CLASS: high (the path under tests/** matches R3). owner_kept_act is false: no write-set path is an owner-kept path
+#    (OWNER_PATHS at .github/workflows/aieos-checks.yml :664 and :756; OPS-002 must report 0 of N owner-kept paths; the precedent TASK-303 had the same two paths in its write set and its
+#    CI reported "OPS-002 0 of 13 owner-kept", TASK-303-acceptance.md :12); a Grep of decision-matrix.md and governor-spec.md
+#    for startup.py, test_startup, test_writer and writer.py found no match (D-10857 (g3); D-10823's lesson).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree; expected: the one changed expected
+#    string of test_startup.py is the only base test that may fail (the finding's wording); the code-commit request measures it.
+# KNOWN LIMITS: (1) Store's default length-0 mark still always covers; it is kept on purpose as the strictest case and the
+#    base tests are unchanged; (2) a bad recovery time or recorder cannot reach reconcile through startup.recover, whose
+#    argument check (startup.py :144-:154, :368) refuses them first, so the two new names in the finding are for a direct
+#    caller of reconcile only; (3) docs/tasks/TASK-301.yaml keeps the old text.
+# BATCH: TASK-308 is the first task of batch 26 and the clean-up task that point (6) (c) asks after batch 25 (rise 1,
+#    D-10854). DEF-0232 was not open at 0ac797c38749 or at 5103c5eb851a and was open at 81d4b394088b (D-10857 (g1)); closed
+#    as done it counts toward batch 24: owed 7 (docs/runs/TASK-307-acceptance.md :37) to 6.
+task: TASK-308
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close DEF-0232: the finding of a reconcile that raises names all its inputs, and the stand-in store of the startup tests
+  can hold a mark of a shorter prefix, shown by a test and by the watermark_covers mutant run in each unit module alone.
+traces_to:
+  - docs/Deferred/DEF-0232-the-test-strength-and-wording-points-of-task-301s-reviews.md
+input_state:
+  base_commit: 3ac5fc5b9b283c1ff1bc878e13fbbd24c7f5a2a1
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0232-the-test-strength-and-wording-points-of-task-301s-reviews.md: fdf1fcc7ccb3c335cce8bc5e2344d7ccccba357395a353c57b32497b9c83def2
+write_set:
+  paths:
+    - src/aieos_bootstrap/startup.py
+    - tests/unit/test_startup.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0232-the-test-strength-and-wording-points-of-task-301s-reviews.md
+    - src/aieos_bootstrap/startup.py
+    - src/aieos_bootstrap/recovery.py
+    - src/aieos_bootstrap/writer.py
+    - tests/unit/test_startup.py
+    - tests/unit/test_writer.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/resume_check.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of src/aieos_bootstrap/startup.py changes only the text of the finding of (1), by the two literals; no other
+      behaviour changes. The diff is read whole by the decision agent.
+  - AC2: >-
+      The new test fails on the base module and Store (run alone against them) and passes on the new ones; mA, mB (in each of
+      the two unit modules alone) and mC each fail the test or the module run named for them. Every existing test is unchanged but the one
+      expected string of (1), and passes.
+  - AC3: >-
+      Scope and bytes by machine: the code-commit request states each changed path's SHA-256, size, line count and numstat;
+      no added line is longer than 120 characters or holds a CR, a tab or a non-ASCII character; no string constant in src
+      is exactly valid, accepted or approved (OPS-003).
+  - AC4: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request.
+  - AC5: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0 findings; the
+      INV-010 step exits 0; the OPS-002 step reports 0 owner-kept paths; the GOV-003 base tests step's failing list is the
+      BASE TESTS line's.
+  - AC6: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any fast-forward
+      of main.
+  - AC7: >-
+      Closing and limits, stated at acceptance: DEF-0232 is closed as done with a dated Log line; each item of the touch list
+      and of the B5b list gets one state; the running totals of revisions 19 and 21 are stated with each KNOWN LIMIT; the
+      roadmap's progress section is carried forward (D-10856 condition 4).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/startup.py, tests/unit/test_startup.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
