@@ -1,0 +1,118 @@
+# Task contract TASK-306 (DEF-0223: a failed engine gate, present or historical, on a log with no decision record
+# exits 0 and prints nothing; the first planned item of batch 23 on revision 21's route; D-10823). The number TASK-306 was
+# not used by the stopped contract of D-10822 (nothing was committed). Drafted by the worker: rule 15 approves a contract
+# before the code commit is made. Whether this contract is approved is recorded in the decision files, not here. The CI's
+# G0 reads it at the commit that adds this file, whose one parent must be the base commit named under input_state below.
+# THE CHANGE: src/aieos_bootstrap/decision_replay.py, _main: after the loop over the event logs, when engine_gate is not
+#    None and no decision record was counted (total == 0; a tree with no event log too), failed is raised by one and one line "FAIL: <engine_gate>" is
+#    printed, so the exit code is 1 and the totals line shows failed: 1. With one or more decision records nothing changes:
+#    each record still prints its own "FAIL <where>: <engine_gate>" line. The module docstring's fail-closed text and the
+#    LIMITS tuple say so in one sentence each. tests/unit/test_decision_replay.py gains two tests, each calling the entry
+#    on a log with no decision record: (1) the present engine's gate fails (no accepted engine pin); (2) the historical
+#    gate fails (_historical_gate replaced by a stand-in that returns one finding). Each asserts exit 1, the FAIL line
+#    with the gate's text and "failed: 1" in the totals line.
+# DEF-0223: the item's Resume when is "the next task contract that changes the entry (_main) of decision_replay.py"; it is
+#    met by this contract.
+# MUTANTS: M1 the new block removed fails both tests; M2 the new block without the increment of failed fails both tests
+#    (the exit code stays 0).
+# TOUCH LIST (point (6) (b)): Open items (at the base) naming a write path as a whole word, by git grep -l -w -E with the pattern of fill306d.py: DEF-0035, DEF-0137, DEF-0213, DEF-0221, DEF-0223, DEF-0238. At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): git grep -l -i -E 'engine gate|_historical_gate|no decision record' over docs/Deferred at the base; open matches: DEF-0137, DEF-0221, DEF-0223, DEF-0238; each gets one state at acceptance.
+# SIZE (rule 15): 2 files, 1 outside tests; at most 12 changed lines outside tests (docstring and LIMITS included).
+# CHANGE CLASS: high (the path under tests/** matches R3). owner_kept_act is false by the reading applied to TASK-291 to
+#    TASK-299: no write-set path is an owner-kept path (OPS-002 must report 0 of 2), and a Grep of the decision matrix and
+#    of governor-spec.md for decision_replay finds no match (D-10823's lesson, done before this draft).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree; expected 0 FAIL or ERROR lines
+#    (test_no_decision_record_passes keeps its passing gate; every test that expects exit 1 already has records).
+# KNOWN LIMITS: (1) the INV-010 step's comment in .github/workflows/aieos-checks.yml says that with no decision record it
+#    passes; that sentence stays and holds only while the engine gate passes (compare DEF-0137 :35: only with
+#    well-formed pins); changing it is its own A66 decision, not made in this task;
+#    (2) the historical test replaces _historical_gate by a stand-in, so the real gate's findings are not run; (3) the
+#    line is printed once per run, not per log file.
+# BATCH: the first planned item of batch 23 (revision 21); counts toward batch 23's rise if closed as done.
+task: TASK-306
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close DEF-0223: a failed engine gate, present or historical, on a log with no decision record gives exit 1 and prints
+  the gate's finding.
+traces_to:
+  - docs/Deferred/DEF-0223-a-failed-engine-gate-on-a-log-with-no-decision-record-exits-0-and-prints-nothing.md
+input_state:
+  base_commit: 44556ec9a8815c3ea2ce8c04f7f3b1cea078c801
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0223-a-failed-engine-gate-on-a-log-with-no-decision-record-exits-0-and-prints-nothing.md: 4f9e364d69c2a0ebfa65199ed1b3ebc954a83ba38ef4e622678e9a0aa785c7d9
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay.py
+    - tests/unit/test_decision_replay.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0223-a-failed-engine-gate-on-a-log-with-no-decision-record-exits-0-and-prints-nothing.md
+    - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+    - src/aieos_bootstrap/decision_replay.py
+    - tests/unit/test_decision_replay.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/evaluation_policy.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of src/aieos_bootstrap/decision_replay.py adds the block of THE CHANGE after the loop over the event logs
+      and before the NOTE for an empty file list, and one sentence each to the module docstring and the LIMITS tuple; no
+      other behaviour changes. The diff is read whole by the decision agent.
+  - AC2: >-
+      The two new tests fail on the base module (run alone against it) and pass on the new one; M1 and M2 each fail both.
+      The existing test test_no_decision_record_passes passes unchanged.
+  - AC3: >-
+      Scope and bytes by machine: the code-commit request states each changed path's SHA-256, size, line count and
+      numstat; no added line is longer than 120 characters or holds a CR, a tab or a non-ASCII character; no
+      string constant in src is exactly valid, accepted or approved (OPS-003).
+  - AC4: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request.
+  - AC5: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0 findings;
+      the INV-010 step exits 0 and prints the totals of the base (decision records 21, replayed and passed 19, failed 0,
+      not replayed 2); the OPS-002 step reports 0 owner-kept paths; the GOV-003 base tests step's failing list is empty.
+  - AC6: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any
+      fast-forward of main.
+  - AC7: >-
+      Closing and limits, stated at acceptance: DEF-0223 is closed as done with a dated Log line; each item of the touch
+      list and of the B5b list gets one state; the running totals of revisions 19 and 21 are stated with each KNOWN LIMIT.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/decision_replay.py, tests/unit/test_decision_replay.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
