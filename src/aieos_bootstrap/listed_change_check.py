@@ -21,6 +21,8 @@ bound only as the first parameter of a method; an attribute store is allowed onl
 A non-call attribute read is allowed only for a name of _ATTRS (a seed from the base texts) or for ``self.<name>`` where the class stores <name> on self;
 an attribute chain therefore cannot reach a module through an object (such as a generator's frame). No Assign binds a name to an attribute rooted at an
 imported module unless that attribute is the callee of a call or an ast node class of _AST_CLASSES that is the second argument of isinstance. The names help, license, credits, copyright, exit and quit, and the binding of isinstance, are refused. _BUILTINS is a fixed list.
+unittest.main is not a pair, as the object it returns holds a module in .module. A value pair is seeded only for a value immutable through and through,
+and a changed top-level statement that binds its name is refused unless it is an Assign of a tuple display of constants and of such tuple displays.
 
 Reading R3, binding and removal. A name that a changed statement binds at module level (for a class, in the class body) may not be a name that the imports
 bind, nor a name that an inherited statement reads unless the base already bound it at module level (so ``def Path`` before an inherited call of Path is
@@ -38,7 +40,7 @@ _ALLOWED_IMPORTS = frozenset((('datetime', None), ('re', None), ('ast', None), (
 _PAIRS = frozenset((('re', 'compile'), ('datetime', 'datetime'),
                     ('records', 'check_log'), ('eventlog', 'refusal_record'), ('metrics_report', 'report'),
                     ('json', 'dumps'), ('json', 'loads'), ('ast', 'parse'), ('ast', 'walk'), ('ast', 'get_docstring'),
-                    ('unittest', 'TestCase'), ('unittest', 'main'), ('pathlib', 'Path')))
+                    ('unittest', 'TestCase'), ('pathlib', 'Path')))
 _VALUE_PAIRS = frozenset((('metrics_report', 'METRIC_NAMES'),))
 _AST_CLASSES = frozenset((('ast', 'Import'), ('ast', 'ImportFrom'), ('ast', 'Name'), ('ast', 'Attribute'), ('ast', 'Call'),
                           ('ast', 'Constant')))
@@ -450,6 +452,10 @@ def _members(cls):
     return out
 
 
+def _frozen_tuple(node):
+    return type(node) is ast.Tuple and all(type(x) is ast.Constant or _frozen_tuple(x) for x in node.elts)
+
+
 def _safe(base_text, new_text):
     b = ast.parse(base_text)
     n = ast.parse(new_text)
@@ -481,7 +487,10 @@ def _safe(base_text, new_text):
     import_names = set(mods) | set(names)
     base_bound = _bound(b.body)
     judge = _Judge(mods, names)
+    values = {name for _, name in _VALUE_PAIRS}
     for s in changed:
+        if _bound([s]) & values and not (type(s) is ast.Assign and _frozen_tuple(s.value)):
+            _fail()
         for name in _bound([s]):
             if name in import_names or (name in reads and name not in base_bound):
                 _fail()

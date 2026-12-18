@@ -3,7 +3,7 @@ import ast
 import unittest
 from pathlib import Path
 
-from aieos_bootstrap import listed_change_check as lcc
+from aieos_bootstrap import listed_change_check as lcc, metrics_report
 
 ROOT = Path(__file__).resolve().parents[2]
 BASE = '''import ast
@@ -507,6 +507,35 @@ class TASK278Gaps(unittest.TestCase):
                           'test_removing_a_class_member_that_nothing_reads_is_safe_and_one_that_is_read_is_refused')):
             self.assertNotIn('def ' + old + '(', text)
             self.assertIn('def ' + new + '(', text)
+
+
+class TASK305Gaps(unittest.TestCase):
+    def test_every_value_pair_is_immutable_through_and_through(self):
+        """TASK-305 AC1, DEF-0209 points 1 to 4: a value reached through a name that no import binds cannot be changed in place."""
+        def frozen(v):
+            return type(v) in (str, int, bool, type(None)) or type(v) in (tuple, frozenset) and all(frozen(x) for x in v)
+
+        modules = {'metrics_report': metrics_report}
+        self.assertTrue(lcc._VALUE_PAIRS)
+        for module, name in lcc._VALUE_PAIRS:
+            self.assertTrue(frozen(getattr(modules[module], name)), (module, name))
+
+    def test_a_value_pair_name_is_rebound_only_to_a_tuple_of_constants(self):
+        """TASK-305 AC1: a changed top-level statement may bind a value pair's name only to a tuple display of constants."""
+        base = BASE + '\n\nMETRIC_NAMES = ("a", "b")\n'
+        for src in ('METRIC_NAMES = ["a"]', 'METRIC_NAMES = ("a", ["b"])', 'def METRIC_NAMES():\n    return 1',
+                    'class METRIC_NAMES(object):\n    names = []'):
+            self.assertIs(lcc.safe(base, BASE + '\n\n' + src + '\n'), False, src)
+        self.assertIs(lcc.safe(base, BASE + '\n\nMETRIC_NAMES = ("c", ("d",))\n'), True)
+
+    def test_a_call_of_unittest_main_in_a_changed_statement_is_refused(self):
+        """TASK-305 AC1, DEF-0209 point 5: unittest.main(...).module holds a module object."""
+        base = BASE.replace('import re\n', 'import re\nimport unittest\n')
+        self.assertNotEqual(base, BASE)
+        for src in ('def f():\n    return unittest.main(exit=False).module',
+                    'def f():\n    x = unittest.main(exit=False)\n    return x.module', 'def f():\n    unittest.main()'):
+            self.assertIs(lcc.safe(base, base + '\n\n' + src + '\n'), False, src)
+        self.assertIs(lcc.safe(base, base + '\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)\n'), True)
 
 
 if __name__ == '__main__':
