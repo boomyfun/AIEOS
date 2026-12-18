@@ -8,7 +8,7 @@ import re
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import gitread
+from aieos_bootstrap import gitread, resume_check
 from aieos_bootstrap import task_contract as tc
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / 'src' / 'aieos_bootstrap'
@@ -433,6 +433,72 @@ class AC3Parse(unittest.TestCase):
         self.assertEqual(len(exact), MIB)
         self.assertEqual(read(exact)['result'], 'read')
         self.assertEqual(read(VALID + '# é€\n')['result'], 'read')
+
+
+class AC3Budgets(unittest.TestCase):
+
+    BAD = [('{tokens: 1k, cost: 5}', 'parse: budget name out of form'),
+           ('{tokens: lots}', 'parse: budget limit out of form'),
+           ('{retries: three}', 'parse: budget limit out of form'),
+           ('{tokens: 1k, tokens: 2k}', 'parse: repeated budget name'),
+           ('{tokens: "600k"}', 'parse: budgets line out of form'),
+           ('{tokens: 1k,wall_time: 4h}', 'parse: budgets line out of form'),
+           ('{tokens 1k}', 'parse: budgets line out of form')]
+
+    def forms(self, budgets):
+        return ['autonomy:\n  max_level: L1\n  budgets: %s\n' % budgets,
+                'autonomy: {max_level: L1, budgets: %s}\n' % budgets]
+
+    def refused(self, text, finding):
+        r = tc.parse_contract(text, 'TASK-071')
+        self.assertEqual((r['result'], r['reason'], r['findings']), ('unreadable', 'parse', [finding]))
+
+    def test_each_budget_refusal_in_both_forms(self):
+        """TASK-071 AC3 (DEF-0226): a fifth name, a limit the Resume Check cannot read, a repeated name and a budgets
+        text out of form, each its exact finding, in the indented form and in the one-line form of the autonomy
+        section."""
+        for budgets, finding in self.BAD:
+            for tail in self.forms(budgets):
+                with self.subTest(tail=tail):
+                    self.refused(VALID + tail, finding)
+
+    def test_the_other_shapes_of_a_budgets_line(self):
+        """TASK-071 AC3 (DEF-0226): the block form, a repeated budgets line, a budgets line at another indent and a
+        one-line form with no max_level are each a budgets line out of form."""
+        for tail in ('autonomy:\n  max_level: L1\n  budgets:\n    tokens: 1k\n',
+                     'autonomy:\n  budgets: {tokens: 1k}\n  budgets: {tokens: 1k}\n',
+                     'autonomy:\n  max_level: L1\n   budgets: {tokens: 1k}\n',
+                     'autonomy: {budgets: {tokens: 1k}}\n'):
+            with self.subTest(tail=tail):
+                self.refused(VALID + tail, 'parse: budgets line out of form')
+
+    def test_budgets_that_read(self):
+        """TASK-071 AC3 (DEF-0226): the committed budgets forms, an empty mapping, and a contract with no autonomy
+        section or no budgets in it, read."""
+        for budgets in ('{tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}',
+                        '{tokens: 1500k, wall_time: 10h, retries: 3, human_attention: 0m}', '{}', '{retries: 0}',
+                        '{tokens: 7}'):
+            for tail in self.forms(budgets):
+                with self.subTest(tail=tail):
+                    self.assertEqual(tc.parse_contract(VALID + tail, 'TASK-071')['result'], 'read')
+        for tail in ('', 'autonomy:\n  max_level: L1\n', 'autonomy: {max_level: L1}\n'):
+            with self.subTest(tail=tail):
+                self.assertEqual(tc.parse_contract(VALID + tail, 'TASK-071')['result'], 'read')
+
+    def test_the_mirror_equals_the_resume_checks(self):
+        """TASK-071 AC3 (DEF-0226): the mirrored constants equal resume_check's, and over a table of limits read as
+        text the mirror accepts exactly what resume_check._parsed accepts."""
+        self.assertEqual(tc._BUDGET_NAMES, resume_check._BUDGET_NAMES)
+        self.assertEqual(tc._COUNT_UNITS, resume_check._TOKEN_UNITS)
+        self.assertEqual(tc._SPAN_UNITS, resume_check._TIME_UNITS)
+        self.assertEqual(tc._AMOUNT.pattern, resume_check._AMOUNT.pattern)
+        self.assertEqual(tc._RETRIES_TEXT.pattern, resume_check._RETRIES_TEXT.pattern)
+        table = ['600k', '1500k', '600', '0', '4h', '10h', '10d', '0m', '10m', '3', '03', '07', 'lots', 'three', '4x',
+                 'k', '1e3']
+        for name in sorted(tc._BUDGET_NAMES):
+            for value in table:
+                with self.subTest(name=name, value=value):
+                    self.assertEqual(tc._limit_ok(name, value), resume_check._parsed(name, value, False) is not None)
 
 
 class AC5WhatItImports(unittest.TestCase):

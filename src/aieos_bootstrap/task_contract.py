@@ -23,7 +23,9 @@ The flow, in this order, the first step that ends giving the result, one finding
 (3) the contract's bytes: at most 1 MiB, strict UTF-8, no U+FEFF anywhere, none of the controls C0 but the line feed,
     DEL, C1, U+2028 or U+2029; reason "bytes".
 (4) the parse, parse_contract: the lines in file order, then the fields, then the task; reason "parse", and "task" for
-    a task other than task_id.
+    a task other than task_id. The budgets of a contract's autonomy section are read in their two forms (an
+    indented "  budgets: {...}" line, or a one-line "autonomy: {max_level: <v>, budgets: {...}}") by the reading of
+    resume_check._parsed, mirrored here.
 (5) "read", reason None, findings [], with task, base_commit, write_set and forbidden (fresh lists of str).
 (6) no exception escapes: one outside step (2)'s try gives "unreadable", reason "entry", findings ["entry: <type name>"].
 
@@ -33,7 +35,8 @@ form); "tree" (tree: tree text over the cap, line out of form, repeated name, do
 missing, contract missing, docs not a tree, tasks not a tree, contract not a 100644 blob, state not a tree, state
 tasks not a tree, state contract not a blob, contract in both folders); "bytes" (bytes: over the cap,
 not UTF-8, byte-order mark, control character); "parse" (parse: top-level line out of form, base_commit line out of
-form, write_set line out of form, forbidden line out of form, repeated key, item out of form, task missing, base_commit
+form, write_set line out of form, forbidden line out of form, budgets line out of form, repeated budget name,
+budget name out of form, budget limit out of form, repeated key, item out of form, task missing, base_commit
 missing, base_commit out of form, write_set empty, forbidden empty, task value out of form); "task" (task: another
 task); "entry". No finding holds any part of git's output, error text or a name from a tree.
 
@@ -46,6 +49,10 @@ Stated limits:
 - Its refusals are stricter than G0's, and G0's rules are copied, not shared: a contract G0 accepts can be "unreadable"
   here, which fails closed. Step (3) refuses a U+FEFF anywhere, a carriage return, NUL, tab and the other C0 controls,
   DEL, the C1 controls, U+2028 and U+2029, so a committed CRLF contract that G0 accepts is refused.
+- The budgets reading is mirrored from resume_check.py, not shared (this module's imports are fixed): a test holds the
+  constants and the accepted forms equal. A limit is read as text, so a form that a YAML loader types otherwise
+  (retries 03, a bare number of wall_time) is refused here and accepted by the Resume Check, which fails closed; a
+  contract with no autonomy section, or no budgets in it, is read here and refused later by the Resume Check.
 - The object store only: a commit that does not exist, a shallow or partial clone without the objects, or another hash
   form gives "unreadable". The commit is not proven a commit object: any object whose text parse_commit accepts is
   followed.
@@ -74,6 +81,14 @@ _KEY = re.compile(r'[a-z_]+')
 _ITEM = re.compile(r'[A-Za-z0-9_./*-]+')
 _LINE = re.compile(r'([0-7]{6}) (blob|tree|commit) ([0-9a-f]{40}|[0-9a-f]{64})\t([^/]+)')
 _CONTROL = re.compile('[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\u2028\\u2029]')
+_BUDGET_NAMES = frozenset(('tokens', 'wall_time', 'retries', 'human_attention'))
+_COUNT_UNITS = {'': 1, 'k': 1000, 'm': 1000000}
+_SPAN_UNITS = {'s': 1, 'm': 60, 'h': 3600, 'd': 86400}
+_AMOUNT = re.compile(r'([0-9]+)([a-z]*)')
+_RETRIES_TEXT = re.compile(r'0|[1-9][0-9]*')
+_LIMIT = re.compile(r'[0-9a-z]+')
+_BUDGETS_LINE = re.compile(r'  budgets: (\{[^{}]*\})')
+_ONE_LINE = re.compile(r' \{max_level: [A-Za-z0-9_]+, budgets: (\{[^{}]*\})\}')
 
 
 class _Refused(Exception):
@@ -189,11 +204,34 @@ def _item_ok(item):
     return not any(s in ('', '.', '..') for s in item.split('/'))
 
 
+def _limit_ok(name, value):
+    """The mirror of resume_check._parsed(name, value, False) for a limit read as text."""
+    if name == 'retries':
+        return _RETRIES_TEXT.fullmatch(value) is not None
+    m = _AMOUNT.fullmatch(value)
+    return m is not None and m.group(2) in (_COUNT_UNITS if name == 'tokens' else _SPAN_UNITS)
+
+
+def _budgets(text):
+    """Step (4) (i), the budgets mapping "{name: limit, ...}" of a contract's autonomy: one finding per rule, in this
+    order (the Resume Check's reading)."""
+    pairs = [p.split(': ', 1) for p in text[1:-1].split(', ')] if text != '{}' else []
+    if any(len(p) != 2 or _KEY.fullmatch(p[0]) is None or _LIMIT.fullmatch(p[1]) is None for p in pairs):
+        raise _Refused('parse', 'parse: budgets line out of form')
+    names = [p[0] for p in pairs]
+    if len(set(names)) != len(names):
+        raise _Refused('parse', 'parse: repeated budget name')
+    if any(n not in _BUDGET_NAMES for n in names):
+        raise _Refused('parse', 'parse: budget name out of form')
+    if not all(_limit_ok(n, v) for n, v in pairs):
+        raise _Refused('parse', 'parse: budget limit out of form')
+
+
 def _lines(text):
     """Step (4) (i): the lines in file order; the first broken rule gives the one finding."""
     section, seen = None, set()
     task = base = None
-    base_seen = paths_seen = False
+    base_seen = paths_seen = budgets_seen = False
     write_set, forbidden = [], []
     for raw in text.split('\n'):
         if not raw.strip() or raw.lstrip().startswith('#'):
@@ -210,6 +248,11 @@ def _lines(text):
             section = key
             if key == 'task':
                 task = rest[1:]
+            if key == 'autonomy' and 'budgets' in rest:
+                m = _ONE_LINE.fullmatch(rest)
+                if m is None:
+                    raise _Refused('parse', 'parse: budgets line out of form')
+                _budgets(m.group(1))
             continue
         if section == 'input_state' and raw.startswith('  base_commit:'):
             if raw == '  base_commit:':
@@ -239,6 +282,12 @@ def _lines(text):
                 forbidden.append(raw[len('  - '):])
             else:
                 raise _Refused('parse', 'parse: forbidden line out of form')
+        elif section == 'autonomy' and raw.lstrip(' ').startswith('budgets:'):
+            m = _BUDGETS_LINE.fullmatch(raw)
+            if m is None or budgets_seen:
+                raise _Refused('parse', 'parse: budgets line out of form')
+            budgets_seen = True
+            _budgets(m.group(1))
     return task, base, write_set, forbidden
 
 
