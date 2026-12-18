@@ -1,0 +1,142 @@
+# Task contract TASK-307 (DEF-0226: the contract check accepts a contract whose budgets the Resume Check refuses; the first
+# planned item of batch 23 left after TASK-306 on revision 21's route; D-10838, D-10839). Drafted by the worker: rule 15
+# approves a contract before the code commit is made. Whether this contract is approved is recorded in the decision files,
+# not here. The CI's G0 reads it at the commit that adds this file, whose one parent must be the base commit named under
+# input_state below.
+# THE CHANGE: src/aieos_bootstrap/task_contract.py, parse_contract, reads the budgets of a contract's autonomy section in
+#    its two committed forms: (i) under a top-level "autonomy:" the indented line "  budgets: {name: value, ...}", and
+#    (ii) the one-line top-level form "autonomy: {max_level: <v>, budgets: {...}}". It refuses, under reason "parse" with a
+#    finding that says which rule failed: any other shape of a budgets line (block form, quoted keys or values), a repeated
+#    budget name, a name other than tokens, wall_time, retries and human_attention, and a limit that the mirror of the Resume
+#    Check's reading (resume_check._parsed with is_use false) does not accept. One finding for each of these rules, in
+#    that order: "parse: budgets line out of form", "parse: repeated budget name", "parse: budget name out of form" and
+#    "parse: budget limit out of form". A contract with no autonomy section, or with no
+#    budgets in it, stays "read" as now (the Resume Check refuses it later; a stated KNOWN LIMIT). The reading is MIRRORED in
+#    task_contract.py (about 25 lines of constants and two small functions; no new import; no assigned name holds token, pass,
+#    secret or pwd, so the unit's name-list test of TASK-071 AC5 still holds, for example _COUNT_UNITS). The module docstring's
+#    flow, reason table and limits say so. tests/unit/test_task_contract.py gains: (1) an equality guard that imports
+#    resume_check and compares the mirrored constants (_BUDGET_NAMES, both unit tables, the .pattern of the two
+#    expressions) and, over a table of str values under each of the four names ('600k', '1500k', '600', '0', '4h', '10h',
+#    '10d', '0m', '10m', '3', '03', '07', 'lots', 'three', '4x', 'k', '1e3' and the int forms 0 and 3 where an int form
+#    applies), that the mirror accepts exactly when resume_check._parsed(name, value, False) is not None; (2) tests of each
+#    refusal (a fifth name "cost: 5", tokens "lots", retries "three", a repeated name, the block form) in both forms; (3) a
+#    test that the committed budgets line of TASK-306 and the one-line form of TASK-132 still read. Every existing test is
+#    unchanged, the imports test included.
+# DEF-0226: the item's Resume when is "the next task contract that changes src/aieos_bootstrap/task_contract.py"; it is met
+#    by this contract.
+# MUTANTS: M1 the name check removed fails the fifth-name test; M2 the limit check removed fails the "lots" and "three"
+#    tests; M3 the one-line form (ii) not read fails the test that carries a bad budget in that form; M4 a mirrored constant
+#    changed fails the equality test.
+# TOUCH LIST (point (6) (b)): open items naming a write path as a whole word, by git grep -l -w -E
+#    'task_contract[.]py|test_task_contract[.]py' over docs/Deferred at the base: DEF-0152 and DEF-0226 (open); DEF-0091,
+#    DEF-0097 and DEF-0193 are done. At acceptance each is done or the acceptance says why not.
+# B5B (rule 19 B5b): git grep -l -i -E 'budgets|budget name|task_contract[.]py' over docs/Deferred at the base, open
+#    matches only: DEF-0100, DEF-0142, DEF-0152, DEF-0225, DEF-0226, DEF-0227; each gets one state at acceptance.
+# SIZE (rule 15): 2 files, 1 outside tests; at most 60 changed lines outside tests (docstring included). If the code needs
+#    more, stop and bring it back; it is not split silently.
+# CHANGE CLASS: high (the path under tests/** matches R3). owner_kept_act is false: no write-set path is an owner-kept path
+#    (OPS-002 must report 0 of 2); a Grep of the decision matrix and of governor-spec.md for task_contract finds one hit,
+#    decision-matrix.md :341 (F78), a section-F row, not section A or P (D-10823's lesson, done before this draft).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree; expected 0 FAIL or ERROR lines (every
+#    committed contract keeps reading: 284 have the one budgets line of the common form and 3 the one-line form; the code
+#    commit request shows by machine that the new parse_contract gives "read" for every docs/tasks/*.yaml at the base).
+# KNOWN LIMITS: (1) the reading is mirrored, not shared (the module's imports are pinned by TASK-071 AC5); the equality test
+#    holds the two in step; (2) task_contract reads the plain text, so it can refuse a value that a YAML loader types
+#    differently and that the Resume Check accepts (for example retries '03'); it fails closed in that direction only;
+#    (3) a contract with no autonomy section or no budgets stays read; (4) the governor's reader of retries
+#    (src/aieos_bootstrap/eval_inputs.py) stays a third reading (DEF-0100, DEF-0225); (5) the CI's G0 copies of
+#    parse_contract in .github/workflows/aieos-checks.yml are not changed (G0 is the wider reader); (6) DEF-0227's native
+#    shadow stays.
+# BATCH: counts toward batch 23's rise if closed as done; TASK-307 is the fifth accepted task of batch 25 and its
+#    acceptance ends batch 25, so its records are followed by the count of count_batches.py (D-10838 (2)).
+task: TASK-307
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close DEF-0226: the contract reader refuses a contract whose autonomy budgets the Resume Check refuses, by a mirrored
+  reading held equal to the Resume Check's by a test.
+traces_to:
+  - docs/Deferred/DEF-0226-the-contract-check-accepts-budgets-that-the-resume-check-refuses.md
+input_state:
+  base_commit: 34adb4de992d5ba9df12c2044bb770471fdaaf84
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0226-the-contract-check-accepts-budgets-that-the-resume-check-refuses.md: 66f5a842461b527cc1182306ee772850001c0b8b959352a2f46420d01cec96d5
+write_set:
+  paths:
+    - src/aieos_bootstrap/task_contract.py
+    - tests/unit/test_task_contract.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0226-the-contract-check-accepts-budgets-that-the-resume-check-refuses.md
+    - src/aieos_bootstrap/task_contract.py
+    - src/aieos_bootstrap/resume_check.py
+    - tests/unit/test_task_contract.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/contract_path.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of src/aieos_bootstrap/task_contract.py adds the budgets reading of THE CHANGE, the refusals and the
+      docstring text (flow, reason table, limits); no other behaviour changes. The code-commit request shows by machine
+      that the new parse_contract gives "read" for every docs/tasks/*.yaml at the base (287 files at the planning), run
+      against a clone. The diff is read whole by the decision agent.
+  - AC2: >-
+      The new tests fail on the base module (run alone against it) and pass on the new one; M1 to M4 each fail at least the
+      test named for them. Every existing test is unchanged and passes, the imports test included.
+  - AC3: >-
+      Scope and bytes by machine: the code-commit request states each changed path's SHA-256, size, line count and
+      numstat; no added line is longer than 120 characters or holds a CR, a tab or a non-ASCII character; no string
+      constant in src is exactly valid, accepted or approved (OPS-003); no assigned name in task_contract.py holds token, pass, secret or pwd.
+  - AC4: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request.
+  - AC5: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0 findings;
+      the INV-010 step exits 0 and prints the totals of the base (decision records 21, replayed and passed 19, failed 0,
+      not replayed 2); the OPS-002 step reports 0 owner-kept paths; the GOV-003 base tests step's failing list is empty.
+  - AC6: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any
+      fast-forward of main.
+  - AC7: >-
+      Closing and limits, stated at acceptance: DEF-0226 is closed as done with a dated Log line; each item of the touch
+      list and of the B5b list gets one state; the running totals of revisions 19 and 21 are stated with each KNOWN LIMIT;
+      the batch-25 end count is made as D-10838 (2) states.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/task_contract.py, tests/unit/test_task_contract.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
