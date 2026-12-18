@@ -27,3 +27,4 @@ Run read-only at main after the landing over docs/Deferred, ignoring case, with 
 
 ## Log
 - 2026-12-18: opened (D-10832, D-10835).
+- 2026-12-18 (session a8e50aac; TASK-309 accepted as built, D-10890; decided by: decision agent (A41, A51), D-10890): not done. Its Resume-when (the next task contract whose write set holds src/aieos_bootstrap/decision_replay.py or tests/unit/test_decision_replay.py) was met by TASK-309's contract (its write set holds decision_replay.py), and none of its points was taken: they need tests/unit/test_decision_replay.py and the gate block of TASK-306, outside TASK-309's one function (rule 15). Status, Blocks and Resume-when are unchanged.

@@ -33,3 +33,4 @@ Run read-only on docs/Deferred by the records script make_records_294.py before 
 
 ## Log
 - 2026-12-14: opened (docs/runs/TASK-294-acceptance.md, D-10541, D-10542, D-10549).
+- 2026-12-18 (session a8e50aac; TASK-309 accepted as built, D-10890; decided by: decision agent (A41, A51), D-10890): not done. The Resume-when of point (iv) (the next task that changes src/aieos_bootstrap/resume_log_inputs.py) was met by TASK-309's write set, and the point was not taken: the contract does not name it, and rule 15 allows one function per task. Status, Blocks and Resume-when are unchanged.
