@@ -1,0 +1,168 @@
+# Task contract TASK-309 (DEF-0221 (i): the historical path builds a record's inputs with the present engine's helpers; a planned
+# clean-up item of revision 21 and the first clean-up task after batch 26's first task; D-10873, D-10874, D-10875). Drafted by the
+# worker: rule 15 approves a contract before the code commit is made. Whether this contract is approved is recorded in the decision
+# files, not here. The CI's G0 reads it at the commit that adds this file, whose one parent must be the base commit named under
+# input_state below.
+# THE CHANGE (design D1 to D3 of D-10875): (D1) src/aieos_bootstrap/resume_inputs.py: git_inputs and _git_inputs take one keyword
+#    engine=None; None means resume_check (the present engine), so the present path's output is unchanged byte for byte. _git_inputs
+#    puts the engine into the state dict made by _state under one key; _form (signature_form, UNPARSABLE) and _derived (matches,
+#    direct_imports, UNANALYSED) read it from the state; the signatures of _symbols, _form and _derived do not change. In
+#    src/aieos_bootstrap/resume_log_inputs.py log_inputs and _log_inputs take the same keyword; the check of the keys uses the given
+#    engine's INPUT_KEYS. launcher.py is unchanged and uses the default. (D2) src/aieos_bootstrap/decision_replay.py:
+#    _default_build_inputs gets the keyword engine=None and passes it to both readers; the injected hook keeps its six-argument
+#    signature; in _replay, only when build_inputs is None and the record takes the historical path (hist is not None), the builder is
+#    the default bound to engine=hist (functools.partial or a closure); on that same path, before the builder runs, a copy that lacks
+#    any of signature_form, UNPARSABLE, matches, direct_imports, UNANALYSED or INPUT_KEYS fails closed, the finding naming each
+#    missing name. The present path passes nothing. (D3) The texts that the change makes false are made true: decision_replay.py's
+#    docstring where it says that only the engine is tied to head_commit and the readers are the checked commit's (:46-:49,
+#    :123-:127), the LIMITS entries at :218 and :219 (the count of LIMITS does not change), and the module docstrings of
+#    resume_inputs.py (:5, :34, :38) and resume_log_inputs.py (:5). Read and excluded: base_inputs.py :653 calls resume_check.matches
+#    only inside _files, which only work_order_inputs uses; the replay path does not reach it. Rejected alternative: loading
+#    historical copies of the reader modules themselves (wider: their import closure gitread, base_files, base_inputs and execution
+#    would also have to be historical, with new hash-bound copies).
+#    Tests: a fixture engine built in the test as a module-like object from the present resume_check with matches or signature_form
+#    replaced (not a new file under engines/): the inputs follow it (it fails at base); a second fixture that lacks one of the six
+#    names shows the fail-closed finding through _replay with the default builder; the present path with no engine given is
+#    unchanged; each real record of the copy's value still replays through the real copy (the Spy of the integration test
+#    test_decision_replay_historical_record.py gains the copy's other five names, taken from the copy; its assertions unchanged).
+# DEF-0221: closed as done at acceptance when part (i) is met as above ((ii) and (iii) were done by TASK-294); its Resume-when is
+#    "before any change of resume_check.py that changes matches, direct_imports, signature_form, meet or INPUT_KEYS": met by this
+#    contract in advance.
+# MUTANTS (clone only; each killed by the test named for it, judged per module): m1 _form ignores the state's engine (uses
+#    resume_check); m2 _derived's matches ignores it; m3 _derived's direct_imports or UNANALYSED ignores it; m4 resume_log_inputs
+#    :232 uses resume_check.INPUT_KEYS; m5 _replay does not bind hist to the default builder; m6 the missing-name gate is removed;
+#    m7 the default of engine changes from resume_check. A surviving mutant is a stop, brought alone.
+# TOUCH LIST (point (6) (b)): open items matching decision_replay|resume_inputs|resume_log_inputs, by git grep -l -E --all-match over docs/Deferred at the base
+#    (D-10875 (R2), t309/touch_open.txt): DEF-0035, DEF-0100, DEF-0137, DEF-0188, DEF-0213, DEF-0221, DEF-0225, DEF-0238, DEF-0241.
+#    At acceptance each is done or the acceptance says why not (DEF-0241 is not taken, see the next line).
+#    DEF-0241: its Resume-when is met by this contract; it is not taken: its points need tests/unit/test_decision_replay.py and
+#    TASK-306's gate block, outside this one function (rule 15); scheduled v0.2 or later; at acceptance a dated Log line, still open.
+# B5B (rule 19 B5b): git grep over docs/Deferred at the base for git_inputs, log_inputs, _default_build_inputs, signature_form,
+#    direct_imports, INPUT_KEYS, historical engine, historical-engine and _historical_gate, open matches only (D-10875 (R3),
+#    t309/b5b_open.txt): DEF-0035, DEF-0100, DEF-0221, DEF-0225 and DEF-0238; each gets one state at acceptance.
+# SIZE (rule 15): at most 7 files (3 in src, 4 tests); about 40 to 70 changed lines outside tests (my guess; the count comes with
+#    the code-commit request). If the code needs more than 8 files or more than 500 changed lines outside tests, stop and bring it
+#    back with a split (the readers first, then decision_replay.py); it is not widened silently.
+# CHANGE CLASS: high (the paths under tests/** match R3). owner_kept_act is false: no write-set path is an owner-kept path (the
+#    OWNER_PATHS of the CI's OPS-002 step are docs/pre-genesis/measurement-protocol.md and docs/pre-genesis/measurements/**,
+#    aieos-checks.yml :664 and :756, read at TASK-308); a Grep of decision-matrix.md and governor-spec.md for decision_replay,
+#    resume_inputs, resume_log_inputs and the three test modules finds no match (D-10823's lesson; this request). No path under
+#    .github/ changes, and the Grep of aieos-checks.yml finds no write-set path named there except comments and the entry's call
+#    "python -B -P -m aieos_bootstrap.decision_replay".
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree; expected: exactly one failing test, HistoricalRecordTests.test_every_real_execution_record_of_the_pin_replays_through_the_copy
+#    (tests/integration/test_decision_replay_historical_record.py): its base Spy has INPUT_KEYS and check only, so on the new tree
+#    the gate fails it closed; the new Spy of the write set passes. The existing unit
+#    tests of the historical path inject a stand-in builder (build_inputs=builder_ok) and engines that lack the six names, so the
+#    gate on a missing name must apply only on the default-builder path (it does, by D2); test_the_docstring_states_the_historical_path_and_its_limit
+#    keeps its three phrases; D3 keeps the phrases that base tests check: 'NOT what head_commit' in a LIMITS entry and the
+#    count of LIMITS (test_decision_replay.py :413-:416), 'NOT that it is what head_commit' and 'no skip list' in the docstring (:784). The code-commit request measures it.
+# KNOWN LIMITS: (1) the missing-name gate applies only when the default builder is used on the historical path; an injected builder
+#    is not gated; (2) only the six names of DEF-0221 follow the record's copy: the readers' own code, and the helpers that execution,
+#    scope_reconcile and base_inputs call from the present resume_check, stay the checked tree's (no test or contract names them);
+#    (3) docs/** is not changed, so the texts of docs/ that say "only the engine is tied" stay (the CI comment at aieos-checks.yml
+#    :908 keeps it: a workflow change is its own decision under DM A66).
+# BATCH: TASK-309 is the second task of batch 26. DEF-0221 was not open at 0ac797c38749 and was open at 5103c5eb851a (plan309/open_1.txt and open_2.txt
+#    and D-10873 (P2), (P3)): closed as done it counts toward batch 23's rise: owed 3 to 2.
+task: TASK-309
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close DEF-0221 (i): on the historical path the readers build a record's inputs with the helpers of the record's own engine copy,
+  and a copy that lacks a helper fails closed.
+traces_to:
+  - docs/Deferred/DEF-0221-the-historical-path-builds-a-records-inputs-with-the-present-engines-helpers.md
+input_state:
+  base_commit: 6e16d6d0b6beaad3d8b43ae49047154f6ebc7ba9
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0221-the-historical-path-builds-a-records-inputs-with-the-present-engines-helpers.md: cc1dba3fda9eee78a4ccebd51aaede6f3e5c2e54b6ce03f9d2ffcae3dd49ab97
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/resume_inputs.py
+    - src/aieos_bootstrap/resume_log_inputs.py
+    - tests/integration/test_decision_replay_historical_record.py
+    - tests/unit/test_decision_replay_historical.py
+    - tests/unit/test_resume_inputs.py
+    - tests/unit/test_resume_log_inputs.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0221-the-historical-path-builds-a-records-inputs-with-the-present-engines-helpers.md
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/resume_inputs.py
+    - src/aieos_bootstrap/resume_log_inputs.py
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/engines/e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/execution.py
+    - tests/integration/test_decision_replay_real_record.py
+    - tests/integration/test_decision_replay_historical_record.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/execution.py
+  - tests/conformance/**
+  - tests/integration/test_decision_replay_real_record.py
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of the three src files changes only what THE CHANGE states (D1 to D3); the present path's output is unchanged: the
+      INV-010 replay of the real log gives the same totals as the base (21 decision records, 19 replayed and passed, 0 failed,
+      2 not replayed). The diff is read whole by the decision agent.
+  - AC2: >-
+      The new tests fail on the base modules (run alone against them) and pass on the new ones; m1 to m7 each fail the test or
+      the module run named for them. Every existing test is unchanged but the Spy class of
+      tests/integration/test_decision_replay_historical_record.py (the copy's five names added, its assertions unchanged), and passes.
+  - AC3: >-
+      Scope and bytes by machine: the code-commit request states each changed path's SHA-256, size, line count and numstat; no
+      added line is longer than 120 characters or holds a CR, a tab or a non-ASCII character; no string constant in src is exactly
+      valid, accepted or approved (OPS-003); no assigned name in the three src files holds token, pass, secret or pwd.
+  - AC4: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's blobs:
+      unit, integration and property, their counts stated in the code-commit request.
+  - AC5: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0 findings; the
+      INV-010 step exits 0 and prints the totals of the base; the OPS-002 step reports 0 owner-kept paths; the GOV-003 base tests
+      step's failing list is the BASE TESTS line's.
+  - AC6: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit before any fast-forward of
+      main.
+  - AC7: >-
+      Closing and limits, stated at acceptance: DEF-0221 is closed as done with a dated Log line; each item of the touch list and
+      of the B5b list gets one state; the running totals of revisions 19, 21 and 22 are stated with each KNOWN LIMIT.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/decision_replay.py, src/aieos_bootstrap/resume_inputs.py, src/aieos_bootstrap/resume_log_inputs.py, tests/integration/test_decision_replay_historical_record.py, tests/unit/test_decision_replay_historical.py, tests/unit/test_resume_inputs.py, tests/unit/test_resume_log_inputs.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
