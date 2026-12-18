@@ -1,6 +1,6 @@
 # DEF-0209: The receiver rule of listed_change_check bypassed through a name no import binds (TASK-280)
 
-- Status: open
+- Status: done
 - Opened: 2026-12-11 (decision D-10043, the acceptance of TASK-280; the two reviews of TASK-280's code, D-10042)
 - Deferred by: decision agent (A41, A51), D-10043
 - Decision group: A
@@ -27,3 +27,4 @@ TASK-280 (accepted); DEF-0200 (closed); D-10043.
 
 ## Log
 - 2026-12-11: opened, in the records commit of TASK-280.
+- 2026-12-18 (session a8e50aac; TASK-305 accepted as built, D-10819; landed D-10820; decided by: decision agent (A41, A51), D-10819): done. Points 1 to 4: every value pair is immutable at the base, shown by a test over every value pair, and the check refuses a changed statement that rebinds a value pair's name to anything but a tuple of constants; point 5: unittest.main is no longer a pair, shown by a test (docs/runs/TASK-305-acceptance.md). The points left are DEF-0240.
