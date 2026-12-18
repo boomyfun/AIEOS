@@ -1,6 +1,6 @@
 # DEF-0232: test strength and wording points of TASK-301's reviews
 
-- Status: open
+- Status: done
 - Opened: 2026-12-17 (docs/runs/TASK-301-acceptance.md; the reviews of the code commit and of the fix commit; D-10704, D-10710, D-10711)
 - Deferred by: decision agent (A41, A51), D-10711 and the decision that approves the records commit (D-10714)
 - Decision group: A (tests and docstrings of src/aieos_bootstrap/recovery.py, startup.py and writer.py, class high)
@@ -46,3 +46,4 @@ Ruling (D-10714): DEF-0032 :12 and DEF-0214 :30 are in items that are not open; 
 ## Log
 - 2026-12-17: opened (docs/runs/TASK-301-acceptance.md, D-10710, D-10711, D-10714).
 - 2026-12-18 (session a8e50aac; TASK-303 accepted as built, D-10778; landed D-10779; decided by: decision agent (A41, A51), D-10778): partly done: (2), (3), (4) within TASK-303's KNOWN LIMITS (1), (5), (6), (8), (9), (10), (11). Open: (1), the reconcile finding does not name now and recorder; (7), m13 runs only against TASK300WatermarkFiles and the stand-in's length-0 mark still always covers. Status open, 'Blocks v0.1: no' and 'Resume when' unchanged.
+- 2026-12-18 (session a8e50aac; TASK-308 accepted as built, D-10867; landed D-10868; decided by: decision agent (A41, A51), D-10867): done. Points (1) and (7), the last two open: the finding of a reconcile that raises in startup.recover now names the recovery time and the recorder among reconcile's inputs (startup.py, src +3 -2), and the stand-in Store of tests/unit/test_startup.py takes a keyword mark that its mark_state returns, with one new test through recover that a mark of a shorter prefix covers and a mark of another log does not (tests +29 -6); mutants mA, mB1 and mB2 (watermark_covers returns True, run against test_startup alone and against test_writer alone) and mC each killed; in the CI run of task/TASK-308 (fetch_out_t308_1.txt, pinned in docs/runs/TASK-308-acceptance.md) unit 4495, integration 302 and property 249 passed with 0 failing, and GOV-003 base tests 5045 run, 1 failed, the one being the rows-finding test whose expected string the change moves, CI of main bb6953af success. The points left, wording and test strength, are DEF-0243.

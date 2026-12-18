@@ -28,3 +28,4 @@ docs/Deferred/DEF-0230-the-watermark-tests-and-texts-after-task-300.md:30
 
 ## Log
 - 2026-12-18: opened (D-10742, D-10750).
+- 2026-12-18 (session a8e50aac; TASK-308 accepted as built, D-10867; landed D-10868; decided by: decision agent (A41, A51), D-10867): not done. Its Resume-when was met by this write set (it holds src/aieos_bootstrap/startup.py) and it was not taken (rule 15, one function per task). Status, Blocks and Resume-when are unchanged.
