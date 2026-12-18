@@ -1,6 +1,6 @@
 # DEF-0226: the contract check accepts a contract whose budgets the Resume Check refuses
 
-- Status: open
+- Status: done
 - Opened: 2026-12-14 (docs/runs/TASK-294-acceptance.md; review finding F4 (d); verified by run, D-10548; D-10541, D-10542)
 - Deferred by: decision agent (A41, A51), D-10542 and the decision that approves the records commit (D-10549)
 - Decision group: A (src/aieos_bootstrap/task_contract.py and its tests, class high)
@@ -24,3 +24,4 @@ Run read-only on docs/Deferred by the records script make_records_294.py before 
 
 ## Log
 - 2026-12-14: opened (docs/runs/TASK-294-acceptance.md, D-10541, D-10542, D-10548, D-10549).
+- 2026-12-18 (session a8e50aac; TASK-307 accepted as built, D-10850; landed D-10851; decided by: decision agent (A41, A51), D-10850): done. parse_contract now reads the budgets of a contract's autonomy section in both committed forms and refuses a budgets line out of form, a repeated budget name, a name other than the four and a limit the Resume Check cannot read, by a reading mirrored from resume_check and held equal to it by a unit test (src +52 -3, tests +67 -1); 288 contracts read identically before and after (TASK-297 refused by both); in the CI run of task/TASK-307 (fetch_out_t307_1.txt, pinned in docs/runs/TASK-307-acceptance.md) unit 4494, integration 302 and property 249 passed with 0 failing, and GOV-003 base tests 5041 run, 0 failed, CI of main deb0f77e success. The points left, among them the unusual forms of budgets that the line reader does not see, are DEF-0242.
