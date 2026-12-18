@@ -1,0 +1,199 @@
+# Task contract TASK-310 (T2 of docs/plan/v0.1-roadmap.md: done.done on the run path; DEF-0119 option C and the limits it carried
+# to the wiring; the product step after T12's specification part; D-10900 to D-10903). Drafted by the worker from the design D1 to
+# D5 of D-10902, as D-10903 ruled the review of the draft; the design is the decision agent's proposal under the delegation, not
+# an owner decision. Specification 7 revision 33 (DM F163) describes the command. Rule 15 approves a contract before the code
+# commit is made; whether this contract is approved is recorded in the decision files, not here. The CI's G0 reads it at the
+# commit that adds this file, whose one parent must be the base commit named under input_state below.
+# THE CHANGE. (D1) src/aieos_bootstrap/cli.py: COMMANDS gains 'done' after 'accept' and before 'defer', so that defer stays just
+#    before import and the tuple still ends with import, run and evaluate; USAGE gains the form line
+#    "       python -m aieos_bootstrap.cli done <task> --root <path> [--json]" after the form line of accept, and one help line
+#    for done after the help line of accept; _parse takes the task for 'done' as for 'accept' and allows no flag but --root
+#    and --json (any other flag, --by, --class and --fencing-token among them, is a wrong form: exit 2 and USAGE); a new
+#    _done(task, root, as_json, environ, clock) refuses inside a runtime (in_runtime; a new constant for the finding; exit 1),
+#    else calls done.done(root, task, None, 'aieos cli done', clock()) once, through the module attribute, and maps the
+#    answer: done or duplicate to exit 0 with one line that names the task and the result (with --json one JSON line, sorted
+#    keys, exactly {"result": <done or duplicate>, "task": <task>}); refused to exit 1 with "done: refused <reason>" and then
+#    the findings, through _findings as _accept does; an answer that is not a mapping with exactly done.RESULT_KEYS, a result
+#    among done, duplicate and refused, a reason that is None or a string and findings that are a list of strings, to exit 1
+#    with one new out-of-form constant; a step that raises to exit 1 with "done: a step raised <type>". _run dispatches 'done'
+#    before its fall-through to tasks. The module docstring gains a paragraph on done; its phrase "COMMANDS, tasks, end,
+#    status, init, launch, approve, edit, reject, import, run or evaluate" stays as it is (test_cli_approve.py :715,
+#    test_cli_import.py :652, test_cli_init.py :340, test_cli_launch.py :614 and test_cli_run.py :996 assert it), and main's
+#    docstring names done among the commands that read environ.
+#    (D2) src/aieos_bootstrap/done.py: (a) when event_id is None, after the record id is read, the event id is
+#    hashlib.sha256('\n'.join(('task-done-event', task_id, record_id)).encode('utf-8')).hexdigest(), the form of
+#    held_acceptance_record.py :143 with the task id added; a string event_id is used as before, and any other value is
+#    refused as before; (b) the append passes expected_log_sha256=hashlib.sha256(data).hexdigest(), data being the bytes
+#    read at :115 and checked at :121, so for every caller a changed log is refused ("changed") and so is a root with no
+#    store ("nostore"); (c) the docstring: step 5 names the guard and the derived id, the first limit (:25-:26) names the
+#    command, and the last (:33) is replaced by the guard and KNOWN LIMIT (7) below; hashlib is the one new import.
+#    (D3) DEF-0119's carried limits: (1) closed by D2 (b); (3) closed by the real-writer runs of AC2; (2) and DA-2 are
+#    stated under KNOWN LIMITS. (D4) the base-branch reach is not checked: stated.
+# TESTS. tests/unit/test_cli_done.py (new); tests/unit/test_done.py (the stand-in Log.append at :47 gains the keyword
+#    expected_log_sha256; the docstring test at :386 and the import test at :361 follow D2); tests/unit/test_cli_init.py
+#    and tests/unit/test_execution_status.py (their exact COMMANDS tuples at :275-:276 and :532-:533 gain 'done' after
+#    'accept'). Named in the code-commit request, at least: the derived id equals the stated SHA-256 for a given task and
+#    record and differs for another record id (m3); a string event id is the appended id; the append's expected_log_sha256
+#    is the SHA-256 of the bytes that read_log gave (m2); inside a runtime exit 1, done.done not called (m1); each refused
+#    answer gives exit 1 (m4); --fencing-token, --by and --class each give exit 2 and USAGE, done.done not called (m5); a
+#    counting stand-in of done.done is called exactly once per run (m6); the out-of-form answers and a raising stand-in give
+#    exit 1; the text and --json outputs; and the real-writer runs of AC2.
+# MUTANTS (clone only; each killed by a test named for it, judged per module): m1 the runtime refusal removed; m2
+#    expected_log_sha256 not passed; m3 the event id not derived from the record id (a constant, or the task id only); m4
+#    exit 0 on a refusal; m5 a --fencing-token (or --by) argument accepted; m6 done.done called twice. A surviving mutant is
+#    a stop, brought alone.
+# TOUCH LIST (point (6) (b)): open items matching cli.py|done.py|test_done|test_cli by git grep -l -E --all-match over
+#    docs/Deferred at d744d1d (D-10902 (R2)): DEF-0101, DEF-0105, DEF-0152, DEF-0185. None is taken: DEF-0101 (the
+#    launcher's open requirements), DEF-0105 (the zero-friction path's open links) and DEF-0152 (the caller of the gate
+#    maker) are not related to this function; DEF-0185 resumes "At the next change of cli.py's evaluate command or of
+#    EVIDENCE_DEFINING_PATHS" (its :19), and this change touches neither. At acceptance each is done or the acceptance says
+#    why not.
+# B5B (rule 19 B5b): git grep over docs/Deferred at d744d1d for task.done, done.done, done(, expected_log_sha256, in_runtime,
+#    COMMANDS, USAGE, RECORDER and ACCEPTED to DONE, open matches only (D-10902 (R4)): DEF-0092, DEF-0100, DEF-0101,
+#    DEF-0152, each expected not related. The decision agent's read-only Grep for the names the change adds or touches
+#    (_parse, _run, _done, hashlib, aieos done; D-10903) finds two more open items, DEF-0084 (adapter._store_done) and
+#    DEF-0189 (ac_tests._parse), both not related. Each gets one state at acceptance. B5a (c): the only open (c) item is
+#    DEF-0213, ordered at D-10874; T2 goes first (D-10902). B5c: no item is opened by this task itself.
+# SIZE (rule 15, rule 21): 6 files (2 in src; 4 tests, one of them new); about 60 to 120 changed lines outside tests,
+#    docstrings included (an estimate; the code-commit request counts by script). Within 8 files and 500 lines: rule 21 is
+#    not used. If the code needs more, stop and bring it back; it is not widened silently.
+# CHANGE CLASS: high (the paths under tests/** match R3; src/aieos_bootstrap/cli.py and done.py are core). owner_kept_act is
+#    false: no write-set path is an owner-kept path (OPS-002); the code-commit request shows a Grep of decision-matrix.md
+#    and governor-spec.md for the six paths. No path under .github/ changes; the workflow names cli.py at :164 and :2039
+#    only for the import rule of aieos_runtime, which this change does not touch.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS (GOV-003): the existing tests expected to fail when run against the new modules, each changed in the write
+#    set: in tests/unit/test_done.py, every test whose done call reaches the append through the stand-in Log.append (no
+#    keyword expected_log_sha256 at :47), test_the_docstring_names_the_limits (:386) and
+#    test_the_imports_are_the_allowed_ones (:361); tests/unit/test_cli_init.py test_the_other_commands_still_parse (:270);
+#    tests/unit/test_execution_status.py test_the_cli_docstring_and_usage (:516). The code-commit request measures the
+#    list; a failing test not on it is a stop.
+# PLACE: product task of master plan revision 22's order (:111), after T12's specification part (roadmap :63); it credits
+#    no rise and closes no item (roadmap :24). Rule 22 applies at push 2: text and test-strength points of the reviews are
+#    fixed in one push 2b.
+# KNOWN LIMITS: (1) the command does not check that the accepted commit has reached the base branch (a new gitread form and
+#    a change of the CI pattern rule, each its own decision under DM A66); specification 7 says it is run after the
+#    landing; (2) done.done trusts the approval_record field as the governor wrote it and does not check that the record
+#    exists in the log (reconcile's trust; DEF-0119 carried limit 2); (3) DA-2: the command adds no acceptance logic beside
+#    the governor's; (4) a writer of the log that does not use the command can write a task.done event; (5) the runtime
+#    check reads environment variables that a determined agent can choose (as for the other commands that write); (6) a
+#    DONE task whose last task.done names another record is refused, as done.py already does: the command never replaces a
+#    DONE; (7) two runs at once can give one done and one refusal for a changed log; a later run gives duplicate.
+task: TASK-310
+contract_version: v1
+task_type: implementation
+objective: >-
+  Wire done.done into the run path as the command aieos done: an accepted task becomes DONE through one command that
+  refuses inside a runtime, derives its event id from the task and the acceptance record, and appends guarded by the hash
+  of the log it checked.
+traces_to:
+  - docs/Deferred/DEF-0119-at-l1-no-task-accepted-through-the-governor-is-covered-by-reconcile.md
+input_state:
+  base_commit: 38db088ec657962c85645c308d7264c1b3e1c3f2
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0119-at-l1-no-task-accepted-through-the-governor-is-covered-by-reconcile.md: 6370931db1a353de7b1b869612a3e1622c41a339d5c71b9c3dbe3a4b4e0c287a
+write_set:
+  paths:
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/done.py
+    - tests/unit/test_cli_done.py
+    - tests/unit/test_cli_init.py
+    - tests/unit/test_done.py
+    - tests/unit/test_execution_status.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0119-at-l1-no-task-accepted-through-the-governor-is-covered-by-reconcile.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/done.py
+    - src/aieos_bootstrap/writer.py
+    - src/aieos_bootstrap/eventlog.py
+    - src/aieos_bootstrap/held_acceptance_record.py
+    - src/aieos_bootstrap/reconcile.py
+    - src/aieos_bootstrap/execution.py
+    - tests/unit/test_cli_accept.py
+    - tests/unit/test_cli_approve.py
+    - tests/unit/test_cli_init.py
+    - tests/unit/test_done.py
+    - tests/unit/test_execution_status.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/execution.py
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff changes only what THE CHANGE states (D1 to D3); the command takes no flag but --root and --json; every other
+      command of the CLI behaves as before (the existing tests of tests/unit/test_cli*.py and test_execution_status.py pass,
+      those named under BASE TESTS once changed as stated); the INV-010 replay of the real log gives the same totals on the
+      new tree as on the base, both shown in the code-commit request. The diff is read whole by the decision agent.
+  - AC2: >-
+      The new tests fail on the base modules and pass on the new ones; m1 to m6 each fail a test of the write set named for
+      them in the code-commit request. The behaviour is shown on three levels: the pure function with the stand-in writer
+      (the derived event id and its value, a string id kept, the guard argument); the command with stand-ins (parse,
+      runtime refusal, exit codes, outputs, mapping, one call); and the command through the real writer on a temporary root
+      that has a store made by writer.open_store and a log in which the task is ACCEPTED, built with the existing functions
+      (the code-commit request states how): a first run gives done and exit 0 and appends one task.done with the derived
+      id; a second gives duplicate, exit 0, and leaves the log's bytes unchanged; a run inside a runtime gives exit 1 and
+      leaves the log unchanged; a root without a store gives exit 1 with the writer's nostore refusal and no new log line.
+  - AC3: >-
+      Scope and bytes by machine: the code-commit request states each changed path's SHA-256, size, line count and numstat;
+      no added line is longer than 120 characters or holds a CR, a tab or a non-ASCII character; no string constant in src
+      is exactly valid, accepted or approved (OPS-003); no assigned name that the diff adds in cli.py or done.py holds
+      token, pass, secret or pwd; done.py stays within the purity rule of test_done.py (no open, no clock, no environment,
+      no process), its imports being datetime, hashlib, re and the four project modules.
+  - AC4: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request.
+  - AC5: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0 findings; the
+      INV-010 step exits 0 and prints the totals of the base; the OPS-002 step reports 0 owner-kept paths; the GOV-003 base
+      tests step's failing list is the BASE TESTS line's.
+  - AC6: >-
+      Reviews. An other-model review (Haiku 5.5, no fallback model) and a decision_agent_review by a fresh decision-agent
+      instance, both bound to the evaluated commit, the contract and the pins before any fast-forward of main; rule 22's one
+      push 2b applies to their text and test-strength points.
+  - AC7: >-
+      Closing and limits, stated at acceptance: each item of the touch list and of the B5b list, the two items of the
+      decision agent's Grep among them, gets one state; the KNOWN LIMITS are restated with their reasons and "Blocks v0.1:
+      no"; DEF-0119's three carried limits and DA-2 are closed or stated as D3 says; no item is closed and no rise is
+      credited by this task; the running totals of master plan revisions 19, 21 and 22 are stated with each KNOWN LIMIT, in
+      the form of TASK-309's acceptance.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/cli.py, src/aieos_bootstrap/done.py, tests/unit/test_cli_done.py, tests/unit/test_cli_init.py, tests/unit/test_done.py, tests/unit/test_execution_status.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
