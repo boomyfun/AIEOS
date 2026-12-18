@@ -10,6 +10,7 @@ import datetime
 import hashlib
 import json
 import pathlib
+import types
 import unittest
 from unittest import mock
 
@@ -471,6 +472,61 @@ class TASK085AC5SymbolsAndDerived(Base):
         c1 = repo.commit(dict(files, **{'docs/tasks/TASK-100.yaml': text}), [base], 'c1')
         value = self.good(run(repo, c1))
         self.assertEqual(value['derived_read_set'], ['src/aieos_bootstrap/dep.py'])
+
+
+ENGINE_NAMES = ('signature_form', 'UNPARSABLE', 'matches', 'direct_imports', 'UNANALYSED')
+
+
+def engine_like(**changes):
+    """A stand-in engine: the five names of resume_check that the readers use, some of them replaced (TASK-309)."""
+    values = {name: getattr(resume_check, name) for name in ENGINE_NAMES}
+    values.update(changes)
+    return types.SimpleNamespace(**values)
+
+
+class TASK085AC5Engine(Base):
+    def test_the_symbols_follow_the_given_engine(self):
+        """TASK-085 AC5 (TASK-309, DEF-0221): base and head are the given engine's signature_form, and its UNPARSABLE
+        reads as null."""
+        repo, base, c1, c2, c3 = history()
+        value = self.good(run(repo, c3, engine=engine_like(signature_form=lambda text, name: 'form of ' + name)))
+        self.assertEqual([(s['base'], s['head']) for s in value['symbols']],
+                         [('form of fn', 'form of fn'), ('form of other', 'form of other')])
+        unparsable = object()
+        value = self.good(run(repo, c3, engine=engine_like(signature_form=lambda text, name: unparsable,
+                                                           UNPARSABLE=unparsable)))
+        self.assertEqual([(s['base'], s['head']) for s in value['symbols']], [(None, None), (None, None)])
+
+    def test_the_derived_read_set_follows_the_given_engine(self):
+        """TASK-085 AC5 (TASK-309, DEF-0221): "*" entries are matched, imports found and unanalysed files told by the
+        given engine's matches, direct_imports and UNANALYSED."""
+        repo = Repo()
+        files = dict(BASE_FILES, **{'src/aieos_bootstrap/extra.py': 'from aieos_bootstrap import third\n',
+                                    'src/aieos_bootstrap/third.py': 'T = 1\n'})
+        base = repo.commit(files, message='base')
+        text = contract(base).replace('    - src/aieos_bootstrap/new.py\n', '    - src/aieos_bootstrap/*\n')
+        c1 = repo.commit(dict(files, **{'docs/tasks/TASK-100.yaml': text}), [base], 'c1')
+        dep, third, only = 'src/aieos_bootstrap/dep.py', 'src/aieos_bootstrap/third.py', 'src/aieos_bootstrap/only.py'
+        self.assertEqual(self.good(run(repo, c1))['derived_read_set'], [dep, third])
+        nothing = engine_like(matches=lambda pattern, path: False)
+        self.assertEqual(self.good(run(repo, c1, engine=nothing))['derived_read_set'], [dep])
+        given = engine_like(direct_imports=lambda source, roots, paths: {'paths': [only]})
+        self.assertEqual(self.good(run(repo, c1, engine=given))['derived_read_set'], [only])
+        gone = object()
+        skipped = engine_like(direct_imports=lambda source, roots, paths: gone, UNANALYSED=gone)
+        self.assertEqual(self.good(run(repo, c1, engine=skipped))['derived_read_set'], [])
+
+    def test_the_default_is_the_present_engine(self):
+        """TASK-085 AC5 (TASK-309, DEF-0221): no engine, None and resume_check give equal inputs."""
+        repo, base, c1, c2, c3 = history()
+        plain = self.good(run(repo, c3))
+        self.assertEqual(self.good(run(repo, c3, engine=None)), plain)
+        self.assertEqual(self.good(run(repo, c3, engine=resume_check)), plain)
+
+    def test_an_engine_that_lacks_a_name_fails_closed(self):
+        """TASK-085 AC5 (TASK-309, DEF-0221): an engine with no signature_form gives findings and no inputs."""
+        repo, base, c1, c2, c3 = history()
+        self.refused(run(repo, c3, engine=types.SimpleNamespace(UNPARSABLE=resume_check.UNPARSABLE)))
 
 
 PLACEHOLDERS = {'task_id': TASK, 'log_seq': 1, 'task_state': 'READY', 'observed_read_set': None, 'intent_current': {},

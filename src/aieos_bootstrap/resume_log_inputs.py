@@ -7,6 +7,9 @@ articles, risk_rules and policy_version; or (None, findings), a non-empty list o
 TASK-085's ten (resume_inputs.git_inputs) the 22 are covered once TASK-086 adds task_id and runtime and derives
 log_seq, task_state and approved_contract_hash from the log; the call that joins them is TASK-086's.
 
+log_inputs also takes the keyword engine (task TASK-309; DEF-0221): the module whose INPUT_KEYS the result's keys are
+checked against; None is resume_check, the present engine.
+
 As in resume_inputs, the commit is an argument: nothing here reads HEAD. read is injectable: gitread.run is the
 default, taken at call time, and within one call the read in use is wrapped by one memo keyed by its arguments and
 passed to every base_files and base_inputs call. The log is a value, given as bytes and read through
@@ -213,7 +216,7 @@ def _policy_version(text):
     return found[0]
 
 
-def _log_inputs(repo, commit, task_id, log, read):
+def _log_inputs(repo, commit, task_id, log, read, engine=None):
     _check(repo, commit, task_id, log, read)
     run = _memo(gitread.run if read is None else read)
     contract, _ = _value(base_inputs.contract_at(repo, commit, task_id, run), 'contract')
@@ -229,15 +232,15 @@ def _log_inputs(repo, commit, task_id, log, read):
            'articles': _articles(constitution),
            'risk_rules': _risk_rules(policy),
            'policy_version': _policy_version(policy)}
-    if not set(out) <= resume_check.INPUT_KEYS:
-        raise _Stop(['log_inputs: a key resume_check.INPUT_KEYS does not name'])
+    if not set(out) <= (resume_check if engine is None else engine).INPUT_KEYS:
+        raise _Stop(['log_inputs: a key the engine\'s INPUT_KEYS does not name'])
     return out
 
 
-def log_inputs(repo, commit, task_id, log, read=None):
+def log_inputs(repo, commit, task_id, log, read=None, engine=None):
     """Seven of the Resume Check's inputs read at commit and from the log: (inputs, None), or (None, findings)."""
     try:
-        return _log_inputs(repo, commit, task_id, log, read), None
+        return _log_inputs(repo, commit, task_id, log, read, engine), None
     except _Stop as s:
         return None, s.findings
     except Exception as e:

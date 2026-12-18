@@ -10,6 +10,7 @@ import datetime
 import hashlib
 import json
 import pathlib
+import types
 import unittest
 from unittest import mock
 
@@ -465,6 +466,20 @@ class TASK088AC7Output(Base):
             self.refused(resume_log_inputs.log_inputs(ROOT, head, TASK, b'', raising))
         self.refused(resume_log_inputs.log_inputs(ROOT, head, TASK, b'', lambda r, args, timeout=30: 'x'))
         self.refused(run(repo, head, b'not a line\n'))
+
+    def test_the_keys_are_checked_against_the_given_engine(self):
+        """TASK-088 AC7 (TASK-309, DEF-0221): the seven keys are checked against INPUT_KEYS of the given engine; with no
+        engine, None or resume_check the result is the same."""
+        repo, base, head = world()
+        plain = self.good(run(repo, head))
+        for engine in (None, resume_check):
+            found = resume_log_inputs.log_inputs(ROOT, head, TASK, b'', repo, engine=engine)
+            self.assertEqual(self.good(found), plain)
+        narrow = types.SimpleNamespace(INPUT_KEYS=frozenset({'task_id'}))
+        found = self.refused(resume_log_inputs.log_inputs(ROOT, head, TASK, b'', repo, engine=narrow))
+        self.assertEqual(found, ['log_inputs: a key the engine\'s INPUT_KEYS does not name'])
+        wide = types.SimpleNamespace(INPUT_KEYS=frozenset(resume_check.INPUT_KEYS | {'extra'}))
+        self.assertEqual(self.good(resume_log_inputs.log_inputs(ROOT, head, TASK, b'', repo, engine=wide)), plain)
 
 
 class TASK088AC8Modules(Base):

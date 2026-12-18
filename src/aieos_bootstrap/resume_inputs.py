@@ -7,6 +7,11 @@ components, interfaces, symbols, schemas and derived_read_set; or (None, finding
 partial value. ``is_ancestor(repo, commit, base, read=None)`` returns (True or False, None) or (None, findings): the
 walk git_inputs uses for base_is_ancestor.
 
+git_inputs also takes the keyword engine (task TASK-309; DEF-0221): the module whose signature_form,
+UNPARSABLE, matches, direct_imports and UNANALYSED the readers use; None is resume_check, the present engine, and the
+output is then what it always was. The replay of a record on the historical path gives the record's own copy of the
+engine.
+
 As for HEAD, the commit is an argument: the launcher reads HEAD once and passes it; nothing here reads HEAD. read is injectable:
 gitread.run is the default, taken at call time, and within one call the read in use is wrapped by a memo keyed by its
 arguments and passed to every base_files and base_inputs call, so each (commit, folder) is listed once. Every Git read
@@ -31,11 +36,11 @@ The readers, each this task's choice where TASK-085's contract says so:
 - components and interfaces: base_inputs.components_of. schemas: [] for the self-build (a non-empty read_set.schemas
   fails closed, as components_of refuses it).
 - symbols: for each read_set.interfaces entry, its whole text as interface, its first word naming the module and the
-  name; base and head the fixed form of resume_check.signature_form at base_commit and at the commit, null when the
+  name; base and head the fixed form of the engine's signature_form at base_commit and at the commit, null when the
   module's file is not in src/aieos_bootstrap's listing, and null when the text is unparsable, which the Resume Check
   reads as breaking.
 - derived_read_set: the write set's .py paths in the listing at base_commit (a "*" entry matched by
-  resume_check.matches over that whole listing), each read at base_commit and given to resume_check.direct_imports
+  the engine's matches over that whole listing), each read at base_commit and given to the engine's direct_imports
   with the roots "src/" and ""; the sorted union of the paths it returns.
 
 Limits, stated: ten of the 22 inputs; the other twelve are the launcher's, execution's or TASK-085b's, and every input
@@ -84,8 +89,9 @@ def _memo(read):
     return run
 
 
-def _state(repo, read):
-    return {'repo': repo, 'read': _memo(gitread.run if read is None else read), 'listings': {}}
+def _state(repo, read, engine=None):
+    return {'repo': repo, 'read': _memo(gitread.run if read is None else read), 'listings': {},
+            'engine': resume_check if engine is None else engine}
 
 
 def _answer(state, args):
@@ -240,8 +246,9 @@ def _form(state, commit, module, name):
     if path not in _listed(state, commit, INTERFACE_FOLDER):
         return None
     text = _value(base_files.read_file(state['repo'], commit, path, state['read']), path)['text']
-    form = resume_check.signature_form(text, name)
-    return None if form == resume_check.UNPARSABLE else form
+    engine = state['engine']
+    form = engine.signature_form(text, name)
+    return None if form == engine.UNPARSABLE else form
 
 
 def _symbols(state, commit, base, entries):
@@ -261,27 +268,28 @@ def _derived(state, base, contract):
     patterns = ws.get('paths', []) if isinstance(ws, dict) else None
     if not (isinstance(patterns, list) and all(isinstance(p, str) for p in patterns)):
         raise _Stop(['contract: write_set.paths is not a list of strs'])
+    engine = state['engine']
     listing = _listed(state, base, '')
     chosen = sorted(p for p in listing if p.endswith('.py') and any(
-        p == pat if '*' not in pat else resume_check.matches(pat, p) for pat in patterns))
+        p == pat if '*' not in pat else engine.matches(pat, p) for pat in patterns))
     found = set()
     for path in chosen:
         text = _value(base_files.read_file(state['repo'], base, path, state['read']), path)['text']
-        imports = resume_check.direct_imports(text, ROOTS, sorted(listing))
-        if imports == resume_check.UNANALYSED:
+        imports = engine.direct_imports(text, ROOTS, sorted(listing))
+        if imports == engine.UNANALYSED:
             continue
         found.update(imports['paths'])
     return sorted(found)
 
 
-def _git_inputs(repo, commit, task_id, log, read):
+def _git_inputs(repo, commit, task_id, log, read, engine=None):
     more = []
     if type(task_id) is not str or _TASK.fullmatch(task_id) is None:
         more.append('argument: task_id is not TASK-<digits>')
     if type(log) is not bytes:
         more.append('argument: log is not bytes')
     _check(repo, commit, read, more)
-    state = _state(repo, read)
+    state = _state(repo, read, engine)
     _head(state, commit)
     submitted = set(_value(base_inputs.submitted_commits(log, task_id), 'log'))
     contract, digest = _value(base_inputs.contract_at(repo, commit, task_id, state['read']), 'contract')
@@ -300,10 +308,10 @@ def _git_inputs(repo, commit, task_id, log, read):
             'schemas': [], 'derived_read_set': _derived(state, base, contract) if is_commit else []}
 
 
-def git_inputs(repo, commit, task_id, log, read=None):
+def git_inputs(repo, commit, task_id, log, read=None, engine=None):
     """Ten of the Resume Check's inputs read at commit: (inputs, None), or (None, findings)."""
     try:
-        return _git_inputs(repo, commit, task_id, log, read), None
+        return _git_inputs(repo, commit, task_id, log, read, engine), None
     except _Stop as s:
         return None, s.findings
     except Exception as e:

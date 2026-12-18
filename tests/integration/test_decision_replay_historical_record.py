@@ -54,6 +54,11 @@ class HistoricalRecordTests(unittest.TestCase):
 
         class Spy:
             INPUT_KEYS = copy_module.INPUT_KEYS
+            signature_form = staticmethod(copy_module.signature_form)
+            UNPARSABLE = copy_module.UNPARSABLE
+            matches = staticmethod(copy_module.matches)
+            direct_imports = staticmethod(copy_module.direct_imports)
+            UNANALYSED = copy_module.UNANALYSED
             calls = 0
 
             def check(self, inputs, code_sha256):

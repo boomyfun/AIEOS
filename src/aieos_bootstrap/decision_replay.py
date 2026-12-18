@@ -46,6 +46,9 @@ What a replay does, in order (each step a failure with its finding when it does 
 4. The 22 inputs of the Resume Check are built as launcher._inputs builds them (resume_inputs.git_inputs, resume_log_inputs.log_inputs,
    execution.task_view over the cut log with no held lease, and the runtime taken from the record) and the engine's check is called
    with the record's code_sha256.
+   On the historical path (task TASK-309; DEF-0221) the two readers are given the record's copy as their engine: its
+   signature_form, UNPARSABLE, matches, direct_imports, UNANALYSED and INPUT_KEYS are the ones used, and a copy
+   that lacks one fails closed.
 5. Every key of the recomputed record and of the logged payload is compared. engine_identity is compared, without its python value, by canonical JSON text like every other key: its
    python value is reported in the notes of the command-line entry and never fails a replay (the interpreter of the CI runner may differ).
 
@@ -120,11 +123,15 @@ does not hold fails. The workflow's INV-010 step gives the governor pin when AIE
 The module violation is imported when this module is loaded, so before the gates of the entry.
 
 Limits, stated (erratum E1; D-6314 C2 and C3; D-6313 C5):
-- The reader modules (resume_inputs, resume_log_inputs, execution, base_files, gitread and records, whose check_log is used) are those of
-  the commit that the CI checks out, never of a local working tree, and only the engine is tied to head_commit by its hash. A pass shows
-  that the record is reproducible by the checked tree's readers and the pinned engine, NOT that it is what head_commit's readers computed.
+- The reader modules (resume_inputs, resume_log_inputs, execution, base_files, gitread and records, whose check_log is
+  used) are those of the commit that the CI checks out, never of a local working tree, and only the engine is tied to
+  head_commit by its hash; on the historical path the readers also take six names (signature_form, UNPARSABLE, matches,
+  direct_imports, UNANALYSED and INPUT_KEYS) from the record's copy (task TASK-309; DEF-0221), and their own code stays
+  the checked tree's. A pass shows that the record is reproducible by the checked tree's readers and the pinned engine,
+  NOT that it is what head_commit's readers computed.
 - Any difference, including one that a later reader change causes, fails closed, with no skip list. The named remedy for a historical
   record that a reader change makes differ is to load the readers from head_commit, to be ruled on by the decision agent.
+  Since task TASK-309 the six names of DEF-0221 are the exception: on the historical path they are the copy's.
 - This module, the module violation (whose DECISION and RECORDER decide which record is recognised, task TASK-141) and the reader modules run from the tree under check, not from a base or a pinned ref, so GOV-003 is not met by them: a change that
   alters them can change what passes. Only the engine is pinned (decision D-6332).
 - After a pinned engine upgrade, records written under an older engine fail closed ("no historical-engine loader") unless
@@ -213,10 +220,15 @@ _HEX64 = re.compile(r'[0-9a-f]{64}')
 _TASK = re.compile(r'TASK-[0-9]+')
 _SHOWN = 300
 _ABSENT = object()
+_ENGINE_NAMES = ('signature_form', 'UNPARSABLE', 'matches', 'direct_imports', 'UNANALYSED', 'INPUT_KEYS')  # DEF-0221
 # the limits that the command-line entry prints (erratum E1.1, contract AC3): short forms of the docstring's limits
 LIMITS = (
-    'the reader modules are those of the checked commit and only the engine is tied to head_commit by its hash: a pass shows reproducibility by those readers, NOT what head_commit\'s readers computed',
-    'any difference fails closed, with no skip list; the remedy for a historical record that a reader change makes differ is to load the readers from head_commit (a decision of the decision agent)',
+    'the reader modules are those of the checked commit and only the engine is tied to head_commit by its hash '
+    '(on the historical path the readers also take six names from the record\'s copy, DEF-0221): a pass shows '
+    'reproducibility by those readers, NOT what head_commit\'s readers computed',
+    'any difference fails closed, with no skip list; the remedy for a historical record that a reader change makes '
+    'differ is to load the readers from head_commit (a decision of the decision agent), except for the six names of '
+    'DEF-0221 on the historical path',
     'after a pinned engine upgrade, records written under an older engine fail closed unless its copy is given with --historical-engine (the historical-engine loader, DEF-0210; erratum E1)',
     'runtime.max_risk is taken from the record; the held lease is None and the clock is a fixed constant',
     'a decision.acceptance record is replayed only with --governor-pin and fails without it; the python value of engine_identity is reported, not compared',
@@ -386,14 +398,15 @@ def _historical_gate(repo, head, flags, read, watch):
     return modules, findings
 
 
-def _default_build_inputs(repo, head, task_id, cut_log, runtime, read):
+def _default_build_inputs(repo, head, task_id, cut_log, runtime, read, engine=None):
     """(the 22 inputs, None) or (None, findings), as launcher._inputs joins them (the log read, the runtime from the record). The readers
-    import the engine themselves, so they are imported here by plain import statements, not at load (erratum E1.7)."""
+    import the engine themselves, so they are imported here by plain import statements, not at load (erratum E1.7).
+    ``engine`` is the record's historical copy, None the present engine (task TASK-309; DEF-0221)."""
     from aieos_bootstrap import execution, resume_inputs, resume_log_inputs
-    given, found = resume_inputs.git_inputs(repo, head, task_id, cut_log, read)
+    given, found = resume_inputs.git_inputs(repo, head, task_id, cut_log, read, engine=engine)
     if found is not None:
         return None, ['git_inputs: %s' % f for f in found]
-    logged, found = resume_log_inputs.log_inputs(repo, head, task_id, cut_log, read)
+    logged, found = resume_log_inputs.log_inputs(repo, head, task_id, cut_log, read, engine=engine)
     if found is not None:
         return None, ['log_inputs: %s' % f for f in found]
     view, found = execution.task_view(cut_log, repo, task_id, NOW, held=_no_held)
@@ -563,7 +576,15 @@ def _replay(repo, log_bytes, record_index, accepted_engines, checked_commit, rea
         findings.append('engine: the SHA-256 of the engine at the checked commit is not the record\'s code_sha256')
     if findings:
         return findings, []
-    builder = build_inputs if build_inputs is not None else _default_build_inputs
+    if build_inputs is None and hist is not None:
+        lacks = [n for n in _ENGINE_NAMES if not hasattr(hist, n)]
+        if lacks:
+            return ['engine: the historical copy lacks %s, which the readers need (DEF-0221)' % ', '.join(lacks)], []
+
+        def builder(repo, head, task_id, cut_log, runtime, read):
+            return _default_build_inputs(repo, head, task_id, cut_log, runtime, read, engine=hist)
+    else:
+        builder = build_inputs if build_inputs is not None else _default_build_inputs
     inputs, why = builder(repo, rec['head'], rec['task_id'], cut_log, rec['runtime'], read)
     if why is not None:
         return ['inputs: %s' % w for w in why], []

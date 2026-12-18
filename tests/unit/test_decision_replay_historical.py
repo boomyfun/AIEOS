@@ -332,6 +332,49 @@ class TheRecordPath(unittest.TestCase):
         self.assertEqual(findings, [])
 
 
+class Whole(Stand):
+    """A stand-in copy that holds the six names of DEF-0221 (TASK-309)."""
+    signature_form = UNPARSABLE = matches = direct_imports = UNANALYSED = None
+
+
+class Part(Stand):
+    """A stand-in copy that lacks matches (TASK-309)."""
+    signature_form = UNPARSABLE = direct_imports = UNANALYSED = None
+
+
+def replay_default(historical, getter):
+    """The replay with the default builder: no build_inputs is given (TASK-309)."""
+    return decision_replay.replay_detail('/repo', LOG13, 12, [PIN], checked_commit=CHECKED, read=None, engine=Stand(),
+                                         engine_text=getter, historical=historical)
+
+
+class TheDefaultBuilder(unittest.TestCase):
+
+    def test_a_copy_that_lacks_a_name_the_readers_need_fails_closed(self):
+        """DEF-0221 (i) (TASK-309): with no builder given, a historical copy that lacks one of the six names fails
+        with one finding that names each missing name in the table's order, and the readers are not called."""
+        with mock.patch('aieos_bootstrap.resume_inputs.git_inputs') as git:
+            findings, notes = replay_default({PIN: Stand()}, texts(True))
+            self.assertEqual(findings, ['engine: the historical copy lacks signature_form, UNPARSABLE, matches, '
+                                        'direct_imports, UNANALYSED, which the readers need (DEF-0221)'])
+            self.assertEqual(notes, [])
+            findings, notes = replay_default({PIN: Part()}, texts(True))
+            self.assertEqual(findings, ['engine: the historical copy lacks matches, which the readers need (DEF-0221)'])
+        git.assert_not_called()
+
+    def test_the_readers_are_given_the_copy_on_the_historical_path_only(self):
+        """DEF-0221 (i) (TASK-309): both readers get the copy as their engine on the historical path, and None on the
+        present path."""
+        copy = Whole()
+        for historical, getter, expected in (({PIN: copy}, texts(True), copy), (None, texts(False), None)):
+            with mock.patch('aieos_bootstrap.resume_inputs.git_inputs', return_value=({}, None)) as git, \
+                    mock.patch('aieos_bootstrap.resume_log_inputs.log_inputs', return_value=(None, ['stop'])) as logs:
+                findings, notes = replay_default(historical, getter)
+            self.assertEqual(findings, ['inputs: log_inputs: stop'])
+            self.assertIs(git.call_args.kwargs['engine'], expected)
+            self.assertIs(logs.call_args.kwargs['engine'], expected)
+
+
 class TheTable(unittest.TestCase):
 
     def test_the_table_maps_the_value_to_its_copy_and_the_copy_hashes_to_it(self):
