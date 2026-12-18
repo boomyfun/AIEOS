@@ -69,9 +69,10 @@ class Command(unittest.TestCase):
         self.assertEqual((code, out), (1, 'finding: done: refused state\nfinding: state: made up\n'))
         code, out, _, _ = run(ARGV + ['--json'], refused)
         self.assertEqual((code, json.loads(out)), (1, {'findings': ['done: refused state', 'state: made up']}))
-        for reason in ('argument', 'log', 'record', 'store', 'nostore', 'changed', 'fence'):
-            code, out, _, _ = run(answer=dict(refused, reason=reason, findings=[]))
-            self.assertEqual((code, out), (1, 'finding: done: refused %s\n' % reason), reason)
+        for reason in ('argument', 'log', 'record', 'store', 'nostore', 'changed', 'fence', 'conflict'):
+            code, out, _, _ = run(answer=dict(refused, reason=reason, findings=['%s: made up' % reason]))
+            self.assertEqual((code, out), (1, 'finding: done: refused %s\nfinding: %s: made up\n' % (reason, reason)),
+                             reason)
 
     def test_out_of_form_and_a_raise(self):
         """TASK-312 AC2: an answer out of form and a raise of the callee give exit 1 and one finding."""

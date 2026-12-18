@@ -26,8 +26,9 @@ Purity (AC5): this module starts no process, opens no file itself, reads no cloc
 no lease, creates no store and builds no event-log line itself (the single writer does, INV-004).
 
 Limits (AC7):
-- The command aieos done (src/aieos_bootstrap/cli.py; TASK-312; specification 7 revision 33) calls it, once, after
-  the accepted commit has landed; the launcher does not call it (DEF-0119, option C).
+- The command aieos done (src/aieos_bootstrap/cli.py; TASK-312; specification 7 revision 33) calls it once, and is
+  to be run after the accepted commit has landed; nothing checks that. The launcher does not call it (DEF-0119,
+  option C).
 - It does not check that the accepted commit is on the base branch; reconcile's walk leaves a task whose accepted
   commit is not reached uncovered, and never fresh.
 - reconcile.accepts trusts the approval_record field as the governor wrote it; neither this module nor reconcile
@@ -36,7 +37,23 @@ Limits (AC7):
   task.done from here, whatever its earlier records say.
 - The append is guarded by the hash of the bytes this module read (expected_log_sha256): a log that changed since is
   refused by the writer (reason "changed"), and a root without a store is refused ("nostore"). Two runs at once can
-  therefore give one done and one refusal; a later run gives duplicate (TASK-312, KNOWN LIMIT (7)).
+  therefore give one done and one refusal; a later run gives duplicate (TASK-312, KNOWN LIMIT (7)). Any change to the
+  log between the read and the writer's comparison under its lock gives "changed", whoever made it (another task's
+  event, another command's append), not only a second run of this command. A change made after that comparison by a
+  program outside the writer is not excluded (writer.py, append_event's docstring): one made before the writer's
+  read-back of its own line makes that read-back raise, and the result is then a refusal ("store") although the line
+  may be in the log; one made after the read-back is not found at all. A retry after such a refusal gives duplicate
+  only when the log then holds that line and passes records.check_log; otherwise it depends on the log (an outside
+  line written before ours gives two lines with the same seq, and the retry is refused with "log").
+- The derived event id is tied to the task and the record id, not to a cycle: a task that is approved again after DONE,
+  and whose new decision.acceptance carries the record id of an earlier cycle whose task.done was written under the
+  derived id, gets the answer duplicate (exit 0) and stays ACCEPTED (an earlier task.done under another id does not
+  match, and the run appends); and because the id can be predicted, another event written under it makes every run
+  for that cycle refuse with "conflict".
+- The acceptance record is trusted whoever wrote it: reconcile.accepts checks neither its recorder nor its source
+  class, so any decision.acceptance with an accepting decision counts.
+- The evaluated_commit of the record is checked for its form only, not against the commits of the task's
+  task.submitted events.
 """
 
 import datetime

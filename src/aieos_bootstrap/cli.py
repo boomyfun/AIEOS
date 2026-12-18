@@ -25,8 +25,11 @@ done (task TASK-312; DEF-0119; specification 7 revision 33 section 3): argv is d
 once; any other flag, --fencing-token, --by and --class among them, is a usage error (exit 2). It refuses (exit 1)
 inside a runtime; else it calls done.done once with the clock's time, the recorder DONE_RECORDER and no event id, so
 that done.done derives the id from the task and the acceptance record. A done or a duplicate answer gives exit 0 and
-one line, or one JSON line; a refusal gives exit 1 with its reason and findings. It does not check that the accepted
-commit has reached the base branch: it is run after the landing.
+one line, or one JSON line; a refusal gives exit 1 with its reason and findings; an answer out of form, or a raise
+in the clock or in done.done, gives exit 1 and one finding. It does not check that the accepted commit has
+reached the base branch: it is to be run after the landing, and nothing checks that. An exception raised after the
+writer's line was written gives exit 1 although the event may be in the log; a retry then answers duplicate
+when the log holds that line and passes its check, and otherwise its answer depends on the log (done.py's limits).
 
 defer (task TASK-263; DEF-0158; specification 7 revision 26 section 3): argv is defer and one of the sub-commands open,
 limit, drop, close or list, then that sub-command's own flags. This module does not parse them: before its own parse,
@@ -50,7 +53,8 @@ What it does:
   --owner-kept-act false (optional, once, only with --class decision_agent: the caller's statement that the task's
   contract ends owner_kept_act: false); evaluate also takes --repo <path> (required, once) and
   --reviews <path> (optional, once; task TASK-166); accept takes its task as argv[1] and also takes
-  --by <decision id> (required, once) and no --class (task TASK-244).
+  --by <decision id> (required, once) and no --class (task TASK-244). done is also a command of COMMANDS (above): it
+  takes its task as argv[1] and only --root and --json (task TASK-312).
   Anything else gives exit 2 and USAGE, with neither the clock nor a command's callee called.
 - tasks calls the clock once, then execution.list_tasks(root, now) once, looked up at each call. A list gives exit 0
   and one line "<task> <state> <contract_hash> lease=<lease>" per item (or "no task may be taken"), or under --json
@@ -200,7 +204,8 @@ What it does:
   test raises counts as inside. tasks and status do not call it; end and init call it after the parse; launch also
   calls it after the parse, then refuses with no starter; approve, edit and reject also call it after the parse; import
   also calls it after the parse; run also calls it after the parse; evaluate also calls it after the parse; decision
-  record also calls it after the parse, before it reads its file; accept also calls it after the parse.
+  record also calls it after the parse, before it reads its file; accept also calls it after the parse;
+  done also calls it after the parse, before the clock.
 
 Limits, stated: a determined agent can start a nested runtime with an environment it chooses (spec 5 :120); a root
 value beginning "--" cannot be given; a root that names no folder gives only list_tasks' "a step raised" finding; a

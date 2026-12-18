@@ -1593,7 +1593,8 @@ class DoneRealWriterFiles(unittest.TestCase):
     """TASK-312 AC2, the real-writer level of aieos done (moved here from tests/unit, where the CI's rule refuses
     tempfile and open): cli.main over a temporary root with the real writer, a store made by writer.open_store and a
     log in which the task is ACCEPTED, built with eventlog.append and written by an append-mode open. The clock is a
-    stand-in, and so is the log read in the test of a root without a store."""
+    stand-in, and so is the log read in the test of a root without a store; in the test of a changed log, the
+    real log read is wrapped so that it adds an outside line after its first call."""
 
     TASK = 'TASK-501'
     FENCE = {'epoch': 'e0', 'counter': 1}
@@ -1654,7 +1655,8 @@ class DoneRealWriterFiles(unittest.TestCase):
             self.assertEqual(read(writer.log_path(root)), once)
 
     def test_inside_a_runtime_the_log_is_unchanged(self):
-        """TASK-312 AC2 (m1): inside a runtime the command exits 1 with its one finding and writes nothing."""
+        """TASK-312 AC2 (m1): inside a runtime the command exits 1 with its one finding, and the log bytes are
+        unchanged (this test does not look at the root's other files)."""
         from aieos_bootstrap import cli
         with tempfile.TemporaryDirectory() as root:
             self.prepare(root)
@@ -1676,6 +1678,37 @@ class DoneRealWriterFiles(unittest.TestCase):
             self.assertEqual(len(lines), 2)
             self.assertTrue(lines[1].startswith('finding: nostore'), lines)
             self.assertEqual(os.listdir(root), [])
+
+    def test_a_log_changed_after_the_read_is_refused(self):
+        """TASK-312 AC2 (m2): the guard is the writer's own, unpatched: a line added to the log by an append-mode open
+        after the command's read and before the writer's comparison gives exit 1 with the reason changed, and the log
+        is then the bytes read plus that line, with no task.done."""
+        real = writer.read_log
+        with tempfile.TemporaryDirectory() as root:
+            self.prepare(root)
+            before = read(writer.log_path(root))
+            outside = eventlog.append(before, 'task.approved', {'contract_version': 'v1', 'contract_hash': H64,
+                                                              'approval_record': 'appr-9'}, 'ev-9', T0,
+                                    task_id='TASK-502')
+            self.assertEqual(outside.result, 'appended', outside.findings)
+            calls = []
+
+            def read_then_change(*args, **kwargs):
+                data = real(*args, **kwargs)
+                if not calls:
+                    with open(writer.log_path(root), 'ab') as f:
+                        f.write(outside.line)
+                calls.append(1)
+                return data
+
+            with mock.patch.object(writer, 'read_log', read_then_change):
+                code, out = self.go(root)
+            self.assertEqual(code, 1)
+            lines = out.splitlines()
+            self.assertEqual(lines[0], 'finding: done: refused changed')
+            self.assertEqual(len(lines), 2)
+            self.assertTrue(lines[1].startswith('finding: changed'), lines)
+            self.assertEqual(read(writer.log_path(root)), before + outside.line)
 
 
 if __name__ == '__main__':
