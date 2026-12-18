@@ -1,6 +1,6 @@
 # DEF-0223: a failed engine gate, present or historical, on a log with no decision record exits 0 and prints nothing
 
-- Status: open
+- Status: done
 - Opened: 2026-12-13 (docs/runs/TASK-291-acceptance.md; review R1 11; D-10493, D-10494)
 - Deferred by: decision agent (A41, A51), D-10493, D-10494 and the decision that approves the records commit (D-10497)
 - Decision group: A (src/aieos_bootstrap/decision_replay.py and its tests, class high; a change of the INV-010 step of .github/workflows/aieos-checks.yml is its own decision under DM A66)
@@ -25,3 +25,4 @@ Run read-only on docs/Deferred by the records script make_records_291.py before 
 
 ## Log
 - 2026-12-13: opened (docs/runs/TASK-291-acceptance.md, D-10493, D-10494, D-10497).
+- 2026-12-18 (session a8e50aac; TASK-306 accepted as built, D-10832; landed D-10833; decided by: decision agent (A41, A51), D-10832): done. When the engine gate or the historical gate fails and no decision record is counted, the entry now prints "FAIL: " and the finding and exits 1; the block, one docstring sentence, one LIMITS entry and two tests, test_a_failed_engine_gate_with_no_decision_record_fails and test_a_failed_historical_gate_with_no_decision_record_fails (src +6, tests +20); CI of main 861a3081 success, INV-010 21 records, 19 passed, 0 failed, 2 not replayed (docs/runs/TASK-306-acceptance.md). The points left are DEF-0241.

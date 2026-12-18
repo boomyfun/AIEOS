@@ -52,3 +52,4 @@ Ruling (D-10781): DEF-0222 :19 and DEF-0234 :14 are in items that these records 
 
 ## Log
 - 2026-12-18: opened (D-10771, D-10777, D-10778).
+- 2026-12-18 (session a8e50aac; TASK-306 accepted, D-10832; decided by: decision agent (A41, A51), D-10832): not done. The Resume-when (the next task contract whose write set holds any of the files named) was met by TASK-306's contract, and none of its points was taken, because rule 15 allows one function per task and the contract names DEF-0223 only. Status, Blocks and Resume-when are unchanged.
