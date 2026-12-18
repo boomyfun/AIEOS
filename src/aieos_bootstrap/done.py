@@ -3,7 +3,8 @@ DEF-0119 option C; DEF-0099): the one function that appends the event which make
 
 ``done(root, task_id, event_id, recorder, now)`` takes one task whose state in the log is ACCEPTED:
 
-1. Arguments (AC2): every argument is checked before anything is read; a wrong one gives a refusal result.
+1. Arguments (AC2): every argument is checked before anything is read; a wrong one gives a refusal result. The
+   event_id is a non-empty string, or None (the id is then derived, step 5).
 2. The log (AC2): read once through read_log (default writer.read_log, bound at call time) and checked by
    records.check_log; a finding gives a refusal result and nothing is appended.
 3. The state (AC2): execution.task_states gives the task's state from the same log bytes. A state other than ACCEPTED
@@ -14,6 +15,9 @@ DEF-0119 option C; DEF-0099): the one function that appends the event which make
    reconcile.accepts, have a non-empty record_id and an evaluated_commit in commit form; otherwise it is refused.
 5. The append (AC2): one task.done event, payload {decision_record: that record_id}, through append (default
    writer.append_event) with the task id and no fencing token, as decision.acceptance is appended by evaluation.
+   With event_id None the id is the sha256 of 'task-done-event', the task id and the record id, joined by newlines
+   (as held_acceptance_record.py does for its record); the append carries expected_log_sha256, the sha256 of the bytes
+   read in step 2, so that the writer refuses it when the log changed since.
 
 The result is a mapping with exactly the keys result ("done", "duplicate" or "refused"), reason, findings and
 appended. An exception raised by read_log or append is caught and becomes a refusal result; none escapes.
@@ -22,18 +26,21 @@ Purity (AC5): this module starts no process, opens no file itself, reads no cloc
 no lease, creates no store and builds no event-log line itself (the single writer does, INV-004).
 
 Limits (AC7):
-- It is not wired into the CLI or the launcher: the first real run calls it as a scripted function of the existing
-  code (DEF-0119, option O2).
+- The command aieos done (src/aieos_bootstrap/cli.py; TASK-312; specification 7 revision 33) calls it, once, after
+  the accepted commit has landed; the launcher does not call it (DEF-0119, option C).
 - It does not check that the accepted commit is on the base branch; reconcile's walk leaves a task whose accepted
   commit is not reached uncovered, and never fresh.
 - reconcile.accepts trusts the approval_record field as the governor wrote it; neither this module nor reconcile
   re-runs the governor's approval rule (governor.py _approval).
 - A task whose last decision.acceptance is not an accepting record, or whose state is not ACCEPTED, cannot get a
   task.done from here, whatever its earlier records say.
-- One run at a time: the writer reads the log and appends with no check that it is unchanged since this module's read.
+- The append is guarded by the hash of the bytes this module read (expected_log_sha256): a log that changed since is
+  refused by the writer (reason "changed"), and a root without a store is refused ("nostore"). Two runs at once can
+  therefore give one done and one refusal; a later run gives duplicate (TASK-312, KNOWN LIMIT (7)).
 """
 
 import datetime
+import hashlib
 import re
 
 from aieos_bootstrap import execution
@@ -67,7 +74,7 @@ def _argument_findings(root, task_id, event_id, recorder, now):
     if not (isinstance(task_id, str) and _TASK.fullmatch(task_id)):
         found.append('argument: task_id is not TASK- followed by digits')
     for name, value in (('event_id', event_id), ('recorder', recorder)):
-        if not _is_str(value):
+        if not _is_str(value) and not (name == 'event_id' and value is None):
             found.append('argument: %s is not a non-empty string' % name)
     if not (isinstance(now, datetime.datetime) and now.tzinfo is not None and now.utcoffset() == _ZERO
             and now.microsecond == 0):
@@ -150,8 +157,11 @@ def done(root, task_id, event_id, recorder, now, read_log=None, append=None):
         if named and named[-1] == record_id:
             return _result('duplicate', None, [], None)
         return _refused('state', ['state: the task is DONE with another decision record'])
+    if event_id is None:
+        event_id = hashlib.sha256('\n'.join(('task-done-event', task_id, record_id)).encode('utf-8')).hexdigest()
     try:
-        w = append(root, 'task.done', {'decision_record': record_id}, event_id, now, recorder, task_id=task_id)
+        w = append(root, 'task.done', {'decision_record': record_id}, event_id, now, recorder, task_id=task_id,
+                   expected_log_sha256=hashlib.sha256(data).hexdigest())
     except Exception as exc:
         return _refused('store', ['store: the append raised %s' % type(exc).__name__])
     try:

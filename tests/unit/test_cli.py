@@ -342,7 +342,8 @@ class TASK091AC5Module(unittest.TestCase):
         aieos_runtime (inside the entry block); and evaluate_command from aieos_bootstrap, as TASK-162 AC11 adds
         it, and pathlib, as TASK-166 AC5 adds it, and held_decision_record from aieos_bootstrap, as TASK-204 adds it,
         and held_acceptance_record from aieos_bootstrap, as TASK-242 adds it, and defer_command from aieos_bootstrap, as
-        TASK-263 adds it, and flow_limit, gitread and status_flow from aieos_bootstrap, as TASK-276 adds them."""
+        TASK-263 adds it, and flow_limit, gitread and status_flow from aieos_bootstrap, as TASK-276 adds them,
+        and done from aieos_bootstrap, as TASK-312 adds it."""
         names = set()
         for n in ast.walk(self.tree()):
             if isinstance(n, ast.Import):
@@ -350,7 +351,8 @@ class TASK091AC5Module(unittest.TestCase):
             elif isinstance(n, ast.ImportFrom):
                 names.update('%s.%s' % (n.module, a.name) for a in n.names)
         self.assertEqual(names, {'datetime', 'json', 'os', 'pathlib', 're', 'sys',
-                                 'aieos_bootstrap.defer_command', 'aieos_bootstrap.evaluate_command',
+                                 'aieos_bootstrap.defer_command', 'aieos_bootstrap.done',
+                                 'aieos_bootstrap.evaluate_command',
                                  'aieos_bootstrap.execution', 'aieos_bootstrap.flow_limit',
                                  'aieos_bootstrap.gitread', 'aieos_bootstrap.held_acceptance_record',
                                  'aieos_bootstrap.held_decision_record',

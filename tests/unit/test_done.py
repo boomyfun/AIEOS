@@ -6,6 +6,7 @@ the log, done, execution.task_states and reconcile. Each test names the criteria
 
 import ast
 import datetime
+import hashlib
 import pathlib
 import unittest
 from unittest import mock
@@ -38,14 +39,17 @@ class Log:
         self.log = b''
         self.appends = []
         self.reads = 0
+        self.guards = []
         self.n = 0
 
     def read_log(self, root):
         self.reads += 1
         return self.log
 
-    def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None):
+    def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None,
+               expected_log_sha256=None):
         self.appends.append((event_type, event_id, task_id, fencing_token, payload))
+        self.guards.append(expected_log_sha256)
         r = eventlog.append(self.log, event_type, payload, event_id, appended_at, task_id=task_id,
                             fencing_token=fencing_token, recorder=recorder)
         if r.result == 'appended':
@@ -279,6 +283,54 @@ class D5Append(unittest.TestCase):
         self.assertEqual((res['result'], res['reason']), ('refused', 'store'), res)
 
 
+class D8Derived(unittest.TestCase):
+
+    def test_none_derives_the_id_from_the_task_and_the_record(self):
+        """TASK-312 AC2 (m3): with event_id None the appended id is the digest that this test computes itself from the
+        literals 'task-done-event', the task id and the record id, joined by newlines."""
+        want = hashlib.sha256('\n'.join(('task-done-event', TASK, 'dec-1')).encode('utf-8')).hexdigest()
+        log = Log().accepted('dec-1')
+        res = done.done(FS_ROOT, TASK, None, REC, NOW, read_log=log.read_log, append=log.append)
+        self.assertEqual((res['result'], res['reason']), ('done', None), res)
+        self.assertEqual(log.appends, [('task.done', want, TASK, None, {'decision_record': 'dec-1'})])
+        self.assertEqual(state_of(log), 'DONE')
+
+    def test_another_record_gives_another_id(self):
+        """TASK-312 AC2 (m3): the derived id differs for another record id and is the same for the same one."""
+        ids = []
+        for rid in ('dec-1', 'dec-2', 'dec-1'):
+            log = Log().accepted(rid)
+            done.done(FS_ROOT, TASK, None, REC, NOW, read_log=log.read_log, append=log.append)
+            ids.append(log.appends[-1][1])
+        self.assertNotEqual(ids[0], ids[1])
+        self.assertEqual(ids[0], ids[2])
+
+    def test_a_string_id_is_kept(self):
+        """TASK-312 AC2 (m7): a string event_id is the appended id, as before."""
+        log = Log().accepted('dec-1')
+        res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, append=log.append)
+        self.assertEqual(res['result'], 'done', res)
+        self.assertEqual(log.appends[-1][1], EV)
+
+    def test_the_empty_string_and_other_values_are_still_refused(self):
+        """TASK-312 AC2: the empty string and any value that is not a string are refused before any read, as before."""
+        for bad in ('', 5, 0, [], b'x'):
+            log = Log().accepted('dec-1')
+            res = done.done(FS_ROOT, TASK, bad, REC, NOW, read_log=log.read_log, append=log.append)
+            self.assertEqual((res['result'], res['reason']), ('refused', 'argument'), bad)
+            self.assertEqual((log.reads, log.appends), (0, []), bad)
+
+    def test_the_append_carries_the_hash_of_the_bytes_read(self):
+        """TASK-312 AC2 (m2): the guard given to the append is the SHA-256 of the bytes that read_log gave, and the log
+        is read once."""
+        log = Log().accepted('dec-1')
+        before = log.log
+        res = run(log)
+        self.assertEqual(res['result'], 'done', res)
+        self.assertEqual(log.guards, [hashlib.sha256(before).hexdigest()])
+        self.assertEqual(log.reads, 1)
+
+
 def request(**changes):
     r = {'task_id': TASK, 'task_content_hash': HASH, 'evaluated_commit': COMMIT, 'intent_versions': {'SPEC-001': 'v2'},
          'task_state': 'IN_REVIEW', 'changed_paths': ['src/x.py'], 'retry_count': {'used': 0, 'limit': 2}}
@@ -359,13 +411,13 @@ def purity_findings(source):
 class D7Purity(unittest.TestCase):
 
     def test_the_imports_are_the_allowed_ones(self):
-        """TASK-131 AC5: done.py imports only the standard library modules datetime and re and the four project modules
-        execution, reconcile, records and writer."""
+        """TASK-131 AC5, as TASK-312 changes it: done.py imports only the standard library modules datetime,
+        hashlib and re and the four project modules execution, reconcile, records and writer."""
         tree = ast.parse(MODULE.read_text(encoding='utf-8'))
         mods = {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}
         mods |= {'%s.%s' % (n.module, a.name) for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)
                  for a in n.names}
-        self.assertEqual(mods, {'datetime', 're', 'aieos_bootstrap.execution', 'aieos_bootstrap.reconcile',
+        self.assertEqual(mods, {'datetime', 'hashlib', 're', 'aieos_bootstrap.execution', 'aieos_bootstrap.reconcile',
                                 'aieos_bootstrap.records', 'aieos_bootstrap.writer'})
 
     def test_the_module_is_pure(self):
@@ -386,8 +438,8 @@ class D7Purity(unittest.TestCase):
     def test_the_docstring_names_the_limits(self):
         """TASK-131 AC2, AC7: the docstring names TASK-131, DEF-0119 and its limits."""
         doc = ast.get_docstring(ast.parse(MODULE.read_text(encoding='utf-8')))
-        for word in ('TASK-131', 'DEF-0119', 'not wired into the CLI', 'accepted commit is on the base branch',
-                     're-runs the governor', 'One run at a time'):
+        for word in ('TASK-131', 'DEF-0119', 'aieos done', 'accepted commit is on the base branch',
+                     're-runs the governor', 'expected_log_sha256'):
             self.assertIn(word, doc)
 
 

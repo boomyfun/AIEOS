@@ -21,6 +21,13 @@ whose refusals it prints. Exit 0 says the record was written, not that the task 
 An exception raised after the writer's line was written gives exit 1 although the record may be in the log; a retry then
 answers repeated.
 
+done (task TASK-312; DEF-0119; specification 7 revision 33 section 3): argv is done, the task, --root and --json, each
+once; any other flag, --fencing-token, --by and --class among them, is a usage error (exit 2). It refuses (exit 1)
+inside a runtime; else it calls done.done once with the clock's time, the recorder DONE_RECORDER and no event id, so
+that done.done derives the id from the task and the acceptance record. A done or a duplicate answer gives exit 0 and
+one line, or one JSON line; a refusal gives exit 1 with its reason and findings. It does not check that the accepted
+commit has reached the base branch: it is run after the landing.
+
 defer (task TASK-263; DEF-0158; specification 7 revision 26 section 3): argv is defer and one of the sub-commands open,
 limit, drop, close or list, then that sub-command's own flags. This module does not parse them: before its own parse,
 main's _run hands argv[1:], the environment and the clock to defer_command.run once, and the answer of that function,
@@ -210,6 +217,7 @@ import re
 import sys
 
 from aieos_bootstrap import defer_command
+from aieos_bootstrap import done
 from aieos_bootstrap import evaluate_command
 from aieos_bootstrap import execution
 from aieos_bootstrap import flow_limit
@@ -220,8 +228,8 @@ from aieos_bootstrap import launcher
 from aieos_bootstrap import status_flow
 
 RUNTIME_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
-COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept', 'defer',
-            'import', 'run', 'evaluate')
+COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept',
+            'done', 'defer', 'import', 'run', 'evaluate')
 USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli end <session> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli status --root <path> [--json]\n'
@@ -242,6 +250,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli decision record <task> --root <path> --id <id> --file <path> '
          '--model <model> --session <session> --line <n> [--json]\n'
          '       python -m aieos_bootstrap.cli accept <task> --root <path> --by <decision id> [--json]\n'
+         '       python -m aieos_bootstrap.cli done <task> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli defer open <item> --root <path> --title <text> --why <text> '
          '--resume-when <text> --resolve-in <text> --blocks-release <true|false> [--path <path>]... [--json]\n'
          '       python -m aieos_bootstrap.cli defer limit <item> --root <path> --title <text> --why <text> '
@@ -263,6 +272,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  evaluate <task> evaluate a submitted task, its CI data given on standard input\n'
          '  decision record <task> hold one decision of the decision agent for a task (it accepts no fencing token)\n'
          '  accept <task>  record on your word a decision agent acceptance (IN_REVIEW; no fencing token)\n'
+         '  done <task>    record that an accepted task is done (ACCEPTED to DONE; no fencing token)\n'
          '  defer <sub>    the deferred items of the project: open, limit, drop, close and list\n'
          '  --root <path>  the project root (required)\n'
          '  --repo <path>  the Git repository (evaluate only; required)\n'
@@ -310,6 +320,9 @@ DECISION_FILE_REFUSAL = 'decision record: the file gave no bytes within the cap'
 DECISION_OUT_OF_FORM = 'decision record: record gave an answer out of form'
 ACCEPT_RUNTIME_REFUSAL = 'accept: refused inside a runtime (it writes; specification 7 section 3)'
 ACCEPT_OUT_OF_FORM = 'accept: record gave an answer out of form'
+DONE_RUNTIME_REFUSAL = 'done: refused inside a runtime (it writes; specification 7 section 3)'
+DONE_OUT_OF_FORM = 'done: done gave an answer out of form'
+DONE_RECORDER = 'aieos cli done'
 _APPROVAL_EVENTS = {'approve': 2, 'edit': 1, 'reject': 1}
 IMPORT_RUNTIME_REFUSAL = ('import: refused inside a runtime (it writes; specification 7 :34 names end and launch, and '
                           'import is refused for the same reason)')
@@ -364,7 +377,7 @@ def _parse(argv):
         if len(rest) < 2 or rest[0] != 'record' or re.fullmatch(TASK, rest[1]) is None:
             return None
         session, rest = rest[1], rest[2:]
-    elif command in ('accept', 'launch', 'import', 'run', 'evaluate') or command in APPROVAL_COMMANDS:
+    elif command in ('accept', 'done', 'launch', 'import', 'run', 'evaluate') or command in APPROVAL_COMMANDS:
         if not rest or re.fullmatch(TASK, rest[0]) is None:
             return None
         session, rest = rest[0], rest[1:]
@@ -1018,6 +1031,29 @@ def _accept(task, root, decision_id, as_json, environ, clock):
     return 0, 'recorded an acceptance of %s by %s: record %s\n' % (task, decision_id, answer['record_id'])
 
 
+def _done(task, root, as_json, environ, clock):
+    """(the exit code, the whole output) of done."""
+    if in_runtime(environ):
+        return 1, _findings([DONE_RUNTIME_REFUSAL], as_json)
+    try:
+        answer = done.done(root, task, None, DONE_RECORDER, clock())
+    except Exception as exc:
+        return 1, _findings(['done: a step raised %s' % type(exc).__name__], as_json)
+    try:
+        in_form = (isinstance(answer, dict) and set(answer) == set(done.RESULT_KEYS)
+                   and answer['result'] in ('done', 'duplicate', 'refused') and _none_or_str(answer['reason'])
+                   and _str_list(answer['findings']))
+    except Exception:
+        in_form = False
+    if not in_form:
+        return 1, _findings([DONE_OUT_OF_FORM], as_json)
+    if answer['result'] == 'refused':
+        return 1, _findings(['done: refused %s' % answer['reason']] + answer['findings'], as_json)
+    if as_json:
+        return 0, json.dumps({'result': answer['result'], 'task': task}, sort_keys=True) + '\n'
+    return 0, 'done %s: %s\n' % (task, answer['result'])
+
+
 def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None):
     """(the exit code, the whole output)."""
     try:
@@ -1067,6 +1103,11 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
             return _accept(session, root, who, as_json, environ, clock)
         except Exception as exc:
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
+    if command == 'done':
+        try:
+            return _done(session, root, as_json, environ, clock)
+        except Exception as exc:
+            return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command == 'import':
         try:
             return _import(session, root, as_json, environ, clock)
@@ -1094,7 +1135,8 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
 
 def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None):
     """Run one command; return 0, 1 or 2; never raise an Exception. environ is read by end, init, launch, approve,
-    edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record in the same
+    edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record and
+    done in the same
     way; defer passes it to defer_command.run, which reads it for open, limit, drop and close; tasks and status do not read it. stdin is None unless a caller passes one, and only evaluate reads it; the
     entry line passes sys.stdin. starter is None unless a caller passes one; the entry line passes the starter of src/aieos_runtime. capture and restore (task
     TASK-148) are None unless a caller passes them; the entry line passes the two functions of

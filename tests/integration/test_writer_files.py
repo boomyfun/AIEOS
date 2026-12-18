@@ -1589,5 +1589,94 @@ class TASK303RealStoreAtStart(unittest.TestCase):
             self.assertEqual(writer.held_leases(root), [])
 
 
+class DoneRealWriterFiles(unittest.TestCase):
+    """TASK-312 AC2, the real-writer level of aieos done (moved here from tests/unit, where the CI's rule refuses
+    tempfile and open): cli.main over a temporary root with the real writer, a store made by writer.open_store and a
+    log in which the task is ACCEPTED, built with eventlog.append and written by an append-mode open. The clock is a
+    stand-in, and so is the log read in the test of a root without a store."""
+
+    TASK = 'TASK-501'
+    FENCE = {'epoch': 'e0', 'counter': 1}
+
+    def accepted_log(self):
+        decision = {'record_id': 'dec-1', 'fact_kind': 'interpretation', 'source_class': 'deterministic_tool_local',
+                    'recorder': REC, 'subject': self.TASK, 'decision': 'ACCEPT', 'evaluated_commit': C40,
+                    'next_task_state': 'ACCEPTED'}
+        lease = {'task_id': self.TASK, 'fencing_token': self.FENCE, 'expires_at': T0 + datetime.timedelta(hours=1)}
+        log = b''
+        for kind, payload, event_id, token, held in (
+                ('task.approved', {'contract_version': 'v1', 'contract_hash': H64, 'approval_record': 'appr-1'},
+                 'ev-1', None, None),
+                ('task.submitted', {'commit': C40, 'compensating': False}, 'ev-2', self.FENCE, lease),
+                ('decision.acceptance', decision, 'ev-3', None, None)):
+            r = eventlog.append(log, kind, payload, event_id, T0, task_id=self.TASK, fencing_token=token, lease=held)
+            self.assertEqual(r.result, 'appended', r.findings)
+            log += r.line
+        return log
+
+    def prepare(self, root):
+        """A store, then the accepted log written to the writer's log path by an append-mode open."""
+        writer.open_store(root, 'epoch-1')
+        with open(writer.log_path(root), 'ab') as f:
+            f.write(self.accepted_log())
+
+    def go(self, root, environ=None):
+        from aieos_bootstrap import cli
+        out = RunEndToEnd.Out()
+        rc = cli.main(['done', self.TASK, '--root', root], out, {} if environ is None else environ, lambda: T0)
+        return rc, ''.join(out.writes)
+
+    def test_the_first_run_appends_one_task_done(self):
+        """TASK-312 AC2 (m3): on a root with a store and a log in which the task is ACCEPTED, the command
+        exits 0 and appends one task.done event with the derived id, the acceptance's record id and no
+        fencing token."""
+        with tempfile.TemporaryDirectory() as root:
+            self.prepare(root)
+            before = read(writer.log_path(root))
+            self.assertEqual(self.go(root), (0, 'done TASK-501: done\n'))
+            after = read(writer.log_path(root))
+            self.assertTrue(after.startswith(before))
+            lines = after[len(before):].decode('utf-8').splitlines()
+            self.assertEqual(len(lines), 1)
+            event = json.loads(lines[0])
+            want = hashlib.sha256('\n'.join(('task-done-event', self.TASK, 'dec-1')).encode('utf-8')).hexdigest()
+            self.assertEqual((event['type'], event['task_id'], event['payload'], event['event_id']),
+                             ('task.done', self.TASK, {'decision_record': 'dec-1'}, want))
+            self.assertNotIn('fencing_token', event)
+
+    def test_a_second_run_is_a_duplicate_and_writes_nothing(self):
+        """TASK-312 AC2: a second run gives exit 0 and duplicate, and the log bytes are unchanged."""
+        with tempfile.TemporaryDirectory() as root:
+            self.prepare(root)
+            self.assertEqual(self.go(root)[0], 0)
+            once = read(writer.log_path(root))
+            self.assertEqual(self.go(root), (0, 'done TASK-501: duplicate\n'))
+            self.assertEqual(read(writer.log_path(root)), once)
+
+    def test_inside_a_runtime_the_log_is_unchanged(self):
+        """TASK-312 AC2 (m1): inside a runtime the command exits 1 with its one finding and writes nothing."""
+        from aieos_bootstrap import cli
+        with tempfile.TemporaryDirectory() as root:
+            self.prepare(root)
+            before = read(writer.log_path(root))
+            got = self.go(root, {'AIEOS_SESSION_ID': 's'})
+            self.assertEqual(got, (1, 'finding: %s\n' % cli.DONE_RUNTIME_REFUSAL))
+            self.assertEqual(read(writer.log_path(root)), before)
+
+    def test_a_root_without_a_store_is_refused(self):
+        """TASK-312 AC2 (m2): the guard needs a store: on a root without one (the log read is stood in at
+        writer.read_log) the command exits 1 with the reason nostore and the writer's finding, and no file
+        is made in the root."""
+        with tempfile.TemporaryDirectory() as root:
+            with mock.patch.object(writer, 'read_log', lambda *args, **kwargs: self.accepted_log()):
+                code, out = self.go(root)
+            self.assertEqual(code, 1)
+            lines = out.splitlines()
+            self.assertEqual(lines[0], 'finding: done: refused nostore')
+            self.assertEqual(len(lines), 2)
+            self.assertTrue(lines[1].startswith('finding: nostore'), lines)
+            self.assertEqual(os.listdir(root), [])
+
+
 if __name__ == '__main__':
     unittest.main()
