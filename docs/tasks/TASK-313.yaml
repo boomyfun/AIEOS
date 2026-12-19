@@ -1,0 +1,266 @@
+# Task contract TASK-313 (the clean-up task of D-10898 (1) after T2; D-10961). Text and test points of the replay and
+# recovery modules, taken by rule 23 by file: DEF-0238, DEF-0241, DEF-0243 and DEF-0244, with one text point each of DEF-0225
+# and DEF-0235. The design directions D1 to D6 are the decision agent's (D-10961 (2)); the exact texts are the worker's,
+# for the decision agent's review at D-10962. scope313.md (a scratch file, pinned in the contract request) gives, for each
+# point, the code lines read and the departures.
+# THE CHANGE. (D1) src/aieos_bootstrap/decision_replay.py, texts: step 4 of the module docstring and the first two LIMITS
+#    entries say that the readers are given the record's copy and gated with the default builder only (an injected
+#    build_inputs is neither given the copy nor gated); the docstring paragraph on the gates says that a finding of the engine
+#    gate or of the historical gate fails every decision.execution line and, when --governor-pin is given, every
+#    decision.acceptance line, that "the finding" is "the findings", and that the one "FAIL:" line can follow other failures
+#    (its no-record sentence, :67-:68, is rewritten as D4 states);
+#    the watch (docstring :33 and the two LIMITS entries at :243 and :244, the 14th and 15th) is said to cover the
+#    command line and an in-process main(..., watch=True) (DEF-0244 (i); DEF-0238 (2), (3); DEF-0241 (iv)).
+#    (D2) src/aieos_bootstrap/resume_inputs.py and resume_log_inputs.py,
+#    docstrings: the signature lines show engine=None (DEF-0244 (ii)); resume_log_inputs.py's limit about the retries
+#    budget is worded from check 8 of resume_check.py as read at the code stage: what check 8 parses, and what the three
+#    unreported budgets mean for it (DEF-0225 (iv), the one point taken of that item). (D3)
+#    decision_replay.py, the gate of _replay: besides a missing name, a name of the wrong kind is refused with the same
+#    DEF-0221 finding, naming it: signature_form, matches and direct_imports must be callable, UNPARSABLE and UNANALYSED strs,
+#    INPUT_KEYS a set, frozenset, tuple or list (the direction said "callable" for all six names: a departure, because three
+#    of them are values, scope313.md D3). (D4) decision_replay.py, output: when the engine gate fails, its findings are
+#    printed in every run in which the gate fails: on each record line that the gate fails and, when no record line printed
+#    them (no record counted, or every counted record stopped earlier at the form check or at NOT REPLAYED), once as its own
+#    "FAIL: <gate>" line after the records, by a flag set where a record prints them; failed is raised by that line only
+#    when no record was counted, as now; engine_gate goes through _safe(_cut(...)) in that line and in the per-record line
+#    (DEF-0241 (iii)); the sentence of the docstring at :67-:68 says the same; the exit code stays 1; a passing run is
+#    unchanged. (D5)
+#    src/aieos_bootstrap/startup.py: the finding of a reconcile that raises says "reconcile raised %s (in its checks of the
+#    log, the commits, the leases, the recovery time, the recorder, the submission rows or the watermark length, in its own
+#    body, or in reading its findings)" (reconcile's own order; the try also covers the iteration of r.findings, startup.py
+#    :427; DEF-0243 (i)), split over source lines of at most 120 characters; the limit (6) of startup.py (:83, "no command
+#    of the product calls recover today, so the guard is inert until one does") says that since task TASK-302
+#    launcher.start calls recover at every launch, so the guard is in force there (DEF-0235's second sentence, the one
+#    point taken of that item; limits (7) and (10) unchanged).
+#    (D6) the tests: one test or test change per point, in the ten files of the write set (scope313.md D6 lists them);
+#    Store.mark_state's docstring in tests/unit/test_startup.py says "every bytes log" (DEF-0243 (iii)).
+# MUTANTS (clone only; each run against ONE named test, judged per test, and the killing test is named in the code-commit
+#    request; a survivor gets a test or its point is not taken, and is a stop brought alone): m1 the kind check of D3 removed
+#    (presence only); m2 a None name accepted by the kind check; m3 the D4 line printed whatever the flag says; m4 the D4 line
+#    not printed for a file that fails the form check; m5 _safe or _cut removed from the D4 line; m6 the condition at
+#    the end of _main gains `and files` (DEF-0241 (i)); m7 the old order "the commits, the log" restored in the
+#    finding of D5; m8 the default
+#    engine of resume_inputs._state swapped for another module with the six names (DEF-0244 (iii)); m9 set_mark moved after the
+#    append in startup.recover (DEF-0238 (5)); m10 the adoption branch of startup.recover not taken (DEF-0243 (v)); m11 a call
+#    of release, expire or set_mark added to the recovery of the stand-in test (DEF-0243 (ii)); m12 the compile-hash raise of
+#    the watched load of a copy not refused (DEF-0238 (7)); m13 the non-mapping answer of check not refused (DEF-0238 (8)); m14
+#    the pins=[] case: a record taken through the historical path when no pin is given (DEF-0238 (6)).
+# TOUCH LIST (point (6) (b) and rule 23; D-10921, D-10922, D-10961): the open items of docs/Deferred at the base commit that
+#    name a file of the write set or a function or test class the change touches, by two read-only searches with the Grep
+#    tool (files only, case-sensitive), whose patterns and whole output the contract request gives: S1 over the names of the
+#    ten write-set files gives 40 files, 12 of them open besides the four taken (DEF-0225, DEF-0035, DEF-0213, DEF-0235,
+#    DEF-0137, DEF-0233, DEF-0237, DEF-0030, DEF-0139, DEF-0101, DEF-0031, DEF-0248); S2 over the names of the functions,
+#    test classes and findings touched gives 30 files, 13 of them open: the four taken, seven of the S1 open items
+#    (DEF-0225, DEF-0035, DEF-0213, DEF-0235, DEF-0137, DEF-0233, DEF-0237) and two more, DEF-0236 and DEF-0100. Each
+#    gets a state (rule 23):
+#    TAKEN: DEF-0238 (all points but (4), done at TASK-308; (12) by TASK-303's own mutants, rebuilt from its code-commit
+#    request or acceptance and run per named test in the clone, each killing test named and the mutants named t303-mNN,
+#    apart from m1 to m14; if the list cannot be rebuilt, (12) is not met and DEF-0238 stays open), DEF-0241 (i) to (iv),
+#    DEF-0243 (i) to (v), DEF-0244 (i) to (v): each closes as done at acceptance if every point is met. TAKEN IN PART, the
+#    item stays open: DEF-0225 point (iv) only (resume_log_inputs.py text; points (i) to (iii) are in resume_check.py, which
+#    needs a pin and its own A66 decision), DEF-0235 its second sentence only (limit (6) of startup.py; its command is (3)).
+#    NOT TAKEN: DEF-0237 (5): its remaining points cannot be closed by a test (the store is the caller's, launcher.py :167, and
+#    writer.py :712, :786 and :903 say a missing store is not created, so launcher.start creates none; check cannot fail
+#    while launch stubs start, its :38); DEF-0035 (4): its open points need a change of src/aieos_bootstrap/resume_check.py
+#    (a new pin, a historical copy, an A66 step), which waits on the task that changes it with the pinned-engine upgrade (its
+#    Log :40, :41); it names decision_replay.py only in that Log; DEF-0213 (4): its Resume-when
+#    (a tamper-evident log, a change of how task.submitted names a commit, or of which leases startup releases) has not
+#    happened; DEF-0233 (4): its Resume-when (a recovery run of a minute, 7000 commits, a launch refused for an expired lease,
+#    or a change of recover's walk) has not happened and this task does not change the walk; DEF-0236 (3): the order of the
+#    gone-records step and recovery is a launcher design, and it names observe_gone as a step, not the wording of a test
+#    docstring; DEF-0137 (4): its events (the acceptance replay B, the first decision.acceptance record in a pushed commit)
+#    have not happened; DEF-0030 (4), DEF-0031 (2), DEF-0100 (4) and DEF-0101 (4): they name startup.py,
+#    resume_log_inputs.py or test_launcher_repo.py in a history line or a point of another task, and their Resume-when
+#    events have not happened (DEF-0031 is concept-governed); DEF-0139 (4): its item 4 names test_writer_files.py's skip
+#    as a stated limit of TASK-138; its Resume-when events (a change of claude_starter.py, of the CI's G0 detection,
+#    SEC-002 opened, the M8 exit review) have not happened;
+#    DEF-0248 (3): it names tests/integration/test_writer_files.py only
+#    as the place of the aieos done tests, and its points need a design of done.py and cli.py. The decision that approves
+#    this contract rules on each line.
+# B5B (rule 19 B5b): run by the decision agent at D-10962 with the Grep tool (files only, case-sensitive) over
+#    docs/Deferred at the clean tree of the base commit, pattern
+#    `engine_gate|_ENGINE_NAMES|reconcile raised|mark_state|set_mark|hasattr|assertIs|watch`; 15 files: DEF-0238,
+#    DEF-0241, DEF-0244, DEF-0232, DEF-0243, DEF-0024, DEF-0223, DEF-0222, DEF-0210, DEF-0205, DEF-0188, DEF-0128,
+#    DEF-0114, DEF-0138, DEF-0144. Open among them: the four taken; DEF-0024 not related (its :32, what the CI's F1
+#    step does not watch); DEF-0188 not related (its :16, test_decision_replay_watch.py, not in the write set); the
+#    other nine are done (re-run at D-10963: the same 15 files and the same six open).
+#    B5a (c): the only open (c) item is DEF-0213, ordered at D-10874. B5c: no
+#    item is opened by this task itself.
+# SIZE (rule 15): 4 files changed outside tests (decision_replay.py, resume_inputs.py, resume_log_inputs.py, startup.py)
+#    against the default of 8, and 6 test files, which are not counted (none new); about 60 to 100 changed lines outside
+#    tests, docstrings included (an estimate; the code-commit request counts by script), within the default of 500. No
+#    rule 21 request (D-10962 (f)).
+# CHANGE CLASS: high (src/aieos_bootstrap/decision_replay.py and startup.py are core; tests/** match R3). owner_kept_act is
+#    false: no write-set path is an owner-kept path (OPS-002); the code-commit request shows a Grep of decision-matrix.md and
+#    governor-spec.md for the ten paths. No path under .github/ changes.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS (GOV-003): the existing tests expected to fail against the new modules, each changed in the write set:
+#    tests/unit/test_startup.py test_rows_out_of_form_are_named_in_the_finding (:1116-:1122: it asserts the old finding
+#    text), and any test of tests/unit/test_decision_replay.py whose expected output holds an engine-gate line that D4
+#    adds or that _safe or _cut changes. D1 keeps every phrase that
+#    test_the_docstring_states_the_exception_its_limit_and_the_gate_order (:673-:674) asserts, so that test is not a base
+#    test. The code-commit request names each base test by machine output, with its failing line; a test failing for any
+#    other cause is a stop.
+# PLACE: clean-up task of master plan revision 22's order after T2 (D-10898 (1)); the fourth task of batch 26 (TASK-308,
+#    TASK-309 and TASK-312 before it); it credits the rise of batch 25 when its first item closes as done (DEF-0238 and DEF-
+#    0241 were opened before batch 25's end commit), and lowers batch 26's end count by the items it closes; the acceptance
+#    applies the count mechanically. Rule 22 applies at push 2: text and test-strength points of the reviews are fixed in
+#    one push 2b.
+# KNOWN LIMITS: (1) DEF-0237, DEF-0225 (i) to (iii), DEF-0235's command and the other open items of the touch list stay open
+#    on their own schedules; (2) the kind check of D3 refuses a copy of the wrong kind; a copy whose names are callable but
+#    wrong is used as is, by design, since the copy is bound by its hash (DEF-0244 (v)); (3) the D4 line
+#    after the records is printed at most once per run, only when no record line printed the findings, and does not say
+#    which records were counted; (4) an injected build_inputs is still neither given the copy nor
+#    gated (stated, not changed); (5) the mutants are run in a clone, per named test, and their evidence is the code-commit
+#    request's, not a file of the repository.
+task: TASK-313
+contract_version: v1
+task_type: implementation
+objective: >-
+  Make exact the texts and the tests of the replay and recovery modules that four open items name: the gates and the
+  copy of the historical path, the output of a failed engine gate, the finding of a reconcile that raises and the
+  strength of the tests, so that the four items close as done.
+traces_to:
+  - docs/Deferred/DEF-0238-wording-and-test-strength-points-left-after-task-303.md
+  - docs/Deferred/DEF-0241-text-and-test-points-left-after-task-306.md
+  - docs/Deferred/DEF-0243-text-and-test-points-left-after-task-308.md
+  - docs/Deferred/DEF-0244-text-and-test-points-left-after-task-309.md
+input_state:
+  base_commit: 8ba298a5bdb8ce4623a1de9c6c209394bffdd29b
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0238-wording-and-test-strength-points-left-after-task-303.md: 851e9fefad93446be7b5617c7278f53b7a8c091062caee928c397800f48cc89a
+    docs/Deferred/DEF-0241-text-and-test-points-left-after-task-306.md: 358c7e78f2e64c304ecfa6cf2d35cd505100c2f6a90ade43b78f44bbf9f2a120
+    docs/Deferred/DEF-0243-text-and-test-points-left-after-task-308.md: ba48fa78041fb3f8eef904c12425594a4630d9406d896bbeba36bd325fa9d964
+    docs/Deferred/DEF-0244-text-and-test-points-left-after-task-309.md: 2eff4881b485087f69823086552b6bfbf735de4d708b15a9215d2cf30e47a07e
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/resume_inputs.py
+    - src/aieos_bootstrap/resume_log_inputs.py
+    - src/aieos_bootstrap/startup.py
+    - tests/integration/test_launcher_repo.py
+    - tests/integration/test_writer_files.py
+    - tests/unit/test_decision_replay.py
+    - tests/unit/test_decision_replay_historical.py
+    - tests/unit/test_resume_inputs.py
+    - tests/unit/test_startup.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0238-wording-and-test-strength-points-left-after-task-303.md
+    - docs/Deferred/DEF-0241-text-and-test-points-left-after-task-306.md
+    - docs/Deferred/DEF-0243-text-and-test-points-left-after-task-308.md
+    - docs/Deferred/DEF-0244-text-and-test-points-left-after-task-309.md
+    - docs/Deferred/DEF-0225-the-texts-and-tests-of-the-budget-forms-of-the-resume-check.md
+    - docs/Deferred/DEF-0235-a-refused-log-refuses-every-launch-with-no-readopt-command.md
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/resume_inputs.py
+    - src/aieos_bootstrap/resume_log_inputs.py
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/startup.py
+    - src/aieos_bootstrap/recovery.py
+    - src/aieos_bootstrap/writer.py
+    - tests/integration/test_launcher_repo.py
+    - tests/integration/test_writer_files.py
+    - tests/unit/test_decision_replay.py
+    - tests/unit/test_decision_replay_historical.py
+    - tests/unit/test_resume_inputs.py
+    - tests/unit/test_startup.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/launcher.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0244: the diff changes only what THE CHANGE states for D1 (step 4 and the first two LIMITS entries), D2 (the two
+      signature lines) and D3 (the kind check); each of its points (i) to (v) has a change and a test that fails without it
+      (the mutants m1, m2 and m8 and the named tests); the finding of D3 is the DEF-0221 finding naming each wrong name;
+      for (iv), a stand-in holding the other five names of resume_check and no signature_form, over a history whose
+      contract names a read_set.interfaces entry, gives the exact finding, and the same stand-in with
+      signature_form=resume_check.signature_form gives the good result.
+  - AC2: >-
+      DEF-0241: the output of a failed engine gate is as D4 states: the two cases of its point (ii) print the "FAIL:" line
+      once, a run in which every record printed the finding prints no second line, the line goes through _safe and _cut, the exit
+      code is 1, and a passing run prints what it printed; points (i) and (iv) have their test and their text; m3 to m6 are
+      each killed by a named test.
+  - AC3: >-
+      DEF-0238: points (1) to (3) and (5) to (12) each have a text change, a test or a mutant killed by a named test, as
+      scope313.md states; point (4) was done at TASK-308; (12) is met only if TASK-303's mutants, rebuilt as the TAKEN
+      line of the header states, are each killed by a named test, and otherwise DEF-0238 stays open; a point that needs
+      more than scope313.md states is brought back before the code commit as "not taken" with its reason, and the item
+      then stays open (rule 23 reason (3)).
+  - AC4: >-
+      DEF-0243: the finding of D5 is the text THE CHANGE states (reconcile's own order, its own body and the reading of
+      its findings); Store.mark_state's docstring says bytes; in the stand-in test, part (ii) asserts that none of release,
+      expire and set_mark was called and part (i) that set_mark was not called (part (i) releases the lease by design);
+      the test sits in a class named for TASK-308; the default Store reaches the no-mark branches; m7, m10 and m11 are each
+      killed by a named test.
+  - AC5: >-
+      DEF-0225 (iv) and DEF-0235's second sentence: the two texts are corrected as THE CHANGE states, the clause of
+      resume_log_inputs.py worded from check 8 of resume_check.py as read at the code stage (what it parses, and what the
+      three unreported budgets mean for it), not from DEF-0225 alone; the two items stay
+      open and get a Log line at acceptance naming the point taken.
+  - AC6: >-
+      Behaviour: every other behaviour of decision_replay.py, startup.py and the two readers is as before (the existing
+      tests pass, those under BASE TESTS once changed as stated); the INV-010 replay of the real log gives the same totals
+      on the new tree as on the base (21 decision records, 19 replayed and passed, 0 failed, 2 not replayed), both shown in
+      the code-commit request, since decision_replay.py runs from the checked tree in the CI's INV-010 step.
+  - AC7: >-
+      Scope and bytes by machine: the code-commit request states each changed path's SHA-256, size, line count and numstat
+      and the size counts against SIZE; no added line is longer than 120 characters or
+      holds a CR, a tab or a non-ASCII character; no string constant in src is exactly valid, accepted or approved
+      (OPS-003); no assigned name that the diff adds holds token, pass, secret or pwd; the tests that use a temporary
+      root or open stay in the writer test modules (the CI's deterministic_rule step).
+  - AC8: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the code commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request; m1 to m14 are each run
+      against one named test and the killing test is named.
+  - AC9: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the rule steps report 0 findings; the
+      INV-010 step exits 0 and prints the totals of the base; the OPS-002 step reports 0 owner-kept paths; the GOV-003 base
+      tests step's failing list is the BASE TESTS line's.
+  - AC10: >-
+      Reviews. An other-model review (Haiku 5.5, no fallback model) and a decision_agent_review by a fresh decision-agent
+      instance, both bound to the evaluated commit, the contract and the pins before any fast-forward of main; rule 22's one
+      push 2b applies to their text and test-strength points.
+  - AC11: >-
+      Closing and limits, stated at acceptance: each item of the touch list and of the B5b list gets one state; each of the
+      four traced items closes as done only if all its points are met or were done before, and is otherwise left open with a
+      Log line naming the points not met; the KNOWN LIMITS are restated with their reasons and "Blocks v0.1: no"; the
+      running totals of master plan revisions 19, 21 and 22 are stated, with batch 25's rise credited as the rule says.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/decision_replay.py, src/aieos_bootstrap/resume_inputs.py, src/aieos_bootstrap/resume_log_inputs.py, src/aieos_bootstrap/startup.py, tests/integration/test_launcher_repo.py, tests/integration/test_writer_files.py, tests/unit/test_decision_replay.py, tests/unit/test_decision_replay_historical.py, tests/unit/test_resume_inputs.py, tests/unit/test_startup.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8]}
+  - {gate: G3, check: constitution, args: [AC9, AC10, AC11, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
