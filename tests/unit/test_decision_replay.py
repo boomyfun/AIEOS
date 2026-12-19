@@ -509,6 +509,21 @@ class MainTests(unittest.TestCase):
         self.assertTrue(shown[0].endswith('...'), shown)
         self.assertTrue(all('\n' not in l for l in lines), lines)
 
+    def test_the_findings_of_a_failed_historical_gate_are_cut_and_escaped_on_a_record_line_too(self):
+        """DEF-0241 (iii) (TASK-313), review point F3: the record line that the historical gate fails goes through _cut
+        and _safe as well: no raw line break or quote, and a finding over the shown length is cut."""
+        argv = [str(ROOT), PIN, decision_replay.HISTORICAL_FLAG, next(iter(decision_replay.HISTORICAL))]
+        finding = 'a\nb"' + 'x' * 400
+        with mock.patch.object(decision_replay, '_historical_gate', return_value=({}, [finding])):
+            rc, lines = self.run_main(argv, files=LOG13.decode('utf-8'))
+        self.assertEqual(rc, 1, lines)
+        want = decision_replay._safe(decision_replay._cut(finding))
+        shown = [l for l in lines if l.startswith('FAIL ') and l.endswith(': ' + want)]
+        self.assertEqual(len(shown), 1, lines)
+        self.assertTrue(want.endswith('...') and '\\n' in want and '\\"' in want, want)
+        self.assertTrue(all('\n' not in l for l in lines), lines)
+        self.assertNotIn('FAIL: ' + want, lines)
+
     def test_arguments(self):
         # every case uses a log text that passes (LOG13), so the exit code and the printed lines come from the argument gate alone
         good = LOG13.decode('utf-8')

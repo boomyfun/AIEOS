@@ -30,10 +30,10 @@ What a replay does, in order (each step a failure with its finding when it does 
    they do not run; cached bytecode is set aside (a bytecode prefix under the engine file itself, where nothing can
    be), so the bytes that run are the bytes that were hashed. An engine imported before, or loaded without that
    event, fails every decision record.
-   The watch covers only the command line and an in-process main(..., watch=True), and only the engine file (and,
-   from task TASK-291, each historical copy that the entry loads; see the historical paragraph): replay_execution,
-   replay_detail, and main without watch, called in process, are not watched. Nor are the engine's imports, the
-   entry's own modules, or a
+   The watch covers only the command line and an in-process main(..., watch=True) that loads its own engine (an
+   injected engine is not loaded under the watch), and only the engine file (and, from task TASK-291, each
+   historical copy that the entry loads; see the historical paragraph): replay_execution, replay_detail, and main
+   without watch, called in process, are not watched. Nor are the engine's imports, the entry's own modules, or a
    module of another form (an extension module or a package) put in the engine's place after the status read: such
    a module runs before the entry refuses it.
    Historical engines (task TASK-291; DEF-0210; decision D-10443, design A). A record whose code_sha256 is not the
@@ -49,8 +49,9 @@ What a replay does, in order (each step a failure with its finding when it does 
    with the record's code_sha256.
    On the historical path (task TASK-309; DEF-0221) with the default builder (production), the two readers are
    given the record's copy as their engine: its signature_form, UNPARSABLE, matches, direct_imports, UNANALYSED and
-   INPUT_KEYS are the ones used, and a copy that lacks one, or has one of the wrong kind, fails closed. An injected
-   build_inputs is neither given the copy nor gated.
+   INPUT_KEYS are the ones used, and a copy that lacks one, or has one of the wrong kind, fails closed (the kind is
+   checked, not the arity or the contents). With an injected build_inputs the readers are not given the copy and the
+   kind check does not run, but the copy still runs check and supplies INPUT_KEYS.
 5. Every key of the recomputed record and of the logged payload is compared. engine_identity is compared, without its python value, by canonical JSON text like every other key: its
    python value is reported in the notes of the command-line entry and never fails a replay (the interpreter of the CI runner may differ).
 
@@ -73,7 +74,8 @@ record included. After that gate, the historical gate loads each copy that --his
 engines, above), and its findings, joined, fail those lines in the same way.
 When either gate fails, its findings are printed on each record line that the gate fails and, when no
 record line printed them (no decision record was counted, a tree with no event log too, or each counted record
-stopped earlier at the form check or at "NOT REPLAYED"), once as one line "FAIL: " and the findings, cut and
+stopped earlier: at a line that is unparsable or no object, at the form check or at "NOT REPLAYED"), once as one
+line "FAIL: " and the findings, cut and
 escaped, after the records; the exit code is 1 (tasks TASK-306 and TASK-313; DEF-0223, DEF-0241).
 
 The replay of a decision.acceptance line (task TASK-167; DEF-0137 task B; decisions D-7557 and D-7558). The entry takes
@@ -177,7 +179,8 @@ Limits, stated (erratum E1; D-6314 C2 and C3; D-6313 C5):
   engine (the engine is the plain import, tied to the record by the four equal values), but it chooses the commit at which the inputs are read.
 - ``replay_execution`` runs none of the tree, configuration or engine-file checks (only ``main`` does) and accepts injected engine,
   engine_text and build_inputs, which the tests use; ``main`` calls it with the engine that it imported after its gates.
-- With no tracked file named events.jsonl the entry replays nothing and exits 0, as the CI step that it is to replace did; every tracked
+- With no tracked file named events.jsonl the entry replays nothing and exits 0 when both gates pass (a failed gate
+  prints one "FAIL: " line and exits 1), as the CI step that it is to replace did; every tracked
   events.jsonl is checked with records.check_log, and a finding fails the entry.
 - Values are compared by their canonical JSON text, so 1, 1.0 and true differ; engine_identity is compared without its python value only.
 - One record was recomputed by a read-only probe before this module (decision D-6313), with the engine loaded from head_commit's text;
@@ -247,7 +250,9 @@ LIMITS = (
     'DEF-0221): a pass shows reproducibility by those readers, NOT what head_commit\'s readers computed',
     'any difference fails closed, with no skip list; the remedy for a historical record that a reader change makes '
     'differ is to load the readers from head_commit (a decision of the decision agent), except for the six names of '
-    'DEF-0221 on the historical path with the default builder (an injected build_inputs is not given the copy)',
+    'DEF-0221 on the historical path with the default builder (an injected build_inputs is not given the copy and is '
+    'not gated, the copy still runs check and supplies INPUT_KEYS); the gate checks the kind of each name, not its '
+    'arity or its contents (a wrong one fails later, as a generic finding)',
     'after a pinned engine upgrade, records written under an older engine fail closed unless its copy is given with --historical-engine (the historical-engine loader, DEF-0210; erratum E1)',
     'runtime.max_risk is taken from the record; the held lease is None and the clock is a fixed constant',
     'a decision.acceptance record is replayed only with --governor-pin and fails without it; the python value of engine_identity is reported, not compared',
@@ -260,8 +265,8 @@ LIMITS = (
     'the guard against a run without -P only detects a missing -P: a module that shadows a library module and is imported before the guard is not caught; the defence is the invocation with -P and -B (erratum E1.7)',
     'the limits of the configuration and status reads apply (two separate reads; keys matched by text; ignore, attributes, core.checkStat-type keys not refused; a git before 2.44 on a partial clone may lazy-fetch): see the module docstring',
     'the copies of --historical-engine are read from the tree under check, not from a base: each is bound by its hash '
-    'to its flag value and watched on the command line and in an in-process main(..., watch=True) '
-    '(task TASK-291; DEF-0210)',
+    'to its flag value; the loaded module is tied to those bytes only under the watch, on the command line and in an '
+    'in-process main(..., watch=True) (task TASK-291; DEF-0210)',
     'the package src/aieos_bootstrap/engines/__init__.py runs unwatched and is not itself checked '
     'when a copy is imported; the load of the copy is watched (compiled and seen exactly once) '
     'on the command line and in an in-process main(..., watch=True), and an in-process caller without watch '

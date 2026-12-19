@@ -522,8 +522,8 @@ class TASK085AC5Engine(Base):
         plain = self.good(run(repo, c3))
         self.assertEqual(self.good(run(repo, c3, engine=None)), plain)
         self.assertEqual(self.good(run(repo, c3, engine=resume_check)), plain)
-        self.assertIs(resume_inputs._state(ROOT, repo)['engine'], resume_check)
-        self.assertIs(resume_inputs._state(ROOT, repo, engine=None)['engine'], resume_check)
+        self.assertIs(resume_inputs._state(ROOT, None)['engine'], resume_check)
+        self.assertIs(resume_inputs._state(ROOT, None, engine=None)['engine'], resume_check)
 
     def test_an_engine_that_lacks_a_name_fails_closed(self):
         """TASK-085 AC5 (TASK-309, DEF-0221; TASK-313, DEF-0244 (iv)): an engine that holds the other five names of

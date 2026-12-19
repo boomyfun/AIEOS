@@ -406,6 +406,22 @@ class TheDefaultBuilder(unittest.TestCase):
                                         'signature_form, which the readers need (DEF-0221)'])
         git.assert_not_called()
 
+    def test_a_copy_with_a_name_of_another_wrong_kind_fails_closed(self):
+        """DEF-0244 (v) (TASK-313), review point F2: a name that is not None but of the wrong kind is refused too: a
+        str for a function, a function for a str, a str or a number for the collection."""
+        cases = (('signature_form', 'text'), ('matches', 5), ('direct_imports', 'text'), ('UNPARSABLE', len),
+                 ('UNANALYSED', len), ('INPUT_KEYS', 'abc'), ('INPUT_KEYS', 5))
+        with mock.patch('aieos_bootstrap.resume_inputs.git_inputs') as git:
+            for name, value in cases:
+                with self.subTest(name=name, value=value):
+                    copy = Whole()
+                    setattr(copy, name, value)
+                    findings, notes = replay_default({PIN: copy}, texts(True))
+                    self.assertEqual(findings, ['engine: the historical copy has the wrong kind of %s, which the '
+                                                'readers need (DEF-0221)' % name])
+                    self.assertEqual(notes, [])
+        git.assert_not_called()
+
     def test_the_readers_are_given_the_copy_on_the_historical_path_only(self):
         """DEF-0221 (i) (TASK-309): both readers get the copy as their engine on the historical path, and None on the
         present path."""
