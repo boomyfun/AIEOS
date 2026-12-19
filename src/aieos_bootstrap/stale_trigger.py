@@ -16,9 +16,12 @@ raises. In order:
    MAX_TRIGGER_BYTES bytes counted, every later call is refused with a fixed result and the given read is not called.
 4. reconcile_values.values_at(repo, trigger_commit, log, read=<the counting read>, max_tasks=max_tasks). A refusal of
    it is passed on unchanged with step "values"; a refused read gives step "bound"; an explicit empty list of articles
-   gives step "articles", since it would make the drift check silent. An uncovered entry that says the decision
-   matrix, or an intent file or its content, could not be read gives step "values" (task TASK-315): INTENT_FINDING,
-   then at most 19 of those details; an entry ending "no_row" or " is missing" goes on to stale.stale.
+   gives step "articles", since it would make the drift check silent. An uncovered entry for the decision matrix
+   (ref "intent_current"), or an entry "intent_current, <path>: <why>" whose why is neither "no_row" nor a text
+   ending " is missing" (the intent file or its content could not be read or decoded, or the matrix does not map
+   it: form, revisions, entity, argument), gives step "values" (task TASK-315): INTENT_FINDING, then at most 19
+   of those details; an entry "intent_current, <path>: <why>" whose why is exactly "no_row" or ends " is missing"
+   goes on to stale.stale.
 5. reconcile.reconcile(root, repo, trigger_commit, <the values>, [], recorder, now, max_commits, read=<the counting
    read>, read_log=<a stand-in that gives the same log bytes>, append=<the given one>). It reads all of its Git facts
    before it appends, so a read refused for the bound makes it refuse before any append.
@@ -106,7 +109,8 @@ def _intent_failures(uncovered):
     """The details of values_at's uncovered entries that refuse step "values" (TASK-315, D3): (a) ref
     "intent_current" (the decision matrix could not be read); (b) a detail "intent_current, <path>: <why>" whose why
     is neither exactly "no_row" nor a text ending " is missing" (an intent file or its content could not be read or
-    decoded); a detail with no ": " after the prefix counts as (b)."""
+    decoded, or the matrix does not map it: form, revisions, entity, argument); a detail with no ": " after the
+    prefix counts as (b)."""
     bad = []
     for entry in uncovered if isinstance(uncovered, list) else []:
         if not isinstance(entry, dict):

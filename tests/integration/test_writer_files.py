@@ -1811,6 +1811,33 @@ class TASK315RealStoreTrigger(unittest.TestCase):
             self.assertTrue(out['findings'][1].startswith('stale_trigger: log: line 1: '), out['findings'])
             self.assertEqual(read(writer.log_path(root)), before)
 
+    def test_a_log_cut_inside_its_last_line_stops_at_the_real_recover_before_the_trigger(self):
+        """TASK-315 AC2 through the real start with the REAL recover (no recover stand-in; the review point R2 p4):
+        startup.recover reads the log before the trigger does and refuses with reason "log" on recovery.reconcile's
+        "log: " findings (startup.py :434-:436); launcher.start maps that refusal to reason "recover" with the first
+        finding "recover: result 'refused', reason 'log'" (launcher.py :730, :759-:766), before step 3b4 runs, so no
+        stale_trigger finding exists; the log bytes are the same after start and no lease is held."""
+        mem = world(WITH)
+        torn = approved_log(mem).data[:-7]
+        self.assertTrue(torn and not torn.endswith(b'\n'))
+        with tempfile.TemporaryDirectory() as root:
+            writer.open_store(root)
+            with open(writer.log_path(root), 'ab') as f:
+                f.write(torn)
+            before = read(writer.log_path(root))
+            self.assertEqual(before, torn)
+            tables = dump(root)  # the store's tables before start: no session row and no lease may be added
+            out = launcher.start(root, REPO, TASK, 'integration', 'agent-1', REC, NOW, LATER, read=mem,
+                                 read_declaration=lambda *a, **k: dict(self.ABSENT))
+            self.assertEqual((out['result'], out['reason']), ('refused', 'recover'), out['findings'])
+            self.assertEqual(out['findings'][0], "recover: result 'refused', reason 'log'")
+            self.assertTrue(any(f.startswith('recover: log: ') for f in out['findings']), out['findings'])
+            self.assertFalse(any(f.startswith('stale_trigger') for f in out['findings']), out['findings'])
+            self.assertEqual((out['environment'], out['fencing_token']), (None, None))
+            self.assertEqual(dump(root), tables)  # a torn log adopts no watermark (startup.py :413-:415)
+            self.assertEqual(writer.held_leases(root), [])
+            self.assertEqual(read(writer.log_path(root)), before)
+
     def test_a_stale_record_is_appended_by_the_real_writer(self):
         """TASK-315 AC3 (REPRO A1): a DONE task whose record names an intent that no matrix row gives a
         version makes the trigger append one evidence.stale event through the real writer; the line adds no

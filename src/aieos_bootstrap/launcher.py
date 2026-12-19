@@ -77,16 +77,20 @@ the grant):
    expiry (3b3) and before the declaration (3c), trigger(root, repo, <the head of step 3>, recorder, now, read,
    read_log and append) (stale_trigger.run_trigger, its default max_tasks and max_commits) is
    called once. A result other than "reconciled", a "reconciled" answer with no reconcile mapping, or an answer
-   that is not a mapping gives "refused" with reason "stale_trigger", no session row opened and no lease granted;
-   after the gone records and recover lines, its findings are "stale_trigger: result <r>, step <s>" (each a repr)
-   and the trigger's findings each prefixed "stale_trigger: ", cut after the twentieth line (later lines are
-   dropped); a raise gives the one line "stale_trigger: a step raised <type>". On "reconciled" one line
+   that is not a mapping gives "refused" with reason "stale_trigger", no session row opened and no lease granted.
+   After the gone records and recover lines, the findings of the first two are "stale_trigger: result <r>,
+   step <s>" (each a repr) and the trigger's findings each prefixed "stale_trigger: ", cut after the twentieth
+   line (later lines are dropped); an answer that is not a mapping gives the one line "stale_trigger:
+   run_trigger gave <type>, not a mapping"; a raise gives the one line "stale_trigger: a step raised <type>".
+   On "reconciled" one line
    "stale_trigger: reconciled, <n> appended; uncovered by kind: <kind> <count>, ..." (or "none"; a kind is an
    uncovered entry's detail up to its first comma or colon, over the values' and reconcile's entries, at most 20
    kinds) is kept in the findings of every later result, after the recover lines. What the trigger appended
-   stands even when start refuses later. Limits: the trigger runs at every start and reads the log again; a log
-   over its bound, a policy, decision matrix or intent file that cannot be read, or a trigger that cannot
-   reconcile refuses every start until a decision or the head changes; its time is not bounded. Unlike
+   stands even when start refuses later. Limits: the trigger runs at every start and reads the log again; a
+   policy, decision matrix or intent file that cannot be read or does not map, or a trigger that cannot
+   reconcile, refuses every start until a decision or the head changes; a log over its bound, or cut inside its
+   last line, refuses every start until the log itself changes (the head does not change it); the trigger's reads
+   and bytes bounds refuse every start once crossed; its time is not bounded. Unlike
    specification 4 :83, nothing runs the trigger when a task is submitted (carried in DEF-0030's Log).
 3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): after the
    recovery (3b2) and the expiry (3b3) and before the log read, read_declaration(repo, head, adapter_name) is called
