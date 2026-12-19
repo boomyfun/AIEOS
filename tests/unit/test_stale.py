@@ -97,12 +97,12 @@ class RuleTwo(unittest.TestCase):
         """TASK-023 AC2 and TASK-023 AC13: an equal version is not stale."""
         self.assertEqual(stale.stale(inputs())['stale']['intent_version'], [])
 
-    def test_missing_current_version_is_uncovered_only(self):
-        """TASK-023 AC2 and TASK-023 AC13: an id with no current version is uncovered and does not by itself make the
-        record stale."""
+    def test_missing_current_version_is_stale_not_uncovered(self):
+        """TASK-315 AC3 (REPRO A1), as it changes TASK-023 AC2 and TASK-023 AC13: an id with no current version is
+        stale with reason intent_version, as resume_check's check 4 treats it, and is not uncovered."""
         r = stale.stale(inputs(intent_current={}))
-        self.assertEqual(r['stale']['intent_version'], [])
-        self.assertIn(('rule 2', 'r1', 'no current version of spec'), unc(r))
+        self.assertEqual(r['stale']['intent_version'], ['r1'])
+        self.assertNotIn(('rule 2', 'r1', 'no current version of spec'), unc(r))
 
 
 class RuleThree(unittest.TestCase):

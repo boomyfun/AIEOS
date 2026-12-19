@@ -47,6 +47,17 @@ def recovered(root, repo, recorder, now, **kwargs):
     return dict(RECOVERED)
 
 
+TRIGGERED = {'result': 'reconciled', 'step': None, 'findings': [], 'values_uncovered': [],
+             'reconcile': {'result': 'reconciled', 'reason': None, 'findings': [], 'appended': [], 'duplicate': [],
+                           'already': [], 'uncovered': []}}
+KEPT = 'stale_trigger: reconciled, 0 appended; uncovered by kind: none'
+
+
+def triggered(root, repo, head, recorder, now, **kwargs):
+    """A stand-in for the stale-evidence trigger at start that reconciles and does nothing (TASK-315)."""
+    return dict(TRIGGERED)
+
+
 def absent_declaration(repo, base, adapter_name, run=None):
     """A stand-in for the declaration read that finds no declaration (TASK-117 AC3)."""
     return {'result': 'absent', 'max_risk': None, 'findings': []}
@@ -141,7 +152,7 @@ def full(c, state='READY', started=None, ended=None, expired=()):
             mock.patch.object(base_files, 'read_file', lambda *a, **k: ({'text': 'x'}, None)), \
             mock.patch.object(execution, 'task_view', lambda *a, **k: (dict(view), None)):
         return launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER, read=ok_head, recover=recovered,
-                              read_log=lambda root: b'', expire=lambda root, now: list(expired),
+                              trigger=triggered, read_log=lambda root: b'', expire=lambda root, now: list(expired),
                               start=lambda *a, **k: started, end=lambda *a, **k: ended, **kw)
 
 
@@ -394,10 +405,11 @@ class TASK090AC6Findings(Base):
         r = full(Calls(answers), state='IN_PROGRESS')
         self.assert_form(r)
         self.assertEqual((r['result'], r['reason'], r['findings'][0]), ('not granted', 'held', skip))
-        self.assertTrue(r['findings'][1].startswith('held: '))
+        self.assertEqual(r['findings'][1], KEPT)
+        self.assertTrue(r['findings'][2].startswith('held: '))
         r = full(Calls(answers), started={'result': 'done', 'decision': 'CONTINUE', 'fencing_token': TOKEN})
         self.assert_form(r)
-        self.assertEqual((r['result'], r['findings']), ('granted', [skip]))
+        self.assertEqual((r['result'], r['findings']), ('granted', [skip, KEPT]))
 
 
 class TASK090AC6TheRootStep(Base):
@@ -478,7 +490,7 @@ class TASK090AC8FindingsValues(Base):
             started.update({'result': 'refused', 'reason': 'core', 'findings': given})
             r = full(Calls({'read_sessions': store(value=[])}), started=started, ended=done)
             self.assert_form(r)
-            self.assertEqual((r['result'], r['reason'], r['findings']), ('refused', 'core', kept), given)
+            self.assertEqual((r['result'], r['reason'], r['findings']), ('refused', 'core', [KEPT] + kept), given)
 
     def test_the_adapter_end_findings(self):
         """TASK-090 AC8: adapter.end's findings given as a string, a number or a mapping give no item from them and
@@ -490,7 +502,7 @@ class TASK090AC8FindingsValues(Base):
                      ended={'result': 'refused', 'findings': given})
             self.assert_form(r)
             self.assertEqual((r['result'], r['reason'], r['findings']),
-                             ('refused', 'end', ['end: adapter.end did not end the session']), given)
+                             ('refused', 'end', [KEPT, 'end: adapter.end did not end the session']), given)
 
     def test_store_findings(self):
         """TASK-090 AC8: _store_findings keeps only the str items of a list or a tuple; a string, a number or a

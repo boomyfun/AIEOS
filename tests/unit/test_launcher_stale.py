@@ -1,0 +1,395 @@
+"""Unit tests of aieos_bootstrap.launcher.start with the real stale-evidence trigger (task TASK-315 AC2, AC3, AC4):
+stale_trigger.run_trigger, reconcile_values.values_at and reconcile.reconcile run unchanged over a repository held in
+memory and a log whose lines eventlog.append decides; start's other callees are recording stand-ins. The helpers are
+rebuilt here in tests/unit/test_launcher.py's form, not imported from it (the CI refuses an import of another test
+module). No test runs Git or writes a file."""
+
+import datetime
+import hashlib
+import inspect
+import pathlib
+import types
+import unittest
+
+from aieos_bootstrap import adapter, adapter_declaration, eventlog, gitread, launcher, reconcile_values
+from aieos_bootstrap import resume_inputs, stale_trigger, startup, writer
+
+HERE = pathlib.Path(__file__).resolve()
+REPO = str(HERE.parents[2])
+ROOT = str(HERE.parents[2] / 'no-such-launcher-root')
+TASK = 'TASK-100'
+NOW = datetime.datetime(2026, 10, 24, 12, 0, 0, tzinfo=datetime.timezone.utc)
+LATER = NOW + datetime.timedelta(hours=1)
+REC = 'aieos-launcher (unit)'
+FENCING = {'epoch': 'e1', 'counter': 1}
+LEASE = {'task_id': TASK, 'fencing_token': FENCING, 'expires_at': LATER}
+HEAD_ARGS = ['rev-parse', '--verify', '--end-of-options', 'HEAD']
+BASE_ARGS = ['rev-parse', '--verify', '--end-of-options', 'refs/heads/main']
+STATUS_ARGS = list(gitread.STATUS_HEAD) + [':(exclude)' + writer.STATE_DIR]
+CONFIG_ARGS = list(gitread.CONFIG_LIST)
+
+S_TEXT = '\u0110\u1eb7c t\u1ea3 \u2014 m\u1ed9t d\xf2ng\n'
+S_HASH = hashlib.sha256(S_TEXT.encode('utf-8')).hexdigest()
+RC_TEXT = '# B\u1ed9 ki\u1ec3m tra \u2014 m\u1ed9t b\u1ea3n \u0111\u1ee9ng thay\nX = 1\n'
+CONSTITUTION = '\n'.join([
+    '# A stand-in constitution', '', '## 1. The articles', '',
+    '### INV-001 \xb7 architecture \xb7 One', '',
+    '- Severity: blocking. Scope: the core\'s source tree. Applicability: implementation. Enforcement: x.', ''])
+POLICY = '\n'.join(['# A stand-in policy', '', '## 3. The rules', '', '```yaml', 'policy_version: v9', '',
+                    'risk_rules:', '  - match: { paths: ["src/**"] }', '    risk: medium', '```']) + '\n'
+
+
+def contract(base, depends, risk='high'):
+    lines = ['task: %s' % TASK, 'contract_version: v1', 'task_type: implementation', 'traces_to:',
+             '  - docs/specs/s.md#1', 'input_state:', '  base_commit: %s' % base,
+             '  depends_on: [%s]' % ', '.join(depends), '  intent_versions:', '    docs/specs/s.md: %s' % S_HASH,
+             'write_set:', '  paths:', '    - src/aieos_bootstrap/mod.py', 'read_set:', '  paths:',
+             '    - src/aieos_bootstrap/mod.py', '  interfaces: []', 'constitution: [INV-001]', 'acceptance_criteria:',
+             '  - AC1: >-', '      One.', 'risk: %s' % risk, 'autonomy:', '  budgets: {tokens: 600k, retries: 2}']
+    return '\n'.join(lines) + '\n'
+
+
+def raw_tree(text):
+    """The cat-file tree bytes of a tree held as its cat-file -p text (TASK-284)."""
+    raw = b''
+    for line in text.split(b'\n')[:-1]:
+        head, name = line.split(b'\t', 1)
+        mode, _, oid = head.split(b' ')
+        raw += mode.lstrip(b'0') + b' ' + name + b'\x00' + bytes.fromhex(oid.decode('ascii'))
+    return raw
+
+
+def gid(kind, data):
+    return hashlib.sha1(b'%s %d\x00' % (kind.encode('ascii'), len(data)) + data, usedforsecurity=False).hexdigest()
+
+
+def ok(out):
+    return {'exit': 0, 'out': out, 'err': b'', 'error': None}
+
+
+class Repo:
+    """A stand-in for gitread.run over commits held in memory, ids being Git's own hashes; it answers the HEAD form
+    with its head, the config form (TASK-110) with its config answer (clean, b'', by default; a value or a callable
+    when set), the status form (TASK-109) with its status answer (clean, b'', by default; a value or a callable
+    when set) and records its calls as (repo, args, timeout)."""
+
+    def __init__(self):
+        self.objects, self.files, self.parents, self.calls = {}, {}, {}, []
+        self.head = None
+        self.config = b''
+        self.status = b''
+
+    def _put(self, kind, data):
+        oid = gid(kind, data)
+        self.objects[oid] = (kind, data)
+        return oid
+
+    def _tree(self, node):
+        entries = []
+        for name in sorted(node):
+            value = node[name]
+            if isinstance(value, dict):
+                entries.append(('040000', 'tree', self._tree(value), name))
+            else:
+                entries.append(('100644', 'blob', self._put('blob', value.encode('utf-8')), name))
+        return self._put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('utf-8'))
+
+    def commit(self, files, parents=(), message='m'):
+        tree = {}
+        for path, text in files.items():
+            node = tree
+            names = path.split('/')
+            for name in names[:-1]:
+                node = node.setdefault(name, {})
+            node[names[-1]] = text
+        head = 'tree %s\n' % self._tree(tree) + ''.join('parent %s\n' % p for p in parents)
+        data = (head + 'author A B 1 +0000\ncommitter A B 1 +0000\n\n%s\n' % message).encode('ascii')
+        oid = self._put('commit', data)
+        self.files[oid] = dict(files)
+        self.parents[oid] = list(parents)
+        return oid
+
+    def _changed(self, oid):
+        mine = self.files[oid]
+        theirs = self.files[self.parents[oid][0]] if self.parents[oid] else {}
+        return sorted(p for p in set(mine) | set(theirs) if mine.get(p) != theirs.get(p))
+
+    def __call__(self, repo, args, timeout=30):
+        self.calls.append((repo, list(args), timeout))
+        if list(args) == HEAD_ARGS or list(args) == BASE_ARGS:
+            return ok((self.head + '\n').encode('ascii'))
+        if list(args) == CONFIG_ARGS:
+            return self.config(repo, args, timeout) if callable(self.config) else ok(self.config)
+        if list(args) == STATUS_ARGS:
+            return self.status(repo, args, timeout) if callable(self.status) else ok(self.status)
+        oid = args[-1]
+        if oid not in self.objects:
+            return {'exit': 128, 'out': b'', 'err': b'fatal', 'error': None}
+        if args[0] == 'rev-parse':
+            return ok((oid + '\n').encode('ascii'))
+        if args[0] == 'rev-list':
+            return ok((' '.join([oid] + self.parents.get(oid, [])) + '\n').encode('ascii'))
+        if args[0] == 'diff-tree':
+            return ok(b''.join(p.encode('utf-8') + b'\x00' for p in self._changed(oid)))
+        if args[1] == '-t':
+            return ok((self.objects[oid][0] + '\n').encode('ascii'))
+        if args[1] == 'tree':
+            return ok(raw_tree(self.objects[oid][1]))
+        return ok(self.objects[oid][1])
+
+
+def world(extra=None, depends=(), risk='high'):
+    """base (one source file) and head (adds the contract, the intent file, the constitution, the policy and a
+    stand-in resume_check.py with non-ASCII text); the repo's head is head."""
+    repo = Repo()
+    base = repo.commit({'src/aieos_bootstrap/mod.py': 'X = 1\n'}, message='base')
+    tree = {'src/aieos_bootstrap/mod.py': 'X = 1\n', 'docs/specs/s.md': S_TEXT,
+            'docs/pre-genesis/constitution.md': CONSTITUTION, 'docs/specs/risk-rules-gov-aieos.md': POLICY,
+            'src/aieos_bootstrap/resume_check.py': RC_TEXT, 'docs/tasks/%s.yaml' % TASK: contract(base, depends, risk)}
+    tree.update(extra or {})
+    repo.head = repo.commit(tree, [base], 'head')
+    return repo
+
+
+class Log:
+    """An event log kept as bytes, every line decided by eventlog.append."""
+
+    def __init__(self):
+        self.data = b''
+        self.n = 0
+
+    def add(self, event_type, payload, task_id=TASK):
+        self.n += 1
+        r = eventlog.append(self.data, event_type, payload, 'ev-%d' % self.n, NOW, task_id=task_id)
+        if r.result != 'appended':
+            raise AssertionError(r.findings)
+        self.data += r.line
+        return self
+
+    def approve(self, contract_hash='a' * 64, task_id=TASK):
+        return self.add('task.approved', {'contract_version': 'v1', 'contract_hash': contract_hash,
+                                          'approval_record': 'r'}, task_id)
+
+
+def approved_log(repo):
+    """A log holding the task's task.approved with the contract hash git_inputs gives at the repo's head."""
+    given, found = resume_inputs.git_inputs(REPO, repo.head, TASK, b'', repo)
+    if found is not None:
+        raise AssertionError(found)
+    del repo.calls[:]
+    return Log().approve(given['contract_hash'])
+
+
+class Calls:
+    """Stand-ins that record each call, bound to the real function's signature, and give a set answer."""
+
+    def __init__(self, answers=None):
+        self.calls = []
+        self.answers = dict(answers or {})
+
+    def make(self, name, real):
+        def stand_in(*args, **kwargs):
+            inspect.signature(real).bind(*args, **kwargs)
+            self.calls.append((name, args, kwargs))
+            a = self.answers.get(name)
+            if isinstance(a, BaseException):
+                raise a
+            return a(*args, **kwargs) if callable(a) else a
+        return stand_in
+
+    def names(self):
+        return [c[0] for c in self.calls]
+
+    def of(self, name):
+        return [c for c in self.calls if c[0] == name]
+
+
+def written(*args, **kwargs):
+    return writer.WriteResult(types.SimpleNamespace(result='appended', reason=None, seq=1, line=b'', findings=()))
+
+
+def store(result='done', reason=None, value=None):
+    return writer.StoreResult(result, reason, ['a finding'] if result != 'done' else [], value)
+
+
+def ended(result='done'):
+    out = dict.fromkeys(adapter.RESULT_KEYS)
+    out.update({'result': result, 'reason': None if result == 'done' else 'session',
+                'findings': [] if result == 'done' else ['an end finding']})
+    return out
+
+
+STORE = (('read_log', writer.read_log), ('expire', writer.expire_leases), ('held', writer.held_lease),
+         ('start_session', writer.start_session), ('append', writer.append_event), ('grant', writer.grant_lease),
+         ('release', writer.release_lease_token), ('end_session', writer.end_session),
+         ('release_lease_token', writer.release_lease_token), ('recover', startup.recover),
+         ('trigger', stale_trigger.run_trigger))
+RECOVERED = {'result': 'recovered', 'reason': None, 'findings': [], 'appended': [], 'released': [],
+             'expired': [], 'left_out': []}
+
+
+def calls_for(repo, log, **answers):
+    base = {'read': repo, 'read_log': lambda root: log.data, 'expire': [], 'held': None, 'start_session': store(),
+            'append': written, 'grant': store(value=LEASE), 'release': store(), 'end_session': store(value=[]),
+            'release_lease_token': store(), 'recover': RECOVERED}
+    base.update(answers)
+    return Calls(base)
+
+
+def declared(max_risk):
+    """The answer a test gives for adapter_declaration.read_declaration (TASK-117 AC3): absent for None, else low with
+    the tier the test names. A test-only seam: the real read never gives a tier above low, the Resume Check still
+    compares any tier."""
+    if max_risk is None:
+        return {'result': 'absent', 'max_risk': None, 'findings': []}
+    return {'result': 'low', 'max_risk': max_risk, 'findings': []}
+
+
+def absent_declaration(repo, base, adapter_name, run=None):
+    """A stand-in for the declaration read that finds no declaration (TASK-117 AC3)."""
+    return declared(None)
+
+
+def launch(c, max_risk='critical', stub=(), **over):
+    """launcher.start with every store function and the read a recording stand-in; the names in stub also replace
+    adapter.start ('start') and adapter.end ('end'). TASK-117 AC3: launcher.start has no max_risk argument; max_risk
+    here is the tier the recording stand-in of read_declaration answers (declared(max_risk)), unless the test put its
+    own answer under 'read_declaration' in c. TASK-090's step is given a read_sessions stand-in that records
+    nothing and lists no session, unless the test gives its own, and per-session stand-ins that record any call into a
+    list; that list must stay empty, so launch raises AssertionError after start returns otherwise (TASK-090 AC7)."""
+    kw = {name: c.make(name, real) for name, real in STORE}
+    kw['read'] = c.make('read', gitread.run)
+    c.answers.setdefault('read_declaration', declared(max_risk))
+    kw['read_declaration'] = c.make('read_declaration', adapter_declaration.read_declaration)
+    if 'start' in stub:
+        kw['start'] = c.make('start', adapter.start)
+    if 'end' in stub:
+        kw['end'] = c.make('end', adapter.end)
+    stray = []
+    kw['read_sessions'] = lambda root, task_id: store(value=[])
+    for name in ('session_leases', 'stored_reads', 'remove_reads', 'observe_gone'):
+        kw[name] = lambda *a, name=name, **k: stray.append(name)
+    args = dict(root=ROOT, repo=REPO, task_id=TASK, adapter_name='unit', holder='agent-1', recorder=REC, now=NOW,
+                expires_at=LATER)
+    args.update(kw)
+    args.update(over)
+    r = launcher.start(**args)
+    if stray:
+        raise AssertionError('a per-session callee was called with no session listed: %r' % (stray,))
+    return r
+
+
+class Base(unittest.TestCase):
+    def assert_form(self, r):
+        self.assertEqual(tuple(r), launcher.START_KEYS)
+        self.assertTrue(all(isinstance(f, str) for f in r['findings']))
+
+    def closed(self, r, result='refused'):
+        self.assert_form(r)
+        self.assertEqual(r['result'], result)
+        self.assertTrue(r['findings'])
+        self.assertIsNone(r['environment'])
+        self.assertIsNone(r['fencing_token'])
+
+
+POLICY_PATH = reconcile_values.POLICY_PATH
+MATRIX_PATH = reconcile_values.MATRIX_PATH
+FENCE = '`' * 3
+EVAL_POLICY = '\n'.join([
+    '# p', '', '## 3. The sources', '', FENCE + 'yaml', 'owner_kept_rules: []', 'articles:', '  - id: INV-001',
+    '    scope: [src/**]', '    evidence_required: [ai_review]', 'default_profiles: gap',
+    'requirement_profiles: []', 'delegation: false', 'auto_accept: gap', FENCE, ''])
+WITH = {POLICY_PATH: EVAL_POLICY, MATRIX_PATH: '# m\n'}
+KEPT = 'stale_trigger: reconciled, 0 appended; uncovered by kind: no rule result 1'
+REFUSED = "stale_trigger: result 'refused', step 'values'"
+NO_MATRIX = 'stale_trigger: decision matrix: docs/pre-genesis/decision-matrix.md is missing'
+NO_POLICY = 'stale_trigger: articles: docs/specs/evaluation-policy-gov-aieos.md is missing'
+
+
+class TASK315RealTrigger(Base):
+    """TASK-315 AC2, AC3 and AC4 through launcher.start with the real trigger (trigger=None)."""
+
+    def go(self, extra=None, read_log=None):
+        repo = world(extra)
+        answers = {} if read_log is None else {'read_log': read_log}
+        c = calls_for(repo, approved_log(repo), **answers)
+        return c, launch(c, stub=('start', 'end'), trigger=None)
+
+    def test_a_log_cut_inside_its_last_line_is_refused_and_not_repaired(self):
+        """TASK-315 AC2 (kills m10): over a policy and a matrix that reconcile, a log cut inside its last line is
+        refused with reason "stale_trigger" and the trigger's findings, and nothing is appended."""
+        repo = world(WITH)
+        torn = approved_log(repo).data[:-7]
+        self.assertTrue(torn and not torn.endswith(b'\n'))
+        reads = []
+
+        def read_log(root):
+            reads.append(root)
+            return torn
+        c = calls_for(repo, Log(), read_log=read_log)
+        r = launch(c, stub=('start', 'end'), trigger=None)
+        self.closed(r)
+        self.assertEqual(r['reason'], 'stale_trigger')
+        self.assertEqual(r['findings'][0], REFUSED)
+        self.assertTrue(r['findings'][1].startswith('stale_trigger: log: line 1: '), r['findings'])
+        self.assertTrue(reads)
+        self.assertEqual((c.of('append'), c.of('start_session')), ([], []))
+
+    def test_an_empty_log_goes_past_the_trigger(self):
+        """TASK-315 AC2, the control of m10: the same start over an empty log is not refused by the trigger."""
+        c, r = self.go(WITH, read_log=lambda root: b'')
+        self.assertEqual((r['result'], r['reason']), ('refused', 'view'))
+        self.assertEqual(r['findings'][0], KEPT)
+        self.assertEqual(c.of('append'), [])
+
+    def test_a_policy_and_a_matrix_reconcile_and_the_start_goes_on(self):
+        """TASK-315 AC4, the control of the refusals: with an accepted policy and a matrix the real trigger reconciles,
+        appends nothing, and start goes on to adapter.start (a stand-in that gives None here)."""
+        c, r = self.go(WITH)
+        self.assertEqual((r['result'], r['reason']), ('refused', 'start'))
+        self.assertEqual(r['findings'][0], KEPT)
+        self.assertEqual(c.of('append'), [])
+        self.assertEqual(len(c.of('start')), 1)
+
+    def test_a_matrix_that_is_not_there_refuses_the_start(self):
+        """TASK-315 AC4, case (a), through the real start: an accepted policy and no decision matrix at the head."""
+        c, r = self.go({POLICY_PATH: EVAL_POLICY})
+        self.closed(r)
+        self.assertEqual(r['reason'], 'stale_trigger')
+        self.assertEqual(r['findings'], [REFUSED, 'stale_trigger: ' + stale_trigger.INTENT_FINDING, NO_MATRIX])
+        self.assertEqual((c.of('append'), c.of('start_session')), ([], []))
+
+    def test_a_policy_that_is_not_there_refuses_the_start(self):
+        """TASK-315 KNOWN LIMIT (i): no evaluation policy at the head refuses every start."""
+        c, r = self.go()
+        self.closed(r)
+        self.assertEqual(r['reason'], 'stale_trigger')
+        self.assertEqual(r['findings'], [REFUSED, NO_POLICY])
+        self.assertEqual((c.of('append'), c.of('start_session')), ([], []))
+
+    def test_a_record_naming_an_intent_with_no_current_version_appends_one_stale_event(self):
+        """TASK-315 AC3, through the real start: a DONE task whose record names an intent that no matrix row gives a
+        version appends one evidence.stale event, and start is not refused by the trigger."""
+        repo = world(WITH)
+        commit = repo.parents[repo.head][0]
+        log = Log()
+        rec = {'record_id': 'r-1', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_external_ci',
+               'recorder': 'ci', 'subject': TASK, 'commit': commit, 'intent_versions': {'docs/specs/s.md': 'v1'},
+               'gate': 'G2', 'outcome': 'pass'}
+        decision = {'record_id': 'dec-1', 'fact_kind': 'interpretation', 'source_class': 'deterministic_tool_local',
+                    'recorder': 'aieos-core', 'subject': TASK, 'decision': 'ACCEPT', 'evaluated_commit': commit}
+        for event_type, payload, event_id, fence, lease in (
+                ('record.added', rec, 'rec-1', None, None),
+                ('task.submitted', {'commit': commit, 'compensating': False}, 'sub-1', FENCING, LEASE),
+                ('decision.acceptance', decision, 'acc-1', None, None),
+                ('task.done', {'decision_record': 'dec-1'}, 'done-1', None, None)):
+            got = eventlog.append(log.data, event_type, payload, event_id, NOW, task_id=TASK, fencing_token=fence,
+                                  lease=lease)
+            self.assertEqual(got.result, 'appended', got.findings)
+            log.data += got.line
+        c = calls_for(repo, log)
+        r = launch(c, stub=('start', 'end'), trigger=None)
+        self.assertEqual((r['result'], r['reason']), ('refused', 'view'))
+        self.assertEqual(r['findings'][0], 'stale_trigger: reconciled, 1 appended; uncovered by kind: '
+                                           'intent_current 1, no rule result 1, rule 3 1')
+        self.assertEqual([call[1][1] for call in c.of('append')], ['evidence.stale'])

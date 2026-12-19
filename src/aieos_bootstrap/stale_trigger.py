@@ -9,18 +9,21 @@ raises. In order:
 
 1. Arguments: every one is checked before anything is read; a wrong one gives "refused" with step "argument".
 2. The log: read_log(root) is called once, with the default writer.read_log looked up at call time. A call that raises,
-   or gives a value that is not bytes, gives step "log".
+   or gives a value that is not bytes, gives step "log"; a log longer than MAX_TRIGGER_LOG_BYTES gives step
+   "bound" before anything else is read (task TASK-315).
 3. One counting read wraps the given read (default gitread.run, looked up at call time) and is given to both callees.
    It counts the calls and the bytes of each result's out. Once MAX_TRIGGER_READS calls have been made or more than
    MAX_TRIGGER_BYTES bytes counted, every later call is refused with a fixed result and the given read is not called.
 4. reconcile_values.values_at(repo, trigger_commit, log, read=<the counting read>, max_tasks=max_tasks). A refusal of
    it is passed on unchanged with step "values"; a refused read gives step "bound"; an explicit empty list of articles
-   gives step "articles", since it would make the drift check silent.
+   gives step "articles", since it would make the drift check silent. An uncovered entry that says the decision
+   matrix, or an intent file or its content, could not be read gives step "values" (task TASK-315): INTENT_FINDING,
+   then at most 19 of those details; an entry ending "no_row" or " is missing" goes on to stale.stale.
 5. reconcile.reconcile(root, repo, trigger_commit, <the values>, [], recorder, now, max_commits, read=<the counting
    read>, read_log=<a stand-in that gives the same log bytes>, append=<the given one>). It reads all of its Git facts
    before it appends, so a read refused for the bound makes it refuse before any append.
 
-What it does not do: it has no caller; it gives no rule results (every applicable article stays uncovered "no rule
+What it does not do: it gives no rule results (every applicable article stays uncovered "no rule
 result"); it appends nothing itself; it reads no clock and no environment, opens no file but through the default
 read_log, and starts no process but through the read.
 
@@ -28,7 +31,10 @@ Limits: the bound counts calls and the bytes of out, not time or the bytes of er
 bound keeps its bytes; values_at keeps every result it reads until it returns, so the byte bound is also about the
 bound of that memory; the log is read once, but another writer may append before reconcile's appends (reconcile's own
 limit); the articles come from values_at (the self-build's policy path only). The bounds were sized from a measurement
-on real git with two DONE tasks (decision D-10148), not at the self-build's full count.
+on real git with two DONE tasks (decision D-10148), not at the self-build's full count. MAX_TRIGGER_LOG_BYTES
+(16777216, decision D-11004 (2)) bounds the log; a log of exactly that many bytes is accepted.
+
+Its one caller is launcher.start, step 3b4 (task TASK-315), with the default max_tasks and max_commits.
 """
 import datetime
 import re
@@ -40,8 +46,12 @@ from aieos_bootstrap import writer
 
 MAX_TRIGGER_READS = 50000
 MAX_TRIGGER_BYTES = 335544320
+MAX_TRIGGER_LOG_BYTES = 16777216
 BOUND_ERROR = 'bound: the call crossed the bound of the trigger on reads or bytes'
 BOUND_FINDING = 'bound: the reads or the bytes of the call crossed MAX_TRIGGER_READS or MAX_TRIGGER_BYTES'
+LOG_BOUND_FINDING = 'bound: the log is longer than MAX_TRIGGER_LOG_BYTES, so nothing else is read'
+INTENT_FINDING = 'values: the decision matrix, or an intent file or its content, could not be read'
+_INTENT = 'intent_current, '
 EMPTY_ARTICLES = 'articles: the policy gives an empty list of articles, so the drift check would be silent'
 
 _COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
@@ -92,6 +102,26 @@ def _argument_findings(root, repo, trigger_commit, recorder, now, read, read_log
     return found
 
 
+def _intent_failures(uncovered):
+    """The details of values_at's uncovered entries that refuse step "values" (TASK-315, D3): (a) ref
+    "intent_current" (the decision matrix could not be read); (b) a detail "intent_current, <path>: <why>" whose why
+    is neither exactly "no_row" nor a text ending " is missing" (an intent file or its content could not be read or
+    decoded); a detail with no ": " after the prefix counts as (b)."""
+    bad = []
+    for entry in uncovered if isinstance(uncovered, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        detail = entry.get('detail')
+        text = detail if isinstance(detail, str) else type(detail).__name__
+        if entry.get('ref') == 'intent_current':
+            bad.append(text)
+        elif text.startswith(_INTENT):
+            why = text[len(_INTENT):].partition(': ')[2]
+            if why != 'no_row' and not why.endswith(' is missing'):
+                bad.append(text)
+    return bad
+
+
 def run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=None, append=None, max_tasks=1000,
                 max_commits=1000):
     """The composing step of the stale-evidence trigger; a mapping with exactly the keys of _result."""
@@ -109,6 +139,8 @@ def run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=N
             return _result('refused', 'log', ['log: read_log raised %s' % type(exc).__name__])
         if type(log) is not bytes:
             return _result('refused', 'log', ['log: read_log gave %s, not bytes' % type(log).__name__])
+        if len(log) > MAX_TRIGGER_LOG_BYTES:
+            return _result('refused', 'bound', [LOG_BOUND_FINDING])
         step = 'values'
         counter = _Counter(gitread.run if read is None else read)
         got = reconcile_values.values_at(repo, trigger_commit, log, read=counter, max_tasks=max_tasks)
@@ -120,6 +152,9 @@ def run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=N
             return _result('refused', 'values', got['findings'])
         values = got['values']
         uncovered = got['uncovered']
+        bad = _intent_failures(uncovered)
+        if bad:
+            return _result('refused', 'values', ([INTENT_FINDING] + bad)[:20], uncovered)
         if type(values) is not dict or type(values.get('articles')) is not list:
             return _result('refused', 'values', ['values: values_at gave values out of form'], uncovered)
         step = 'articles'

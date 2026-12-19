@@ -376,6 +376,78 @@ class S7Bound(unittest.TestCase):
         self.assertEqual((st.MAX_TRIGGER_READS, st.MAX_TRIGGER_BYTES), (50000, 335544320))
 
 
+class S10IntentRefusals(unittest.TestCase):
+    """TASK-315 AC4: run_trigger refuses at step "values" when values_at's uncovered holds (a) an entry with ref
+    "intent_current" or (b) an entry whose detail begins "intent_current, " and whose text after the path's ": " is
+    neither exactly "no_row" nor a text ending " is missing"; those two go on to reconcile."""
+
+    def run_with(self, uncovered):
+        c = Calls(values=dict(PRESENT, uncovered=uncovered))
+        return c, c.run()
+
+    def refused(self, c, out, entry):
+        self.assertEqual((out['result'], out['step']), ('refused', 'values'))
+        self.assertEqual(out['findings'], [st.INTENT_FINDING, entry['detail']])
+        self.assertEqual(out['values_uncovered'], [entry])
+        self.assertEqual((out['reconcile'], c.reconcile_calls), (None, []))
+
+    def test_a_matrix_that_could_not_be_read_is_refused(self):
+        """TASK-315 AC4 (kills m13): case (a)."""
+        entry = {'ref': 'intent_current', 'detail': 'decision matrix: the file could not be read'}
+        c, out = self.run_with([entry])
+        self.refused(c, out, entry)
+
+    def test_an_intent_file_that_could_not_be_read_is_refused(self):
+        """TASK-315 AC4 (kills m11): case (b)."""
+        entry = {'ref': 'TASK-101', 'detail': 'intent_current, docs/specs/s.md: git: exit 128'}
+        c, out = self.run_with([entry])
+        self.refused(c, out, entry)
+
+    def test_an_entry_with_no_row_is_not_refused(self):
+        """TASK-315 AC4 (kills m12): an intent hash that no matrix row names goes on to reconcile."""
+        c, out = self.run_with([{'ref': 'TASK-101', 'detail': 'intent_current, docs/specs/s.md: no_row'}])
+        self.assertEqual(out['result'], 'reconciled')
+        self.assertEqual(len(c.reconcile_calls), 1)
+
+    def test_an_entry_for_a_missing_file_is_not_refused(self):
+        """TASK-315 AC4 (kills m12): a deleted intent file goes on to reconcile."""
+        entry = {'ref': 'TASK-101', 'detail': 'intent_current, docs/specs/s.md: docs/specs/s.md is missing'}
+        c, out = self.run_with([entry])
+        self.assertEqual(out['result'], 'reconciled')
+        self.assertEqual(len(c.reconcile_calls), 1)
+
+    def test_the_details_are_at_most_nineteen(self):
+        """TASK-315 AC4: the refusal gives its fixed line and at most nineteen details."""
+        entries = [{'ref': 'TASK-%d' % i, 'detail': 'intent_current, x%d: bad' % i} for i in range(25)]
+        c, out = self.run_with(entries)
+        self.assertEqual((out['step'], len(out['findings'])), ('values', 20))
+        self.assertEqual(out['findings'][0], st.INTENT_FINDING)
+
+
+class S11LogBound(unittest.TestCase):
+    """TASK-315 AC5: a log over MAX_TRIGGER_LOG_BYTES is refused with step "bound" before values_at; a log of exactly
+    that many bytes is accepted."""
+
+    def test_the_bound_is_16777216(self):
+        """TASK-315 AC5: the bound's value (decision D-11004 (2))."""
+        self.assertEqual(st.MAX_TRIGGER_LOG_BYTES, 16777216)
+
+    def test_a_log_over_the_bound_is_refused_before_values_at(self):
+        """TASK-315 AC5 (kills m8 and m9)."""
+        c = Calls(log=b'x' * (st.MAX_TRIGGER_LOG_BYTES + 1))
+        out = c.run()
+        self.assertEqual((out['result'], out['step'], out['findings']), ('refused', 'bound', [st.LOG_BOUND_FINDING]))
+        self.assertEqual((out['values_uncovered'], out['reconcile']), ([], None))
+        self.assertEqual((c.values_calls, c.reconcile_calls, c.reads), ([], [], []))
+
+    def test_a_log_of_exactly_the_bound_is_accepted(self):
+        """TASK-315 AC5."""
+        c = Calls(log=b'x' * st.MAX_TRIGGER_LOG_BYTES)
+        out = c.run()
+        self.assertEqual(out['result'], 'reconciled')
+        self.assertEqual(len(c.values_calls), 1)
+
+
 class S9Purity(unittest.TestCase):
     """TASK-285 AC9: the module's imports and names."""
 

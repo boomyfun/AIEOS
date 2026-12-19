@@ -37,6 +37,14 @@ def recovered(root, repo, recorder, now, **kwargs):
     return {'result': 'recovered', 'reason': None, 'findings': [], 'appended': [], 'released': [], 'expired': [],
             'left_out': []}
 
+
+def triggered(root, repo, head, recorder, now, **kwargs):
+    """A stand-in for the stale-evidence trigger at start that reconciles and does nothing (TASK-315)."""
+    return {'result': 'reconciled', 'step': None, 'findings': [], 'values_uncovered': [],
+            'reconcile': {'result': 'reconciled', 'reason': None, 'findings': [], 'appended': [], 'duplicate': [],
+                          'already': [], 'uncovered': []}}
+
+
 class Calls:
     """Stand-ins that record each call, bound to the real function's signature, and give a set answer."""
 
@@ -111,7 +119,7 @@ class TASK086AC11Repository(unittest.TestCase):
             ('release', writer.release_lease_token), ('start', adapter.start), ('end', adapter.end),
             ('read_declaration', adapter_declaration.read_declaration))}
         cls.result = launcher.start(ROOT, REPO, TASK, 'integration', 'agent-1', REC, NOW, LATER, read=cls.read,
-                                    recover=recovered, **kw)
+                                    recover=recovered, trigger=triggered, **kw)
 
     def record(self):
         return next(call[1][2] for call in self.c.of('append') if call[1][1] == 'decision.execution')
@@ -152,7 +160,7 @@ class TASK086AC11Repository(unittest.TestCase):
             ('release', writer.release_lease_token), ('start', adapter.start), ('end', adapter.end),
             ('read_declaration', adapter_declaration.read_declaration))}
         out = launcher.start(ROOT, REPO, TASK, 'integration', 'agent-1', REC, NOW, LATER, read=Intercept(),
-                             recover=recovered, **kw)
+                             recover=recovered, trigger=triggered, **kw)
         record = next(call[1][2] for call in c.of('append') if call[1][1] == 'decision.execution')
         self.assertIsNone(record['decision'])
         self.assertEqual(record['error'], 'check 0: the contract at HEAD is not the approved contract')

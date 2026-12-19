@@ -73,6 +73,21 @@ the grant):
    commit.
 3b3. The core's expiry, expire(root, now) (writer.expire_leases): the core's expiry runs before a grant (specification
    5 :112).
+3b4. The stale-evidence trigger (task TASK-315; DEF-0030; master-plan.md :185, the session start): after the
+   expiry (3b3) and before the declaration (3c), trigger(root, repo, <the head of step 3>, recorder, now, read,
+   read_log and append) (stale_trigger.run_trigger, its default max_tasks and max_commits) is
+   called once. A result other than "reconciled", a "reconciled" answer with no reconcile mapping, or an answer
+   that is not a mapping gives "refused" with reason "stale_trigger", no session row opened and no lease granted;
+   after the gone records and recover lines, its findings are "stale_trigger: result <r>, step <s>" (each a repr)
+   and the trigger's findings each prefixed "stale_trigger: ", cut after the twentieth line (later lines are
+   dropped); a raise gives the one line "stale_trigger: a step raised <type>". On "reconciled" one line
+   "stale_trigger: reconciled, <n> appended; uncovered by kind: <kind> <count>, ..." (or "none"; a kind is an
+   uncovered entry's detail up to its first comma or colon, over the values' and reconcile's entries, at most 20
+   kinds) is kept in the findings of every later result, after the recover lines. What the trigger appended
+   stands even when start refuses later. Limits: the trigger runs at every start and reads the log again; a log
+   over its bound, a policy, decision matrix or intent file that cannot be read, or a trigger that cannot
+   reconcile refuses every start until a decision or the head changes; its time is not bounded. Unlike
+   specification 4 :83, nothing runs the trigger when a task is submitted (carried in DEF-0030's Log).
 3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): after the
    recovery (3b2) and the expiry (3b3) and before the log read, read_declaration(repo, head, adapter_name) is called
    once, with the repo
@@ -340,6 +355,7 @@ from aieos_bootstrap import resume_inputs
 from aieos_bootstrap import resume_log_inputs
 from aieos_bootstrap import scope_drift
 from aieos_bootstrap import scope_reconcile
+from aieos_bootstrap import stale_trigger
 from aieos_bootstrap import startup
 from aieos_bootstrap import writer
 
@@ -360,7 +376,7 @@ _TASK = re.compile(r'TASK-[0-9]+')
 _HEX40 = re.compile(r'[0-9a-f]{40}')
 _ZERO = datetime.timedelta(0)
 _CALLEES = ('read', 'read_log', 'read_declaration', 'expire', 'start', 'end', 'check', 'append', 'grant',
-            'release', 'held', 'start_session', 'end_session', 'release_lease_token', 'recover',
+            'release', 'held', 'start_session', 'end_session', 'release_lease_token', 'recover', 'trigger',
             'read_sessions', 'session_leases', 'stored_reads', 'remove_reads', 'observe_gone')
 _GONE_FOR = ' at the next start, for session '
 
@@ -387,6 +403,31 @@ def _recover_lines(out):
                 shown.append(item if isinstance(item, str) else type(item).__name__)
             lines.append('recover: %s %d: %s' % (key, len(items), ', '.join(shown)))
     return lines
+
+
+def _kind(entry):
+    """The kind of an uncovered entry (TASK-315): its detail up to the first comma or colon, else a type name."""
+    detail = entry.get('detail') if isinstance(entry, dict) else None
+    return detail.replace(':', ',').split(',', 1)[0] if isinstance(detail, str) else type(detail).__name__
+
+
+def _trigger_lines(out):
+    """Step 3b4 (TASK-315): ([the one kept line], None) on "reconciled", else (None, at most 20 refusal lines)."""
+    if not isinstance(out, dict):
+        return None, ['stale_trigger: run_trigger gave %s, not a mapping' % type(out).__name__]
+    recon = out.get('reconcile')
+    if out.get('result') != 'reconciled' or not isinstance(recon, dict):
+        given = out.get('findings')
+        more = ['stale_trigger: %s' % f for f in given if isinstance(f, str)] if isinstance(given, list) else []
+        return None, (['stale_trigger: result %r, step %r' % (out.get('result'), out.get('step'))] + more)[:20]
+    counts = {}
+    for entries in (out.get('values_uncovered'), recon.get('uncovered')):
+        for entry in entries if isinstance(entries, list) else []:
+            counts[_kind(entry)] = counts.get(_kind(entry), 0) + 1
+    appended = recon.get('appended')
+    shown = ', '.join('%s %d' % (k, counts[k]) for k in sorted(counts)[:20]) or 'none'
+    return ['stale_trigger: reconciled, %d appended; uncovered by kind: %s'
+            % (len(appended) if isinstance(appended, list) else 0, shown)], None
 
 
 def _text(value):
@@ -663,13 +704,14 @@ def _gone_records(root, task_id, now, recorder, read_sessions, session_leases, s
 def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, read=None, read_log=None,
           read_declaration=None, expire=None, start=None, end=None, check=None, append=None, grant=None, release=None,
           held=None, start_session=None, end_session=None, release_lease_token=None, read_sessions=None,
-          session_leases=None, stored_reads=None, remove_reads=None, observe_gone=None, base='main', recover=None):
+          session_leases=None, stored_reads=None, remove_reads=None, observe_gone=None, base='main', recover=None,
+          trigger=None):
     """Start one session (TASK-086 AC1 to AC7; TASK-090 AC3 to AC6; TASK-106 AC1 and AC2, the keyword base; TASK-117
     AC3, the keyword read_declaration in place of the argument max_risk): a mapping with exactly START_KEYS; never
     raises once it is called with its signature (a keyword max_risk, which start no longer has, is a TypeError of the
     call itself)."""
     callees = (read, read_log, read_declaration, expire, start, end, check, append, grant, release, held,
-               start_session, end_session, release_lease_token, recover, read_sessions, session_leases,
+               start_session, end_session, release_lease_token, recover, trigger, read_sessions, session_leases,
                stored_reads, remove_reads, observe_gone)
     try:
         found = _argument_findings(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, callees, base)
@@ -682,6 +724,7 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
     read_declaration = adapter_declaration.read_declaration if read_declaration is None else read_declaration
     expire = writer.expire_leases if expire is None else expire
     recover = startup.recover if recover is None else recover
+    trigger = stale_trigger.run_trigger if trigger is None else trigger
     start = adapter.start if start is None else start
     end = adapter.end if end is None else end
     read_sessions = writer.read_sessions if read_sessions is None else read_sessions
@@ -723,6 +766,12 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
         if not isinstance(expired, list):
             return _result('refused', 'expire', ['expire: expire_leases gave %s, not a list' % type(expired).__name__],
                            head_commit=head, gone=gone)
+        step = 'stale_trigger'
+        kept, found = _trigger_lines(trigger(root, repo, head, recorder, now, read=read, read_log=read_log,
+                                             append=append))
+        if found:
+            return _result('refused', 'stale_trigger', found, head_commit=head, gone=gone)
+        gone = list(gone) + kept
         step = 'declaration'
         max_risk, found = _declaration(read_declaration, repo, head, adapter_name)
         if found:

@@ -17,7 +17,7 @@ from unittest import mock
 from aieos_bootstrap import adapter, adapter_declaration, eventlog, execution, gitread, launcher, resume_check
 from aieos_bootstrap import resume_inputs
 from aieos_bootstrap import claude_code_shell_allow as shell_allow
-from aieos_bootstrap import resume_log_inputs, startup, writer
+from aieos_bootstrap import resume_log_inputs, stale_trigger, startup, writer
 
 HERE = pathlib.Path(__file__).resolve()
 REPO = str(HERE.parents[2])
@@ -228,15 +228,22 @@ def ended(result='done'):
 STORE = (('read_log', writer.read_log), ('expire', writer.expire_leases), ('held', writer.held_lease),
          ('start_session', writer.start_session), ('append', writer.append_event), ('grant', writer.grant_lease),
          ('release', writer.release_lease_token), ('end_session', writer.end_session),
-         ('release_lease_token', writer.release_lease_token), ('recover', startup.recover))
+         ('release_lease_token', writer.release_lease_token), ('recover', startup.recover),
+         ('trigger', stale_trigger.run_trigger))
 RECOVERED = {'result': 'recovered', 'reason': None, 'findings': [], 'appended': [], 'released': [],
              'expired': [], 'left_out': []}
+
+
+TRIGGERED = {'result': 'reconciled', 'step': None, 'findings': [], 'values_uncovered': [],
+             'reconcile': {'result': 'reconciled', 'reason': None, 'findings': [], 'appended': [], 'duplicate': [],
+                           'already': [], 'uncovered': []}}
+TRIGGER_LINE = 'stale_trigger: reconciled, 0 appended; uncovered by kind: none'
 
 
 def calls_for(repo, log, **answers):
     base = {'read': repo, 'read_log': lambda root: log.data, 'expire': [], 'held': None, 'start_session': store(),
             'append': written, 'grant': store(value=LEASE), 'release': store(), 'end_session': store(value=[]),
-            'release_lease_token': store(), 'recover': RECOVERED}
+            'release_lease_token': store(), 'recover': RECOVERED, 'trigger': TRIGGERED}
     base.update(answers)
     return Calls(base)
 
@@ -383,15 +390,17 @@ class TASK086AC1Arguments(Base):
                 raise LookupError(name)
             return raising
         for module, name, reason in ((writer, 'expire_leases', 'expire'), (gitread, 'run', 'head'),
-                                     (writer, 'read_log', 'log'), (startup, 'recover', 'recover')):
+                                     (writer, 'read_log', 'log'), (startup, 'recover', 'recover'),
+                                     (stale_trigger, 'run_trigger', 'stale_trigger')):
             with mock.patch.object(writer, 'expire_leases', lambda root, now: []), \
                     mock.patch.object(startup, 'recover', lambda *a, **k: RECOVERED), \
+                    mock.patch.object(stale_trigger, 'run_trigger', lambda *a, **k: TRIGGERED), \
                     mock.patch.object(gitread, 'run', repo), mock.patch.object(module, name, mark(name)):
                 r = launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER,
                                    read_declaration=absent_declaration)
             self.closed(r)
             self.assertEqual(r['reason'], reason)
-        self.assertEqual(marks, ['expire_leases', 'run', 'read_log', 'recover'])
+        self.assertEqual(marks, ['expire_leases', 'run', 'read_log', 'recover', 'run_trigger'])
         log = approved_log(repo)
         for module, name in ((adapter, 'start'), (execution, 'task_view')):
             seen = []
@@ -441,7 +450,8 @@ class TASK086AC1BaseTip(Base):
         self.assertEqual(repo.calls[1], (REPO, BASE_ARGS, 30))
         self.assertEqual(repo.calls[2], (REPO, CONFIG_ARGS, 30))
         self.assertEqual(repo.calls[3], (REPO, STATUS_ARGS, 30))
-        self.assertEqual(c.names()[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
+        self.assertEqual(c.names()[:8], ['read', 'read', 'read', 'read', 'recover', 'expire', 'trigger',
+                                         'read_declaration'])
         self.assertIsNone(gitread.form_error(*repo.calls[1]))
 
     def test_a_non_default_base_names_its_own_ref(self):
@@ -549,7 +559,8 @@ class TASK086AC1Root(Base):
         self.assertEqual(repo.calls[3], (REPO, list(gitread.STATUS_HEAD) + [':(exclude)' + writer.STATE_DIR], 30))
         self.assertEqual([a for _, a, _ in repo.calls[:4]], [HEAD_ARGS, BASE_ARGS, CONFIG_ARGS, STATUS_ARGS])
         self.assertIsNone(gitread.form_error(*repo.calls[3]))
-        self.assertEqual(c.names()[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
+        self.assertEqual(c.names()[:8], ['read', 'read', 'read', 'read', 'recover', 'expire', 'trigger',
+                                         'read_declaration'])
         self.assertEqual(sum(1 for _, a, _ in repo.calls if a[0] == 'status'), 1)
 
     def test_a_clean_root_goes_on(self):
@@ -681,7 +692,8 @@ class TASK086AC1RootConfig(Base):
         self.assertEqual([a for _, a, _ in repo.calls[:4]], [HEAD_ARGS, BASE_ARGS, CONFIG_ARGS, STATUS_ARGS])
         self.assertEqual(sum(1 for _, a, _ in repo.calls if a[0] == 'config'), 1)
         self.assertEqual(sum(1 for _, a, _ in repo.calls if a[0] == 'status'), 1)
-        self.assertEqual(c.names()[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
+        self.assertEqual(c.names()[:8], ['read', 'read', 'read', 'read', 'recover', 'expire', 'trigger',
+                                         'read_declaration'])
 
     def test_a_clean_configuration_goes_on_to_the_status_read(self):
         """TASK-086 AC1 (amended by TASK-110): no output, and records none of which is a refused key (a valueless key, a
@@ -821,25 +833,25 @@ class TASK086AC2Order(Base):
         c = calls_for(repo, approved_log(repo), start=ended(), end=ended())
         r = launch(c, stub=('start', 'end'))
         names = c.names()
-        self.assertEqual(names[:9], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration',
-                                     'read_log', 'held'])
+        self.assertEqual(names[:10], ['read', 'read', 'read', 'read', 'recover', 'expire', 'trigger',
+                                      'read_declaration', 'read_log', 'held'])
         self.assertEqual(names[-2:], ['start', 'end'])
-        self.assertTrue(set(names[9:-2]) == {'read'} and len(names) > 11, names)
+        self.assertTrue(set(names[10:-2]) == {'read'} and len(names) > 12, names)
         self.assert_form(r)
         self.assertEqual(r['result'], 'not granted')
         c = calls_for(repo, approved_log(repo))
         r = launch(c, max_risk=None)
         names = c.names()
-        self.assertEqual(names[:9], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration',
-                                     'read_log', 'held'])
+        self.assertEqual(names[:10], ['read', 'read', 'read', 'read', 'recover', 'expire', 'trigger',
+                                      'read_declaration', 'read_log', 'held'])
         first = names.index('start_session')
         self.assertEqual(names[first:first + 3], ['start_session', 'read_log', 'held'])
         self.assertEqual(names[-1], 'end_session')
         self.assertEqual(r['result'], 'not granted')
         c = calls_for(repo, approved_log(repo), read_sessions=store(value=[]))
         r = launch(c, max_risk=None, read_sessions=c.make('read_sessions', writer.read_sessions))
-        self.assertEqual(c.names()[:10], ['read_sessions', 'read', 'read', 'read', 'read', 'recover', 'expire',
-                                          'read_declaration', 'read_log', 'held'])
+        self.assertEqual(c.names()[:11], ['read_sessions', 'read', 'read', 'read', 'read', 'recover', 'expire',
+                                          'trigger', 'read_declaration', 'read_log', 'held'])
         self.assertEqual(c.of('read_sessions')[0][1], (ROOT, TASK))
         self.assertEqual(r['result'], 'not granted')
 
@@ -1171,7 +1183,10 @@ class TASK086AC1Declaration(Base):
         self.assertLess(launcher._CALLEES.index('read_declaration'), len(launcher._CALLEES) - 5)
         self.assertEqual(launcher._CALLEES[-5:], ('read_sessions', 'session_leases', 'stored_reads', 'remove_reads',
                                                   'observe_gone'))
-        self.assertEqual(len(launcher._CALLEES), 20)
+        self.assertEqual(len(launcher._CALLEES), 21)
+        self.assertIn('trigger', launcher._CALLEES)
+        self.assertIn('trigger', params)
+        self.assertIsNone(params['trigger'].default)
         with self.assertRaises(TypeError):
             launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER, max_risk='low')
 
@@ -1228,12 +1243,14 @@ class TASK086AC1Declaration(Base):
                 r = launch(c, stub=('start', 'end'))
                 self.closed(r)
                 self.assertEqual(r['reason'], 'declaration')
-                self.assertTrue(r['findings'] and all(f.startswith('declaration') for f in r['findings']), r['findings'])
+                self.assertEqual(r['findings'][0], TRIGGER_LINE)
+                rest = r['findings'][1:]
+                self.assertTrue(rest and all(f.startswith('declaration') for f in rest), r['findings'])
                 if isinstance(answer, dict) and answer.get('result') != 'low':
                     # TASK-188 AC4: the finding says what was answered and that nothing is granted
                     given = answer.get('result')
                     shown = repr(given) if isinstance(given, str) else type(given).__name__
-                    self.assertEqual(r['findings'][0], 'declaration: the read answered %s; only absent and low go on, '
+                    self.assertEqual(r['findings'][1], 'declaration: the read answered %s; only absent and low go on, '
                                                        'so no lease is granted' % shown)
                 for name in ('read_log', 'held', 'start', 'start_session', 'append', 'grant', 'end', 'end_session'):
                     self.assertEqual(c.of(name), [], name)
@@ -1327,7 +1344,8 @@ class TASK086AC1Declaration(Base):
         self.closed(r)
         self.assertEqual(r['reason'], 'declaration')
         self.assertTrue(any('git: exit 128' in f for f in r['findings']), r['findings'])
-        self.assertEqual(c.names(), ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
+        self.assertEqual(c.names(), ['read', 'read', 'read', 'read', 'recover', 'expire', 'trigger',
+                                     'read_declaration'])
         for name in ('read_log', 'start', 'start_session', 'append', 'grant', 'end', 'end_session'):
             self.assertEqual(c.of(name), [], name)
 
@@ -1382,7 +1400,8 @@ class TASK086AC1Declaration(Base):
         self.assertLess(names.index('read_declaration'), names.index('read_log'))
         self.assertLess(names.index('read_log'), names.index('held'))
         self.assertLess(names.index('held'), names.index('start'))
-        self.assertEqual(names[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
+        self.assertEqual(names[:8], ['read', 'read', 'read', 'read', 'recover', 'expire', 'trigger',
+                                     'read_declaration'])
 
     def test_the_launchers_adapter_name_is_a_declaration_id(self):
         """TASK-086 AC1, as TASK-118 AC2 adds it: the adapter name the launcher gives (launcher.LAUNCH_ADAPTER) is a
@@ -1412,7 +1431,8 @@ class TASK302Recovery(Base):
         after the root check with the head, before the expiry."""
         repo, c, r = self.run_with(RECOVERED)
         names = c.names()
-        self.assertEqual(names[:7], ['read', 'read', 'read', 'read', 'recover', 'expire', 'read_declaration'])
+        self.assertEqual(names[:8], ['read', 'read', 'read', 'read', 'recover', 'expire', 'trigger',
+                                     'read_declaration'])
         _, args, kwargs = c.of('recover')[0]
         self.assertEqual(args, (ROOT, REPO, REC, NOW))
         self.assertEqual(kwargs['head'], repo.head)
@@ -1505,6 +1525,118 @@ class TASK302Recovery(Base):
         self.assertEqual(c.of('recover') + c.of('expire'), [])
 
 
+class TASK315Trigger(Base):
+    """TASK-315 AC1: launcher.start runs the stale-evidence trigger once, as step 3b4, after the expiry and before the
+    declaration; an answer that is not "reconciled" refuses the start with reason "stale_trigger"."""
+
+    CLOSED = ('read_declaration', 'read_log', 'held', 'start', 'start_session', 'grant', 'end', 'append', 'release',
+              'end_session')
+
+    def run_with(self, answer, **over):
+        repo = world()
+        c = calls_for(repo, approved_log(repo), trigger=answer, **over)
+        return repo, c, launch(c, stub=('start', 'end'))
+
+    def test_the_trigger_runs_once_after_the_expiry_and_before_the_declaration(self):
+        """TASK-086 AC2 (as TASK-315 AC1 changes it; kills m1 and m2): one trigger call, between expire and
+        read_declaration, with the head and start's readers."""
+        repo, c, r = self.run_with(TRIGGERED)
+        names = c.names()
+        self.assertEqual(names.count('trigger'), 1)
+        self.assertEqual(names[:8], ['read', 'read', 'read', 'read', 'recover', 'expire', 'trigger',
+                                     'read_declaration'])
+        _, args, kwargs = c.of('trigger')[0]
+        self.assertEqual(args, (ROOT, REPO, repo.head, REC, NOW))
+        self.assertEqual(sorted(kwargs), ['append', 'read', 'read_log'])
+        self.assertTrue(all(callable(v) for v in kwargs.values()))
+
+    def test_the_trigger_gets_starts_own_callees(self):
+        """TASK-086 AC2 (as TASK-315 AC1 changes it): the trigger reads, reads the log and appends through
+        start's own callees."""
+        repo = world()
+        c = calls_for(repo, approved_log(repo))
+        own = {name: c.make(name, real) for name, real in (
+            ('read', gitread.run), ('read_log', writer.read_log), ('append', writer.append_event))}
+        launch(c, stub=('start', 'end'), **own)
+        kwargs = c.of('trigger')[0][2]
+        for name, stand_in in own.items():
+            self.assertIs(kwargs[name], stand_in, name)
+
+    def test_a_trigger_that_does_not_reconcile_is_refused_and_nothing_follows(self):
+        """TASK-086 AC2 (as TASK-315 AC1 changes it; kills m5 and m6): a refused, a reconcile-refused and an
+        unknown result each give "refused" with reason "stale_trigger", the prefixed findings, no session row and no
+        later callee call."""
+        for result, step in (('refused', 'values'), ('refused', 'reconcile'), ('maybe', None)):
+            with self.subTest(result=result, step=step):
+                answer = dict(TRIGGERED, result=result, step=step, findings=['values: a finding'])
+                repo, c, r = self.run_with(answer)
+                self.closed(r)
+                self.assertEqual(r['reason'], 'stale_trigger')
+                self.assertEqual(r['findings'], ['stale_trigger: result %r, step %r' % (result, step),
+                                                 'stale_trigger: values: a finding'])
+                self.assertEqual(r['head_commit'], repo.head)
+                self.assertIsNone(r['session_id'])
+                for name in self.CLOSED:
+                    self.assertEqual(c.of(name), [], name)
+
+    def test_the_findings_are_capped_at_twenty(self):
+        """TASK-086 AC2 (as TASK-315 AC1 changes it): at most twenty lines, the first being the result line."""
+        answer = dict(TRIGGERED, result='refused', step='log', findings=['f%d' % i for i in range(30)])
+        repo, c, r = self.run_with(answer)
+        self.assertEqual(len(r['findings']), 20)
+        self.assertEqual(r['findings'][:2], ["stale_trigger: result 'refused', step 'log'", 'stale_trigger: f0'])
+
+    def test_an_answer_out_of_form_and_a_raise_are_refused(self):
+        """TASK-086 AC2 (as TASK-315 AC1 changes it; kills m4): an answer that is not a mapping, a raise, and a
+        reconciled answer with no reconcile mapping each give "refused" with reason "stale_trigger" and the
+        one line."""
+        for answer, line in (('x', 'stale_trigger: run_trigger gave str, not a mapping'),
+                             (RuntimeError('x'), 'stale_trigger: a step raised RuntimeError'),
+                             (dict(TRIGGERED, reconcile=None), "stale_trigger: result 'reconciled', step None")):
+            with self.subTest(line=line):
+                repo, c, r = self.run_with(answer)
+                self.assertEqual((r['result'], r['reason'], r['findings']), ('refused', 'stale_trigger', [line]))
+                for name in self.CLOSED:
+                    self.assertEqual(c.of(name), [], name)
+
+    def test_a_reconciled_answer_keeps_one_line_after_the_recover_lines(self):
+        """TASK-086 AC2 (as TASK-315 AC1 changes it): on "reconciled" start keeps one line with the number appended
+        and the uncovered entries by kind, after the recover lines."""
+        answer = dict(TRIGGERED, values_uncovered=[{'ref': 'TASK-1', 'detail': 'intent_current, x: no_row'}],
+                      reconcile=dict(TRIGGERED['reconcile'], appended=['e1', 'e2'],
+                                     uncovered=[{'ref': 'a', 'detail': 'rule 2, r1: no result'}]))
+        repo, c, r = self.run_with(answer, recover=dict(RECOVERED, findings=['a finding']))
+        self.assertEqual(r['findings'][:2], ['recover: a finding',
+                                             'stale_trigger: reconciled, 2 appended; uncovered by kind: '
+                                             'intent_current 1, rule 2 1'])
+
+    def test_the_default_is_looked_up_at_call_time(self):
+        """TASK-086 AC2 (as TASK-315 AC1 changes it): with no trigger given, the default is
+        stale_trigger.run_trigger, looked up at call time."""
+        repo = world()
+        seen = []
+
+        def answering(*args, **kwargs):
+            seen.append((args, sorted(kwargs)))
+            return TRIGGERED
+        c = calls_for(repo, approved_log(repo), end=ended())
+        with mock.patch.object(stale_trigger, 'run_trigger', answering):
+            launch(c, stub=('start', 'end'), trigger=None)
+        self.assertEqual(seen, [((ROOT, REPO, repo.head, REC, NOW), ['append', 'read', 'read_log'])])
+
+    def test_a_trigger_out_of_form_is_refused_before_any_call(self):
+        """TASK-086 AC1 (as TASK-315 AC1 changes it): a trigger that is neither None nor callable gives
+        "refused" with reason "argument" and its one finding, before any call."""
+        repo = world()
+        for bad in ('x', 1, []):
+            c = calls_for(repo, approved_log(repo))
+            r = launch(c, trigger=bad)
+            self.closed(r)
+            self.assertEqual(r['reason'], 'argument', bad)
+            self.assertEqual(r['findings'], ['argument: trigger is neither None nor callable'], bad)
+            self.assertEqual(c.calls, [], bad)
+
+
 class TASK086AC10Modules(Base):
     def test_the_import_sets(self):
         """TASK-086 AC10, as TASK-089 AC10, TASK-094 AC5, TASK-096 AC5, TASK-098 AC5, TASK-117 AC3, TASK-148 AC5 and
@@ -1520,7 +1652,7 @@ class TASK086AC10Modules(Base):
                              'adapter', 'adapter_declaration', 'base_files', 'base_inputs', 'capture_submit', 'eventlog',
                              'execution', 'gitread', 'handoff_file', 'intent_map',
                              'read_set_record', 'records', 'resume_check', 'resume_inputs', 'resume_log_inputs',
-                             'scope_drift', 'scope_reconcile', 'startup', 'writer')})
+                             'scope_drift', 'scope_reconcile', 'stale_trigger', 'startup', 'writer')})
 
     def test_what_the_new_module_names(self):
         """TASK-086 AC10, as TASK-094 AC5 changes it: launcher.py names no open, exec, eval, compile, __import__,

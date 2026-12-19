@@ -11,7 +11,8 @@ event (fail closed). The named keys are checked in the order of INPUT_KEYS and a
 pass (DEF-0050 F3); keys inside a record other than record_id, commit and intent_versions are ignored (F4).
 
 - Rule 2 (reason intent_version): a record with intent_versions is stale when, for an id it names, the current
-  version differs. An id with no current version is uncovered only (a reading of the task contract, AC2).
+  version differs or there is no current version, as resume_check's check 4 reads a missing intent (task
+  TASK-315; decision D-11004 (3), in place of TASK-023 AC2's reading that left such an id uncovered only).
 - Rule 3 (reason commit), reconciliation only: a base commit meets the read-set when the task's own submission did not
   make it and one of its paths matches an entry; a record is stale when such a commit comes later, in the given order,
   than the record's commit. A path entry is matched by its own text; an interface or schema entry by the patterns
@@ -164,7 +165,7 @@ def stale(inputs):
             continue
         for ident, version in sorted(r['intent_versions'].items()):
             if ident not in current:
-                uncovered.add(('rule 2', rid, 'no current version of ' + ident))
+                found['intent_version'].add(rid)
             elif current[ident] != version:
                 found['intent_version'].add(rid)
     # Rule 3 (AC3 to AC5).
