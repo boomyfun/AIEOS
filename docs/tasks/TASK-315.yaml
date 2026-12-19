@@ -1,0 +1,218 @@
+# Task contract TASK-315 (roadmap T3: the call site of the stale-evidence trigger; the fifth task of batch 26; D-11001 to D-11005).
+# SUPERSEDES TASK-314 (docs/tasks/TASK-314.yaml), which is not executed and gets no code commit (D-11013 (3), D-11014). A
+#    trial in a scratch clone of the commit that added TASK-314.yaml, with the source change of D1, D3 and D5 made and the
+#    base's tests (D-11013: the whole suite, one module per run), failed exactly five modules: tests/unit/test_launcher.py,
+#    tests/unit/test_stale.py and tests/integration/test_launcher_repo.py, in TASK-314's write set, and
+#    tests/unit/test_launcher_gone.py and tests/integration/test_writer_files.py, outside it, which G0 reads only from the
+#    commit that adds the contract; every property module passed. Each failure comes from the new step 3b4 (reason
+#    "stale_trigger", or the added callee and import) or is test_stale.py's base test. This contract is TASK-314's with the
+#    design unchanged except (D1a) below: it adds the two modules to the write set and the read set, names every changed
+#    test under BASE TESTS, adds the policy case to KNOWN LIMIT (i) and counts 7 test files (D-11014). (D1a), part of THE
+#    CHANGE: start gains the keyword trigger=None, looked up at call time as recover is (stale_trigger.run_trigger when
+#    None), and _CALLEES gains 'trigger' and then holds 21 names; step 3b4 calls it. Specification 7 revision 35 names
+#    TASK-314 as the task that builds the call site; it is carried as it is, and the revision of specification 7 made with
+#    this task's acceptance records names TASK-315 as the builder and says that TASK-314 was not executed.
+# THE CHANGE. (D1) src/aieos_bootstrap/launcher.py: start gains step 3b4, after the core's expiry (3b3) and before the
+#    declaration (3c): stale_trigger.run_trigger(root, repo, <the head of step 3>, recorder, now, read=, read_log=,
+#    append=) once, with run_trigger's default max_tasks and max_commits; a result other than "reconciled", an answer that
+#    is not a mapping, or a raise gives "refused" with reason "stale_trigger", the findings "stale_trigger: result <r>,
+#    step <s>" and the trigger's findings each prefixed "stale_trigger: " (at most 20 lines), with no session row and no
+#    grant; on "reconciled" start keeps a line with the number appended and the uncovered entries by kind in every later
+#    result, after the recover lines. The module docstring of launcher.py states step 3b4, its limits and the carried
+#    difference from specification 4 :83. (D2) the ruling of D-11002 (2) is the decision agent's reading: the master
+#    plan's session start (master-plan.md :185) is built; specification 4 :83's "when a task is submitted" stays unbuilt
+#    and is carried in DEF-0030's Log. Specification 7 revision 35 is its own commit, the one parent of TASK-314's contract
+#    commit; this contract's base_commit is that contract commit (D-11014). (D3) REPRO A1 (D-11004 (3), which amends D-11002
+#    (3)): src/aieos_bootstrap/stale.py rule 2 treats an id with no current version as stale (reason intent_version), as
+#    resume_check check 4 does (resume_check.py :607-:616); its docstring is changed to match (a departure from TASK-023
+#    AC2's reading); and src/aieos_bootstrap/stale_trigger.py run_trigger, in the step "values" after values_at's answer
+#    and before the articles step, refuses (result "refused", step "values", the trigger's fixed line naming the class,
+#    then those entries' details, at most 20) when values_at's uncovered holds (a) an entry with ref "intent_current"
+#    (the matrix could not be read) or (b) an entry whose detail begins "intent_current, " and whose text after the
+#    path's ": " is neither exactly "no_row" nor a text ending " is missing" (an intent file or its content that could
+#    not be read or decoded), so that only a deleted intent file or content that no matrix row names reaches stale.stale
+#    as an absent id. (D4) REPRO A6F2: a torn last line is run_trigger's refusal (step "log" or "reconcile"), reported by
+#    start and not repaired. Concept section 13.3 lists no torn last line of the log (D-11002 (4): a statement of what
+#    the text lists, not a ruling on its meaning); its rows at AIEOS-concept.md :855 and :859, taken by script:
+#      | **Crash giữa transaction** (đã commit Git, chưa ghi event) | Khi khởi động: **reconcile Git ↔ event log**; commit có trailer mà không có event → tạo event bù, đưa task về VERIFYING |
+#      | **Projection hỏng** | Xoá và replay event log |
+#    (D5) src/aieos_bootstrap/stale_trigger.py: MAX_TRIGGER_LOG_BYTES = 16777216 beside MAX_TRIGGER_READS and
+#    MAX_TRIGGER_BYTES; run_trigger refuses with step "bound" and a fixed finding of its own (not BOUND_FINDING) when
+#    len(log) exceeds it, right after its one log read and before values_at; a log of exactly 16777216 bytes is accepted
+#    (D-11004 (2); the real log is 156284 bytes; probe t314/probe314.out: reconciled, 0 appended, 0.2 s). (D6) rule 23,
+#    ruled at D-11005: stale.py is in the write set; DEF-0030 is taken in part; DEF-0058, DEF-0050, DEF-0238 (point
+#    (12); point (1) was done by TASK-313), DEF-0101, DEF-0213, DEF-0233, DEF-0235, DEF-0236, DEF-0237, DEF-0248,
+#    DEF-0031, DEF-0131, DEF-0142, DEF-0152 and DEF-0156 are not taken, each with its reason number (scope314-3.md and
+#    D-11005 (2)). (D7) no change of resume_check.py, the scheduler, the READY -> STALE alignment, reconcile.py or
+#    .github/. (D8) one test per guard and per ruled behaviour; mutants per named test.
+# MUTANTS (clone only; each run against ONE named test, the killing test named in the code-commit request): m1 the step
+#    moved before the expiry; m2 the step moved after the declaration; m3 a non-reconciled result not refused; m4 a raise
+#    of run_trigger not refused; m5 the refusal opens a session row; m6 the findings not prefixed; m7 rule 2 back to
+#    uncovered for an id with no current version; m8 the log bound not checked; m9 the bound checked after values_at;
+#    m10 a torn log repaired or ignored; m11 a class-(b) read-failure entry not refused; m12 a "no_row" or " is missing"
+#    entry refused; m13 the matrix entry (a) not refused.
+# TOUCH LIST, B5A, B5B, B5C: given by the contract request (scope314-3.md, the Grep outputs unedited) and D-11005 (1)
+#    and (2); each open item that names a write-set file or a changed function has a state and a reason of rule 23.
+# SIZE (rule 15): 3 files changed outside tests (launcher.py, stale_trigger.py, stale.py), about 90 to 130 changed lines
+#    outside tests; 7 test files, which are not counted, one of them new: tests/unit/test_launcher_stale.py, made by
+#    the code commit for AC2 to AC4 through the real start; within 8 files and 500 lines. No rule 21 request.
+# CHANGE CLASS: high (launcher.py, stale.py and stale_trigger.py are core paths; tests/** match R3). owner_kept_act false:
+#    no write-set path is owner-kept (OPS-002). No path under .github/ changes.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS (GOV-003): tests/unit/test_stale.py :100-:105 (it asserts the old uncovered entry "no current version of");
+#    in tests/unit/test_launcher.py STORE gains ('trigger', stale_trigger.run_trigger), and calls_for gives the callee
+#    trigger a stand-in answer, a mapping with result "reconciled" and a reconcile mapping (as recover has RECOVERED);
+#    the tests that assert the signature and _CALLEES, the callee defaults, the step
+#    order, the order and the import sets take trigger, stale_trigger and step 3b4; tests/unit/test_launcher_gone.py's
+#    calls of start, tests/integration/test_launcher_repo.py's calls of start and
+#    tests/integration/test_writer_files.py TASK303RealStoreAtStart.test_start_recovers_over_a_real_store give start a
+#    trigger stand-in of that form, their subjects unchanged; every test changed and every test failing in the
+#    trial are named by machine output in the code-commit
+#    request; a test failing for any other cause is a stop.
+# PLACE: the fifth task of batch 26 (TASK-308, TASK-309, TASK-312 and TASK-313 before it); a product task after the
+#    clean-up TASK-313; roadmap T3 (docs/plan/v0.1-roadmap.md section 4, row T3); a stated departure from section 5's
+#    M8a grouping (D-11001). At its acceptance, count_batches.py's output, quoted with its path, is compared with 83
+#    (D-10961 (4)).
+# KNOWN LIMITS: (a) the trigger runs at every start and reads the log a third time (start's step 4 and execute read it
+#    again); (b) a DONE task whose record.added payloads repeat a record_id makes stale.stale give an error and reconcile
+#    refuses, so every start is refused until a decision changes the code (DEF-0058 P2); (c) a record added to a DONE task
+#    after a reconciliation at a trigger makes the reruns at that trigger conflict, so every start at that head is refused
+#    until main moves (DEF-0058 P3); (d) values_at's max_tasks and reconcile's max_commits (1000) refuse every start once
+#    crossed; (e) specification 4 :83's submission caller is not built; (f) the time of a trigger run is not bounded
+#    (0.2 s on the real log); (g) the re-verify scheduler and the READY -> STALE alignment are not built (T4); (h) rule
+#    results at the core are still none, so every applicable article stays uncovered "no rule result"; (i) an intent file
+#    that cannot be read or decoded at the head, or a matrix that cannot be read or does not map, refuses every start
+#    until the head moves, and an evaluation policy file that is missing or out of form also refuses every start
+#    (the trial of D-11013, step "values": "docs/specs/evaluation-policy-gov-aieos.md is missing" in test_writer_files,
+#    "the policy is refused" in test_launcher_gone); (j) the mutants run in a clone, per named test;
+#    (k) a record whose intent_versions names an id
+#    that its contract's input_state.intent_versions does not list is stale by intent_version, because values_at reads
+#    only the contract's entities.
+task: TASK-315
+contract_version: v1
+task_type: implementation
+objective: >-
+  Run the stale-evidence trigger at every session start, so that a trigger that cannot reconcile refuses the start with
+  its findings, a record whose intent has no current version is stale evidence that schedules a re-verify without
+  blocking, and the log and the work are bounded.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: 6e7f92b973c9e1113a86ffb31c7f2e907a7dccd0
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: 6de1d25c789682f1f8390a03437d85bc57928d54f3c2862c445c4fdcd3578399
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/stale_trigger.py
+    - src/aieos_bootstrap/stale.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_launcher_stale.py
+    - tests/unit/test_stale_trigger.py
+    - tests/unit/test_stale.py
+    - tests/integration/test_launcher_repo.py
+    - tests/unit/test_launcher_gone.py
+    - tests/integration/test_writer_files.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md
+    - docs/Deferred/DEF-0050-the-review-findings-carried-from-task-023.md
+    - docs/Deferred/DEF-0238-wording-and-test-strength-points-left-after-task-303.md
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/stale_trigger.py
+    - src/aieos_bootstrap/stale.py
+    - src/aieos_bootstrap/reconcile.py
+    - src/aieos_bootstrap/reconcile_values.py
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/intent_map.py
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/startup.py
+    - src/aieos_bootstrap/writer.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_stale_trigger.py
+    - tests/unit/test_stale.py
+    - tests/integration/test_launcher_repo.py
+    - tests/unit/test_launcher_gone.py
+    - tests/integration/test_writer_files.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/recovery.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      launcher.start calls stale_trigger.run_trigger exactly once, as step 3b4, after the expiry and before the
+      declaration, with the arguments THE CHANGE states; a result other than "reconciled", an answer out of form and a
+      raise each give "refused" with reason "stale_trigger" and the findings of D1, with no session row and no grant; the
+      order is shown by a test; on "reconciled" the later results keep the line of D1.
+  - AC2: >-
+      REPRO A6F2 is a test through the real start on a temporary repository whose log is cut inside its last line: start
+      is refused with the trigger's findings, nothing is repaired, and the log bytes are the same after it.
+  - AC3: >-
+      REPRO A1: stale.stale gives a stale record of reason intent_version for an id with no current version, at unit
+      level (test_stale.py :100-:105 changed); through the real start and a real writer in a temporary repository the
+      evidence.stale event is appended and start is not refused; the stale.py docstring says it.
+  - AC4: >-
+      run_trigger refuses at step "values" on (a) and (b) of D3: one test for (a), one for a (b) read-failure entry, and
+      one each showing that a "no_row" entry and an entry ending " is missing" are not refused; every test goes through
+      run_trigger, and one goes through the real start.
+  - AC5: >-
+      The log bound: a log over MAX_TRIGGER_LOG_BYTES gives "refused" with step "bound" before values_at is called; a
+      log of exactly MAX_TRIGGER_LOG_BYTES bytes is accepted; one test each.
+  - AC6: >-
+      Behaviour: every other behaviour of start, run_trigger and stale.stale is as before (the existing tests pass,
+      those under BASE TESTS once changed as stated); INV-010 gives the base's totals; the whole suite passes, one
+      module per run, the counts in the code-commit request; each mutant of the MUTANTS line is run against one named
+      test and the killing test is named.
+  - AC7: >-
+      Scope and bytes by machine, as TASK-313 AC7 (each changed path's SHA-256, size, lines and numstat; no added line
+      over 120 characters; no CR, tab or non-ASCII character; OPS-003; no assigned name that holds token, pass, secret
+      or pwd).
+  - AC8: >-
+      CI of the task branch at the code commit succeeds; two reviews (an other-model review, Haiku 5.5, and a
+      decision-agent review by a fresh instance) bound to the evaluated commit, the contract and the pins before any
+      fast-forward of main; rule 22's one push 2b applies.
+  - AC9: >-
+      Closing and limits, stated at acceptance: each item of the touch list, of the rule-23 table and of the B5b list
+      gets one state; DEF-0030 stays open (the scheduler, the alignment and the submission caller of spec 4 :83 are
+      carried in its Log); DEF-0058 and DEF-0050 stay open with a Log line each naming the points not taken and their
+      reasons; DEF-0238 stays open with a Log line saying that point (12) is not taken (reason (3)) and that point (1) was
+      done by TASK-313; the KNOWN LIMITS are restated with 'Blocks v0.1: no'; the running totals and the batch 26 count
+      are stated.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/launcher.py, src/aieos_bootstrap/stale_trigger.py, src/aieos_bootstrap/stale.py, tests/unit/test_launcher.py, tests/unit/test_launcher_stale.py, tests/unit/test_stale_trigger.py, tests/unit/test_stale.py, tests/integration/test_launcher_repo.py, tests/unit/test_launcher_gone.py, tests/integration/test_writer_files.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7]}
+  - {gate: G3, check: constitution, args: [AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
