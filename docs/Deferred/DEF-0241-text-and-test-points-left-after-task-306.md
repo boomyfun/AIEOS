@@ -1,6 +1,6 @@
 # DEF-0241: text and test points left after TASK-306
 
-- Status: open
+- Status: done
 - Opened: 2026-12-18 (docs/runs/TASK-306-acceptance.md; the reviews of TASK-306's push 2; D-10832)
 - Deferred by: decision agent (A41, A51), D-10832 and the decision that approves the records commit (D-10835)
 - Decision group: A (src/aieos_bootstrap/decision_replay.py and tests/unit/test_decision_replay.py, class high)
@@ -28,3 +28,4 @@ Run read-only at main after the landing over docs/Deferred, ignoring case, with 
 ## Log
 - 2026-12-18: opened (D-10832, D-10835).
 - 2026-12-18 (session a8e50aac; TASK-309 accepted as built, D-10890; decided by: decision agent (A41, A51), D-10890): not done. Its Resume-when (the next task contract whose write set holds src/aieos_bootstrap/decision_replay.py or tests/unit/test_decision_replay.py) was met by TASK-309's contract (its write set holds decision_replay.py), and none of its points was taken: they need tests/unit/test_decision_replay.py and the gate block of TASK-306, outside TASK-309's one function (rule 15). Status, Blocks and Resume-when are unchanged.
+- 2026-12-19 (session a8e50aac; TASK-313 accepted as built, D-10990; landed D-10991 and D-10992; decided by: decision agent (A41, A51), D-10990): closed as done, point by point: (i) a tree with no event log is tested, and the mutant m6 (`and files`) is killed; (ii) the findings of a failed gate are printed once, as 'FAIL: ' and the findings after the records, when no record line printed them (m3, m4); (iii) engine_gate goes through _safe and _cut in both FAIL lines (m5, m5b); (iv) the docstring says 'the findings' and that the line can follow other failures. Evidence: docs/runs/TASK-313-acceptance.md (AC2). The points left in the new text are in DEF-0250.

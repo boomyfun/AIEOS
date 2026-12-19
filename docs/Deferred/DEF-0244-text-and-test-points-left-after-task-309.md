@@ -1,6 +1,6 @@
 # DEF-0244: text and test points left after TASK-309
 
-- Status: open
+- Status: done
 - Opened: 2026-12-18 (docs/runs/TASK-309-acceptance.md; the reviews of TASK-309's push 2; D-10890)
 - Deferred by: decision agent (A41, A51), D-10890 and D-10893
 - Decision group: A (src/aieos_bootstrap/decision_replay.py, resume_inputs.py and resume_log_inputs.py and their tests, class high)
@@ -29,3 +29,4 @@ Run read-only at main after the landing over docs/Deferred, ignoring case, with 
 
 ## Log
 - 2026-12-18: opened (D-10890, D-10893).
+- 2026-12-19 (session a8e50aac; TASK-313 accepted as built, D-10990; landed D-10991 and D-10992; decided by: decision agent (A41, A51), D-10990): closed as done, point by point: (i) step 4 and the first two LIMITS entries of decision_replay.py hold only with the default builder (D1); (ii) the signature lines of resume_inputs.py and resume_log_inputs.py show engine=None (D2); (iii) a test pins the default engine of resume_inputs._state to resume_check (m8); (iv) the stand-in without signature_form gives the exact finding (m15x); (v) the gate of _replay refuses a name of the wrong kind with the DEF-0221 finding, naming it (D3; m1, m2, m2b, m2c); a name of the right kind with wrong contents is used as is, limit (2) of the acceptance. Evidence: docs/runs/TASK-313-acceptance.md (AC1). The points left in the new text are in DEF-0250.

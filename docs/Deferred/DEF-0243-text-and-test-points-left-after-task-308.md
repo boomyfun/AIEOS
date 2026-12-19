@@ -1,6 +1,6 @@
 # DEF-0243: text and test points left after TASK-308
 
-- Status: open
+- Status: done
 - Opened: 2026-12-18 (docs/runs/TASK-308-acceptance.md; the reviews of TASK-308's push 2; D-10867)
 - Deferred by: decision agent (A41, A51), D-10867 and D-10871
 - Decision group: A (src/aieos_bootstrap/startup.py and tests/unit/test_startup.py, class high)
@@ -29,3 +29,4 @@ Run read-only at main after the landing over docs/Deferred, ignoring case, with 
 
 ## Log
 - 2026-12-18: opened (D-10867, D-10871).
+- 2026-12-19 (session a8e50aac; TASK-313 accepted as built, D-10990; landed D-10991 and D-10992; decided by: decision agent (A41, A51), D-10990): closed as done, point by point: (i) the finding of a reconcile that raises names reconcile's own checks in its own order, its own body and the reading of its findings (m7); (ii) part (ii) of the stand-in test asserts that none of release, expire and set_mark was called (m11, m11b, m11c); (iii) Store.mark_state's docstring says every bytes log; (iv) the test sits in the class TASK308Watermark of tests/unit/test_startup.py; (v) the default Store reaches the no-mark branches (m10). Evidence: docs/runs/TASK-313-acceptance.md (AC4). Stale citation: :15 cites startup.py :401-:421 as at TASK-308; TASK-313 changed startup.py, so those line numbers no longer hold (D-10990).

@@ -24,3 +24,4 @@ Read-only at main after the landing over docs/Deferred with Pattern A and Patter
 
 ## Log
 - 2026-12-19: opened (D-10953, D-10958).
+- 2026-12-19 (decided by: decision agent (A41, A51), D-10975 (B) and (C6), recorded at D-10995): re-ruled after reading the code: Blocks v0.1 stays no, and the schedule stays v0.2 or later; no new roadmap task is added. Reading: reconcile.py :250-:251 only collect a task's task.submitted commits inside _task_facts and are not used by done.py, which checks evaluated_commit for form only (done.py :168-:171), as reconcile's own coverage does (:233); a different commit needs a decision.acceptance that the governor did not write, which needs a writer of the log, who can already append any event (KNOWN LIMIT (4) of TASK-312). Fields unchanged.

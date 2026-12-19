@@ -24,3 +24,4 @@ Read-only at main after the landing over docs/Deferred with Pattern A and Patter
 
 ## Log
 - 2026-12-19: opened (D-10953, D-10958).
+- 2026-12-19 (decided by: decision agent (A41, A51), D-10975 (B) and (C6), recorded at D-10995): re-ruled after reading the code: Blocks v0.1 stays no, and the schedule stays v0.2 or later; no new roadmap task is added (rule 23 and the touch rule gather the items of done.py and reconcile.py into the next contract that touches them). Reading: reconcile.accepts (reconcile.py :123-:135) is a pure test of the payload fields decision, next_task_state and approval_record, and checks no recorder or source class; a decision.acceptance that the governor did not write needs a writer of the log, who can already append task.done or any event (KNOWN LIMIT (4) of TASK-312), so under the log's trust boundary there is no wrong result beyond that limit. Fields unchanged.
