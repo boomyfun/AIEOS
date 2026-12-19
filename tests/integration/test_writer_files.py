@@ -1480,7 +1480,9 @@ class TASK300WatermarkFiles(unittest.TestCase):
 
     def test_a_start_with_no_store_releases_no_lease_of_a_submission(self):
         """DEF-0232 (4) (TASK-303): a task.submitted line and its trailer commit over real files with no local store
-        give no release, since the real store holds no lease, where a stand-in store could give one."""
+        give no release, since the real store holds no lease, where a stand-in store could give one. DEF-0238 (10):
+        with no lease at all the no-release assertion holds by construction; it discriminates only against a
+        recovery that is given a lease the store does not hold (m24 of TASK-303), and the test says no more."""
         token = {'epoch': 'store-1', 'counter': 3}
         lease = {'task_id': 'TASK-009', 'fencing_token': token, 'expires_at': T0 + datetime.timedelta(hours=1)}
         raw = ('tree %s\nauthor T <t> 1700000000 +0000\ncommitter T <t> 1700000000 +0000\n\nWork\n\nBody.\n\n'
@@ -1507,6 +1509,9 @@ class TASK300WatermarkFiles(unittest.TestCase):
         """DEF-0232 (3) (TASK-303): the two further raises that read_watermark's docstring names."""
         with self.assertRaises(TypeError):
             writer.read_watermark('')
+        for root in (None, 5):
+            with self.subTest(root=root), self.assertRaises(TypeError):
+                writer.read_watermark(root)
         with tempfile.TemporaryDirectory() as root:
             self.assertEqual(writer.init_layout(root).result, 'done')
             with open(writer.store_path(root), 'ab') as f:
@@ -1556,7 +1561,10 @@ class TASK299RowFiles(unittest.TestCase):
 class TASK303RealStoreAtStart(unittest.TestCase):
     def test_start_recovers_over_a_real_store(self):
         """DEF-0237 (1): with a real store under a temporary root, recovery at start appends to the log, the writer
-        reads it back and the recovery expires the past lease; start reads the repository at a fixed commit."""
+        reads it back and the recovery expires the past lease; start reads the repository at a fixed commit.
+        DEF-0238 (9): HEAD, the base ref, the configuration read and the status read are stand-ins, so a dirty
+        tree cannot fail this test, and the "recover: appended" line depends on the history of the repository at
+        f216376e."""
         repo = str(pathlib.Path(__file__).resolve().parents[2])
         commit = 'f216376e75a25945d9056d195e7282b589457a0b'
         heads = [['rev-parse', '--verify', '--end-of-options', ref] for ref in ('HEAD', 'refs/heads/main')]
@@ -1581,11 +1589,14 @@ class TASK303RealStoreAtStart(unittest.TestCase):
                                  read_declaration=lambda *a, **k: {'result': 'absent', 'max_risk': None,
                                                                   'findings': []})
             self.assertNotIn(out['reason'], ('recover', 'head', 'base', 'root'), out['findings'])
+            self.assertEqual((out['result'], out['reason']), ('refused', 'view'), out['findings'])
+            self.assertIn('state: the log holds no task.approved of TASK-088', out['findings'])
             self.assertEqual(out['head_commit'], commit)
             lines = [f for f in out['findings'] if f.startswith('recover: ')]
-            self.assertTrue(any(f.startswith('recover: appended ') for f in lines), lines)
+            self.assertTrue(any(f.startswith('recover: appended 103: ') for f in lines), lines)
             self.assertIn('recover: expired 1: TASK-088', lines)
-            self.assertTrue(writer.read_log(root))
+            self.assertEqual(records.check_log(writer.read_log(root)).findings(), [])
+            self.assertEqual(writer.read_log(root).count(b'\n'), 103)
             self.assertEqual(writer.held_leases(root), [])
 
 

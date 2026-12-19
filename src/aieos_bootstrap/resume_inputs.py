@@ -1,11 +1,11 @@
 """The Git side of the Resume Check's inputs, read at a given commit (task TASK-085; specification 3 revision 5,
 sections 1 and 4; conformance-files.md section 9; specification 7 revision 2, section 5; DEF-0097).
 
-``git_inputs(repo, commit, task_id, log, read=None)`` returns (inputs, None), inputs being exactly ten of the 22 inputs
-of resume_check.INPUT_KEYS in section 9's forms: head_commit, base_is_ancestor, commits, contract, contract_hash,
-components, interfaces, symbols, schemas and derived_read_set; or (None, findings), a non-empty list of strs, and no
-partial value. ``is_ancestor(repo, commit, base, read=None)`` returns (True or False, None) or (None, findings): the
-walk git_inputs uses for base_is_ancestor.
+``git_inputs(repo, commit, task_id, log, read=None, engine=None)`` returns (inputs, None), inputs being exactly ten of
+the 22 inputs of resume_check.INPUT_KEYS in section 9's forms: head_commit, base_is_ancestor, commits, contract,
+contract_hash, components, interfaces, symbols, schemas and derived_read_set; or (None, findings), a non-empty list of
+strs, and no partial value. ``is_ancestor(repo, commit, base, read=None)`` returns (True or False, None) or (None,
+findings): the walk git_inputs uses for base_is_ancestor.
 
 git_inputs also takes the keyword engine (task TASK-309; DEF-0221): the module whose signature_form,
 UNPARSABLE, matches, direct_imports and UNANALYSED the readers use; None is resume_check, the present engine, and the

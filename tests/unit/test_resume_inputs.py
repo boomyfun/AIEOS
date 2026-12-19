@@ -522,11 +522,20 @@ class TASK085AC5Engine(Base):
         plain = self.good(run(repo, c3))
         self.assertEqual(self.good(run(repo, c3, engine=None)), plain)
         self.assertEqual(self.good(run(repo, c3, engine=resume_check)), plain)
+        self.assertIs(resume_inputs._state(ROOT, repo)['engine'], resume_check)
+        self.assertIs(resume_inputs._state(ROOT, repo, engine=None)['engine'], resume_check)
 
     def test_an_engine_that_lacks_a_name_fails_closed(self):
-        """TASK-085 AC5 (TASK-309, DEF-0221): an engine with no signature_form gives findings and no inputs."""
+        """TASK-085 AC5 (TASK-309, DEF-0221; TASK-313, DEF-0244 (iv)): an engine that holds the other five names of
+        resume_check and no signature_form gives the generic finding of the form read (the history's contract names
+        the interface aieos_bootstrap.mod.fn, so the form read is reached) and no inputs; with signature_form it
+        gives the inputs."""
         repo, base, c1, c2, c3 = history()
-        self.refused(run(repo, c3, engine=types.SimpleNamespace(UNPARSABLE=resume_check.UNPARSABLE)))
+        names = ENGINE_NAMES[1:] + ('INPUT_KEYS',)
+        values = {name: getattr(resume_check, name) for name in names}
+        found = run(repo, c3, engine=types.SimpleNamespace(**values))
+        self.assertEqual(found, (None, ['git_inputs: an unexpected AttributeError']))
+        self.good(run(repo, c3, engine=types.SimpleNamespace(signature_form=resume_check.signature_form, **values)))
 
 
 PLACEHOLDERS = {'task_id': TASK, 'log_seq': 1, 'task_state': 'READY', 'observed_read_set': None, 'intent_current': {},

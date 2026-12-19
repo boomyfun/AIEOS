@@ -30,9 +30,10 @@ What a replay does, in order (each step a failure with its finding when it does 
    they do not run; cached bytecode is set aside (a bytecode prefix under the engine file itself, where nothing can
    be), so the bytes that run are the bytes that were hashed. An engine imported before, or loaded without that
    event, fails every decision record.
-   The watch covers only the command line and only the engine file (and, from task TASK-291, each historical copy that the
-   command line loads; see the historical paragraph): replay_execution, replay_detail and main
-   without watch, called in process, are not watched. Nor are the engine's imports, the entry's own modules, or a
+   The watch covers only the command line and an in-process main(..., watch=True), and only the engine file (and,
+   from task TASK-291, each historical copy that the entry loads; see the historical paragraph): replay_execution,
+   replay_detail, and main without watch, called in process, are not watched. Nor are the engine's imports, the
+   entry's own modules, or a
    module of another form (an extension module or a package) put in the engine's place after the status read: such
    a module runs before the entry refuses it.
    Historical engines (task TASK-291; DEF-0210; decision D-10443, design A). A record whose code_sha256 is not the
@@ -46,9 +47,10 @@ What a replay does, in order (each step a failure with its finding when it does 
 4. The 22 inputs of the Resume Check are built as launcher._inputs builds them (resume_inputs.git_inputs, resume_log_inputs.log_inputs,
    execution.task_view over the cut log with no held lease, and the runtime taken from the record) and the engine's check is called
    with the record's code_sha256.
-   On the historical path (task TASK-309; DEF-0221) the two readers are given the record's copy as their engine: its
-   signature_form, UNPARSABLE, matches, direct_imports, UNANALYSED and INPUT_KEYS are the ones used, and a copy
-   that lacks one fails closed.
+   On the historical path (task TASK-309; DEF-0221) with the default builder (production), the two readers are
+   given the record's copy as their engine: its signature_form, UNPARSABLE, matches, direct_imports, UNANALYSED and
+   INPUT_KEYS are the ones used, and a copy that lacks one, or has one of the wrong kind, fails closed. An injected
+   build_inputs is neither given the copy nor gated.
 5. Every key of the recomputed record and of the logged payload is compared. engine_identity is compared, without its python value, by canonical JSON text like every other key: its
    python value is reported in the notes of the command-line entry and never fails a replay (the interpreter of the CI runner may differ).
 
@@ -63,9 +65,16 @@ and base_files.read_file; a refused listing or read is a failure, never a skip. 
 decision.acceptance line is replayed as the next paragraph says, or fails; no record is
 skipped or counted as passing without a replay, with ONE exception (task TASK-141): a record of the violation path, recognised by violation_path_record
 (the form that violation.py writes and the earlier violation.detected line that it names), is reported "NOT REPLAYED: violation-path record (no Resume Check ran)"
-and counted apart; it is neither replayed nor counted as passed or as failed, because no Resume Check ran for it (violation.py UNCOVERED). In a file with no finding of form (the sentence of the next paragraph that begins "Every line of a log must be in the form") the engine gate comes first: when the engine is not an accepted one, every decision.execution line fails, a recognised record included. After that gate, the historical gate loads each copy that --historical-engine names (the historical engines, above), and a finding of it fails every decision.execution line in the same way.
-When either gate fails and no decision record was counted (a tree with no event log too), the entry prints one line
-"FAIL: " and the finding, and exits 1 (task TASK-306; DEF-0223).
+and counted apart; it is neither replayed nor counted as passed or as failed, because no Resume Check ran for it
+(violation.py UNCOVERED). In a file with no finding of form (the sentence of the next paragraph that begins "Every line
+of a log must be in the form") the engine gate comes first: when the engine is not an accepted one, every
+decision.execution line fails, and every decision.acceptance line fails too when --governor-pin is given, a recognised
+record included. After that gate, the historical gate loads each copy that --historical-engine names (the historical
+engines, above), and its findings, joined, fail those lines in the same way.
+When either gate fails, its findings are printed on each record line that the gate fails and, when no
+record line printed them (no decision record was counted, a tree with no event log too, or each counted record
+stopped earlier at the form check or at "NOT REPLAYED"), once as one line "FAIL: " and the findings, cut and
+escaped, after the records; the exit code is 1 (tasks TASK-306 and TASK-313; DEF-0223, DEF-0241).
 
 The replay of a decision.acceptance line (task TASK-167; DEF-0137 task B; decisions D-7557 and D-7558). The entry takes
 --governor-pin <sha256> after the repository, at most once; it is never an accepted engine, and an engine pin is never read as
@@ -221,14 +230,24 @@ _TASK = re.compile(r'TASK-[0-9]+')
 _SHOWN = 300
 _ABSENT = object()
 _ENGINE_NAMES = ('signature_form', 'UNPARSABLE', 'matches', 'direct_imports', 'UNANALYSED', 'INPUT_KEYS')  # DEF-0221
+_ENGINE_KINDS = {'signature_form': 'callable', 'matches': 'callable', 'direct_imports': 'callable', 'UNPARSABLE': str,
+                 'UNANALYSED': str, 'INPUT_KEYS': (set, frozenset, tuple, list)}  # DEF-0244 (v)
+
+
+def _kind_ok(name, value):
+    """Whether a name of a historical copy has the kind that the readers need: a function, a str or a collection."""
+    kind = _ENGINE_KINDS[name]
+    return callable(value) if kind == 'callable' else isinstance(value, kind)
+
+
 # the limits that the command-line entry prints (erratum E1.1, contract AC3): short forms of the docstring's limits
 LIMITS = (
     'the reader modules are those of the checked commit and only the engine is tied to head_commit by its hash '
-    '(on the historical path the readers also take six names from the record\'s copy, DEF-0221): a pass shows '
-    'reproducibility by those readers, NOT what head_commit\'s readers computed',
+    '(on the historical path, with the default builder, the readers also take six names from the record\'s copy, '
+    'DEF-0221): a pass shows reproducibility by those readers, NOT what head_commit\'s readers computed',
     'any difference fails closed, with no skip list; the remedy for a historical record that a reader change makes '
     'differ is to load the readers from head_commit (a decision of the decision agent), except for the six names of '
-    'DEF-0221 on the historical path',
+    'DEF-0221 on the historical path with the default builder (an injected build_inputs is not given the copy)',
     'after a pinned engine upgrade, records written under an older engine fail closed unless its copy is given with --historical-engine (the historical-engine loader, DEF-0210; erratum E1)',
     'runtime.max_risk is taken from the record; the held lease is None and the clock is a fixed constant',
     'a decision.acceptance record is replayed only with --governor-pin and fails without it; the python value of engine_identity is reported, not compared',
@@ -240,8 +259,13 @@ LIMITS = (
     'this entry and its reader modules run from the tree under check, not from a base or a pinned ref: GOV-003 is not met by them, and a change to them can change what passes; only the engine is pinned (decision D-6332)',
     'the guard against a run without -P only detects a missing -P: a module that shadows a library module and is imported before the guard is not caught; the defence is the invocation with -P and -B (erratum E1.7)',
     'the limits of the configuration and status reads apply (two separate reads; keys matched by text; ignore, attributes, core.checkStat-type keys not refused; a git before 2.44 on a partial clone may lazy-fetch): see the module docstring',
-    'the copies of --historical-engine are read from the tree under check, not from a base: each is bound by its hash to its flag value and watched on the command line (task TASK-291; DEF-0210)',
-    'the package src/aieos_bootstrap/engines/__init__.py runs unwatched and is not itself checked when a copy is imported; only on the command line is the load of the copy watched (compiled and seen exactly once), and an in-process caller without watch imports the copy unwatched',
+    'the copies of --historical-engine are read from the tree under check, not from a base: each is bound by its hash '
+    'to its flag value and watched on the command line and in an in-process main(..., watch=True) '
+    '(task TASK-291; DEF-0210)',
+    'the package src/aieos_bootstrap/engines/__init__.py runs unwatched and is not itself checked '
+    'when a copy is imported; the load of the copy is watched (compiled and seen exactly once) '
+    'on the command line and in an in-process main(..., watch=True), and an in-process caller without watch '
+    'imports the copy unwatched',
     'with no decision record, a failed engine or historical gate fails once per run, not per log (TASK-306)',
 )
 
@@ -578,8 +602,11 @@ def _replay(repo, log_bytes, record_index, accepted_engines, checked_commit, rea
         return findings, []
     if build_inputs is None and hist is not None:
         lacks = [n for n in _ENGINE_NAMES if not hasattr(hist, n)]
-        if lacks:
-            return ['engine: the historical copy lacks %s, which the readers need (DEF-0221)' % ', '.join(lacks)], []
+        wrong = [n for n in _ENGINE_NAMES if hasattr(hist, n) and not _kind_ok(n, getattr(hist, n))]
+        if lacks or wrong:
+            said = ['lacks ' + ', '.join(lacks)] if lacks else []
+            said += ['has the wrong kind of ' + ', '.join(wrong)] if wrong else []
+            return ['engine: the historical copy %s, which the readers need (DEF-0221)' % '; '.join(said)], []
 
         def builder(repo, head, task_id, cut_log, runtime, read):
             return _default_build_inputs(repo, head, task_id, cut_log, runtime, read, engine=hist)
@@ -1016,6 +1043,7 @@ def _main(argv, read, out, engine, watch=False):
         if gate_findings:
             engine_gate = '; '.join(gate_findings)
     total = replayed = failed = skipped = 0
+    gate_printed = False
     for path in files:
         got, found = base_files.read_file(repo, head, path, read)
         if found is not None:
@@ -1065,7 +1093,8 @@ def _main(argv, read, out, engine, watch=False):
                 continue
             if engine_gate is not None:
                 failed += 1
-                out('FAIL %s: %s' % (where, engine_gate))
+                gate_printed = True
+                out('FAIL %s: %s' % (where, _safe(_cut(engine_gate))))
                 continue
             if kind != ACCEPTANCE and violation_path_record(lines, index):
                 skipped += 1
@@ -1085,9 +1114,10 @@ def _main(argv, read, out, engine, watch=False):
                 out('REPLAYED %s ok' % where)
             for note in notes:
                 out('NOTE %s' % _safe(note))
-    if engine_gate is not None and total == 0:
-        failed += 1
-        out('FAIL: %s' % engine_gate)
+    if engine_gate is not None and not gate_printed:
+        if total == 0:
+            failed += 1
+        out('FAIL: %s' % _safe(_cut(engine_gate)))
     if not files:
         out('NOTE: no tracked file is named %s' % EVENTS_NAME)
     for limit in LIMITS:

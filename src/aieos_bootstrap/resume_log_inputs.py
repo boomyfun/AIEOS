@@ -1,11 +1,11 @@
 """The rest of the Resume Check's inputs, read at a given commit and from the log (task TASK-088; specification 3
 revision 5, sections 1 and 2; conformance-files.md section 9; DEF-0097; DEF-0100).
 
-``log_inputs(repo, commit, task_id, log, read=None)`` returns (inputs, None), inputs being exactly seven of the 22
-inputs of resume_check.INPUT_KEYS in section 9's forms: dependencies, observed_read_set, budget_use, intent_current,
-articles, risk_rules and policy_version; or (None, findings), a non-empty list of strs, and no partial value. With
-TASK-085's ten (resume_inputs.git_inputs) the 22 are covered once TASK-086 adds task_id and runtime and derives
-log_seq, task_state and approved_contract_hash from the log; the call that joins them is TASK-086's.
+``log_inputs(repo, commit, task_id, log, read=None, engine=None)`` returns (inputs, None), inputs being exactly seven
+of the 22 inputs of resume_check.INPUT_KEYS in section 9's forms: dependencies, observed_read_set, budget_use,
+intent_current, articles, risk_rules and policy_version; or (None, findings), a non-empty list of strs, and no partial
+value. With TASK-085's ten (resume_inputs.git_inputs) the 22 are covered once TASK-086 adds task_id and runtime and
+derives log_seq, task_state and approved_contract_hash from the log; the call that joins them is TASK-086's.
 
 log_inputs also takes the keyword engine (task TASK-309; DEF-0221): the module whose INPUT_KEYS the result's keys are
 checked against; None is resume_check, the present engine.
@@ -42,8 +42,9 @@ The readers, each this task's choice where TASK-088's contract says so:
   closed.
 
 Limits, stated (DEF-0100 carries those for specification 3's next revision): seven of the 22 inputs; observed_read_set
-is null; three budgets unreported and the retries limit a str the Resume Check's check 8 does not parse, so check 8
-is inert for every budget of the self-build; stale_evidence a reading; every article's scope its prose and violated
+is null; three budgets unreported, which check 8 lists as uncovered, and the retries limit a str that check 8 parses
+(a whole number with no sign, space or leading zero), so check 8 compares only the retries use with its limit (since
+TASK-294); stale_evidence a reading; every article's scope its prose and violated
 null; component_tags rules read as point 3's paths until the architecture names components; intent_current as file
 hashes, a non-UTF-8 or over-size file failing the call; the repository read at one moment; a symbolic link, a
 submodule or an out-of-form name under a listed folder fails the call (base_files' rules), and an intent entity at

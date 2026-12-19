@@ -80,7 +80,8 @@ Limits (AC13):
       task.submitted line without its row names nothing and releases no lease (task TASK-299);
   (5) appends between the creation of a store and its first recovery set no watermark, and step 0 then adopts the whole
       log, reported;
-  (6) no command of the product calls recover today, so the guard is inert until one does;
+  (6) since task TASK-302 launcher.start calls recover once at each start past its HEAD, base and root checks, so the
+      guard is in force there;
   (7) the re-adoption has no command;
   (8) a COMMIT or a read of the store that fails after the line is written raises, with the line standing;
   (9) step 0 and ``readopt`` read the log and the watermark in two steps, and step 0 reads a missing row and sets it
@@ -426,8 +427,9 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
         r = recovery.reconcile(given, commits, held, now, recorder, rows, **beyond)
         rfindings = [f for f in r.findings]
     except Exception as exc:  # AC10
-        return ended('refused', 'store', ['store: reconcile raised %s on the commits, the log, the leases, the '
-                                          'recovery time, the recorder, the submission rows or the watermark length'
+        return ended('refused', 'store', ['store: reconcile raised %s (in its checks of the log, the commits, '
+                                          'the leases, the recovery time, the recorder, the submission rows '
+                                          'or the watermark length, in its own body, or in reading its findings)'
                                           % type(exc).__name__])
     damaged = [f for f in rfindings if isinstance(f, str) and f.startswith('log: ')]
     if damaged:

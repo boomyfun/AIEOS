@@ -155,6 +155,13 @@ class ReplayTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn('raised ValueError', found[0])
 
+    def test_an_engine_whose_check_returns_no_mapping_is_refused(self):
+        """DEF-0238 (8) (TASK-313): a check that returns no mapping is refused with its own finding."""
+        class Listing(Engine):
+            def check(self, inputs, code_sha256):
+                return []
+        self.assertEqual(replay(engine=Listing()), (False, ['engine: check did not return a mapping']))
+
     def test_an_exception_of_a_reader_is_a_finding(self):
         def boom(*a):
             raise RuntimeError('boom')
@@ -447,6 +454,60 @@ class MainTests(unittest.TestCase):
         self.assertIn('FAIL: stand-in finding', lines)
         self.assertIn('decision records: 0', lines[-1])
         self.assertIn('failed: 1', lines[-1])
+
+    GATE = 'engine: the engine at the checked commit is not an accepted engine (0 accepted); it is not imported'
+
+    def test_with_no_event_log_a_failed_engine_gate_fails(self):
+        """DEF-0241 (i) (TASK-313): a tree with no event log (no tracked file is named events.jsonl) and no
+        accepted engine pin: the entry prints the gate's line and exits 1."""
+        rc, lines = self.run_main([str(ROOT)], paths=['a/b.py'])
+        self.assertEqual(rc, 1, lines)
+        self.assertIn('FAIL: ' + self.GATE, lines)
+        self.assertIn('decision records: 0', lines[-1])
+        self.assertIn('failed: 1', lines[-1])
+
+    def test_a_failed_engine_gate_is_told_once_when_the_form_check_stops_the_records(self):
+        """DEF-0241 (ii) (TASK-313): a record in a file that fails the form check prints the form finding and
+        never the gate; the gate's finding is then printed once, as its own line after the records."""
+        line = json.dumps(json.loads(LOG[12].decode('utf-8')), sort_keys=True).encode('utf-8')
+        text = (b'\n'.join(LOG[:12] + [line]) + b'\n').decode('utf-8')
+        rc, lines = self.run_main([str(ROOT)], files=text)
+        self.assertEqual(rc, 1, lines)
+        self.assertEqual(lines.count('FAIL: ' + self.GATE), 1, lines)
+        self.assertFalse(any(l.startswith('FAIL ') and l.endswith(self.GATE) for l in lines), lines)
+
+    def test_a_failed_engine_gate_is_told_once_when_an_acceptance_line_is_not_replayed(self):
+        """DEF-0241 (ii) (TASK-313): a decision.acceptance line without --governor-pin prints "NOT REPLAYED"
+        before the gate check; the gate's finding is then printed once, as its own line after the records."""
+        line = '{"payload":{"record_id":"r"},"seq":13,"type":"decision.acceptance"}\n'
+        text = (b'\n'.join(LOG[:12]) + b'\n').decode('utf-8') + line
+        with mock.patch.object(decision_replay.records, 'check_log', return_value=NoFindings()):
+            rc, lines = self.run_main([str(ROOT)], files=text)
+        self.assertEqual(rc, 1, lines)
+        self.assertTrue(any(l.startswith('NOT REPLAYED: decision.acceptance') for l in lines), lines)
+        self.assertEqual(lines.count('FAIL: ' + self.GATE), 1, lines)
+
+    def test_a_failed_engine_gate_is_not_told_again_when_every_record_printed_it(self):
+        """DEF-0241 (ii) (TASK-313): when each counted record printed the gate's finding, no second line is
+        printed."""
+        rc, lines = self.run_main([str(ROOT)], files=LOG13.decode('utf-8'))
+        self.assertEqual(rc, 1, lines)
+        self.assertEqual(len([l for l in lines if l.startswith('FAIL ') and l.endswith(self.GATE)]), 1, lines)
+        self.assertNotIn('FAIL: ' + self.GATE, lines)
+
+    def test_the_findings_of_a_failed_historical_gate_are_one_cut_line(self):
+        """DEF-0241 (iii) (TASK-313): the joined findings of the start gate go through _cut and _safe: no raw line
+        break, and a finding over the shown length is cut."""
+        argv = [str(ROOT), PIN, decision_replay.HISTORICAL_FLAG, next(iter(decision_replay.HISTORICAL))]
+        text = (b'\n'.join(LOG[:12]) + b'\n').decode('utf-8')
+        finding = 'a\nb' + 'x' * 400
+        with mock.patch.object(decision_replay, '_historical_gate', return_value=({}, [finding])):
+            rc, lines = self.run_main(argv, files=text)
+        self.assertEqual(rc, 1, lines)
+        shown = [l for l in lines if l.startswith('FAIL: a')]
+        self.assertEqual(shown, ['FAIL: ' + decision_replay._safe(decision_replay._cut(finding))])
+        self.assertTrue(shown[0].endswith('...'), shown)
+        self.assertTrue(all('\n' not in l for l in lines), lines)
 
     def test_arguments(self):
         # every case uses a log text that passes (LOG13), so the exit code and the printed lines come from the argument gate alone

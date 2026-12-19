@@ -304,6 +304,21 @@ class TheRecordPath(unittest.TestCase):
         findings, notes = replay(historical={PIN: Stand()}, getter=getter)
         self.assertEqual(findings, ['engine at the checked commit: refused'])
 
+    def test_a_refused_read_at_the_checked_commit_keeps_the_record_off_the_historical_path(self):
+        """DEF-0238 (6) (TASK-313): with pins=[] a record on the historical path needs no accepted engine (DEF-0222
+        (iii)), so the finding that its code_sha256 is not accepted shows that it took the present path."""
+        def getter(repo, commit, read):
+            return (None, ['refused']) if commit == CHECKED else (COPY_TEXT, None)
+        findings, notes = replay(historical={PIN: Stand()}, getter=getter, pins=[])
+        self.assertEqual(findings, ["engine: the record's code_sha256 is not an accepted engine (0 accepted)",
+                                    'engine at the checked commit: refused'])
+
+    def test_a_checked_commit_that_is_not_a_commit_id_keeps_the_record_off_the_historical_path(self):
+        """DEF-0238 (6) (TASK-313): the same with a checked commit that is no commit id."""
+        findings, notes = replay(historical={PIN: Stand()}, getter=texts(True), checked='main', pins=[])
+        self.assertEqual(findings, ["engine: the record's code_sha256 is not an accepted engine (0 accepted)",
+                                    'engine: the checked commit is not a commit id'])
+
     def test_without_a_checked_commit_the_head_read_gives_it(self):
         """DEF-0222 (iii): with no checked commit, HEAD is read and the engine at that commit decides the path."""
         def read(repo, args, timeout):
@@ -333,13 +348,21 @@ class TheRecordPath(unittest.TestCase):
 
 
 class Whole(Stand):
-    """A stand-in copy that holds the six names of DEF-0221 (TASK-309)."""
-    signature_form = UNPARSABLE = matches = direct_imports = UNANALYSED = None
+    """A stand-in copy that holds the six names of DEF-0221 (TASK-309), each of the kind that the gate of DEF-0244 (v)
+    needs (TASK-313): three functions, two strs, and Stand's INPUT_KEYS."""
+    signature_form = staticmethod(lambda source, name: None)
+    matches = staticmethod(lambda pattern, path: False)
+    direct_imports = staticmethod(lambda source, roots, paths: None)
+    UNPARSABLE = 'unparsable'
+    UNANALYSED = 'unanalysed'
 
 
 class Part(Stand):
-    """A stand-in copy that lacks matches (TASK-309)."""
-    signature_form = UNPARSABLE = direct_imports = UNANALYSED = None
+    """A stand-in copy that lacks matches and holds the other names of the right kinds (TASK-309, TASK-313)."""
+    signature_form = staticmethod(lambda source, name: None)
+    direct_imports = staticmethod(lambda source, roots, paths: None)
+    UNPARSABLE = 'unparsable'
+    UNANALYSED = 'unanalysed'
 
 
 def replay_default(historical, getter):
@@ -360,6 +383,27 @@ class TheDefaultBuilder(unittest.TestCase):
             self.assertEqual(notes, [])
             findings, notes = replay_default({PIN: Part()}, texts(True))
             self.assertEqual(findings, ['engine: the historical copy lacks matches, which the readers need (DEF-0221)'])
+        git.assert_not_called()
+
+    def test_a_copy_with_a_name_of_the_wrong_kind_fails_closed(self):
+        """DEF-0244 (v) (TASK-313): a copy whose six names exist but one is None (not a function, a str or a
+        collection) fails with one finding that names the wrong name, and the readers are not called; a missing
+        name and a wrong one are told in the same finding."""
+        names = ('signature_form', 'UNPARSABLE', 'matches', 'direct_imports', 'UNANALYSED', 'INPUT_KEYS')
+        with mock.patch('aieos_bootstrap.resume_inputs.git_inputs') as git:
+            for name in names:
+                with self.subTest(name=name):
+                    copy = Whole()
+                    setattr(copy, name, None)
+                    findings, notes = replay_default({PIN: copy}, texts(True))
+                    self.assertEqual(findings, ['engine: the historical copy has the wrong kind of %s, which the '
+                                                'readers need (DEF-0221)' % name])
+                    self.assertEqual(notes, [])
+            copy = Part()
+            copy.signature_form = None
+            findings, notes = replay_default({PIN: copy}, texts(True))
+            self.assertEqual(findings, ['engine: the historical copy lacks matches; has the wrong kind of '
+                                        'signature_form, which the readers need (DEF-0221)'])
         git.assert_not_called()
 
     def test_the_readers_are_given_the_copy_on_the_historical_path_only(self):
