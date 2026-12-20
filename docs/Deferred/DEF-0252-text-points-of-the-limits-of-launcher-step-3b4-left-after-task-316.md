@@ -1,6 +1,6 @@
 # DEF-0252: text points of the Limits of launcher step 3b4 left after TASK-316
 
-- Status: open
+- Status: done
 - Opened: 2026-12-20 (docs/runs/TASK-316-acceptance.md; the second round of reviews of TASK-316, on its push 2b commit; D-11087)
 - Deferred by: decision agent (A41, A51), D-11087 and D-11090
 - Decision group: A (src/aieos_bootstrap/launcher.py, class high)
@@ -31,3 +31,4 @@ Run read-only at main after the landing over docs/Deferred with git grep: Patter
 
 ## Log
 - 2026-12-20: opened (D-11087, D-11090).
+- 2026-12-20 (session a8e50aac; TASK-317 accepted as built, D-11108; landed D-11109; docs/runs/TASK-317-acceptance.md; decided by: decision agent (A41, A51), D-11108 and D-11111): closed as done, point by point, in the Limits of step 3b4 of launcher.py at the tip (launcher.py :89-:111): (i) the four refusing reasons form, revisions, entity and argument are named and no_row is excluded (:94 and :96); (ii) a missing file or a no_row result can lead to evidence.stale through stale.stale (:97-:99); (iii) the text holds for start's default callees only, and the ceiling of 10000 bounds max_tasks (:90 and :105-:108); (iv) 'no change of the log lifts it, since the log is only appended to' replaces 'needed but not enough' (:100-:101); (v) one scope sentence names the trigger=, recover=, read=, read_log= and append= arguments of start (:90-:92); (vi) no short line remains. The two commits (the code commit and the push 2b fix commit) change no behaviour, and both reviews of both rounds say so. The omissions that round 2 found (u1 and u2) are in DEF-0030's Log, not here; eight wording points are accepted limits in the acceptance. Evidence: docs/runs/TASK-317-acceptance.md (AC1).
