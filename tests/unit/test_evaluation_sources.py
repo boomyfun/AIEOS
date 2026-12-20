@@ -1033,8 +1033,8 @@ class AC6TheRefusals(Base):
         self.assertFalse(isinstance(ES._Reject('json'), ValueError))
 
     def test_a_finding_passed_on_from_the_walk_names_the_commit_first_and_is_cut(self):
-        """DEF-0239 (2): a finding of the walk of the task's commits is cut at 200 characters; its first 54 are
-        'git: commit <id>: ', so less of its own text is kept."""
+        """DEF-0239 (2): a re-prefixed _belongs finding passed on by the walk (built here, _task_commits mocked)
+        is cut at 200 characters; its first 54 are 'git: commit <id>: ', so less of its own text is kept."""
         commit = 'ab' * 20
         finding = 'git: commit %s: %s' % (commit, 'x' * 500)
         stop = evaluation._Stop('git', [finding])

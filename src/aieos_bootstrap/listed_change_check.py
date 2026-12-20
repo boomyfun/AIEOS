@@ -36,10 +36,10 @@ The whitelists are constants of this module, seeded from the base texts of src/a
 change of any of them is a change of machinery and is never auto-accepted. 'Immutable through and through' means a
 constant of one of the types str, bytes, int, float, complex, bool, NoneType and Ellipsis, or a tuple or frozenset of
 such values; the code enforces only the display of the rebinding (_frozen_tuple), and the seeded value itself is
-checked by a test, not by safe(). The guard `type(s) is ast.Assign` of the rebinding rule is defence in depth: without
-it a statement with no value field (a def, a class, a for) makes the check raise, which safe() turns into False, and
-any other statement that is not an Assign is refused by _frozen_tuple or by module_stmt; so no test can tell it from
-its absence (an equivalent mutant)."""
+checked by a test, not by safe(). The guard ``type(s) is ast.Assign`` of the rebinding rule is defence in depth:
+without it a statement that binds a value pair's name and has no value field (a def, a class, a for) makes the check
+raise, which safe() turns into False, and any other such statement that is not an Assign is refused by _frozen_tuple
+or by module_stmt; so no test can tell it from its absence (an equivalent mutant)."""
 import ast
 
 _ALLOWED_IMPORTS = frozenset((('datetime', None), ('re', None), ('ast', None), ('json', None), ('unittest', None),

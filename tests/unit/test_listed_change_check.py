@@ -543,7 +543,7 @@ class TASK305Gaps(unittest.TestCase):
         self.assertIs(lcc.safe(base, base + '\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)\n'), True)
 
     def test_the_result_of_unittest_main_holds_the_module(self):
-        """DEF-0240 (5): the result of unittest.main holds the module it was given in .module (the Limits say so)."""
+        """DEF-0240 (5): the result of unittest.main holds the module it was given in .module (Reading R2 says so)."""
         m = types.ModuleType('m')
         runner = unittest.TextTestRunner(stream=io.StringIO())
         result = unittest.main(module=m, argv=['prog'], exit=False, testRunner=runner)

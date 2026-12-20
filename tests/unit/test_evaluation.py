@@ -710,7 +710,8 @@ class R4bWalkEnd(unittest.TestCase):
     def test_each_failing_read_names_its_read(self):
         """DEF-0228 (iii), DEF-0239 (1): the finding of each failing cat-file -p read of a commit and of each failing
         diff-tree read of its paths (the four cases below) names the read, and out-of-form paths of a commit between
-        name that commit. The mode check's object reads (evaluation._Objects.typed and get) are not asserted here."""
+        name that commit. The mode check's object reads (evaluation._Objects.typed and get) and the out-of-form texts
+        that follow them (in _Objects.typed, commit and tree) are not asserted here."""
         cases = ((('cat-file', cid(3)), {'exit': 1, 'out': b'', 'err': b'', 'error': None},
                   'git: cat-file -p %s exited with 1' % cid(3)),
                  (('diff-tree', cid(2)), {'exit': 1, 'out': b'', 'err': b'', 'error': None},

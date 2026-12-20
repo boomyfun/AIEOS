@@ -57,9 +57,9 @@ parse_json(text) returns {value, findings}: a pure parser of JSON text that refu
 key in one object and anything evaluation_derive.plain_data_problem refuses; a decoded key or string that holds a lone
 surrogate, which UTF-8 cannot write, is refused with the reason plain.
 
-The detail of a refusal is cut at 200 characters (_MAX_DETAIL). A finding that the walk of the task's commits passes on
-names the commit first ('git: commit <id>: ', 54 characters), so less of its own text is kept (KNOWN LIMIT (2) of
-docs/tasks/TASK-304.yaml).
+The detail of a refusal is cut at 200 characters (_MAX_DETAIL). A finding of _belongs that the walk of the task's
+commits passes on (a trailer finding, or a message with no body; evaluation._task_commits) names the commit first
+('git: commit <id>: ', 54 characters), so less of its own text is kept (KNOWN LIMIT (2) of docs/tasks/TASK-304.yaml).
 
 No function raises an Exception; an Exception inside the walk of the task's change is a refusal with the reason git.
 """
