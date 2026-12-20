@@ -86,20 +86,28 @@ the grant):
    "stale_trigger: reconciled, <n> appended; uncovered by kind: <kind> <count>, ..." (or "none"; a kind is an
    uncovered entry's detail up to its first comma or colon, over the values' and reconcile's entries, at most 20
    kinds) is kept in the findings of every later result, after the recover lines. What the trigger appended
-   stands even when start refuses later. Limits: the trigger runs at every start and reads the log again; a
-   policy or decision matrix that cannot be read or does not map, an intent file that exists but cannot be read
-   or decoded or that the matrix does not map, or a trigger that cannot reconcile, refuses every start until a
-   decision or the head changes (a missing intent file refuses nothing: values_at leaves its entity out and it
-   stays uncovered); a log longer than the trigger's log
-   bound (stale_trigger.MAX_TRIGGER_LOG_BYTES) refuses every start; the head does not lift that, and a change of
-   the log is needed but not enough, since recover's appends only lengthen it; a log cut inside its last line is
-   refused earlier, at recover (3b2), and never reaches the trigger; the trigger's reads and bytes bounds are
-   counted afresh in each run_trigger call, so whether they are crossed depends on the head and the log, and a
-   start is refused at each head and log where they are crossed; values_at's max_tasks refuses every start once
-   the log holds more DONE tasks than it, and since the log is only appended to, only a change of the code's
-   max_tasks lifts that, not a decision; crossing reconcile's max_commits refuses nothing: its walk stops there,
-   and a task whose accepted commit it did not reach is uncovered; the trigger's time is not bounded. Unlike
-   specification 4 :83, nothing runs the trigger when a task is submitted (carried in DEF-0030's Log).
+   stands even when start refuses later. Limits: the trigger runs at every start and reads the log again. What
+   follows holds for start's default callers only: a caller can replace the trigger, recover and the log reader
+   through the trigger=, recover= and read_log= arguments of start. A policy or decision matrix that cannot be
+   read or does not map, an intent file that exists but cannot be read or decoded, an intent file whose result
+   from the matrix is form, revisions, entity or argument (stale_trigger._intent_failures, stale_trigger.py
+   :111-:129), or a trigger that cannot reconcile, refuses every start until a decision or the head changes. An
+   intent file that is missing, or that no row of the matrix names (the reason no_row), refuses nothing:
+   values_at leaves its entity out and it stays uncovered, and what then reaches stale.stale through reconcile
+   is the entity's absence from the task's intent_current, which can make a record stale by intent_version
+   (stale.py :168-:170) and so give an evidence.stale event. A log longer than the trigger's log bound
+   (stale_trigger.MAX_TRIGGER_LOG_BYTES) refuses every start; the head does not lift that, and no change of
+   the log lifts it either, since the log is only appended to and recover's appends only lengthen it; a log
+   cut inside its last line is refused earlier, at recover (3b2), and never reaches the trigger; the trigger's
+   reads and bytes bounds are counted afresh in each run_trigger call, so whether they are crossed depends on
+   the head and the log, and a start is refused at each head and log where they are crossed; values_at's
+   max_tasks (default 1000, at most 10000: stale_trigger._argument_findings, stale_trigger.py :105-:107, and
+   reconcile_values._arguments, reconcile_values.py :88-:89) refuses every start once the log holds more DONE
+   tasks than it; since the log is only appended to, only a larger max_tasks lifts that, which for the default
+   call is a change of the code (and, above 10000 DONE tasks, of both argument checks), not a decision;
+   crossing reconcile's max_commits refuses nothing: its walk stops there, and a task whose accepted commit it
+   did not reach is uncovered; the trigger's time is not bounded. Unlike specification 4 :83, nothing runs the
+   trigger when a task is submitted (carried in DEF-0030's Log).
 3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): after the
    recovery (3b2) and the expiry (3b3) and before the log read, read_declaration(repo, head, adapter_name) is called
    once, with the repo
