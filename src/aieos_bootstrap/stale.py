@@ -40,8 +40,9 @@ Limits (TASK-023 AC7 and AC11):
   10, not settled here.
 - The facts are the caller's: reading Git and the event log, the derived and observed read-sets, resolving interfaces
   and schemas to paths, and appending the events through the core's single writer belong to the caller carried in
-  DEF-0030, which is stale_trigger.run_trigger, called at every session start by launcher.start (step 3b4,
-  TASK-315). The facts are not checked against Git or the log here.
+  DEF-0030, which is stale_trigger.run_trigger through reconcile.reconcile (run_trigger does not call this module
+  itself), called by launcher.start at step 3b4 (TASK-315) of each session start that reaches that step: a start
+  refused before it never calls the trigger. The facts are not checked against Git or the log here.
 - It reads no file, no clock and no environment, and makes no process, network or model call (INV-001 to INV-003).
 """
 

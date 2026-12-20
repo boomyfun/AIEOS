@@ -88,9 +88,15 @@ the grant):
    kinds) is kept in the findings of every later result, after the recover lines. What the trigger appended
    stands even when start refuses later. Limits: the trigger runs at every start and reads the log again; a
    policy, decision matrix or intent file that cannot be read or does not map, or a trigger that cannot
-   reconcile, refuses every start until a decision or the head changes; a log over its bound, or cut inside its
-   last line, refuses every start until the log itself changes (the head does not change it); the trigger's reads
-   and bytes bounds refuse every start once crossed; its time is not bounded. Unlike
+   reconcile, refuses every start until a decision or the head changes; a log longer than the trigger's log
+   bound (stale_trigger.MAX_TRIGGER_LOG_BYTES) refuses every start; the head does not lift that, and a change of
+   the log is needed but not enough, since recover's appends only lengthen it; a log cut inside its last line is
+   refused earlier, at recover (3b2), and never reaches the trigger; the trigger's reads and bytes bounds are
+   counted afresh in each run_trigger call, so whether they are crossed depends on the head and the log, and a
+   start is refused at each head and log where they are crossed; values_at's max_tasks refuses every start once
+   the log holds more DONE tasks than it, and since the log is only appended to, neither a decision nor the head
+   lifts that; crossing reconcile's max_commits refuses nothing: its walk stops there, and a task whose accepted
+   commit it did not reach is uncovered; the trigger's time is not bounded. Unlike
    specification 4 :83, nothing runs the trigger when a task is submitted (carried in DEF-0030's Log).
 3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): after the
    recovery (3b2) and the expiry (3b3) and before the log read, read_declaration(repo, head, adapter_name) is called

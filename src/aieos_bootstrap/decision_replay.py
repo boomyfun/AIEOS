@@ -31,8 +31,9 @@ What a replay does, in order (each step a failure with its finding when it does 
    be), so the bytes that run are the bytes that were hashed. An engine imported before, or loaded without that
    event, fails every decision record.
    The watch covers only the command line and an in-process main(..., watch=True) that loads its own engine (an
-   injected engine is not loaded under the watch), and only the engine file (and, from task TASK-291, each
-   historical copy that the entry loads; see the historical paragraph): replay_execution, replay_detail, and main
+   injected engine is not loaded under the watch, but with watch=True each historical copy that the entry loads
+   still is, DEF-0250 (i)), and only the engine file (and, from task TASK-291, each historical copy that the entry
+   loads; see the historical paragraph): replay_execution, replay_detail, and main
    without watch, called in process, are not watched. Nor are the engine's imports, the entry's own modules, or a
    module of another form (an extension module or a package) put in the engine's place after the status read: such
    a module runs before the entry refuses it.
@@ -40,8 +41,10 @@ What a replay does, in order (each step a failure with its finding when it does 
    checked tree's engine takes the historical path only when the command line gave that value with --historical-engine
    and the value is a key of the static table HISTORICAL (a literal mapping from the value to a function whose one
    statement is a plain import of the copy src/aieos_bootstrap/engines/e_<value>.py). Then the copy's bytes at the checked
-   commit must hash to the value; the copy's compiled bytes are watched, must hash to it and are seen once when the copy
-   is first imported; the engine text at head_commit must hash to the value, which is the record's code_sha256; then the
+   commit must hash to the value; only under the watch (the command line, or main(..., watch=True)), the copy's
+   compiled bytes are watched, must hash to it and are seen once when the copy is first imported (without the watch
+   the copy is imported plainly, DEF-0250 (iii)); the engine text at head_commit must hash to the value, which is
+   the record's code_sha256; then the
    copy's check runs. Any other record takes the present path, as before. The copies are read from the tree under check
    and bound by hash to the flag list (a limit, in LIMITS).
 4. The 22 inputs of the Resume Check are built as launcher._inputs builds them (resume_inputs.git_inputs, resume_log_inputs.log_inputs,
@@ -252,7 +255,8 @@ LIMITS = (
     'differ is to load the readers from head_commit (a decision of the decision agent), except for the six names of '
     'DEF-0221 on the historical path with the default builder (an injected build_inputs is not given the copy and is '
     'not gated, the copy still runs check and supplies INPUT_KEYS); the gate checks the kind of each name, not its '
-    'arity or its contents (a wrong one fails later, as a generic finding)',
+    'arity or its contents (a name of the right kind with a wrong arity or wrong contents passes the gate; the '
+    'gate does not tell whether or how it fails later, DEF-0250 (ii))',
     'after a pinned engine upgrade, records written under an older engine fail closed unless its copy is given with --historical-engine (the historical-engine loader, DEF-0210; erratum E1)',
     'runtime.max_risk is taken from the record; the held lease is None and the clock is a fixed constant',
     'a decision.acceptance record is replayed only with --governor-pin and fails without it; the python value of engine_identity is reported, not compared',

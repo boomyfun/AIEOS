@@ -423,6 +423,13 @@ class S10IntentRefusals(unittest.TestCase):
         self.assertEqual((out['step'], len(out['findings'])), ('values', 20))
         self.assertEqual(out['findings'][0], st.INTENT_FINDING)
 
+    def test_the_fixed_line_names_every_case_of_the_refusal(self):
+        """TASK-316 (DEF-0251 (xi); kills m7): the fixed line covers an intent file or its content that could not be
+        read or decoded, and an intent file that the matrix does not map (form, revisions, entity, argument)."""
+        expected = ('values: the decision matrix, or an intent file or its content, could not be read or decoded, '
+                    'or the matrix does not map it')
+        self.assertEqual(st.INTENT_FINDING, expected)
+
 
 class S11LogBound(unittest.TestCase):
     """TASK-315 AC5: a log over MAX_TRIGGER_LOG_BYTES is refused with step "bound" before values_at; a log of exactly

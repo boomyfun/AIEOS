@@ -19,9 +19,11 @@ raises. In order:
    gives step "articles", since it would make the drift check silent. An uncovered entry for the decision matrix
    (ref "intent_current"), or an entry "intent_current, <path>: <why>" whose why is neither "no_row" nor a text
    ending " is missing" (the intent file or its content could not be read or decoded, or the matrix does not map
-   it: form, revisions, entity, argument), gives step "values" (task TASK-315): INTENT_FINDING, then at most 19
-   of those details; an entry "intent_current, <path>: <why>" whose why is exactly "no_row" or ends " is missing"
-   goes on to stale.stale.
+   it: form, revisions, entity, argument; a missing intent file, whose why ends " is missing", is not of this
+   class), gives step "values" (task TASK-315): INTENT_FINDING, then at most 19 of those details. An entry
+   "intent_current, <path>: <why>" whose why is exactly "no_row" or ends " is missing" does not refuse step
+   "values": it stays in values_uncovered, and what reaches stale.stale, through reconcile.reconcile, is the
+   entity's absence from the task's intent_current (reconcile_values.values_at leaves the entity out).
 5. reconcile.reconcile(root, repo, trigger_commit, <the values>, [], recorder, now, max_commits, read=<the counting
    read>, read_log=<a stand-in that gives the same log bytes>, append=<the given one>). It reads all of its Git facts
    before it appends, so a read refused for the bound makes it refuse before any append.
@@ -53,7 +55,8 @@ MAX_TRIGGER_LOG_BYTES = 16777216
 BOUND_ERROR = 'bound: the call crossed the bound of the trigger on reads or bytes'
 BOUND_FINDING = 'bound: the reads or the bytes of the call crossed MAX_TRIGGER_READS or MAX_TRIGGER_BYTES'
 LOG_BOUND_FINDING = 'bound: the log is longer than MAX_TRIGGER_LOG_BYTES, so nothing else is read'
-INTENT_FINDING = 'values: the decision matrix, or an intent file or its content, could not be read'
+INTENT_FINDING = ('values: the decision matrix, or an intent file or its content, could not be read or decoded, '
+                  'or the matrix does not map it')
 _INTENT = 'intent_current, '
 EMPTY_ARTICLES = 'articles: the policy gives an empty list of articles, so the drift check would be silent'
 
@@ -109,8 +112,8 @@ def _intent_failures(uncovered):
     """The details of values_at's uncovered entries that refuse step "values" (TASK-315, D3): (a) ref
     "intent_current" (the decision matrix could not be read); (b) a detail "intent_current, <path>: <why>" whose why
     is neither exactly "no_row" nor a text ending " is missing" (an intent file or its content could not be read or
-    decoded, or the matrix does not map it: form, revisions, entity, argument); a detail with no ": " after the
-    prefix counts as (b)."""
+    decoded, or the matrix does not map it: form, revisions, entity, argument; a missing intent file, whose why ends
+    " is missing", is not (b)); a detail with no ": " after the prefix counts as (b)."""
     bad = []
     for entry in uncovered if isinstance(uncovered, list) else []:
         if not isinstance(entry, dict):

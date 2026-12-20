@@ -408,9 +408,11 @@ class TheDefaultBuilder(unittest.TestCase):
 
     def test_a_copy_with_a_name_of_another_wrong_kind_fails_closed(self):
         """DEF-0244 (v) (TASK-313), review point F2: a name that is not None but of the wrong kind is refused too: a
-        str for a function, a function for a str, a str or a number for the collection."""
+        str for a function, a function or a number for a str, a str, a number or a dict for the collection (DEF-0250
+        (iv), TASK-316: the number kills the check 'not callable', the dict the check 'iterable and not str')."""
         cases = (('signature_form', 'text'), ('matches', 5), ('direct_imports', 'text'), ('UNPARSABLE', len),
-                 ('UNANALYSED', len), ('INPUT_KEYS', 'abc'), ('INPUT_KEYS', 5))
+                 ('UNANALYSED', len), ('INPUT_KEYS', 'abc'), ('INPUT_KEYS', 5), ('UNPARSABLE', 5), ('UNANALYSED', 5),
+                 ('INPUT_KEYS', {'a': 1}))
         with mock.patch('aieos_bootstrap.resume_inputs.git_inputs') as git:
             for name, value in cases:
                 with self.subTest(name=name, value=value):

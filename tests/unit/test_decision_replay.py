@@ -497,7 +497,8 @@ class MainTests(unittest.TestCase):
 
     def test_the_findings_of_a_failed_historical_gate_are_one_cut_line(self):
         """DEF-0241 (iii) (TASK-313): the joined findings of the start gate go through _cut and _safe: no raw line
-        break, and a finding over the shown length is cut."""
+        break, and a finding over the shown length is cut. DEF-0250 (v) (TASK-316): kills m1 (_safe removed from the
+        'FAIL:' line after the records) and m2 (_cut removed from it), each alone."""
         argv = [str(ROOT), PIN, decision_replay.HISTORICAL_FLAG, next(iter(decision_replay.HISTORICAL))]
         text = (b'\n'.join(LOG[:12]) + b'\n').decode('utf-8')
         finding = 'a\nb' + 'x' * 400

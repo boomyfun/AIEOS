@@ -1781,7 +1781,8 @@ WITH = {POLICY_PATH: EVAL_POLICY, MATRIX_PATH: '# m\n'}
 class TASK315RealStoreTrigger(unittest.TestCase):
     """TASK-315 AC2 and AC3 on a real store: a temporary folder, writer.open_store and the real writer's log
     file. start runs the real stale trigger (trigger=None) over a repository held in memory (read=) and that
-    log file; recovery and the declaration read are stand-ins. The helpers above are copied from
+    log file; recovery and the declaration read are stand-ins, except in the test of a log cut inside its last line
+    at the real recover, which runs the real recover (TASK-316, DEF-0251 (viii)). The helpers above are copied from
     tests/unit/test_launcher_stale.py, not imported (a test module imports no other test module)."""
 
     RECOVERED = {'result': 'recovered', 'reason': None, 'findings': [], 'appended': [], 'released': [],
@@ -1816,7 +1817,9 @@ class TASK315RealStoreTrigger(unittest.TestCase):
         startup.recover reads the log before the trigger does and refuses with reason "log" on recovery.reconcile's
         "log: " findings (startup.py :434-:436); launcher.start maps that refusal to reason "recover" with the first
         finding "recover: result 'refused', reason 'log'" (launcher.py :730, :759-:766), before step 3b4 runs, so no
-        stale_trigger finding exists; the log bytes are the same after start and no lease is held."""
+        stale_trigger finding exists and a spy on the trigger is never called (DEF-0251 (x), kills m6); the finding
+        of the torn line is pinned (DEF-0251 (ix), kills m5); the log bytes are the same after start and no lease is
+        held."""
         mem = world(WITH)
         torn = approved_log(mem).data[:-7]
         self.assertTrue(torn and not torn.endswith(b'\n'))
@@ -1827,12 +1830,16 @@ class TASK315RealStoreTrigger(unittest.TestCase):
             before = read(writer.log_path(root))
             self.assertEqual(before, torn)
             tables = dump(root)  # the store's tables before start: no session row and no lease may be added
+            calls = []  # a spy on the trigger (DEF-0251 (x)): a start refused at recover never calls it
             out = launcher.start(root, REPO, TASK, 'integration', 'agent-1', REC, NOW, LATER, read=mem,
-                                 read_declaration=lambda *a, **k: dict(self.ABSENT))
+                                 read_declaration=lambda *a, **k: dict(self.ABSENT),
+                                 trigger=lambda *a, **k: calls.append(a))
             self.assertEqual((out['result'], out['reason']), ('refused', 'recover'), out['findings'])
             self.assertEqual(out['findings'][0], "recover: result 'refused', reason 'log'")
             self.assertTrue(any(f.startswith('recover: log: ') for f in out['findings']), out['findings'])
+            self.assertIn('recover: log: 2:lf: the log does not end with LF', out['findings'], out['findings'])
             self.assertFalse(any(f.startswith('stale_trigger') for f in out['findings']), out['findings'])
+            self.assertEqual(calls, [])
             self.assertEqual((out['environment'], out['fencing_token']), (None, None))
             self.assertEqual(dump(root), tables)  # a torn log adopts no watermark (startup.py :413-:415)
             self.assertEqual(writer.held_leases(root), [])
