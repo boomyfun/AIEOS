@@ -411,7 +411,8 @@ class R4Walk(unittest.TestCase):
 
     def test_a_one_paragraph_message_with_the_trailer_is_refused(self):
         """TASK-027 AC4 and TASK-027 AC15: a one-paragraph message holding this task's AIEOS-Task line gives
-        "refused", reason "git" (DEF-0052 F6)."""
+        "refused", reason "git" (DEF-0052 F6), with the finding git: commit <id>: a message with no body names
+        TASK-027; its trailer is not trusted (DEF-0052 F6)."""
         table = chain()
         table[cid(2)] = ([cid(1)], 'AIEOS-Task: TASK-027\n', ['src/x.py'])
         r = run(git=Repo(table))[0]
@@ -421,7 +422,8 @@ class R4Walk(unittest.TestCase):
 
     def test_a_trailer_finding_is_refused(self):
         """TASK-027 AC4 and TASK-027 AC15: a commit whose trailers give a finding (a mis-cased key) gives "refused",
-        reason "git", even where the walk would otherwise end."""
+        reason "git", even where the walk would otherwise end, with the finding git: commit <id>: a commit's trailers
+        give a finding: trailer: 'aieos-task' is not spelled 'AIEOS-Task'."""
         table = chain()
         table[cid(1)] = ([], 'Records\n\nThe body.\n\naieos-task: TASK-027\n', ['docs/a.md'])
         r = run(git=Repo(table))[0]
@@ -706,8 +708,9 @@ class R4bWalkEnd(unittest.TestCase):
                 self.assertTrue(any('write_set.paths' in f for f in r['findings']), r['findings'])
 
     def test_each_failing_read_names_its_read(self):
-        """DEF-0228 (iii): the finding of each failing read of the task's commits and of their paths names the read, and
-        out-of-form paths of a commit between name that commit."""
+        """DEF-0228 (iii), DEF-0239 (1): the finding of each failing cat-file -p read of a commit and of each failing
+        diff-tree read of its paths (the four cases below) names the read, and out-of-form paths of a commit between
+        name that commit. The mode check's object reads (evaluation._Objects.typed and get) are not asserted here."""
         cases = ((('cat-file', cid(3)), {'exit': 1, 'out': b'', 'err': b'', 'error': None},
                   'git: cat-file -p %s exited with 1' % cid(3)),
                  (('diff-tree', cid(2)), {'exit': 1, 'out': b'', 'err': b'', 'error': None},

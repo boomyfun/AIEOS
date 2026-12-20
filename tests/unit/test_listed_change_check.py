@@ -1,5 +1,7 @@
 """Tests of listed_change_check.safe (task TASK-258, AC1 to AC5)."""
 import ast
+import io
+import types
 import unittest
 from pathlib import Path
 
@@ -511,9 +513,11 @@ class TASK278Gaps(unittest.TestCase):
 
 class TASK305Gaps(unittest.TestCase):
     def test_every_value_pair_is_immutable_through_and_through(self):
-        """TASK-305 AC1, DEF-0209 points 1 to 4: a value reached through a name that no import binds cannot be changed in place."""
+        """TASK-305 AC1, DEF-0209 points 1 to 4, DEF-0240 (6): the current value of each value pair is a constant of an
+        immutable type or a tuple or frozenset of such values (see the Limits of listed_change_check.py)."""
         def frozen(v):
-            return type(v) in (str, int, bool, type(None)) or type(v) in (tuple, frozenset) and all(frozen(x) for x in v)
+            return type(v) in (str, bytes, int, float, complex, bool, type(None), type(Ellipsis)) or (
+                type(v) in (tuple, frozenset) and all(frozen(x) for x in v))
 
         modules = {'metrics_report': metrics_report}
         self.assertTrue(lcc._VALUE_PAIRS)
@@ -527,6 +531,7 @@ class TASK305Gaps(unittest.TestCase):
                     'class METRIC_NAMES(object):\n    names = []'):
             self.assertIs(lcc.safe(base, BASE + '\n\n' + src + '\n'), False, src)
         self.assertIs(lcc.safe(base, BASE + '\n\nMETRIC_NAMES = ("c", ("d",))\n'), True)
+        self.assertIs(lcc.safe(base, BASE + '\n\nMETRIC_NAMES = ("c", "d")\n'), True)
 
     def test_a_call_of_unittest_main_in_a_changed_statement_is_refused(self):
         """TASK-305 AC1, DEF-0209 point 5: unittest.main(...).module holds a module object."""
@@ -536,6 +541,13 @@ class TASK305Gaps(unittest.TestCase):
                     'def f():\n    x = unittest.main(exit=False)\n    return x.module', 'def f():\n    unittest.main()'):
             self.assertIs(lcc.safe(base, base + '\n\n' + src + '\n'), False, src)
         self.assertIs(lcc.safe(base, base + '\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(1, 1)\n'), True)
+
+    def test_the_result_of_unittest_main_holds_the_module(self):
+        """DEF-0240 (5): the result of unittest.main holds the module it was given in .module (the Limits say so)."""
+        m = types.ModuleType('m')
+        runner = unittest.TextTestRunner(stream=io.StringIO())
+        result = unittest.main(module=m, argv=['prog'], exit=False, testRunner=runner)
+        self.assertIs(result.module, m)
 
 
 if __name__ == '__main__':

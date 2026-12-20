@@ -15,8 +15,10 @@ Reading R2, what a changed statement may hold. At top level only a docstring, a 
 list, set or dict display of constants). No annotation anywhere, no decorator, no metaclass keyword, no global or nonlocal, no import in a function. A def's
 defaults are constants. Every use of an imported module, as a call or as a value, is allowed only for a (module, name) pair of _PAIRS (calls) or
 _VALUE_PAIRS (values); an ast node class is read only as the second argument of isinstance; a name bound by ``from pathlib import Path`` is only called, as
-the pair (pathlib, Path); a deeper chain or a bare module name is refused. A method call is allowed only by a name of _METHODS, on a receiver that holds no
-import-bound name except as the callee of a pair call. Every dunder name or attribute, and every name of _FORBIDDEN, is refused. ``self`` and ``cls`` are
+the pair (pathlib, Path); a deeper chain or a bare module name is refused. A method call is allowed only by a name of
+_METHODS, on a receiver of which only the Name nodes are looked at: an import-bound name is allowed there only as the
+callee of a call or as the name whose attribute is that callee (m.f(...)), so the receiver may be the result of a pair
+call. Every dunder name or attribute, and every name of _FORBIDDEN, is refused. ``self`` and ``cls`` are
 bound only as the first parameter of a method; an attribute store is allowed only on ``self``, a subscript store only on a name that no import binds.
 A non-call attribute read is allowed only for a name of _ATTRS (a seed from the base texts) or for ``self.<name>`` where the class stores <name> on self;
 an attribute chain therefore cannot reach a module through an object (such as a generator's frame). No Assign binds a name to an attribute rooted at an
@@ -31,7 +33,13 @@ refused). A removed top-level name or class member may not be read by what remai
 Limits: the check is argued and tested, not proved complete. A local that holds an object returned by a whitelisted function could be changed in place by a
 whitelisted method (for example update, pop or setdefault); a dunder inside a string constant is read-only text and is allowed; a string is not looked into.
 The whitelists are constants of this module, seeded from the base texts of src/aieos_bootstrap/metrics_report.py and tests/unit/test_metrics_report.py; a
-change of any of them is a change of machinery and is never auto-accepted."""
+change of any of them is a change of machinery and is never auto-accepted. 'Immutable through and through' means a
+constant of one of the types str, bytes, int, float, complex, bool, NoneType and Ellipsis, or a tuple or frozenset of
+such values; the code enforces only the display of the rebinding (_frozen_tuple), and the seeded value itself is
+checked by a test, not by safe(). The guard `type(s) is ast.Assign` of the rebinding rule is defence in depth: without
+it a statement with no value field (a def, a class, a for) makes the check raise, which safe() turns into False, and
+any other statement that is not an Assign is refused by _frozen_tuple or by module_stmt; so no test can tell it from
+its absence (an equivalent mutant)."""
 import ast
 
 _ALLOWED_IMPORTS = frozenset((('datetime', None), ('re', None), ('ast', None), ('json', None), ('unittest', None),
