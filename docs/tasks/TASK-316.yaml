@@ -1,0 +1,131 @@
+# Task contract TASK-316 (the clean-up task of D-11001 (5), D-11064, D-11066; master plan point (6) (c), revision 22's order).
+# Text and test points taken by rule 23 by file: DEF-0251 and DEF-0250 (each closes as done if every point is met).
+# Not taken: DEF-0237 (3) for check (not settled; reason (3)), DEF-0238 (12) (reason (3)), DEF-0239 and DEF-0240 (their points
+# (2) are behaviour; reason (3)), DEF-0242 (reason (3)), DEF-0246 to DEF-0249 (design). scope316d.md (scratch, pinned in the
+# contract request) gives for each point the HEAD lines and the departures, and the rule 23 table.
+# THE CHANGE. (D1) src/aieos_bootstrap/launcher.py, text only: the Limits of step 3b4 say that a log cut inside its last line
+#    is refused earlier, at recover (step 3b2), and never reaches the trigger; that the reads and bytes bounds depend on the
+#    head and the log (the counter is fresh in each run_trigger call); that values_at's max_tasks and reconcile's
+#    max_commits also refuse every start once crossed, and that for max_tasks the count only grows; that 'until the log
+#    itself changes' is necessary and not sufficient (DEF-0251 (i) to (iv)). (D2) src/aieos_bootstrap/stale_trigger.py, text:
+#    the docstring says what reaches stale.stale (the id's absence from intent_current, through reconcile), that a missing file
+#    is not class (b), and INTENT_FINDING's wording covers the cases of class (b); the refusal, its step and its reason are
+#    unchanged (DEF-0251 (v), (vi), (xi); the item's second line numbers are wrong at HEAD, stated). src/aieos_bootstrap/
+#    stale.py, text: the caller sentence (DEF-0251 (vii)). (D3) src/aieos_bootstrap/decision_replay.py, text: the watch
+#    sentence and the historical paragraph (DEF-0250 (i), (iii)) and the second LIMITS entry (ii) at decision_replay.py :251-:255;
+#    a point whose text HEAD's code does not support is stated not taken. (D4) the tests: one test or test change per
+#    point in tests/integration/test_writer_files.py (DEF-0251 (viii) to (x)), tests/unit/test_stale_trigger.py (a test that
+#    pins the new INTENT_FINDING line), tests/unit/test_decision_replay.py and tests/unit/test_decision_replay_historical.py
+#    (DEF-0250 (iv), (v)). No behaviour change.
+# MUTANTS (clone only; each run against ONE named test, the killing test named in the code-commit request): DEF-0250 (v) the
+#    removal of _safe alone and of _cut alone from the 'FAIL:' line; DEF-0250 (iv) _kind_ok (decision_replay.py :240-:243) with
+#    the str kind checked as 'not callable' and with the collection kind checked as 'iterable and not str'; DEF-0251 (ix) the
+#    torn-line assertion weakened; DEF-0251 (x) the trigger called on a start refused at recover; DEF-0251 (xi) the line reverted.
+# TOUCH LIST, B5A, B5B, B5C, RULE 23: the table of scope316d.md section 5, built from the Grep outputs R1, R2 and R3 of the
+#    contract request, ruled on by the decision that approves this contract.
+# SIZE (rule 15): 4 files changed outside tests (launcher.py, stale_trigger.py, stale.py, decision_replay.py), about 40 to 90
+#    changed lines outside tests; 4 test files not counted (test_writer_files.py, test_stale_trigger.py, test_decision_replay.py,
+#    test_decision_replay_historical.py); within 8 files and 500 lines. No rule 21 request.
+# CHANGE CLASS: high (launcher.py, stale.py, stale_trigger.py and decision_replay.py are core paths; tests/** match R3).
+#    owner_kept_act false. No path under .github/ changes.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS (GOV-003): none expected: the tests that reference INTENT_FINDING (tests/unit/test_launcher_stale.py :359,
+#    tests/unit/test_stale_trigger.py :390 and :424) compare with the constant, not its text; the code-commit request names
+#    any test that fails, by machine output; a test failing for any other cause is a stop.
+# KNOWN LIMITS: (a) DEF-0237 stays open: its Resume-when is met by test_writer_files.py, but its point (3) for check needs a
+#    design (reason (3)); DEF-0238 (12), DEF-0239, DEF-0240 and DEF-0242 stay open; (b) a point whose HEAD code does not
+#    support its text is stated not taken and its item stays open; (c) the mutants are run in a clone, per named test; (d)
+#    every other open item of the rule 23 table stays open on its own schedule.
+task: TASK-316
+contract_version: v1
+task_type: clean-up
+objective: >-
+  Make exact the texts and the tests of the stale-evidence trigger's call site and of the replay module that two open
+  items name, so that the two items close as done.
+traces_to:
+  - docs/Deferred/DEF-0251-text-and-test-points-left-after-task-315.md
+  - docs/Deferred/DEF-0250-text-and-test-points-left-after-task-313.md
+input_state:
+  base_commit: 845a5fd28009c49ebf741131a840c3971ead000d
+  depends_on: []
+  intent_versions: {}
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/stale_trigger.py
+    - src/aieos_bootstrap/stale.py
+    - src/aieos_bootstrap/decision_replay.py
+    - tests/integration/test_writer_files.py
+    - tests/unit/test_stale_trigger.py
+    - tests/unit/test_decision_replay.py
+    - tests/unit/test_decision_replay_historical.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/recovery.py
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0251: each of points (i) to (xi) has a text change or a test that fails without it, at the HEAD lines of
+      scope316d.md (the item's wrong line numbers stated as departures); (vi) is checked against the lines that already hold
+      the exclusion (stale_trigger.py :20-:24 and :109-:124); (ix) pins the torn line and (x) has a spy on the trigger;
+      mutants killed by named tests.
+  - AC2: >-
+      DEF-0251 (xi): only the wording of the fixed INTENT_FINDING line changes; the refusal, its step "values" and its
+      reason are unchanged; a named test pins the new line's text.
+  - AC3: >-
+      DEF-0250: (i) and (iii) at decision_replay.py :33-:46 and (ii) at the second LIMITS entry (:251-:255) have their text,
+      each new claim backed by a code line or a test named in the code-commit request; (iv) the kind-check tests
+      (tests/unit/test_decision_replay_historical.py :388-:423) gain the cases that kill the two _kind_ok mutants; (v) two
+      mutants, each killed by a named test; a point whose text the code does not support is stated not taken and its item
+      stays open; INV-010 gives the base's totals (21 decision records, 19 replayed and passed, 0 failed, 2 not replayed) on
+      the branch CI.
+  - AC4: >-
+      Behaviour: every behaviour of the changed modules is as before (the existing tests pass); the whole suite passes, one
+      module per run, the counts in the code-commit request.
+  - AC5: >-
+      Scope and bytes by machine, as TASK-315 AC7; the size counts against SIZE.
+  - AC6: >-
+      CI of the task branch at the code commit succeeds; two reviews (an other-model review, Haiku 5.5, and a decision-agent
+      review by a fresh instance) bound to the evaluated commit, the contract and the pins before any fast-forward of main;
+      rule 22's one push 2b applies.
+  - AC7: >-
+      Closing and limits, stated at acceptance: each item of the touch list, of the rule-23 table and of the B5b list gets one
+      state; the order-of-rises credit is applied mechanically by count_batches.py; DEF-0245 gets its Log line (D-11061 (1)
+      (a), D-11062, D-11063: the guard miss with no timeout, the timeout change, the tail-read candidate, and the refusal of a
+      gate written by the decision agent).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/launcher.py, src/aieos_bootstrap/stale_trigger.py, src/aieos_bootstrap/stale.py, src/aieos_bootstrap/decision_replay.py, tests/integration/test_writer_files.py, tests/unit/test_stale_trigger.py, tests/unit/test_decision_replay.py, tests/unit/test_decision_replay_historical.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
