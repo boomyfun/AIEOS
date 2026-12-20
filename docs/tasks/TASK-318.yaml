@@ -1,0 +1,138 @@
+# Task contract TASK-318 (the third clean-up task of the series of D-11064; D-11116 ruling (3), D-11117 rulings (3) to
+#    (5) and D-11118; master plan point (6) (c), revision 22's order).
+# Items taken by rule 23, by file: DEF-0239 (points (1) to (3)) and DEF-0240 (points (1) to (6)); each closes as done
+#    only if all its points are met.
+# Not taken, reason (3), each with its file:line: DEF-0152 :43, :46 and :49 (duties of the loader of the evaluation
+#    sources, the producer of intent_versions and the contract digest; behaviour, not the texts or tests of this task);
+#    DEF-0156 :11 (a chosen producer of intent_versions); DEF-0194 :28 (the list of auto-accept and the policy chain;
+#    listed_change_check.py is named only as built); DEF-0213 :32 (a design decision on a tamper-evident log); DEF-0242
+#    :22 (its Resume-when names task_contract.py, which this task does not change; its points need a design, D-11116
+#    (3)). The open items that the search finds only through src/aieos_bootstrap/evaluation.py, which this task does not
+#    change, wait for their own events: DEF-0030 :34, DEF-0055 :21, DEF-0115 :54 and DEF-0190 :15.
+# THE CHANGE (no behaviour change; the rulings of D-11117 (3) as corrected by D-11118 hold):
+#  (D1) src/aieos_bootstrap/listed_change_check.py, module docstring only. DEF-0240 (1): the guard
+#    `type(s) is ast.Assign` of the rebinding rule is defence in depth and is untested (an equivalent mutant): without
+#    it a statement with no value field (a def, a class, a for) makes the check raise, which safe() turns into False,
+#    and every other statement that is not an Assign is refused by _frozen_tuple or by module_stmt. DEF-0240 (4): the
+#    receiver sentence of reading R2 says what receiver_ok does: only the Name nodes of the receiver are looked at, and
+#    an import-bound name is allowed only as the callee of a call or as the name whose attribute is that callee
+#    (m.f(...)), so the receiver may be the result of a pair call; the Limits say that "immutable through and through"
+#    means a constant of one of the types of (D2) or a tuple or frozenset of such values, and that the code enforces
+#    only the rebinding display (_frozen_tuple) while the seeded value is checked by the test of (D2). Every added or
+#    changed line is at most 120 characters; line :23, if touched, is rewrapped.
+#  (D2) tests/unit/test_listed_change_check.py. DEF-0240 (2): frozen() accepts exactly the types str, bytes, int,
+#    float, complex, bool, NoneType and type(Ellipsis), and tuple and frozenset of such values. (3): one assertion that
+#    METRIC_NAMES = ("c", "d") is safe. (5): one test that unittest.main(module=m, argv=['prog'], exit=False,
+#    testRunner=unittest.TextTestRunner(stream=io.StringIO())), with m an empty types.ModuleType, returns an object
+#    whose .module is m; the file adds the imports io and types. If that call runs a test or writes outside its
+#    stream, the test is not added, the sentence at listed_change_check.py :24 is narrowed to "the object it returns
+#    holds the module in .module (standard library)", and the point is stated as narrowed. (6): the docstring of
+#    test_every_value_pair_is_immutable_through_and_through says what it asserts: the current value of each value
+#    pair is immutable through and through in the meaning of (D1).
+#  (D3) src/aieos_bootstrap/evaluation_sources.py, module docstring only. DEF-0239 (2): a refusal's detail is cut at
+#    200 characters (_MAX_DETAIL), and a finding passed on from the walk names the commit first ("git: commit <id>: ",
+#    54 characters), so less of its own text is kept (KNOWN LIMIT (2) of docs/tasks/TASK-304.yaml).
+#  (D4) tests/unit/test_evaluation.py. DEF-0239 (1): the docstring of test_each_failing_read_names_its_read is
+#    narrowed to what it asserts (the failing cat-file -p and diff-tree reads of the walk and of the commits' paths);
+#    no assert is added. (3): the docstrings of test_a_one_paragraph_message_with_the_trailer_is_refused and
+#    test_a_trailer_finding_is_refused name the exact findings they assert. tests/unit/test_evaluation_sources.py,
+#    DEF-0239 (2): one test: evaluation._task_commits patched to raise evaluation._Stop('git', ['git: commit ' + ID
+#    + ': ' + 'x' * 500]), ID being 40 hex characters; ES._walk raises _Refuse with the reason 'git' and a detail of
+#    200 characters that begins with 'git: commit ' + ID + ': '.
+# POINT MAP (line numbers at the base commit): DEF-0240 (1) listed_change_check.py :492, module_stmt :417-:431,
+#    safe() :516-:519; (2) _frozen_tuple :455-:456 and the test :515-:521; (3) the test :523-:529; (4) the docstring
+#    :14-:34 and receiver_ok :363-:371; (5) the test :531-:538 and listed_change_check.py :24; (6) the test :513-:514.
+#    DEF-0239 (1) test_evaluation.py :708-:722; (2) evaluation_sources.py :92, :101, :114, :177-:186 and evaluation.py
+#    :432; (3) test_evaluation.py :412-:430.
+# MUTANTS: one: without [:_MAX_DETAIL] at evaluation_sources.py :101, the new test of DEF-0239 (2) fails. No other.
+# SIZE (rule 15): 5 files (2 outside tests), about 45 changed lines, about 12 outside tests; within 8 files and 500
+#    lines. No rule 21 request.
+# CHANGE CLASS: high (listed_change_check.py and evaluation_sources.py are core paths). owner_kept_act false. No path
+#    under .github/ changes.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS (GOV-003): none expected; the code-commit request names any test that fails, by machine output; a test
+#    failing for any other cause is a stop.
+# KNOWN LIMITS: (a) the items named above as not taken stay open on their own schedule; (b) each claim of the new
+#    text is only as true as the code lines of the point map; (c) the order of the other owed items is given at
+#    acceptance.
+task: TASK-318
+contract_version: v1
+task_type: clean-up
+objective: >-
+  Make exact the texts and tests of the listed-change check and of the evaluation sources, so that the two items that
+  name their points close as done.
+traces_to:
+  - docs/Deferred/DEF-0239-text-and-test-reach-left-after-task-304.md
+  - docs/Deferred/DEF-0240-text-and-test-points-left-after-task-305.md
+input_state:
+  base_commit: d2c0a2347ef3609b5ffb84da96e01a10a5efbf61
+  depends_on: []
+  intent_versions: {}
+write_set:
+  paths:
+    - src/aieos_bootstrap/listed_change_check.py
+    - src/aieos_bootstrap/evaluation_sources.py
+    - tests/unit/test_listed_change_check.py
+    - tests/unit/test_evaluation.py
+    - tests/unit/test_evaluation_sources.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/task_contract.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0239 (1) to (3) and DEF-0240 (1) to (6): each point is met by its change of (D1) to (D4), each claim backed
+      by the code line of the point map in this file's header; a point whose text or test the code does not support is
+      stated not taken and the item stays open.
+  - AC2: >-
+      Behaviour: every behaviour is as before; the existing tests pass and the whole suite passes, one module per run,
+      the counts in the code-commit request.
+  - AC3: >-
+      Scope and bytes by machine: exactly the five paths of the write set change; every changed line of
+      src/aieos_bootstrap/listed_change_check.py and src/aieos_bootstrap/evaluation_sources.py lies inside the module
+      docstring; no added line is over 120 characters; no added line holds a tab, a carriage return or a non-ASCII
+      byte; the new test of DEF-0239 (2) fails when [:_MAX_DETAIL] is removed at evaluation_sources.py :101.
+  - AC4: >-
+      CI of the task branch at the code commit succeeds; two reviews (an other-model review, Haiku 5.5, and a
+      decision-agent review by a fresh instance) bound to the evaluated commit, the contract and the pins before any
+      fast-forward of main; rule 22's one push 2b applies; round-2 wording and test-strength points that can give no
+      wrong result are accepted limits (D-11105 (A) (1)).
+  - AC5: >-
+      Closing and limits, stated at acceptance: each item of the rule-23 table gets one state; the order of the other
+      owed items is given; DEF-0245 gets its Log line; DEF-0239 and DEF-0240 close as done only if all their points
+      are met.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/listed_change_check.py, src/aieos_bootstrap/evaluation_sources.py, tests/unit/test_listed_change_check.py, tests/unit/test_evaluation.py, tests/unit/test_evaluation_sources.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
