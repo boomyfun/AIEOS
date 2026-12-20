@@ -87,12 +87,13 @@ the grant):
    uncovered entry's detail up to its first comma or colon, over the values' and reconcile's entries, at most 20
    kinds) is kept in the findings of every later result, after the recover lines. What the trigger appended
    stands even when start refuses later. Limits: the trigger runs at every start and reads the log again. What
-   follows holds for start's default callers only: a caller can replace the trigger, recover and the log reader
-   through the trigger=, recover= and read_log= arguments of start. A policy or decision matrix that cannot be
-   read or does not map, an intent file that exists but cannot be read or decoded, an intent file whose result
+   follows holds for start's default callees only: a caller can replace the trigger, recover, the git reader,
+   the log reader and the log appender through the trigger=, recover=, read=, read_log= and append= arguments
+   of start. A policy or decision matrix that cannot be read, an intent file that exists but cannot be read or
+   decoded, an intent file whose path holds, above the file, a part that is not a folder, an intent file whose result
    from the matrix is form, revisions, entity or argument (stale_trigger._intent_failures, stale_trigger.py
    :111-:129), or a trigger that cannot reconcile, refuses every start until a decision or the head changes. An
-   intent file that is missing, or that no row of the matrix names (the reason no_row), refuses nothing:
+   intent file that is otherwise missing, or that no row of the matrix names (the reason no_row), refuses nothing:
    values_at leaves its entity out and it stays uncovered, and what then reaches stale.stale through reconcile
    is the entity's absence from the task's intent_current, which can make a record stale by intent_version
    (stale.py :168-:170) and so give an evidence.stale event. A log longer than the trigger's log bound
