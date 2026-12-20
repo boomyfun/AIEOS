@@ -1,6 +1,6 @@
 # DEF-0251: text and test points left after TASK-315
 
-- Status: open
+- Status: done
 - Opened: 2026-12-20 (docs/runs/TASK-315-acceptance.md; the reviews of TASK-315's push 2b; D-11054)
 - Deferred by: decision agent (A41, A51), D-11054 and D-11058
 - Decision group: A (src/aieos_bootstrap/launcher.py, stale_trigger.py and stale.py, tests/integration/test_writer_files.py, class high)
@@ -35,3 +35,4 @@ Run read-only at main after the landing over docs/Deferred with git grep: Patter
 
 ## Log
 - 2026-12-20: opened (D-11054, D-11058).
+- 2026-12-20 (session a8e50aac; TASK-316 accepted as built, D-11087; landed D-11088; docs/runs/TASK-316-acceptance.md; decided by: decision agent (A41, A51), D-11087 and D-11090): closed as done, point by point: (i) to (iv) the Limits of step 3b4 in launcher.py say that a log cut inside its last line is refused at recover, that the reads and bytes bounds are counted afresh in each run_trigger call, that max_tasks refuses once crossed and that crossing reconcile's max_commits refuses nothing (the corrected fact of (iii), D-11074; D-11083 (2)), and that a change of the log is needed but not enough; (v) and (vi) the docstring of stale_trigger.py says what reaches stale.stale and that a missing intent file is not class (b); (vii) the caller sentence of stale.py; (viii) to (x) the class docstring, the torn line pinned and a spy on the trigger in tests/integration/test_writer_files.py; (xi) the one fixed INTENT_FINDING line, pinned by a named test, with the refusal, its step and its reason unchanged. The mutants M1 to M7 are KILLED by named tests (D-11077 (1)); the line numbers of this item were wrong at HEAD (TASK-316.yaml :13). The text points that the second round of reviews found in the new wording are in DEF-0252. Evidence: docs/runs/TASK-316-acceptance.md (AC1, AC2).

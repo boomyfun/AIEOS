@@ -29,3 +29,4 @@ Run read-only at main after the landing over docs/Deferred, ignoring case, with 
 
 ## Log
 - 2026-12-18: opened (D-10850, D-10853).
+- 2026-12-20 (session a8e50aac; TASK-316 accepted as built, D-11087; landed D-11088; docs/runs/TASK-316-acceptance.md; decided by: decision agent (A41, A51), D-11090): not done. The planning of the clean-up series named it (D-11064 (3)); it left TASK-316, reason (3): its points need behaviour changes, as point (i) widens what is accepted, point (ii) changes the order of the findings, and points (iii) and (iv) tighten (D-11065 (3) (a)); TASK-316 changed none of the files it names. Status, Blocks and Scheduled in are unchanged.

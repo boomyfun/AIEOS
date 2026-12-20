@@ -1,6 +1,6 @@
 # DEF-0250: text and test points left after TASK-313
 
-- Status: open
+- Status: done
 - Opened: 2026-12-19 (docs/runs/TASK-313-acceptance.md; the reviews of TASK-313's push 2b; D-10990)
 - Deferred by: decision agent (A41, A51), D-10990 and D-10995
 - Decision group: A (src/aieos_bootstrap/decision_replay.py, tests/unit/test_decision_replay.py and tests/unit/test_decision_replay_historical.py, class high)
@@ -29,3 +29,4 @@ Run read-only at main after the landing over docs/Deferred with git grep: Patter
 
 ## Log
 - 2026-12-19: opened (D-10990, D-10995).
+- 2026-12-20 (session a8e50aac; TASK-316 accepted as built, D-11087; landed D-11088; docs/runs/TASK-316-acceptance.md; decided by: decision agent (A41, A51), D-11087 and D-11090): closed as done, point by point: (i) and (iii) the watch sentence and the historical paragraph of decision_replay.py have their text (D3 of the contract); (ii) the overstatement of the second LIMITS entry is removed, and the two claims that the code does not support are not written (D-11074; D-11083 (2)); (iv) the kind-check tests gain the number and dict cases that kill the 'not callable' and 'iterable and not str' variants (the premise was partly wrong: m3 was already killed at main); (v) the removals of _safe alone and of _cut alone are mutants KILLED by named tests (D-11077 (1)). INV-010 gives 21 / 19 / 0 / 2 on the branch CI at B1 and at F. Evidence: docs/runs/TASK-316-acceptance.md (AC3).

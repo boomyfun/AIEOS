@@ -55,3 +55,4 @@ Ruling (D-10800): DEF-0038, DEF-0144, DEF-0154, DEF-0170, DEF-0212, DEF-0215, DE
 
 ## Log
 - 2026-12-18: opened (D-10794, D-10795, D-10800).
+- 2026-12-20 (session a8e50aac; TASK-316 accepted as built, D-11087; landed D-11088; docs/runs/TASK-316-acceptance.md; decided by: decision agent (A41, A51), D-11090): not done. The planning of the clean-up series named it (D-11064 (3)); it left TASK-316, reason (3): its point (2), the 200-character cut, is behaviour, not text (D-11065 (3) (d), D-11066 (2) (a)); TASK-316 changed none of the files it names. Status, Blocks and Scheduled in are unchanged.
