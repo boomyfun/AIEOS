@@ -1,0 +1,278 @@
+# Task contract TASK-320 (roadmap T4a: the READY -> STALE alignment of the Resume Check and the check-4 task.stale event of specification 2 revision 36 and specification 3 revision 8, with DEF-0225, DEF-0227 and DEF-0229; session a8e50aac, 2026-12-21; the design D-11134 and D-11135, the scope D-11136, the contract D-11139, D-11140 and D-11151; the id is the next free id after docs/tasks/TASK-319.yaml).
+# TASK-320 supersedes TASK-319 (docs/tasks/TASK-319.yaml, added by commit ad834ed2d5c7dca8f042ea6340c5e421a2cbb980), which stays on main as superseded and never run. The reason: tests/unit/test_export_governor.py :48 holds FULL_REFERENCE_SHA256 and ties it to test_export_reference's (:182-:185), and it is outside TASK-319's write set; an erratum or a version 2 cannot widen a write set, because G0 reads only the commit that adds the contract (L-0019; D-359; D-11151). The design, the acceptance criteria and their numbers are TASK-319's, carried unchanged except for the points named in this contract.
+# Drafted by the worker and approved by the decision agent's decision that releases it. Rule 15 approves a contract before any code is written; the code of this task is drafted and tried in a new scratch folder before it is committed. Values filled by machine at write time (the base commit, the intent_versions hashes, the old pin, the B5b output hash) are written in this file as the chain's output, never typed (rule 17). Every byte, size, hash, count and figure of the code is computed by command at the code commit and stated in the code-commit request; AC4 names what each must show. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit changes only this file (aieos-checks.yml :489-:493), and its one parent must be the base commit named under input_state (:496). Push 1b (rule 15) carries this contract alone; its one parent is base_commit, the contract commit of TASK-319 on main.
+# THE DESIGN (D-11134, D-11135). D1: in resume_check._effect, a REPLAN whose lowest firing check is 4 (the intent changed) returns one task.stale {cause intent_change, refers_to the record's own record_id}, whatever the task's state; the branch has no task_state condition; no drift.detected is returned; the uncovered line "check 4 REPLAN: no task.stale ..." (resume_check.py :725-:728 at the base) goes. D2: a REPLAN whose lowest firing check is 3 on a READY task returns [conflict.detected, task.stale {cause conflict, refers_to the conflict's event_id}] as it does for REWORK and IN_PROGRESS (:733-:735 at the base returns the conflict only for READY). D3: BLOCKED, ESCALATE, STOP and every check are unchanged; so are the record's keys. D4: the module docstring (:28-:30 at the base) states D1 and D2, each marked "(reading)", and the Limits paragraph is restated. D5 (DEF-0225): (i) the readings of the budget forms are worded from what _amount reads; (ii) the sentence "A form that cannot be parsed is an error (reading), never uncovered" excepts an unreported use and an unlisted name, here and in the docstring of the test class R11BudgetForms; (iii) the retries text reading carries its own "(reading)" mark; (v) the error for a budget name outside the four names the key: the old text 'contract autonomy.budgets has a name other than the four of specification 2 (reading)' becomes the same text followed by ': <name>' (the _need call at :311 at the base); (vi) the test points F8; (vii) a ValueError of int() on an integer text beyond CPython's int-conversion limit is caught in _amount (:503) and in _parsed (:514) and the function returns None, so the _need checks raise _Bad instead of the generic error 'an input could not be read: ValueError' (:550); the exact texts are, for a limit: 'an input is missing or malformed: contract autonomy.budgets <name> is not in the form of specification 2 (reading)', and for a reported use: 'an input is missing or malformed: budget use <name> is reported and not in a form that can be parsed (reading)'. D6: src/aieos_bootstrap/execution.py, text only: the docstring paragraphs "Point (i)" and "A check-4 REPLAN gives no task.stale" (:91-:99 at the base) say what the real check now returns (the projection already maps task.stale to STALE from any state, execution.py :153, and does not check transitions, :109-:111; no code changes). D7 (DEF-0227): the Go shadow native/go/resume/resume.go gets D1 and D2 (its :1186-:1215) and the budget reading of D5 (its :1129-:1142 and the input checks), byte-equal to the new reference document. The rows of resume_test.go are literals of a Python scratch run (resume_test.go :3-:6, :383-:384) and there is no generator; the method is a scratch script, released by the code-chain decision, that reads each entry's name, code_sha256 and inputs from resume_test.go, calls the new resume_check.check, writes each record in the canonical text, replaces only the records, adds entries for D1, D2, D5 (v) and (vii), and updates the count pinned at :352-:353 and the comment at :383; the changed entries are named by index and name in the code-commit request; the Go digit-limit test at :330-:342 changes to the new (vii) reading. D8: the Resume Check pin. AIEOS_PINNED_RESUME_CHECK becomes the SHA-256 of the new resume_check.py (machine output at the code commit); AIEOS_PINNED_RESUME_CHECK_PREVIOUS becomes the old pin a6d5842624ab82caad899f100630adfb687061068de71919bb5ae7bc5c6088c5 (the base's file), because the conformance base run of the branch compares main's file with the pin and accepts the previous version only through this value (workflow :316-:331, TASK-121 AC2 and AC3); AIEOS_HISTORICAL_RESUME_CHECKS (:346) is unchanged (b03c0b8a...: Q2 found no record of .aieos/events.jsonl that carries the old pin, so no historical copy and no change of decision_replay.py or src/aieos_bootstrap/engines is needed; the INV-010 step takes PREVIOUS as a second accepted engine, harmless with no record). The comment block :316-:346 is made true (DEF-0229 (i) to (iv)); DEF-0229 (ii) is fixed in the wording of :321; the header lines :38-:40 are unchanged; the lines between the pin line and the PREVIOUS line stay 7 comment lines, because tests/integration/test_ci_resume_pin_logic.py :91 requires j == i + 8. The workflow change is its own commit on the task branch after the code commit, under its own A66 decision. D9: the pin values in tests/unit/test_export_resume.py (REFERENCE_RC_SHA256 :51 and FULL_REFERENCE_SHA256 :52) tests/unit/test_export_reference.py and tests/unit/test_export_governor.py (FULL_REFERENCE_SHA256 at :48) change, pin only, to machine output of the new reference export (TASK-320: the last file is added to TASK-319's list; the code's texts that named TASK-319 name TASK-320, D-11151 ruling (3)); tests/integration/test_decision_replay_real_record.py :23 (PIN) changes, pin only, to machine output of the new engine file, and its docstring :10-:13 and the comment at :24 are made true: the engine that PIN replaced (a6d58426...) wrote no record (Q2 = 0), and line 13 still replays through the copy of HISTORICAL_PIN (b03c0b8a...). Q2 searched records, not tests: before the code commit the code chain Greps the whole tree for the old pin and for the old engine hash, and any file found that is outside the write set is a stop.
+# WHAT CHANGES. Outside tests (rule 15 with rules 20 and 21; default 8 files and 500 lines added plus removed): src/aieos_bootstrap/resume_check.py (planned about 60 lines), src/aieos_bootstrap/execution.py (about 12 lines, docstring), native/go/resume/resume.go (about 80 lines), .github/workflows/aieos-checks.yml (about 25 lines, in the workflow commit): 4 files, about 177 lines; the counts by script at the code commit and at the workflow commit are stated in the code-commit request; a count above 8 files or 500 lines is a stop unless a decision allows it by name (rule 21). No byte-identical copy (Q2 = 0). Tests: tests/unit/test_resume_check.py (test_the_events_per_decision :410-:423 and test_a_ready_replan_and_a_check_4_replan :425-:431 at the base change; new tests of D1, D2, D5), tests/unit/test_execution.py (R8Limits.test_replan_on_ready_appends_the_conflict_only :649-:659 changes to expect decision.execution, conflict.detected, task.stale and no lease), tests/integration/test_execution_store.py (:168-:174, the same case through the store), native/go/resume/resume_test.go (rows), tests/unit/test_export_resume.py, tests/unit/test_export_reference.py and tests/unit/test_export_governor.py (pins only), tests/integration/test_ci_resume_pin_logic.py (NEW_PIN :17 and ENV_PIN_LINE :36 to the new pin, ENV_PREVIOUS_LINE :37 and the test :109-:117 to the old pin; DEF-0229 (v) a test that reads the INV-010 PINS line :917 and the count line :929; (vi) a test that ties OLD_PIN to the historical list or states that no workflow line holds it), tests/integration/test_decision_replay_real_record.py (PIN :23 and its texts, D9), and tests/property/test_resume_check_properties.py (DEF-0035 R2 a, two ordering properties and the milder-decision property). The tests that stay outside the write set, by the decision agent's reading (D-11139): tests/integration/test_ci_governor_pin_logic.py matches the RC PREVIOUS line by prefix only (:18); tests/property/test_execution_properties.py uses stand-in records whose REPLAN effect is already conflict plus stale for every state (:33-:44, :63); tests/unit/test_decision_replay.py names the engine's path, not its hash (:38, :298-:304). Any other failing base test is a stop.
+# OUT OF SCOPE (stated so that it is not lost): the re-verify scheduler (roadmap T4b, D2 of D-11132); the call site of specification 4 :83; rule results at the core; DEF-0030's (u1) and (u2) (launcher.py text); a DRIFT classification of an intent change made outside a change request (specification 3 section 12 point 4 limit); bench/** (the rust, go and ts ports copy the old text: a known limit, DEF-0063 not taken); DEF-0035's open points other than as ruled below; emptying AIEOS_PINNED_RESUME_CHECK_PREVIOUS after the base run is read green (a later change under .github, its own A66 decision; an item for it is opened at acceptance, as TASK-294 did); every frozen conformance fixture (specification 3 :79); permissions, secrets, tokens and triggers of the workflow.
+# TOUCH LIST AND THE RULE-23 TABLE (rule 23, rule 19 B5b): the search, read-only, run by the chain at the base: grep -n -o -E on docs/Deferred of the files with a Status line open, resumed or waiting-owner, with the pattern of the decision D-11136 (Q1; output t4a/q1_def319.txt, 126 lines, sha256 c7cf67d9fdeb13e3b53458f4d05102c3581e3944776b6218d30a9672e76125ed); the open items it names are 28. Each is marked taken (with its own AC) or not taken (with one reason number of rule 23 and one line why). At acceptance each gets one state (rule 19 B5b).
+#   DEF-0225: taken, AC2 (points (i) to (iii), (v) to (vii); (iv) is done by TASK-313). DEF-0229: taken, AC2 and AC6 (points (i) to (vi)). DEF-0227: taken, AC5 (the Go shadow). DEF-0030: taken in part, AC1 (the alignment and the check-4 event); not taken for the rest, (4): the re-verify scheduler, the call site of specification 4 :83 and rule results wait on T4b. DEF-0059: not taken, (5): its first point (DEF-0059 :11) says the real check gives no event for CONTINUE or CONTINUE_WITH, which stays true after this task; its other points lie in execute and the writer; the text of execution.py that becomes untrue is the paragraph named in D6, which no point of DEF-0059 names; the acceptance adds a Log line that DEF-0030 point (i), named in its Depends on (:24), is done. DEF-0035: R2 a (two ordering properties and the milder-decision property in tests/property/test_resume_check_properties.py) is taken, AC2: rule 21's limits count lines outside tests and this fix is test-only; R5 F4 is done (Log 2026-10-24, D-2573); R2 b and R2 c (meet and matches over- and under-matching, read by context_compiler, stale and deferred_touch, Q4; test_deferred_touch_properties.py :67) not taken, (3): they change resume_check.matches, a shared helper; R2 d with R5 F5 (check 7's outcomes_fired) not taken, (3): each check record holds one outcome, so fixing it is a record-form design; R5 F2, R5 F3 and R4 not taken, (3): each changes a record's content or the reading of an input beyond what the item states, and the exported reference document would change a second time; R3 (RecursionError in meet) not taken, (3) with DEF-0050 F9 (the same limit in stale): a recursion bound is a design of its own; R1 2 and R1 3 are done (the Log of 2026-11-06 and 2026-10-30). DEF-0050: F9 as DEF-0035 R3, not taken, (3); its other points lie in stale.py: not related. DEF-0100: its check-8 and budget-parse points are done by TASK-294; its other points (inputs with no full source) not taken, (3): a design of the inputs' readers. DEF-0101 and DEF-0139: not taken, (3): they name resume_check.py by citation of lines; their points are about the launcher and the freshness reading, a design of their own. DEF-0131: not taken, (3): who drafts after REPLAN or ESCALATE is a design question; this task changes no operation of execution.py. DEF-0024, DEF-0031, DEF-0115, DEF-0121, DEF-0148, DEF-0152, DEF-0155, DEF-0162, DEF-0168 and DEF-0211: not taken, (4): they name other parts of aieos-checks.yml than the lines :316-:346 that this task changes; each waits for its own event. DEF-0137, DEF-0188, DEF-0213 and DEF-0238: not taken, (4): they name decision_replay.py, the engines package, the launcher or the writer, which are outside the write set because no record carries the old pin (Q2 = 0). DEF-0063: not taken, (4): bench/** is forbidden to this task; its three ports copy the old text (a known limit). DEF-0142: not taken, not related (no code appends task.replanned). DEF-0242: listed, not taken, (4): its points lie in task_contract.py, which this task does not change; the only line of Q1 that names it is the phrase "resume_check._parsed".
+# B5B (rule 19 B5b): the search is the one above; no item names native/go/resume beyond DEF-0227 and DEF-0063. tests/unit/test_export_governor.py: no open item names it (the search of D-11152, by command).
+# CLASS (master plan section 6 point (6) (c)): a clean-up task of the series after batch 26 if its acceptance closes DEF-0225 (points (i) to (iii) and (v) to (vii)) and DEF-0229 (points (i) to (vi)) as done, with cited evidence; DEF-0227 and DEF-0030's alignment are product-side but ride the same files. If one of those points cannot be taken by the code review, the acceptance says so and the task is a product task, to which point (6) (c) applies, in which case the push order and the series are decided again before any push.
+# SIZE: see WHAT CHANGES.
+# CHANGE CLASS: high (risk-rules-gov-aieos.md rule R3: every path under src/** and tests/** matches; the Go file and the workflow are under native/** and .github/**). owner_kept_act is false: no write-set path is an owner-kept path by the reading of D-11136 (OPS-002 must report 0 owner-kept paths, AC6); the workflow path is a change of the CI's own workflow and has its own A66 decision.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src; a base test may fail only if this contract changes it (the tests named in WHAT CHANGES); the failing list is computed by a local run at the code commit and stated in the code-commit request; any other failing base test is a stop.
+# KNOWN LIMITS: (1) a REPLAN on a READY task now goes to STALE with no lease and each later Resume Check decides on the new state (READY or STALE inputs are the caller's); (2) the reading of D1 (refers_to the record's own record_id) is a proposed choice of specification 2 revision 36 (F165) and specification 3 revision 8 (F166); whether reconciliation should classify an intent change made outside a change request as DRIFT stays open; (3) AIEOS_PINNED_RESUME_CHECK_PREVIOUS set to the old pin is a standing loosening of the base run until a later A66 decision empties it (DEF-0129's and TASK-294's precedent); (4) the three bench ports keep the old text; (5) the Go shadow is advisory (aieos-native.yml); (6) the exported reference documents change, so their pins change in the same commits; (7) DEF-0035's and DEF-0050's other points stay open, as the table says.
+task: TASK-320
+contract_version: v1
+task_type: implementation
+objective: >-
+  The Resume Check gives a READY task the same state effect as a REWORK or an IN_PROGRESS task when it finds REPLAN
+  (specification 1 revision 2), and gives a check-4 REPLAN one task.stale that refers to its own execution decision
+  (specification 2 revision 36, specification 3 revision 8); the Go shadow does the same and reads the budget forms as
+  the Python does; the texts and tests of DEF-0225 and DEF-0229 are fixed in the files this task changes.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+  - docs/Deferred/DEF-0225-the-texts-and-tests-of-the-budget-forms-of-the-resume-check.md
+  - docs/Deferred/DEF-0227-the-native-resume-check-shadow-keeps-the-old-reading-of-a-budget-form.md
+  - docs/Deferred/DEF-0229-the-resume-check-pin-comments-and-the-inv-010-pin-test-after-task-296.md
+input_state:
+  base_commit: ad834ed2d5c7dca8f042ea6340c5e421a2cbb980
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-01-state-and-event-model.md: 9088a6a4cd7fa2d63664e91be57325ce8755ca15016a8fca1722739de46d8366
+    docs/specs/spec-02-aieos-file-format.md: 7ceb1d1b9d6386e775e391e25188ea73a37a93497972d83a67ebcdc4b0d1e2ac
+    docs/specs/spec-03-resume-check-and-decision-engine.md: 24754d7aea69f13df64ca48b69526c4590ef55d2043110eb7f1806561fd7cc61
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: f620788ef87cae8d64d1cca457f32aa6d71fefaf6456e841e1f31047e500aad7
+    docs/Deferred/DEF-0225-the-texts-and-tests-of-the-budget-forms-of-the-resume-check.md: 89847c187a8d96a1a2282baa271ca560c095a3cb7299ee5207ad035091b56127
+    docs/Deferred/DEF-0227-the-native-resume-check-shadow-keeps-the-old-reading-of-a-budget-form.md: 45590f12caed7b7dab2d541a2b0e616ea5916a6d39db740a681d40350c68102a
+    docs/Deferred/DEF-0229-the-resume-check-pin-comments-and-the-inv-010-pin-test-after-task-296.md: a30934072264f11954ff85830e871aefaa13a26a8bc7eba22f08addc0846f228
+write_set:
+  paths:
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/execution.py
+    - native/go/resume/resume.go
+    - native/go/resume/resume_test.go
+    - tests/unit/test_resume_check.py
+    - tests/unit/test_execution.py
+    - tests/integration/test_execution_store.py
+    - tests/unit/test_export_resume.py
+    - tests/unit/test_export_reference.py
+    - tests/unit/test_export_governor.py
+    - tests/integration/test_ci_resume_pin_logic.py
+    - tests/integration/test_decision_replay_real_record.py
+    - tests/property/test_resume_check_properties.py
+    - .github/workflows/aieos-checks.yml
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/Deferred/DEF-0225-the-texts-and-tests-of-the-budget-forms-of-the-resume-check.md
+    - docs/Deferred/DEF-0227-the-native-resume-check-shadow-keeps-the-old-reading-of-a-budget-form.md
+    - docs/Deferred/DEF-0229-the-resume-check-pin-comments-and-the-inv-010-pin-test-after-task-296.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - docs/plan/master-plan.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/decision_replay.py
+    - tests/conformance/fixtures_rc/rc_05.py
+    - tests/conformance/fixtures_rc/rc_06.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The design as built (D1 to D4, D6). S1Design: (a) a REPLAN whose lowest firing check is 4 returns exactly one
+      event, task.stale with cause intent_change and refers_to the record's own record_id, for task_state READY, REWORK
+      and IN_PROGRESS alike, no drift.detected, and the record's uncovered no longer holds the line "check 4 REPLAN:
+      no task.stale"; the branch has no task_state condition. (b) a REPLAN whose lowest firing check is 3 returns
+      conflict.detected and then task.stale with cause conflict and refers_to the conflict's event_id, for READY too.
+      (c) BLOCKED, ESCALATE, STOP and every check other than the effect of check 3 and 4 are unchanged (by the diff,
+      AC4); the record's keys are unchanged. (d) the module docstring states D1 and D2, each marked "(reading)", and
+      execution.py's docstring paragraphs say what the real check returns; no code of execution.py changes (by the diff).
+  - AC2: >-
+      The tests (D5, D9). S2Tests, in tests/unit/test_resume_check.py and tests/unit/test_execution.py and
+      tests/integration/test_execution_store.py and tests/property/test_resume_check_properties.py: for READY, REWORK
+      and IN_PROGRESS a check-4 REPLAN gives exactly [task.stale {intent_change, record_id}] with the event_id formula
+      of the module, a check-3 REPLAN gives [conflict.detected, task.stale] for READY too, 3 and 4 firing together give
+      the check-3 effect, no case gives a drift.detected, and records.check_payload accepts both payloads; execute with
+      the real check appends decision.execution then the events, projects STALE (execution.py :153), grants no lease,
+      for READY and for REWORK (the tests that pinned the old READY effect are changed to this); DEF-0225 (ii),
+      (iii), (v), (vi), (vii): the error for a name outside the four names the key and its exact new text is checked,
+      an integer text beyond the int-conversion limit gives the exact texts of D5 (vii) for a limit and for a reported
+      use, int-form wall_time and human_attention limits are covered, the subtests of R11BudgetForms that the shape
+      checks refuse before D2 or D3 are replaced by cases that reach them; DEF-0035 R2 a: the two ordering properties
+      compare with the order of specification 3 section 7, written out in the test (specification 3 :84), not with
+      rc.ORDER, and the milder-decision property mutates a condition of each check that a well-formed input can fire,
+      not only checks 4, 7 and 8. The test classes and counts, by command over the final blobs, are stated in the
+      code-commit request; no test that cannot fail is added; the tests use no subprocess, no tempfile and no file
+      write (the deterministic rule).
+  - AC3: >-
+      The tests fail where they should. V0: the final test files on the base src, each module run alone; each new or
+      changed test of a D1, D2 or D5 behaviour that the base lacks fails or errs there, the figures stated in the
+      code-commit request. Mutants of resume_check.py at the AC4 bytes, one per run, each restored by the runner,
+      each killed by a test named in the code-commit request: M1 refers_to names another id than the record's own;
+      M2 the READY condition is kept in the check-3 branch; M3 the cause of the check-4 event is conflict; M4 the
+      conflict and the task.stale of check 3 come in the other order; M5 a drift.detected is appended for check 4;
+      M6 the uncovered line of check 4 is kept; M7 the error for a name outside the four does not name the key; M8a
+      the ValueError catch is removed from _amount (a tokens text beyond the limit); M8b the same in _parsed (a
+      retries text beyond the limit), each killed by the error-text test. Every mutant is killed and none survives; a
+      mutant that cannot be built at the final bytes is stated with why and is a stop for the decision agent's ruling.
+  - AC4: >-
+      Scope and bytes, by machine at the code commit (rule 17). The code commit changes only paths of the write set
+      other than the workflow; the workflow commit, whose one parent is the code commit, changes only
+      .github/workflows/aieos-checks.yml. The code-commit request states, from command output, each changed path's
+      SHA-256, size, line count and numstat against the base, the rule 20 and 21 counts, and the SHA-256 of the blob
+      of src/aieos_bootstrap/resume_check.py at the code commit; that value is AIEOS_PINNED_RESUME_CHECK in the
+      workflow commit and the pin values of the tests that name it, each shown equal by command, never typed;
+      AIEOS_PINNED_RESUME_CHECK_PREVIOUS holds the base's AIEOS_PINNED_RESUME_CHECK value, shown equal by command. The
+      workflow diff is read whole by the decision agent under its own A66 decision. No added line holds a CR or a tab.
+  - AC5: >-
+      The Go shadow (D7, DEF-0227). native/go/resume/resume.go gives the same effect as AC1 (a) and (b) and reads the
+      budget forms as the Python does after TASK-294 and this task: a retries text limit is read, a name outside the
+      four, a limit or a reported use that cannot be parsed is refused with the error record. `go test -count=1 .
+      -args <fixture document> <reference document>` over the new reference document passes and the output is
+      byte-equal to the reference (resume_test.go :65-:72); the rows that changed are named with their numbers in the
+      code-commit request and each is regenerated by the scratch script of D7, not by hand; the number of passed tests
+      is stated; the run is in a clone with the Go toolchain of aieos-native.yml (TO CHECK: the local toolchain; if Go
+      cannot run locally the task states it and AC6's aieos-native run is the evidence).
+  - AC6: >-
+      The whole suite passes, one module per run, in a clone of the base with the files at the workflow commit's
+      blobs: unit, integration and property, their counts stated in the code-commit request; a module that runs out of
+      the local 110 s cap inside the suite passes alone. REFERENCE_RC_SHA256 and FULL_REFERENCE_SHA256 change to the
+      machine output of the new export, and only in tests/unit/test_export_resume.py, tests/unit/test_export_reference.py and tests/unit/test_export_governor.py (FULL_REFERENCE_SHA256 at :48, pin only); the
+      PIN of tests/integration/test_decision_replay_real_record.py changes only to machine output of the new engine
+      file; no frozen fixture changes (specification 3 :79); rc_05 and rc_06 hold their expected values. CI of the task
+      branch at the workflow commit: aieos-checks and aieos-native succeed; the unit, integration and property steps
+      are OK; the rule steps report 0 findings; the GOV-003 evaluator paths step reports every changed path and the
+      OPS-002 step reports 0 of them owner-kept; the GOV-003 base tests step's failing list is that of the code-commit
+      request; the conformance base run passes with main's Resume Check file accepted through
+      AIEOS_PINNED_RESUME_CHECK_PREVIOUS (its notice names outcome pass and RC-01 to RC-11 PASS); the INV-010 step
+      exits 0 and its totals line shows failed: 0 and the same counts of records as the INV-010 step of main's run of
+      push 1, the older records replaying through the copy that AIEOS_HISTORICAL_RESUME_CHECKS gives. The code commit
+      and the workflow commit reach the task branch in one push (push 2).
+  - AC7: >-
+      The real records. At the code commit, a scratch run of the new engine over the inputs that decision_replay
+      builds for each decision.execution record of .aieos/events.jsonl that carries a code_sha256 shows that none
+      carries the new pin and that each replays through its own engine copy as before; the figures are stated in the
+      code-commit request. The self-build's own decision.execution records of a REPLAN on a READY task, if any, are
+      named (Q2 found none with the old pin). A Grep of the whole tree for the old pin and for the old engine hash
+      before the code commit names every file that holds either; each is in the write set or is a stop. The same Grep, over the whole tree outside docs/, covers the old REFERENCE_RC_SHA256 and the old FULL_REFERENCE_SHA256 values (TASK-320); any file found that is outside the write set is a stop.
+  - AC8: >-
+      Reviews. A Haiku 5.5 reviewer (a model other than the main session's and the decision agent's) and a
+      decision_agent_review, with the full scope and the class B, U or W for each finding, each W in one line (rule
+      22): whether D1 and D2 are what specification 2 revision 36, specification 3 revision 8 and specification 1
+      revision 2 say, and whether the check-3 effect of a READY task is the same as for REWORK; whether no path gives
+      a task.stale for a state that specification 1 does not allow; whether the Go shadow and the Python give the same
+      document; whether each test checks what its docstring says; whether the workflow comments say what the values do;
+      whether execution.py's docstring is true of the real check. Both reviews of the high profile are bound to the
+      evaluated commit before any fast-forward of main.
+  - AC9: >-
+      Closing and limits, stated at acceptance. DEF-0225 (i) to (iii) and (v) to (vii) and DEF-0229 (i) to (vi) are
+      done and both items close as done if every point is done; DEF-0227 is done; DEF-0030 gets a dated Log line: the
+      READY -> STALE alignment and the check-4 event are done, and its point (i), named in its Depends on, is done;
+      the re-verify scheduler, the call site of specification 4 :83, rule results at the core and (u1) and (u2)
+      remain; its Blocks v0.1 line is ruled by the acceptance decision; DEF-0059 gets a Log line as the table says;
+      each item of the table gets one state (done, still open with the reason, or not related with one line why); an
+      item for emptying AIEOS_PINNED_RESUME_CHECK_PREVIOUS is opened after the rule 19 B5c search; each point of the
+      KNOWN LIMITS line is named in the acceptance; the three bench ports are stated as stale copies; TASK-319 is recorded as superseded by this task and never run, and the acceptance adds an occurrence to L-0019.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/resume_check.py, src/aieos_bootstrap/execution.py, native/go/resume/resume.go, native/go/resume/resume_test.go, tests/unit/test_resume_check.py, tests/unit/test_execution.py, tests/integration/test_execution_store.py, tests/unit/test_export_resume.py, tests/unit/test_export_reference.py, tests/unit/test_export_governor.py, tests/integration/test_ci_resume_pin_logic.py, tests/integration/test_decision_replay_real_record.py, tests/property/test_resume_check_properties.py, .github/workflows/aieos-checks.yml]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
