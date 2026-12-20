@@ -1,6 +1,6 @@
 # DEF-0240: text and test points left after TASK-305
 
-- Status: open
+- Status: done
 - Opened: 2026-12-18 (docs/runs/TASK-305-acceptance.md; the reviews of TASK-305's push 2; D-10818, D-10819)
 - Deferred by: decision agent (A41, A51), D-10819 and the decision that approves the records commit (D-10821)
 - Decision group: A (src/aieos_bootstrap/listed_change_check.py and tests/unit/test_listed_change_check.py, class high)
@@ -30,3 +30,4 @@ Run read-only at main after the landing over docs/Deferred, ignoring case, with 
 ## Log
 - 2026-12-18: opened (D-10818, D-10819, D-10821).
 - 2026-12-20 (session a8e50aac; TASK-316 accepted as built, D-11087; landed D-11088; docs/runs/TASK-316-acceptance.md; decided by: decision agent (A41, A51), D-11090): not done. The planning of the clean-up series named it (D-11064 (3)); it left TASK-316, reason (3): its point (2), the two readings of immutable, is behaviour, not text (D-11065 (3) (d), D-11066 (2) (a)); TASK-316 changed none of the files it names. Status, Blocks and Scheduled in are unchanged.
+- 2026-12-21 (session a8e50aac; TASK-318 accepted as built, D-11127; landed D-11128; docs/runs/TASK-318-acceptance.md; decided by: decision agent (A41, A51), D-11129): closed as done, point by point, at the fix commit. (1) the Limits of listed_change_check.py (:14-:42) say that the guard `type(s) is ast.Assign` of the rebinding rule is defence in depth and untested (an equivalent mutant), and when its raise happens; (2) closed by ruling that the code's reading of immutable holds (D-11116 (3)): every value an ast.Constant can hold is immutable, and the test's frozen() now accepts exactly those types and tuples and frozensets of them (test_listed_change_check.py :519); (3) one assertion that a flat tuple of str constants is safe (:534); (4) the receiver sentence of reading R2 and the meaning of immutable through and through are stated in the Limits; (5) one test that the object unittest.main returns holds the module in .module, added and not narrowed (:549); (6) the docstring of test_every_value_pair_is_immutable_through_and_through says what it asserts. Status: open -> done.

@@ -1,6 +1,6 @@
 # DEF-0239: text and test reach left after TASK-304
 
-- Status: open
+- Status: done
 - Opened: 2026-12-18 (docs/runs/TASK-304-acceptance.md; the reviews of TASK-304's push 2, R1 2 and 3 and R2 2; D-10794, D-10795)
 - Deferred by: decision agent (A41, A51), D-10794, D-10795 and D-10800
 - Decision group: A (tests/unit/test_evaluation.py and the texts of src/aieos_bootstrap/evaluation.py and src/aieos_bootstrap/evaluation_sources.py, class high)
@@ -56,3 +56,4 @@ Ruling (D-10800): DEF-0038, DEF-0144, DEF-0154, DEF-0170, DEF-0212, DEF-0215, DE
 ## Log
 - 2026-12-18: opened (D-10794, D-10795, D-10800).
 - 2026-12-20 (session a8e50aac; TASK-316 accepted as built, D-11087; landed D-11088; docs/runs/TASK-316-acceptance.md; decided by: decision agent (A41, A51), D-11090): not done. The planning of the clean-up series named it (D-11064 (3)); it left TASK-316, reason (3): its point (2), the 200-character cut, is behaviour, not text (D-11065 (3) (d), D-11066 (2) (a)); TASK-316 changed none of the files it names. Status, Blocks and Scheduled in are unchanged.
+- 2026-12-21 (session a8e50aac; TASK-318 accepted as built, D-11127; landed D-11128; docs/runs/TASK-318-acceptance.md; decided by: decision agent (A41, A51), D-11129): closed as done. (1) the docstring of test_each_failing_read_names_its_read is narrowed to the reads it asserts, and names the object reads and the texts that follow them as not asserted (test_evaluation.py :712-:714 at the fix commit); (2) closed by ruling that the bound holds (D-11116 (3)), stated and tested; no behaviour change: the module text of evaluation_sources.py states the 200-character cut and that a _belongs finding that the walk re-prefixes names the commit first (:60-:62), and a new test pins a detail of 200 characters that begins with the commit; it fails when [:_MAX_DETAIL] is removed (554 != 200); (3) the two test docstrings name the exact findings they assert (test_evaluation.py :412-:426). Status: open -> done.
