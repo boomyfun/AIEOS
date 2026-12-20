@@ -1,0 +1,101 @@
+# Task contract TASK-317 (the second clean-up task of the series of D-11064; D-11093 ruling (a); master plan point (6) (c), revision 22's order).
+# Text point taken by rule 23 by file: DEF-0252 (closes as done if its points (i) to (vi) are all met).
+# Not taken, reason (3), each with its file:line (D-11095 (2)): DEF-0030 :19 (the writer is due before M3 exits; not launcher
+# text), DEF-0058 :22 (none of its three events is this task), DEF-0101 :62-:64 (closes when the real runtime starter is built),
+# DEF-0131 :17 (REPLAN and ESCALATE operation; kept in M8 at :25), DEF-0142 :50 (its Resume-when is a landed fix route and an
+# owner answer; neither holds), DEF-0152 :25 (the BT3 contract), DEF-0156 :17 (a chosen producer), DEF-0233 :18 (none of its four
+# events holds), DEF-0236 :17 (a revision of specification 1 section 7 or specification 7), DEF-0237 :19 (its Resume-when is not
+# met, since launcher.py is not among its three files; (1) and (3) for check need a design at :38), DEF-0238 :32 and :60 (its
+# Resume-when is met, since the item names launcher.py; its one open point (12) needs the mutant set rebuilt and run).
+# THE CHANGE. (D1) src/aieos_bootstrap/launcher.py, docstring text only: the Limits of step 3b4 (the paragraph from "Limits:"
+#    to "(carried in DEF-0030's Log)." at main :89-:102) are replaced by the final text of D-11094 (2), with its changes T1
+#    and T2, wrapped to at most 118 characters with the indent of the lines it replaces. No behaviour change. No test is
+#    added, since no test pins this text (D-11093, D-11094).
+# POINT MAP (DEF-0252): (i) the four refusing reasons form, revisions, entity and argument are named and no_row is excluded
+#    (stale_trigger.py :111-:129); (ii) a missing file or a no_row result can lead to evidence.stale through stale.stale
+#    (stale.py :168-:170; stale_trigger.py :24-:26); (iii) the default callers and the ceiling of 10000 for max_tasks
+#    (stale_trigger.py :105-:107; reconcile_values.py :88-:89; launcher.py :716-:720); (iv) 'needed but not enough' is replaced
+#    by 'no change of the log lifts it, since the log is only appended to'; (v) one scope sentence names the trigger=, recover=
+#    and read_log= arguments of start; (vi) the short line is removed by the rewrap.
+# MUTANTS: none (text only).
+# SIZE (rule 15): 1 file changed outside tests (launcher.py), about 16 changed lines; within 8 files and 500 lines. No rule 21
+#    request.
+# CHANGE CLASS: high (launcher.py is a core path). owner_kept_act false. No path under .github/ changes.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile; never a governor result.
+# BASE TESTS (GOV-003): none expected; the code-commit request names any test that fails, by machine output; a test failing for
+#    any other cause is a stop.
+# KNOWN LIMITS: (a) the 11 items named above stay open on their own schedule; (b) each claim of the new text is only as true as
+#    the code lines of the point map; (c) the order of the 21 other owed items is due in the acceptance request, not here.
+task: TASK-317
+contract_version: v1
+task_type: clean-up
+objective: >-
+  Make exact the text of the Limits of the stale-evidence trigger's call site in launcher.py, so that the item that names
+  its points closes as done.
+traces_to:
+  - docs/Deferred/DEF-0252-text-points-of-the-limits-of-launcher-step-3b4-left-after-task-316.md
+input_state:
+  base_commit: a97ba9d452b11468d46f0c5ce28b41f784b23795
+  depends_on: []
+  intent_versions: {}
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/recovery.py
+  - tests/**
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0252: each of points (i) to (vi) is met by the new text of the Limits of step 3b4, each claim backed by the code
+      line of the point map in this file's header; a point whose text the code does not support is stated not taken and the
+      item stays open.
+  - AC2: >-
+      Behaviour: every behaviour is as before; the existing tests pass and the whole suite passes, one module per run, the
+      counts in the code-commit request.
+  - AC3: >-
+      Scope and bytes by machine: exactly one path changes (src/aieos_bootstrap/launcher.py); every changed line lies inside
+      the Limits paragraph of step 3b4 (main :89-:102); no added line is over 120 characters; no added line holds a tab, a
+      carriage return or a non-ASCII byte.
+  - AC4: >-
+      CI of the task branch at the code commit succeeds; two reviews (an other-model review, Haiku 5.5, and a decision-agent
+      review by a fresh instance) bound to the evaluated commit, the contract and the pins before any fast-forward of main;
+      rule 22's one push 2b applies.
+  - AC5: >-
+      Closing and limits, stated at acceptance: each item of the rule-23 table gets one state; the order of the 21 other owed
+      items is given with its closing change or its reason to stay open (D-11094 (3)); DEF-0245 gets its Log line; DEF-0252
+      closes as done only if (i) to (vi) are all met.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/launcher.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
