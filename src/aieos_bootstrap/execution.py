@@ -90,13 +90,12 @@ Readings (the implementer's, not the contract's own words):
 
 The limits of the Resume Check, appended as returned (AC8; scope note points (i) and (ii), decision D-683):
 - Point (i): specification 1 revision 2 (line 70) allows READY -> STALE when the Resume Check gives REPLAN on a READY
-  task, but resume_check.py's READY branch returns the conflict.detected only, as specification 3 section 10's older
-  text says. This module appends what check returns and does not change resume_check.py: such a task stays READY
-  with no lease, and, while its inputs are unchanged, the next Resume Check gives REPLAN again (it fails safe). The
-  record names no uncovered entry for point (i) itself; the caller sees the decision REPLAN and no lease. The
-  alignment is carried (DEF-0030).
-- A check-4 REPLAN gives no task.stale, and every conflict.detected has tasks []; the record names both in its
-  uncovered entries, which the result passes on.
+  task, and resume_check.py now returns conflict.detected then task.stale for a READY task as for REWORK and
+  IN_PROGRESS (TASK-320; DEF-0030). This module appends what check returns; the projection maps task.stale to STALE
+  from any state and does not check transitions (see the Limits below), so such a task is STALE with no lease.
+- A check-4 REPLAN gives one task.stale {intent_change, the record's own record_id} for every task state, with no
+  conflict.detected; every conflict.detected has tasks [], and the record names that in its uncovered entries, which
+  the result passes on.
 
 What it does not do (AC10, AC11): it gathers no Resume Check input (Git, the files at HEAD, the architecture entities,
 the runtime's max_risk and telemetry and the observed read-set are the caller's values; only task_state, log_seq and

@@ -646,17 +646,20 @@ def replan_over():
 
 
 class R8Limits(unittest.TestCase):
-    def test_replan_on_ready_appends_the_conflict_only(self):
-        """TASK-032 AC8: with the real check, REPLAN on a READY task appends the record and conflict.detected only, no
-        task.stale (point (i)), and the result names the record's uncovered entries."""
+    def test_replan_on_ready_appends_the_conflict_and_the_stale(self):
+        """TASK-320 AC2 (changed from TASK-032 AC8): with the real check, REPLAN on a READY task appends the record,
+        conflict.detected and task.stale (point (i), carried by DEF-0030 until TASK-320), grants no lease, and the result
+        names the record's uncovered entries."""
         w = World()
         w.check = resume_check.check
         r = w.run(inputs=full_inputs(w.log.seq, 'READY', **replan_over()))
         self.assertEqual((r['result'], r['decision']), ('decided', 'REPLAN'))
         types = [c[1][1] for c in w.calls if c[0] == 'append_event']
-        self.assertEqual(types, ['decision.execution', 'conflict.detected'])
+        self.assertEqual(types, ['decision.execution', 'conflict.detected', 'task.stale'])
         self.assertIn('conflict.detected tasks: the commits\' trailers are not an input', r['uncovered'])
         self.assertIsNone(r['lease'])
+        state, _ = execution._project(execution.records.check_log(w.log.data).lines, TASK)
+        self.assertEqual(state, 'STALE')
 
     def test_replan_on_rework_appends_the_stale(self):
         """TASK-032 AC8: the same REPLAN on a REWORK task gives the conflict and task.stale, appended as returned."""
@@ -667,6 +670,10 @@ class R8Limits(unittest.TestCase):
         types = [c[1][1] for c in w.calls if c[0] == 'append_event']
         self.assertEqual(types, ['decision.execution', 'conflict.detected', 'task.stale'])
         self.assertEqual(r['result'], 'decided')
+        self.assertIsNone(r['lease'])
+        # TASK-320 AC2: task.stale projects to STALE (execution.STATE_OF): the projection over the log the run left gives it
+        state, _ = execution._project(execution.records.check_log(w.log.data).lines, TASK)
+        self.assertEqual(state, 'STALE')
 
     def test_the_uncovered_entries_are_sorted_and_unique(self):
         """TASK-032 AC8, AC9: the result's uncovered are the record's string entries, sorted, without duplicates."""

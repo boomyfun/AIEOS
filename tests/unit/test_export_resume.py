@@ -48,8 +48,8 @@ from aieos_bootstrap import conformance, governor, resume_check  # noqa: E402
 GOVERNOR_FOLDER = 'fixtures'
 RC_FOLDER = GOVERNOR_FOLDER + '_' + 'rc'
 PLACEHOLDER = '<engine>'
-REFERENCE_RC_SHA256 = '861041e2c992004ec17d0de70911d1e6d4c4f0df088fa65cf875f0e3f6657802'
-FULL_REFERENCE_SHA256 = '01aeec8f12bcf11303e1ec08c1d87d866a7aa823066fe9c5f5eeace4c0ac6443'
+REFERENCE_RC_SHA256 = 'c3e179c2e494ac604cb223e9845a8c27cc7604c8300cd28f8b644478dc7d9df0'
+FULL_REFERENCE_SHA256 = 'ab135e631599eea2e68c8a07138af4f955be580a4868a01412d6a3464fa4867d'
 USAGE = 'usage: test_export_resume.py --root <folder> [--check]'
 
 

@@ -164,17 +164,21 @@ class EndToEnd(unittest.TestCase):
         r = run(mem, store, inputs(mem, 'BLOCKED'))
         self.assertEqual((r['result'], r['reason']), ('refused', 'state'))
 
-    def test_replan_on_ready_appends_the_conflict_only(self):
-        """TASK-032 AC8: REPLAN on a READY task appends the record and conflict.detected, no task.stale and no lease
-        (point (i))."""
+    def test_replan_on_ready_appends_the_conflict_and_the_stale(self):
+        """TASK-320 AC2 (changed from TASK-032 AC8): REPLAN on a READY task appends the record, conflict.detected and
+        task.stale (point (i)), grants no lease, and the log's check finds nothing."""
         mem, store = approved(), Store()
         over = {'commits': [{'id': COMMIT, 'paths': [{'path': 'src/app/api/policy.py', 'change': 'modified'}],
                              'submitted': False}],
                 'symbols': [{'interface': 'load_policy', 'base': 'F', 'head': 'G'}]}
         r = run(mem, store, inputs(mem, 'READY', **over))
         self.assertEqual((r['result'], r['decision'], r['lease']), ('decided', 'REPLAN', None))
-        self.assertEqual(mem.types()[-2:], ['decision.execution', 'conflict.detected'])
+        self.assertEqual(mem.types()[-3:], ['decision.execution', 'conflict.detected', 'task.stale'])
         self.assertEqual(store.leases, {})
+        self.assertEqual(list(records.check_log(mem.log).findings()), [])
+        # the projection maps task.stale to STALE (execution.STATE_OF): the projection over the log the run left gives it
+        state, _ = execution._project(records.check_log(mem.log).lines, TASK)
+        self.assertEqual(state, 'STALE')
 
     def test_a_store_refusal_leaves_the_record(self):
         """TASK-032 AC7: a session that is not started makes the grant refused with "session"; the record stays."""

@@ -11,6 +11,10 @@ SEEDS = (3, 11, 29, 47, 83)
 RUNS = 60
 RISKS = ('low', 'medium', 'high', 'critical')
 FILES = ['src/app/core/a.py', 'src/app/api/b.py', 'src/app/util/c.py', 'docs/d.md', 'tests/e.py']
+# The order of specification 3 section 7, written out here and not read from rc.ORDER (TASK-320, DEF-0035 R2 a): the
+# first outcome that fired is the decision; CONTINUE is the decision when none fired.
+SPEC_ORDER = ('STOP: violation', 'STOP: scope invalid', 'STOP: runtime insufficient', 'ESCALATE', 'BLOCKED', 'REPLAN',
+              'CONTINUE_WITH')
 
 
 def hexs(rng, n):
@@ -80,23 +84,46 @@ class Properties(unittest.TestCase):
         for _, inp in cases():
             rec = rc.check(inp)
             fired = rec['outcomes_fired']
-            self.assertEqual(fired, [o for o in rc.ORDER if o in fired])
+            self.assertEqual(fired, [o for o in SPEC_ORDER if o in fired])
             self.assertEqual(rec['decision'], fired[0] if fired else 'CONTINUE')
 
     def test_adding_a_fired_condition_never_gives_a_milder_decision(self):
-        rank = {d: i for i, d in enumerate(rc.ORDER + ('CONTINUE',))}
+        """TASK-320 (DEF-0035 R2 a): the rank is that of specification 3 section 7 written out in SPEC_ORDER (not
+        rc.ORDER, so a reordering of the module is seen), and the mutations cover a condition of each check that a
+        well-formed input can fire, one per check (check 1 fires no outcome, so it has none; its place is a second use of
+        check 8, a tokens use over its limit): a commit, put first so that a later
+        commit's change of the same path stays, that meets the write-set (2), a commit that meets the interface's
+        component with a symbol that changed (3), the current intent gone (4), a dependency not DONE (5), an article
+        violated (6), the runtime's max_risk gone (7) and the retries use over its limit (8)."""
+        self.assertEqual(rc.ORDER, SPEC_ORDER)
+        rank = {d: i for i, d in enumerate(SPEC_ORDER + ('CONTINUE',))}
         for rng, inp in cases():
             before = rc.check(inp)['decision']
             worse = copy.deepcopy(inp)
-            choice = rng.randrange(3)
+            choice = rng.randrange(8)
             if choice == 0:
-                worse['runtime']['max_risk'] = None
+                # check 1 fires no outcome: a base that is not an ancestor only makes the delta not computable, so checks 2
+                # and 3 are not run; this is not a fired condition added, so the mutation here is a second one of check 8
+                worse['budget_use']['tokens'] = {'used': '900k', 'reported': True}
             elif choice == 1:
-                worse['budget_use']['retries'] = {'used': 9, 'reported': True}
-            else:
+                worse['commits'].insert(0, {'id': hexs(rng, 40), 'paths': [{'path': 'src/app/core/a.py',
+                                                                            'change': 'modified'}], 'submitted': False})
+            elif choice == 2:
+                worse['commits'].insert(0, {'id': hexs(rng, 40), 'paths': [{'path': 'src/app/api/b.py',
+                                                                            'change': 'modified'}], 'submitted': False})
+                worse['symbols'] = [{'interface': 'load_policy', 'base': 'F', 'head': 'G'}]
+            elif choice == 3:
                 worse['intent_current'] = {}
+            elif choice == 4:
+                worse['dependencies'] = {d: {'state': 'READY', 'stale_evidence': True} for d in worse['dependencies']}
+            elif choice == 5:
+                worse['articles'][0]['violated'] = True
+            elif choice == 6:
+                worse['runtime']['max_risk'] = None
+            else:
+                worse['budget_use']['retries'] = {'used': 9, 'reported': True}
             after = rc.check(worse)['decision']
-            self.assertLessEqual(rank[after], rank[before], (before, after))
+            self.assertLessEqual(rank[after], rank[before], (choice, before, after))
 
     def test_the_inputs_are_never_changed(self):
         for _, inp in cases():

@@ -276,18 +276,15 @@ func TestFailClosed(t *testing.T) {
 }
 
 // The unexpected-error paths of resume_check.check fail closed (TASK-101 AC4 (b)): a panic while the inputs are read
-// or while the check runs is a case that cannot be computed, never a record; the ValueError of a budget amount is the
-// one panic that gives the Python's error record (AC4 (c)).
+// or while the check runs is a case that cannot be computed, never a record; the ValueError of a budget amount is no
+// longer a panic: a digit text of more than 4300 digits is a form that cannot be parsed, so a reported use of it gives
+// the error record of the input check (TASK-320; AC4 (c) of TASK-101 is replaced).
 func TestUnexpectedErrorsFailClosed(t *testing.T) {
 	if _, err := guarded(func() string { panic("x") }); !errors.Is(err, errCannotCompute) {
 		t.Errorf("a panic while reading the inputs: %v", err)
 	}
 	if rec, err := notCompleted(nil, nil, cannotCompute{"x"}); rec != nil || !errors.Is(err, errCannotCompute) {
 		t.Errorf("a panic while the check runs: %v %v", rec, err)
-	}
-	rec, err := notCompleted(nil, nil, pyValueError{})
-	if err != nil || rec["error"] != "the check could not complete: ValueError" {
-		t.Errorf("the ValueError of a budget amount: %v %v", rec, err)
 	}
 	fixtures, _ := documents(t)
 	v, err := parseJSON(fixtures)
@@ -296,9 +293,10 @@ func TestUnexpectedErrorsFailClosed(t *testing.T) {
 	}
 	inputs := firstCase(v.(*Obj), "fixtures_rc/rc_01").Val("inputs").(*Obj)
 	inputs.Val("budget_use").(*Obj).Val("tokens").(*Obj).Set("used", strings.Repeat("1", 4301)+"k")
-	rec, err = check(inputs, nil)
-	if err != nil || rec["error"] != "the check could not complete: ValueError" {
-		t.Errorf("a budget amount of 4301 digits: %v %v", rec, err)
+	rec, err := check(inputs, nil)
+	want := "an input is missing or malformed: budget use tokens is reported and not in a form that can be parsed (reading)"
+	if err != nil || rec["error"] != want {
+		t.Errorf("a reported budget use of 4301 digits: %v %v", rec, err)
 	}
 }
 
@@ -331,14 +329,12 @@ func TestDigitBound(t *testing.T) {
 		t.Errorf("the largest accepted digit count is not read")
 	}
 	for _, s := range []string{strings.Repeat("9", pySmallestRefusedDigits), strings.Repeat("0", pySmallestRefusedDigits)} {
-		func() {
-			defer func() {
-				if _, ok := recover().(pyValueError); !ok {
-					t.Errorf("a digit text of %d digits is not refused as the Python's ValueError", len(s))
-				}
-			}()
-			amount("tokens", s)
-		}()
+		if amount("tokens", s) != nil {
+			t.Errorf("a digit text of %d digits is read, not refused as a form that cannot be parsed", len(s))
+		}
+		if parsed("retries", s, false) != nil {
+			t.Errorf("a retries text of %d digits is read", len(s))
+		}
 	}
 	text := "{\n  \"a\": 1" + strings.Repeat("0", pyLargestAcceptedDigits) + "\n}\n"
 	if _, err := parseJSON([]byte(text)); err == nil {
@@ -349,8 +345,8 @@ func TestDigitBound(t *testing.T) {
 // Each entry of rcCases is checked: its inputs and code_sha256 given to check, the port's record compared with the
 // Python's whole record in the canonical text.
 func TestPythonComputedRecords(t *testing.T) {
-	if len(rcCases) != 49 {
-		t.Fatalf("%d cases, want 49", len(rcCases))
+	if len(rcCases) != 59 {
+		t.Fatalf("%d cases, want 59", len(rcCases))
 	}
 	for _, text := range rcCases {
 		v, err := parseJSON([]byte(text))
@@ -380,7 +376,7 @@ func TestPythonComputedRecords(t *testing.T) {
 	}
 }
 
-// rcCases are the 49 entries of the scratch run's output (SHA-256 5e224c6e0ebb1128...), each its canonical text.
+// rcCases are the 59 entries of the scratch run's output (SHA-256 11590f241837bcf2... of the entries joined), each its canonical text.
 var rcCases = []string{
 	`{
   "code_sha256": null,
@@ -6519,6 +6515,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -6842,6 +6847,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -7159,6 +7173,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -7490,6 +7513,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -7821,6 +7853,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -8146,6 +8187,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -8478,6 +8528,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -9503,6 +9562,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -9844,6 +9912,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -12197,147 +12274,19 @@ var rcCases = []string{
   },
   "name": "row 45: forms that cannot be parsed",
   "record": {
-    "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
-    "budgets": {
-      "disk": {
-        "limit": "5",
-        "reported": true,
-        "used": "1"
-      },
-      "tokens": {
-        "limit": "12q",
-        "reported": true,
-        "used": "1k"
-      },
-      "wall_time": {
-        "limit": "h",
-        "reported": true,
-        "used": "1h"
-      }
-    },
-    "checks": [
-      {
-        "check": 1,
-        "detail": "base_commit equals HEAD",
-        "outcome": null,
-        "status": "passed"
-      },
-      {
-        "check": 2,
-        "detail": "HEAD equals base_commit",
-        "outcome": null,
-        "status": "skipped"
-      },
-      {
-        "check": 3,
-        "detail": "HEAD equals base_commit",
-        "outcome": null,
-        "status": "skipped"
-      },
-      {
-        "check": 4,
-        "detail": "every intent version is current",
-        "outcome": null,
-        "status": "passed"
-      },
-      {
-        "check": 5,
-        "detail": "every dependency is DONE",
-        "outcome": null,
-        "status": "passed"
-      },
-      {
-        "check": 6,
-        "detail": "no applicable article is violated at HEAD",
-        "outcome": null,
-        "status": "passed"
-      },
-      {
-        "check": 7,
-        "detail": "max_risk high covers the task risk medium",
-        "outcome": null,
-        "status": "passed"
-      },
-      {
-        "check": 8,
-        "detail": "every reported budget use is within its limit",
-        "outcome": null,
-        "status": "passed"
-      }
-    ],
-    "constitution": {
-      "applicable": [
-        "INV-001"
-      ],
-      "no_result": [],
-      "violated": []
-    },
-    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
-    "contract_version": "v1",
-    "decision": "CONTINUE",
-    "delta": [],
-    "dependencies": {
-      "TASK-099": "DONE"
-    },
+    "decision": null,
     "engine_identity": {
       "code_sha256": null,
       "python": "3.14.0"
     },
+    "error": "an input is missing or malformed: contract autonomy.budgets has a name other than the four of specification 2 (reading): disk",
     "fact_kind": "interpretation",
-    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
-    "intent_versions": {
-      "SPEC-003": {
-        "contract": "v4",
-        "current": "v4"
-      }
-    },
-    "log_seq": 7,
-    "outcomes_fired": [],
-    "policy_version": "v2",
-    "read_set": {
-      "entries": [
-        {
-          "entry": "src/app/util/helpers.py",
-          "kind": "path",
-          "sources": [
-            "declared"
-          ]
-        },
-        {
-          "entry": "load_policy",
-          "kind": "interface",
-          "sources": [
-            "declared"
-          ]
-        },
-        {
-          "entry": "record",
-          "kind": "schema",
-          "sources": [
-            "declared"
-          ]
-        }
-      ],
-      "estimate": true,
-      "unanalysed": [],
-      "unresolved": []
-    },
     "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
     "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
-    "runtime": {
-      "adapter": "placeholder-adapter",
-      "max_risk": "high",
-      "task_risk": "medium"
-    },
-    "signatures": [],
     "source_class": "deterministic_tool_local",
     "state_effect": [],
     "subject": "TASK-100",
     "uncovered": [
-      "budget disk: a form that cannot be parsed",
-      "budget tokens: a form that cannot be parsed",
-      "budget wall_time: a form that cannot be parsed",
-      "read-set: no observed source, the effective read-set is an estimate",
       "engine_identity.code_sha256: not given by the caller"
     ]
   }
@@ -12787,7 +12736,7 @@ var rcCases = []string{
       "code_sha256": null,
       "python": "3.14.0"
     },
-    "error": "the check could not complete: ValueError",
+    "error": "an input is missing or malformed: budget use tokens is reported and not in a form that can be parsed (reading)",
     "fact_kind": "interpretation",
     "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
     "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
@@ -12951,7 +12900,7 @@ var rcCases = []string{
       "code_sha256": null,
       "python": "3.14.0"
     },
-    "error": "the check could not complete: ValueError",
+    "error": "an input is missing or malformed: budget use tokens is reported and not in a form that can be parsed (reading)",
     "fact_kind": "interpretation",
     "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
     "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
@@ -14012,6 +13961,15 @@ var rcCases = []string{
         },
         "task_id": "TASK-100",
         "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
       }
     ],
     "subject": "TASK-100",
@@ -14318,6 +14276,2682 @@ var rcCases = []string{
       "task_risk": "medium"
     },
     "signatures": [],
+    "source_class": "deterministic_tool_local",
+    "state_effect": [],
+    "subject": "TASK-100",
+    "uncovered": [
+      "engine_identity.code_sha256: not given by the caller"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [
+      {
+        "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "paths": [
+          {
+            "change": "modified",
+            "path": "lib/m.py"
+          }
+        ],
+        "submitted": false
+      }
+    ],
+    "components": [
+      {
+        "id": "C1",
+        "paths": [
+          "lib"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "400k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "I1"
+        ],
+        "paths": [],
+        "schemas": []
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "intent_current": {
+      "SPEC-003": "v4"
+    },
+    "interfaces": [
+      {
+        "component": "C1",
+        "id": "I1"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": null,
+        "head": "s",
+        "interface": "I1"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "READY"
+  },
+  "name": "replan_check_3_ready",
+  "record": {
+    "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "budgets": {
+      "human_attention": {
+        "limit": "10m",
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "limit": 2,
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "limit": "400k",
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "limit": "2h",
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "checks": [
+      {
+        "check": 1,
+        "detail": "1 paths changed since base_commit",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 2,
+        "detail": "delta does not meet the write-set",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 3,
+        "detail": "a met entry is breaking: I1",
+        "outcome": "REPLAN",
+        "status": "fired"
+      },
+      {
+        "check": 4,
+        "detail": "every intent version is current",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 5,
+        "detail": "every dependency is DONE",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 6,
+        "detail": "no applicable article is violated at HEAD",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 7,
+        "detail": "max_risk high covers the task risk medium",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 8,
+        "detail": "every reported budget use is within its limit",
+        "outcome": null,
+        "status": "passed"
+      }
+    ],
+    "constitution": {
+      "applicable": [
+        "INV-001"
+      ],
+      "no_result": [],
+      "violated": []
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "contract_version": "v1",
+    "decision": "REPLAN",
+    "delta": [
+      {
+        "change": "modified",
+        "path": "lib/m.py"
+      }
+    ],
+    "dependencies": {
+      "TASK-099": "DONE"
+    },
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "fact_kind": "interpretation",
+    "head_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "intent_versions": {
+      "SPEC-003": {
+        "contract": "v4",
+        "current": "v4"
+      }
+    },
+    "log_seq": 7,
+    "outcomes_fired": [
+      "REPLAN"
+    ],
+    "policy_version": "v2",
+    "read_set": {
+      "entries": [
+        {
+          "entry": "I1",
+          "kind": "interface",
+          "sources": [
+            "declared"
+          ]
+        }
+      ],
+      "estimate": true,
+      "unanalysed": [],
+      "unresolved": []
+    },
+    "record_id": "1bb7f34070564e48ee32e053bbe49cafad9cba75c63b83b3b823aa47aaea729e",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high",
+      "task_risk": "medium"
+    },
+    "signatures": [
+      {
+        "entry": "I1",
+        "kind": "interface",
+        "reason": "the symbol is in no file at one commit",
+        "verdict": "breaking"
+      }
+    ],
+    "source_class": "deterministic_tool_local",
+    "state_effect": [
+      {
+        "event_id": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0",
+        "payload": {
+          "interfaces": [
+            "I1"
+          ],
+          "paths": [],
+          "tasks": []
+        },
+        "task_id": "TASK-100",
+        "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
+      }
+    ],
+    "subject": "TASK-100",
+    "uncovered": [
+      "read-set: no observed source, the effective read-set is an estimate",
+      "engine_identity.code_sha256: not given by the caller",
+      "conflict.detected tasks: the commits' trailers are not an input"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [],
+    "components": [
+      {
+        "id": "CMP-API",
+        "paths": [
+          "src/app/api/**"
+        ],
+        "tags": []
+      },
+      {
+        "id": "CMP-CORE",
+        "paths": [
+          "src/app/core/**"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "400k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "load_policy"
+        ],
+        "paths": [
+          "src/app/util/helpers.py"
+        ],
+        "schemas": [
+          "record"
+        ]
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_current": {
+      "SPEC-003": "v40"
+    },
+    "interfaces": [
+      {
+        "component": "CMP-API",
+        "id": "load_policy"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "head": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "interface": "load_policy"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "READY"
+  },
+  "name": "replan_check_4_ready",
+  "record": {
+    "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "budgets": {
+      "human_attention": {
+        "limit": "10m",
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "limit": 2,
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "limit": "400k",
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "limit": "2h",
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "checks": [
+      {
+        "check": 1,
+        "detail": "base_commit equals HEAD",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 2,
+        "detail": "HEAD equals base_commit",
+        "outcome": null,
+        "status": "skipped"
+      },
+      {
+        "check": 3,
+        "detail": "HEAD equals base_commit",
+        "outcome": null,
+        "status": "skipped"
+      },
+      {
+        "check": 4,
+        "detail": "intent moved or missing at HEAD: SPEC-003",
+        "outcome": "REPLAN",
+        "status": "fired"
+      },
+      {
+        "check": 5,
+        "detail": "every dependency is DONE",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 6,
+        "detail": "no applicable article is violated at HEAD",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 7,
+        "detail": "max_risk high covers the task risk medium",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 8,
+        "detail": "every reported budget use is within its limit",
+        "outcome": null,
+        "status": "passed"
+      }
+    ],
+    "constitution": {
+      "applicable": [
+        "INV-001"
+      ],
+      "no_result": [],
+      "violated": []
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "contract_version": "v1",
+    "decision": "REPLAN",
+    "delta": [],
+    "dependencies": {
+      "TASK-099": "DONE"
+    },
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "fact_kind": "interpretation",
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_versions": {
+      "SPEC-003": {
+        "contract": "v4",
+        "current": "v40"
+      }
+    },
+    "log_seq": 7,
+    "outcomes_fired": [
+      "REPLAN"
+    ],
+    "policy_version": "v2",
+    "read_set": {
+      "entries": [
+        {
+          "entry": "src/app/util/helpers.py",
+          "kind": "path",
+          "sources": [
+            "declared"
+          ]
+        },
+        {
+          "entry": "load_policy",
+          "kind": "interface",
+          "sources": [
+            "declared"
+          ]
+        },
+        {
+          "entry": "record",
+          "kind": "schema",
+          "sources": [
+            "declared"
+          ]
+        }
+      ],
+      "estimate": true,
+      "unanalysed": [],
+      "unresolved": []
+    },
+    "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high",
+      "task_risk": "medium"
+    },
+    "signatures": [],
+    "source_class": "deterministic_tool_local",
+    "state_effect": [
+      {
+        "event_id": "3f746a5a3e4075240a375d943481b04a8778c95092c3c14ab1acd19a4911e1af",
+        "payload": {
+          "cause": "intent_change",
+          "refers_to": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
+      }
+    ],
+    "subject": "TASK-100",
+    "uncovered": [
+      "read-set: no observed source, the effective read-set is an estimate",
+      "engine_identity.code_sha256: not given by the caller"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [
+      {
+        "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "paths": [
+          {
+            "change": "modified",
+            "path": "lib/m.py"
+          }
+        ],
+        "submitted": false
+      }
+    ],
+    "components": [
+      {
+        "id": "C1",
+        "paths": [
+          "lib"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "400k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "I1"
+        ],
+        "paths": [],
+        "schemas": []
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "intent_current": {
+      "SPEC-003": "v4"
+    },
+    "interfaces": [
+      {
+        "component": "C1",
+        "id": "I1"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": null,
+        "head": "s",
+        "interface": "I1"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "REWORK"
+  },
+  "name": "replan_check_3_rework",
+  "record": {
+    "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "budgets": {
+      "human_attention": {
+        "limit": "10m",
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "limit": 2,
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "limit": "400k",
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "limit": "2h",
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "checks": [
+      {
+        "check": 1,
+        "detail": "1 paths changed since base_commit",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 2,
+        "detail": "delta does not meet the write-set",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 3,
+        "detail": "a met entry is breaking: I1",
+        "outcome": "REPLAN",
+        "status": "fired"
+      },
+      {
+        "check": 4,
+        "detail": "every intent version is current",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 5,
+        "detail": "every dependency is DONE",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 6,
+        "detail": "no applicable article is violated at HEAD",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 7,
+        "detail": "max_risk high covers the task risk medium",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 8,
+        "detail": "every reported budget use is within its limit",
+        "outcome": null,
+        "status": "passed"
+      }
+    ],
+    "constitution": {
+      "applicable": [
+        "INV-001"
+      ],
+      "no_result": [],
+      "violated": []
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "contract_version": "v1",
+    "decision": "REPLAN",
+    "delta": [
+      {
+        "change": "modified",
+        "path": "lib/m.py"
+      }
+    ],
+    "dependencies": {
+      "TASK-099": "DONE"
+    },
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "fact_kind": "interpretation",
+    "head_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "intent_versions": {
+      "SPEC-003": {
+        "contract": "v4",
+        "current": "v4"
+      }
+    },
+    "log_seq": 7,
+    "outcomes_fired": [
+      "REPLAN"
+    ],
+    "policy_version": "v2",
+    "read_set": {
+      "entries": [
+        {
+          "entry": "I1",
+          "kind": "interface",
+          "sources": [
+            "declared"
+          ]
+        }
+      ],
+      "estimate": true,
+      "unanalysed": [],
+      "unresolved": []
+    },
+    "record_id": "1bb7f34070564e48ee32e053bbe49cafad9cba75c63b83b3b823aa47aaea729e",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high",
+      "task_risk": "medium"
+    },
+    "signatures": [
+      {
+        "entry": "I1",
+        "kind": "interface",
+        "reason": "the symbol is in no file at one commit",
+        "verdict": "breaking"
+      }
+    ],
+    "source_class": "deterministic_tool_local",
+    "state_effect": [
+      {
+        "event_id": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0",
+        "payload": {
+          "interfaces": [
+            "I1"
+          ],
+          "paths": [],
+          "tasks": []
+        },
+        "task_id": "TASK-100",
+        "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
+      }
+    ],
+    "subject": "TASK-100",
+    "uncovered": [
+      "read-set: no observed source, the effective read-set is an estimate",
+      "engine_identity.code_sha256: not given by the caller",
+      "conflict.detected tasks: the commits' trailers are not an input"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [],
+    "components": [
+      {
+        "id": "CMP-API",
+        "paths": [
+          "src/app/api/**"
+        ],
+        "tags": []
+      },
+      {
+        "id": "CMP-CORE",
+        "paths": [
+          "src/app/core/**"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "400k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "load_policy"
+        ],
+        "paths": [
+          "src/app/util/helpers.py"
+        ],
+        "schemas": [
+          "record"
+        ]
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_current": {
+      "SPEC-003": "v40"
+    },
+    "interfaces": [
+      {
+        "component": "CMP-API",
+        "id": "load_policy"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "head": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "interface": "load_policy"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "REWORK"
+  },
+  "name": "replan_check_4_rework",
+  "record": {
+    "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "budgets": {
+      "human_attention": {
+        "limit": "10m",
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "limit": 2,
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "limit": "400k",
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "limit": "2h",
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "checks": [
+      {
+        "check": 1,
+        "detail": "base_commit equals HEAD",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 2,
+        "detail": "HEAD equals base_commit",
+        "outcome": null,
+        "status": "skipped"
+      },
+      {
+        "check": 3,
+        "detail": "HEAD equals base_commit",
+        "outcome": null,
+        "status": "skipped"
+      },
+      {
+        "check": 4,
+        "detail": "intent moved or missing at HEAD: SPEC-003",
+        "outcome": "REPLAN",
+        "status": "fired"
+      },
+      {
+        "check": 5,
+        "detail": "every dependency is DONE",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 6,
+        "detail": "no applicable article is violated at HEAD",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 7,
+        "detail": "max_risk high covers the task risk medium",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 8,
+        "detail": "every reported budget use is within its limit",
+        "outcome": null,
+        "status": "passed"
+      }
+    ],
+    "constitution": {
+      "applicable": [
+        "INV-001"
+      ],
+      "no_result": [],
+      "violated": []
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "contract_version": "v1",
+    "decision": "REPLAN",
+    "delta": [],
+    "dependencies": {
+      "TASK-099": "DONE"
+    },
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "fact_kind": "interpretation",
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_versions": {
+      "SPEC-003": {
+        "contract": "v4",
+        "current": "v40"
+      }
+    },
+    "log_seq": 7,
+    "outcomes_fired": [
+      "REPLAN"
+    ],
+    "policy_version": "v2",
+    "read_set": {
+      "entries": [
+        {
+          "entry": "src/app/util/helpers.py",
+          "kind": "path",
+          "sources": [
+            "declared"
+          ]
+        },
+        {
+          "entry": "load_policy",
+          "kind": "interface",
+          "sources": [
+            "declared"
+          ]
+        },
+        {
+          "entry": "record",
+          "kind": "schema",
+          "sources": [
+            "declared"
+          ]
+        }
+      ],
+      "estimate": true,
+      "unanalysed": [],
+      "unresolved": []
+    },
+    "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high",
+      "task_risk": "medium"
+    },
+    "signatures": [],
+    "source_class": "deterministic_tool_local",
+    "state_effect": [
+      {
+        "event_id": "3f746a5a3e4075240a375d943481b04a8778c95092c3c14ab1acd19a4911e1af",
+        "payload": {
+          "cause": "intent_change",
+          "refers_to": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
+      }
+    ],
+    "subject": "TASK-100",
+    "uncovered": [
+      "read-set: no observed source, the effective read-set is an estimate",
+      "engine_identity.code_sha256: not given by the caller"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [
+      {
+        "id": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "paths": [
+          {
+            "change": "modified",
+            "path": "lib/m.py"
+          }
+        ],
+        "submitted": false
+      }
+    ],
+    "components": [
+      {
+        "id": "C1",
+        "paths": [
+          "lib"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "400k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "I1"
+        ],
+        "paths": [],
+        "schemas": []
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "intent_current": {
+      "SPEC-003": "v4"
+    },
+    "interfaces": [
+      {
+        "component": "C1",
+        "id": "I1"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": null,
+        "head": "s",
+        "interface": "I1"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "IN_PROGRESS"
+  },
+  "name": "replan_check_3_in_progress",
+  "record": {
+    "base_commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "budgets": {
+      "human_attention": {
+        "limit": "10m",
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "limit": 2,
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "limit": "400k",
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "limit": "2h",
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "checks": [
+      {
+        "check": 1,
+        "detail": "1 paths changed since base_commit",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 2,
+        "detail": "delta does not meet the write-set",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 3,
+        "detail": "a met entry is breaking: I1",
+        "outcome": "REPLAN",
+        "status": "fired"
+      },
+      {
+        "check": 4,
+        "detail": "every intent version is current",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 5,
+        "detail": "every dependency is DONE",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 6,
+        "detail": "no applicable article is violated at HEAD",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 7,
+        "detail": "max_risk high covers the task risk medium",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 8,
+        "detail": "every reported budget use is within its limit",
+        "outcome": null,
+        "status": "passed"
+      }
+    ],
+    "constitution": {
+      "applicable": [
+        "INV-001"
+      ],
+      "no_result": [],
+      "violated": []
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "contract_version": "v1",
+    "decision": "REPLAN",
+    "delta": [
+      {
+        "change": "modified",
+        "path": "lib/m.py"
+      }
+    ],
+    "dependencies": {
+      "TASK-099": "DONE"
+    },
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "fact_kind": "interpretation",
+    "head_commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "intent_versions": {
+      "SPEC-003": {
+        "contract": "v4",
+        "current": "v4"
+      }
+    },
+    "log_seq": 7,
+    "outcomes_fired": [
+      "REPLAN"
+    ],
+    "policy_version": "v2",
+    "read_set": {
+      "entries": [
+        {
+          "entry": "I1",
+          "kind": "interface",
+          "sources": [
+            "declared"
+          ]
+        }
+      ],
+      "estimate": true,
+      "unanalysed": [],
+      "unresolved": []
+    },
+    "record_id": "1bb7f34070564e48ee32e053bbe49cafad9cba75c63b83b3b823aa47aaea729e",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high",
+      "task_risk": "medium"
+    },
+    "signatures": [
+      {
+        "entry": "I1",
+        "kind": "interface",
+        "reason": "the symbol is in no file at one commit",
+        "verdict": "breaking"
+      }
+    ],
+    "source_class": "deterministic_tool_local",
+    "state_effect": [
+      {
+        "event_id": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0",
+        "payload": {
+          "interfaces": [
+            "I1"
+          ],
+          "paths": [],
+          "tasks": []
+        },
+        "task_id": "TASK-100",
+        "type": "conflict.detected"
+      },
+      {
+        "event_id": "b4e79e8f68a2287dbd080b2959425ceb9c7c928f4f8f7869d9dc3724aaf6dc31",
+        "payload": {
+          "cause": "conflict",
+          "refers_to": "6d9870c1bb8dbb114ccc361850fb6c62891ef55283f027cb2fc4ab1ae038f1f0"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
+      }
+    ],
+    "subject": "TASK-100",
+    "uncovered": [
+      "read-set: no observed source, the effective read-set is an estimate",
+      "engine_identity.code_sha256: not given by the caller",
+      "conflict.detected tasks: the commits' trailers are not an input"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [],
+    "components": [
+      {
+        "id": "CMP-API",
+        "paths": [
+          "src/app/api/**"
+        ],
+        "tags": []
+      },
+      {
+        "id": "CMP-CORE",
+        "paths": [
+          "src/app/core/**"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "400k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "load_policy"
+        ],
+        "paths": [
+          "src/app/util/helpers.py"
+        ],
+        "schemas": [
+          "record"
+        ]
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_current": {
+      "SPEC-003": "v40"
+    },
+    "interfaces": [
+      {
+        "component": "CMP-API",
+        "id": "load_policy"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "head": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "interface": "load_policy"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "IN_PROGRESS"
+  },
+  "name": "replan_check_4_in_progress",
+  "record": {
+    "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "budgets": {
+      "human_attention": {
+        "limit": "10m",
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "limit": 2,
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "limit": "400k",
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "limit": "2h",
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "checks": [
+      {
+        "check": 1,
+        "detail": "base_commit equals HEAD",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 2,
+        "detail": "HEAD equals base_commit",
+        "outcome": null,
+        "status": "skipped"
+      },
+      {
+        "check": 3,
+        "detail": "HEAD equals base_commit",
+        "outcome": null,
+        "status": "skipped"
+      },
+      {
+        "check": 4,
+        "detail": "intent moved or missing at HEAD: SPEC-003",
+        "outcome": "REPLAN",
+        "status": "fired"
+      },
+      {
+        "check": 5,
+        "detail": "every dependency is DONE",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 6,
+        "detail": "no applicable article is violated at HEAD",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 7,
+        "detail": "max_risk high covers the task risk medium",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 8,
+        "detail": "every reported budget use is within its limit",
+        "outcome": null,
+        "status": "passed"
+      }
+    ],
+    "constitution": {
+      "applicable": [
+        "INV-001"
+      ],
+      "no_result": [],
+      "violated": []
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "contract_version": "v1",
+    "decision": "REPLAN",
+    "delta": [],
+    "dependencies": {
+      "TASK-099": "DONE"
+    },
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "fact_kind": "interpretation",
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_versions": {
+      "SPEC-003": {
+        "contract": "v4",
+        "current": "v40"
+      }
+    },
+    "log_seq": 7,
+    "outcomes_fired": [
+      "REPLAN"
+    ],
+    "policy_version": "v2",
+    "read_set": {
+      "entries": [
+        {
+          "entry": "src/app/util/helpers.py",
+          "kind": "path",
+          "sources": [
+            "declared"
+          ]
+        },
+        {
+          "entry": "load_policy",
+          "kind": "interface",
+          "sources": [
+            "declared"
+          ]
+        },
+        {
+          "entry": "record",
+          "kind": "schema",
+          "sources": [
+            "declared"
+          ]
+        }
+      ],
+      "estimate": true,
+      "unanalysed": [],
+      "unresolved": []
+    },
+    "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high",
+      "task_risk": "medium"
+    },
+    "signatures": [],
+    "source_class": "deterministic_tool_local",
+    "state_effect": [
+      {
+        "event_id": "3f746a5a3e4075240a375d943481b04a8778c95092c3c14ab1acd19a4911e1af",
+        "payload": {
+          "cause": "intent_change",
+          "refers_to": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c"
+        },
+        "task_id": "TASK-100",
+        "type": "task.stale"
+      }
+    ],
+    "subject": "TASK-100",
+    "uncovered": [
+      "read-set: no observed source, the effective read-set is an estimate",
+      "engine_identity.code_sha256: not given by the caller"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [],
+    "components": [
+      {
+        "id": "CMP-API",
+        "paths": [
+          "src/app/api/**"
+        ],
+        "tags": []
+      },
+      {
+        "id": "CMP-CORE",
+        "paths": [
+          "src/app/core/**"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "cost": 5,
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "400k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "load_policy"
+        ],
+        "paths": [
+          "src/app/util/helpers.py"
+        ],
+        "schemas": [
+          "record"
+        ]
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_current": {
+      "SPEC-003": "v4"
+    },
+    "interfaces": [
+      {
+        "component": "CMP-API",
+        "id": "load_policy"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "head": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "interface": "load_policy"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "READY"
+  },
+  "name": "budget_name_outside_the_four",
+  "record": {
+    "decision": null,
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "error": "an input is missing or malformed: contract autonomy.budgets has a name other than the four of specification 2 (reading): cost",
+    "fact_kind": "interpretation",
+    "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "source_class": "deterministic_tool_local",
+    "state_effect": [],
+    "subject": "TASK-100",
+    "uncovered": [
+      "engine_identity.code_sha256: not given by the caller"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [],
+    "components": [
+      {
+        "id": "CMP-API",
+        "paths": [
+          "src/app/api/**"
+        ],
+        "tags": []
+      },
+      {
+        "id": "CMP-CORE",
+        "paths": [
+          "src/app/core/**"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "load_policy"
+        ],
+        "paths": [
+          "src/app/util/helpers.py"
+        ],
+        "schemas": [
+          "record"
+        ]
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_current": {
+      "SPEC-003": "v4"
+    },
+    "interfaces": [
+      {
+        "component": "CMP-API",
+        "id": "load_policy"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "head": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "interface": "load_policy"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "READY"
+  },
+  "name": "tokens_limit_beyond_the_int_limit",
+  "record": {
+    "decision": null,
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "error": "an input is missing or malformed: contract autonomy.budgets tokens is not in the form of specification 2 (reading)",
+    "fact_kind": "interpretation",
+    "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "source_class": "deterministic_tool_local",
+    "state_effect": [],
+    "subject": "TASK-100",
+    "uncovered": [
+      "engine_identity.code_sha256: not given by the caller"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [],
+    "components": [
+      {
+        "id": "CMP-API",
+        "paths": [
+          "src/app/api/**"
+        ],
+        "tags": []
+      },
+      {
+        "id": "CMP-CORE",
+        "paths": [
+          "src/app/core/**"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": "99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999",
+          "tokens": "400k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "load_policy"
+        ],
+        "paths": [
+          "src/app/util/helpers.py"
+        ],
+        "schemas": [
+          "record"
+        ]
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_current": {
+      "SPEC-003": "v4"
+    },
+    "interfaces": [
+      {
+        "component": "CMP-API",
+        "id": "load_policy"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "head": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "interface": "load_policy"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "READY"
+  },
+  "name": "retries_text_limit_beyond_the_int_limit",
+  "record": {
+    "decision": null,
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "error": "an input is missing or malformed: contract autonomy.budgets retries is not in the form of specification 2 (reading)",
+    "fact_kind": "interpretation",
+    "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "source_class": "deterministic_tool_local",
+    "state_effect": [],
+    "subject": "TASK-100",
+    "uncovered": [
+      "engine_identity.code_sha256: not given by the caller"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "articles": [
+      {
+        "applicability": {
+          "task_types": [
+            "implementation",
+            "refactoring"
+          ]
+        },
+        "id": "INV-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "src/**"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "99999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999999k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [],
+    "components": [
+      {
+        "id": "CMP-API",
+        "paths": [
+          "src/app/api/**"
+        ],
+        "tags": []
+      },
+      {
+        "id": "CMP-CORE",
+        "paths": [
+          "src/app/core/**"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "400k",
+          "wall_time": "2h"
+        },
+        "max_level": "L1"
+      },
+      "constitution": [
+        "INV-001"
+      ],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "load_policy"
+        ],
+        "paths": [
+          "src/app/util/helpers.py"
+        ],
+        "schemas": [
+          "record"
+        ]
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "src/app/core/**"
+        ]
+      }
+    },
+    "contract_hash": "4db988fbcd6707723931f83b044b3ff906ad2c82851ce086090daca5df0f10ce",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "43ce150f6b4a83acc25b946af3b3f720473ccc93",
+    "intent_current": {
+      "SPEC-003": "v4"
+    },
+    "interfaces": [
+      {
+        "component": "CMP-API",
+        "id": "load_policy"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": null,
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "src/**"
+          ]
+        },
+        "risk": "medium"
+      }
+    ],
+    "runtime": {
+      "adapter": "placeholder-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "327659b714dff6e0742d9315b5cfa034b0521915a1ba6cc8adc76cb910b75cc5"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "head": "FunctionDef(name='load_policy', args=arguments(args=[arg(arg='path', annotation=Name(id='str', ctx=Load()))]), body=[Pass()], returns=Name(id='dict', ctx=Load()))",
+        "interface": "load_policy"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "READY"
+  },
+  "name": "tokens_use_beyond_the_int_limit",
+  "record": {
+    "decision": null,
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "error": "an input is missing or malformed: budget use tokens is reported and not in a form that can be parsed (reading)",
+    "fact_kind": "interpretation",
+    "record_id": "eafdbd5219772b76fa1372a5cb57ba0215d870f3c213e79fd5d22107ca51589c",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
     "source_class": "deterministic_tool_local",
     "state_effect": [],
     "subject": "TASK-100",

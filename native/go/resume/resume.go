@@ -35,6 +35,10 @@ var (
 	reAmount   = regexp.MustCompile(`^([0-9]+)([a-z]*)$`)
 	tokenUnits = map[string]int64{"": 1, "k": 1000, "m": 1000000}
 	timeUnits  = map[string]int64{"s": 1, "m": 60, "h": 3600, "d": 86400}
+	// reRetriesText is _RETRIES_TEXT: a retries limit given as text is 0 or a whole number with no sign, space or
+	// leading zero.
+	reRetriesText = regexp.MustCompile(`^(0|[1-9][0-9]*)$`)
+	rcBudgetNames = []string{"tokens", "wall_time", "retries", "human_attention"}
 )
 
 // errCannotCompute marks a case the port cannot compute: where the Python would return "an input could not be
@@ -377,6 +381,13 @@ func checkInputs(v any) string {
 			return "a budget use is not {used, reported}"
 		}
 	}
+	limits := inp.Val("contract").(*Obj).Val("autonomy").(*Obj).Val("budgets").(*Obj)
+	for _, k := range bu.keys {
+		u := bu.vals[k].(*Obj)
+		if _, listed := limits.vals[k]; listed && u.Val("reported").(bool) && parsed(k, u.Val("used"), true) == nil {
+			return "budget use " + k + " is reported and not in a form that can be parsed (reading)"
+		}
+	}
 	return ""
 }
 
@@ -461,6 +472,14 @@ func checkContract(v any) string {
 	}
 	if !ok {
 		return "contract autonomy.budgets is not an object of limits"
+	}
+	for _, k := range b.keys {
+		if !in(rcBudgetNames, k) {
+			return "contract autonomy.budgets has a name other than the four of specification 2 (reading): " + k
+		}
+		if parsed(k, b.vals[k], false) == nil {
+			return "contract autonomy.budgets " + k + " is not in the form of specification 2 (reading)"
+		}
 	}
 	return ""
 }
@@ -806,8 +825,25 @@ func (c *rc) taskRisk() (string, []string) {
 	return risk, unmatched
 }
 
+// parsed is _parsed: a budget's limit (isUse false) or use (isUse true) as a number, or nil when its form cannot be
+// parsed: tokens, wall_time and human_attention as amount reads them; retries an int from 0 and, for a limit only, a
+// text that fully matches 0 or a whole number with no sign, space or leading zero.
+func parsed(name string, value any, isUse bool) *big.Int {
+	if name == "retries" {
+		if rcInt(value) {
+			return value.(*big.Int)
+		}
+		if s, ok := value.(string); ok && !isUse && reRetriesText.MatchString(s) && len(s) <= maxIntDigits {
+			n, _ := new(big.Int).SetString(s, 10)
+			return n
+		}
+		return nil
+	}
+	return amount(name, value)
+}
+
 // amount is _amount: a budget's value as a number, or nil when its form cannot be parsed. A digit text that
-// Python's int() refuses (more than 4300 digits) raises ValueError in the Python; it panics with pyValueError.
+// Python's int() refuses (more than 4300 digits) raises ValueError in the Python, which _amount catches; it gives nil.
 func amount(name string, value any) *big.Int {
 	if rcInt(value) {
 		return value.(*big.Int)
@@ -834,7 +870,7 @@ func amount(name string, value any) *big.Int {
 		return nil
 	}
 	if len(m[1]) > maxIntDigits {
-		panic(pyValueError{})
+		return nil
 	}
 	n, _ := new(big.Int).SetString(m[1], 10)
 	return n.Mul(n, big.NewInt(unit))
@@ -885,8 +921,8 @@ func rcError(inputs any, code *string, reason string) map[string]any {
 }
 
 // check is resume_check.check(inputs, code_sha256) (the reference export gives no code_sha256: nil there).
-// Where the Python returns its two error records that name a Python exception type, it returns errCannotCompute,
-// except the ValueError of a budget amount, which gives the Python's record (TASK-101 AC4 (b), (c)).
+// Where the Python returns its two error records that name a Python exception type, it returns errCannotCompute
+// (TASK-101 AC4 (b)); the ValueError of a budget amount no longer reaches either, since _amount and _parsed catch it.
 func check(inputs any, code *string) (rec map[string]any, err error) {
 	if code != nil && !reHex64.MatchString(*code) {
 		return rcError(inputs, nil, "code_sha256 is not 64 lowercase hex digits"), nil
@@ -917,16 +953,9 @@ func guarded(f func() string) (msg string, err error) {
 	return f(), nil
 }
 
-// pyValueError is raised (as a panic) where the Python's int() raises ValueError: a digit text of more than 4300
-// digits (TASK-101 AC4 (c)).
-type pyValueError struct{}
-
-// notCompleted is check's handling of a panic in decide: the ValueError of a budget amount gives the Python's error
-// record "the check could not complete: ValueError"; any other panic fails closed (errCannotCompute, AC4 (b)).
+// notCompleted is check's handling of a panic in decide: it fails closed (errCannotCompute, AC4 (b)). No site raises the
+// Python's ValueError of a budget amount any more: _amount and _parsed catch it and give None (TASK-320).
 func notCompleted(inputs any, code *string, r any) (map[string]any, error) {
-	if _, ok := r.(pyValueError); ok {
-		return rcError(inputs, code, "the check could not complete: ValueError"), nil
-	}
 	return nil, fmt.Errorf("%w: the check could not complete: %v", errCannotCompute, r)
 }
 
@@ -1125,21 +1154,9 @@ func decide(inp *Obj, code *string) map[string]any {
 			uncovered = append(uncovered, "budget "+name+": use not reported")
 			continue
 		}
-		var lim, amt *big.Int
-		if name == "retries" {
-			if rcInt(limit) {
-				lim = limit.(*big.Int)
-			}
-			if rcInt(used) {
-				amt = used.(*big.Int)
-			}
-		} else {
-			lim, amt = amount(name, limit), amount(name, used)
-		}
-		if lim == nil || amt == nil {
-			uncovered = append(uncovered, "budget "+name+": a form that cannot be parsed")
-			continue
-		}
+		// The input checks have refused every limit and every reported use of a listed name that cannot be parsed, so
+		// both values are numbers here (a nil would panic and fail closed).
+		lim, amt := parsed(name, limit, false), parsed(name, used, true)
 		if amt.Cmp(lim) > 0 {
 			over = append(over, name)
 		}
@@ -1189,8 +1206,7 @@ func decide(inp *Obj, code *string) map[string]any {
 			first = 3
 		}
 		if first == 4 {
-			uncovered = append(uncovered, "check 4 REPLAN: no task.stale, since the intent.changed event it must "+
-				"refer to is not an input (specification 3 section 12 point 4)")
+			effect = append(effect, event("task.stale", map[string]any{"cause": "intent_change", "refers_to": recordID}))
 			break
 		}
 		var hit, ifaces []string
@@ -1209,10 +1225,8 @@ func decide(inp *Obj, code *string) map[string]any {
 			"interfaces": strsToAny(sortedCopy(ifaces))})
 		uncovered = append(uncovered, "conflict.detected tasks: the commits' trailers are not an input")
 		effect = append(effect, conflict)
-		if !strEq(inp.Val("task_state"), "READY") {
-			effect = append(effect, event("task.stale", map[string]any{"cause": "conflict",
-				"refers_to": conflict["event_id"]}))
-		}
+		effect = append(effect, event("task.stale", map[string]any{"cause": "conflict",
+			"refers_to": conflict["event_id"]}))
 	case "BLOCKED":
 		tasks := []string{}
 		for _, t := range dependsOn {

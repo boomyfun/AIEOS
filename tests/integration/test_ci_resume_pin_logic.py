@@ -13,8 +13,8 @@ import unittest
 
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 HEXRE = r'[0-9a-f]{64}'
-OLD_PIN = 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
-NEW_PIN = 'a6d5842624ab82caad899f100630adfb687061068de71919bb5ae7bc5c6088c5'
+OLD_PIN = 'a6d5842624ab82caad899f100630adfb687061068de71919bb5ae7bc5c6088c5'
+NEW_PIN = '75e702267781f9057ff6ac6f8d126146ec342058b6310cdb3813ec08c7dfd9e7'
 PIN_LINE = ' ' * 10 + "PINNED_RC = os.environ.get('AIEOS_PINNED_RESUME_CHECK', '')"
 NEW_LINES = {
     'a': [' ' * 10 + "PREV_RC = os.environ.get('AIEOS_PINNED_RESUME_CHECK_PREVIOUS', '')"],
@@ -34,7 +34,7 @@ GOVERNOR_LINES = [
 ]
 PUSHED_FILE_LINE = ' ' * 18 + 'if PINNED_RC and RESUME_CHECK_FILE in touched and pushed_rc_sha != PINNED_RC:'
 ENV_PIN_LINE = ' ' * 6 + "AIEOS_PINNED_RESUME_CHECK: '" + NEW_PIN + "'"
-ENV_PREVIOUS_LINE = ' ' * 6 + "AIEOS_PINNED_RESUME_CHECK_PREVIOUS: ''"
+ENV_PREVIOUS_LINE = ' ' * 6 + "AIEOS_PINNED_RESUME_CHECK_PREVIOUS: '" + OLD_PIN + "'"
 COMMENT_FIRST = ' ' * 6 + '# AIEOS_PINNED_RESUME_CHECK_PREVIOUS qualifies the "Pinned:" sentence above. Empty means off.'
 # Words that must not appear in an added line (AC1, AC6); written in pieces so that this file does not hold them whole.
 FORBIDDEN = ['permis' + 'sions:', 'secr' + 'ets.', 'GITHUB_' + 'TOKEN', 'us' + 'es:', 'continue-on-' + 'error',
@@ -107,9 +107,10 @@ class AC1TheEnvValue(unittest.TestCase):
         self.assertTrue(lines[i - 9].startswith(' ' * 6 + "AIEOS_PINNED_GOVERNOR: '"))
 
     def test_the_previous_value_line_and_the_two_pins(self):
-        """TASK-122 AC2(c) and AC4: the one line of AIEOS_PINNED_RESUME_CHECK_PREVIOUS equals ENV_PREVIOUS_LINE, whose
-        value is empty since TASK-296 (OLD_PIN from TASK-294 to then, empty from TASK-123 to TASK-294); the constants
-        NEW_PIN, the pin, and OLD_PIN, the version the pin left, are each 64 lowercase hex digits and differ."""
+        """TASK-122 AC2(c) and AC4, TASK-320 D8: the one line of AIEOS_PINNED_RESUME_CHECK_PREVIOUS equals ENV_PREVIOUS_LINE,
+        whose value is OLD_PIN, the version the pin left, since TASK-320 (it was empty from TASK-296 and the older
+        Resume Check version from TASK-294 to then); the constants NEW_PIN, the pin, and OLD_PIN are each 64 lowercase
+        hex digits and differ."""
         hits = [ln for ln in workflow_lines() if ln.strip().startswith('AIEOS_PINNED_RESUME_CHECK_PREVIOUS:')]
         self.assertEqual(hits, [ENV_PREVIOUS_LINE])
         self.assertRegex(NEW_PIN, '^' + HEXRE + '$')
@@ -227,6 +228,36 @@ class AC3AC5TheRule(unittest.TestCase):
         self.assertFalse(base_run_accepts(A, B, B, B, C))
         self.assertTrue(wrong_rule(A, 'zz', 'zz', 'zz', A))
         self.assertFalse(base_run_accepts(A, 'zz', 'zz', 'zz', A))
+
+
+REPLAY_PINS_LINE = ' ' * 10 + ("PINS = [v for v in (os.environ.get('AIEOS_PINNED_RESUME_CHECK', ''), "
+                               "os.environ.get('AIEOS_PINNED_RESUME_CHECK_PREVIOUS', '')) if v]")
+REPLAY_COUNT_LINE = ' ' * 14 + ("print('replay: running the entry with %d accepted engine pin(s); python %d.%d' % "
+                                "(len(PINS), sys.version_info[0], sys.version_info[1]), flush=True)")
+HISTORICAL_PREFIX = ' ' * 6 + 'AIEOS_HISTORICAL_RESUME_CHECKS: '
+
+
+class INV010PinLines(unittest.TestCase):
+
+    def test_the_replay_step_takes_the_pin_and_the_previous_value(self):
+        """TASK-320 (DEF-0229 (v)): the INV-010 replay step builds PINS from AIEOS_PINNED_RESUME_CHECK and, when it is
+        set, AIEOS_PINNED_RESUME_CHECK_PREVIOUS, and prints their count: each of the two lines stands once, as text."""
+        lines = workflow_lines()
+        self.assertEqual(lines.count(REPLAY_PINS_LINE), 1)
+        self.assertEqual(lines.count(REPLAY_COUNT_LINE), 1)
+
+    def test_the_historical_list_holds_neither_the_pin_nor_the_replaced_version(self):
+        """TASK-320 (DEF-0229 (vi)): AIEOS_HISTORICAL_RESUME_CHECKS holds only 64-hex values, none equal to NEW_PIN (the
+        pin) or to OLD_PIN (the version the pin replaced): no record of the log carries OLD_PIN (TASK-320 AC7), so no
+        byte-identical copy of it is given to the replay, which takes OLD_PIN as the second accepted engine only."""
+        hits = [ln for ln in workflow_lines() if ln.startswith(HISTORICAL_PREFIX)]
+        self.assertEqual(len(hits), 1)
+        values = hits[0][len(HISTORICAL_PREFIX):].strip().strip("'").split()
+        self.assertTrue(values)
+        for v in values:
+            self.assertRegex(v, '^' + HEXRE + '$')
+        self.assertNotIn(NEW_PIN, values)
+        self.assertNotIn(OLD_PIN, values)
 
 
 if __name__ == '__main__':

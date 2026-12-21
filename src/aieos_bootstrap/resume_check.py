@@ -18,16 +18,20 @@ Readings (each marked "(reading)" in the task contract):
   several commits takes the last commit's change; renames are not detected.
 - Tokens, wall time and human attention are compared by a fixed parse of their forms: tokens a number with an optional
   k (thousand) or m (million); times a number with s, m, h or d; retries a whole number, as an int from 0 or, for a
-  limit only, as text with no sign, space or leading zero. A form that cannot be parsed is an error (reading), never
-  uncovered.
+  limit only, as text with no sign, space or leading zero (reading; a retries text is read for a limit only). A form
+  that cannot be parsed is an error (reading), never uncovered; this holds for a contract limit and for a reported use
+  of a name the contract lists. An unreported use is not parsed, and a use of a name the contract does not list is
+  ignored. A digit text that Python's int() refuses (more than 4300 digits) is a form that cannot be parsed (reading).
 - source_class is deterministic_tool_local: the bootstrap's Resume Check runs locally.
 - engine_identity is {code_sha256, python}: code_sha256 is the caller's, since a pure module cannot hash its own file
   (null when not given, uncovered then naming it); python is the interpreter's version from sys.version_info.
 - record_id is the SHA-256 hex of the task id, log_seq, head_commit, code_sha256 (the empty string when null) and
   "decision.execution", joined by LF; each event of state_effect has its event_id formed the same way with its type.
-- A check-4 REPLAN returns no task.stale, since the intent.changed event it must refer to is not an input
-  (specification 3 section 12 point 4); every conflict.detected has tasks [], since commit trailers are not an input.
-  Both are named in uncovered.
+- A check-4 REPLAN returns one task.stale {cause intent_change, refers_to the record's own record_id}, for a READY,
+  REWORK or IN_PROGRESS task alike (reading; specification 2 revision 36 and specification 3 revision 8: the
+  intent.changed event it would refer to is not an input, so it refers to this record). A REPLAN on a READY task
+  returns conflict.detected then task.stale, as for REWORK and IN_PROGRESS (reading; specification 1 revision 2).
+  Every conflict.detected has tasks [], since commit trailers are not an input; the record names that in uncovered.
 - STOP: violation is a decision taken while a session runs (section 8); this module never returns it.
 
 Limits: check reads nothing, so how its inputs are read from Git, the event log, the files at HEAD and the runtime is
@@ -307,7 +311,7 @@ def _check_contract(c):
     _need(isinstance(b, dict) and all(_str(k) and (_int(v) or _str(v)) for k, v in b.items()),
           'contract autonomy.budgets is not an object of limits')
     for k, v in b.items():
-        _need(k in _BUDGET_NAMES, 'contract autonomy.budgets has a name other than the four of specification 2 (reading)')
+        _need(k in _BUDGET_NAMES, 'contract autonomy.budgets has a name other than the four of specification 2 (reading): %s' % k)
         _need(_parsed(k, v, False) is not None, 'contract autonomy.budgets %s is not in the form of specification 2 (reading)' % k)
 
 
@@ -500,7 +504,10 @@ def _amount(name, value):
     units = _TOKEN_UNITS if name == 'tokens' else _TIME_UNITS if name in ('wall_time', 'human_attention') else None
     if units is None or m.group(2) not in units:
         return None
-    return int(m.group(1)) * units[m.group(2)]
+    try:
+        return int(m.group(1)) * units[m.group(2)]
+    except ValueError:
+        return None
 
 
 def _parsed(name, value, is_use):
@@ -511,7 +518,10 @@ def _parsed(name, value, is_use):
         if _int(value):
             return value
         if not is_use and isinstance(value, str) and _RETRIES_TEXT.fullmatch(value):
-            return int(value)
+            try:
+                return int(value)
+            except ValueError:
+                return None
         return None
     return _amount(name, value)
 
@@ -723,15 +733,11 @@ def _effect(decision, checks, inp, event_id, record_id, met, delta, uncovered):
     if decision == 'REPLAN':
         first = min(n for n in (3, 4) if checks[n]['status'] == 'fired' and checks[n]['outcome'] == 'REPLAN')
         if first == 4:
-            uncovered.append('check 4 REPLAN: no task.stale, since the intent.changed event it must refer to is not '
-                             'an input (specification 3 section 12 point 4)')
-            return []
+            return [_event(event_id, task, 'task.stale', {'cause': 'intent_change', 'refers_to': record_id})]
         hit = sorted({p for m in met for p in delta if m['kind'] != 'interface' and _meets_entry(inp, m, p)})
         conflict = _event(event_id, task, 'conflict.detected',
                           {'tasks': [], 'paths': hit, 'interfaces': sorted(m['entry'] for m in met if m['kind'] == 'interface')})
         uncovered.append('conflict.detected tasks: the commits\' trailers are not an input')
-        if inp['task_state'] == 'READY':
-            return [conflict]
         return [conflict, _event(event_id, task, 'task.stale', {'cause': 'conflict', 'refers_to': conflict['event_id']})]
     if decision == 'BLOCKED':
         tasks = [t for t in inp['contract']['input_state']['depends_on']

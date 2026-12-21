@@ -54,7 +54,7 @@ RC_FOLDER = 'fixtures_rc'
 FOLDERS = (GOVERNOR_FOLDER, RC_FOLDER)
 PLACEHOLDER = '<engine>'
 PLACEHOLDER_PATHS = ((RC_FOLDER, ('engine_identity', 'python')),)
-REFERENCE_SHA256 = '01aeec8f12bcf11303e1ec08c1d87d866a7aa823066fe9c5f5eeace4c0ac6443'
+REFERENCE_SHA256 = 'ab135e631599eea2e68c8a07138af4f955be580a4868a01412d6a3464fa4867d'
 USAGE = ('usage: test_export_reference.py --root <folder> [--check]\n'
          '       test_export_reference.py --compare <reference file> <port file>')
 

@@ -422,13 +422,30 @@ class R7IdsAndEffects(unittest.TestCase):
         stop = rc.check(all_decisions()['STOP: scope invalid'])
         self.assertEqual(stop['state_effect'][1]['payload']['blocked_by'], [stop['state_effect'][0]['event_id']])
 
-    def test_a_ready_replan_and_a_check_4_replan(self):
-        rec = rc.check(dict(all_decisions()['REPLAN'], task_state='READY'))
-        self.assertEqual([e['type'] for e in rec['state_effect']], ['conflict.detected'])
-        rec = rc.check(inputs(intent_current={'SPEC-003': 'v5'}))
-        self.assertEqual(rec['decision'], 'REPLAN')
-        self.assertEqual(rec['state_effect'], [])
-        self.assertTrue(any('check 4' in u for u in rec['uncovered']))
+    def test_a_replan_gives_task_stale_for_every_task_state(self):
+        """TASK-320 AC2 (D1, D2): a check-3 REPLAN gives [conflict.detected, task.stale {conflict}] for READY, REWORK and
+        IN_PROGRESS alike; a check-4 REPLAN gives exactly [task.stale {intent_change, the record's own record_id}] for
+        each, with no drift.detected and no uncovered line for check 4; 3 and 4 firing together give the check-3 effect."""
+        for state in ('READY', 'REWORK', 'IN_PROGRESS'):
+            with self.subTest(state=state, check=3):
+                rec = rc.check(dict(all_decisions()['REPLAN'], task_state=state))
+                self.assertEqual([e['type'] for e in rec['state_effect']], ['conflict.detected', 'task.stale'])
+                conflict, stale = rec['state_effect']
+                self.assertEqual(stale['payload'], {'cause': 'conflict', 'refers_to': conflict['event_id']})
+            with self.subTest(state=state, check=4):
+                rec = rc.check(inputs(task_state=state, intent_current={'SPEC-003': 'v5'}))
+                self.assertEqual(rec['decision'], 'REPLAN')
+                self.assertEqual([e['type'] for e in rec['state_effect']], ['task.stale'])
+                stale = rec['state_effect'][0]
+                self.assertEqual(stale['payload'], {'cause': 'intent_change', 'refers_to': rec['record_id']})
+                text = '\n'.join(['TASK-100', '7', HEAD, '', 'task.stale'])
+                self.assertEqual(stale['event_id'], hashlib.sha256(text.encode('utf-8')).hexdigest())
+                self.assertEqual(records.check_payload(stale['type'], stale['payload']), [])
+                self.assertFalse(any('check 4' in u for u in rec['uncovered']))
+            with self.subTest(state=state, check='3 and 4'):
+                rec = rc.check(dict(all_decisions()['REPLAN'], task_state=state, intent_current={'SPEC-003': 'v5'}))
+                self.assertEqual([e['type'] for e in rec['state_effect']], ['conflict.detected', 'task.stale'])
+                self.assertEqual(rec['state_effect'][1]['payload']['cause'], 'conflict')
 
     def test_each_event_payload_has_no_finding(self):
         for want, inp in all_decisions().items():
@@ -550,7 +567,7 @@ class R10CarriedGaps(unittest.TestCase):
 
 
 class R11BudgetForms(unittest.TestCase):
-    """TASK-294 (DEF-0100 point A4; decision D-10499, D1 to D4): a budget form that cannot be parsed gives an error record, never a passed check 8; each case is built in memory."""
+    """TASK-294 (DEF-0100 point A4; decision D-10499, D1 to D4): a budget form that cannot be parsed gives an error record, never a passed check 8; the cases that are no error are a use that is not reported and a use of a name the contract does not list (DEF-0225 (ii)); each case is built in memory."""
     PREFIX = 'an input is missing or malformed: '
 
     def contract(self, budgets):
@@ -579,13 +596,23 @@ class R11BudgetForms(unittest.TestCase):
 
     def test_a_reported_use_that_cannot_be_parsed_gives_error(self):
         """TASK-294 AC2 (D3): for each of the four names a reported use out of its form gives error; a retries use given as text does too."""
-        cases = (('retries', '2'), ('retries', '0'), ('retries', 'x'), ('retries', 2.5), ('retries', True), ('retries', -1),
+        cases = (('retries', '2'), ('retries', '0'), ('retries', 'x'),
                  ('tokens', 'abc'), ('tokens', '5q'), ('tokens', '1.5k'), ('tokens', ''),
                  ('wall_time', 'soon'), ('wall_time', '3x'), ('wall_time', '10'),
                  ('human_attention', 'abc'), ('human_attention', '1.5h'), ('human_attention', '5'))
         for name, used in cases:
             with self.subTest(name=name, used=used):
-                self.assert_error(rc.check(inputs(budget_use=self.with_use(name, used))))
+                rec = rc.check(inputs(budget_use=self.with_use(name, used)))
+                self.assert_error(rec)
+                self.assertEqual(rec['error'], self.PREFIX + 'budget use %s is reported and not in a form that can be '
+                                 'parsed (reading)' % name)
+        # TASK-320 (DEF-0225 F8): a retries use that is a float, a bool or a negative int is refused earlier, by the shape
+        # check of the use, so it never reaches the parse; its own exact text is asserted apart from the cases above.
+        for used in (2.5, True, -1):
+            with self.subTest(name='retries', shape=used):
+                rec = rc.check(inputs(budget_use=self.with_use('retries', used)))
+                self.assert_error(rec)
+                self.assertEqual(rec['error'], self.PREFIX + 'a budget use is not {used, reported}')
 
     def test_a_limit_that_cannot_be_parsed_gives_error_reported_or_not(self):
         """TASK-294 AC2 (D1): a contract limit out of its form gives error, whether its use is reported or not."""
@@ -603,7 +630,41 @@ class R11BudgetForms(unittest.TestCase):
         """TASK-294 AC2 (D1): a budget name other than tokens, wall_time, retries and human_attention gives error, with a limit that parses by its form too."""
         for name, limit in (('cost', 5), ('cost', '5k'), ('Retries', 1), ('tokens ', '5k'), ('time', '2h')):
             with self.subTest(name=name, limit=limit):
-                self.assert_error(rc.check(inputs(contract=self.contract(self.with_limit(name, limit)))))
+                rec = rc.check(inputs(contract=self.contract(self.with_limit(name, limit))))
+                self.assert_error(rec)
+                self.assertEqual(rec['error'], self.PREFIX + 'contract autonomy.budgets has a name other than the four of '
+                                 'specification 2 (reading): ' + name)
+
+    def test_a_digit_text_beyond_the_int_conversion_limit_gives_error(self):
+        """TASK-320 AC2 (DEF-0225 (vii)): a tokens or retries text of more than 4300 digits, which int() refuses with
+        ValueError, is a form that cannot be parsed: the error record names the limit or the reported use, never the
+        generic 'could not be read' text; a tokens limit, a retries text limit and a tokens use are each covered."""
+        big = '9' * 4301
+        limit = self.PREFIX + 'contract autonomy.budgets %s is not in the form of specification 2 (reading)'
+        use = self.PREFIX + 'budget use %s is reported and not in a form that can be parsed (reading)'
+        for name, text in (('tokens', big + 'k'), ('retries', big), ('wall_time', big + 'h'), ('human_attention', big + 'm')):
+            with self.subTest(name=name, what='limit'):
+                rec = rc.check(inputs(contract=self.contract(self.with_limit(name, text))))
+                self.assert_error(rec)
+                self.assertEqual(rec['error'], limit % name)
+        for name in ('tokens', 'wall_time', 'human_attention'):
+            with self.subTest(name=name, what='use'):
+                rec = rc.check(inputs(budget_use=self.with_use(name, big + ('k' if name == 'tokens' else 'm'))))
+                self.assert_error(rec)
+                self.assertEqual(rec['error'], use % name)
+        with self.subTest(what='the largest accepted text'):
+            rec = rc.check(inputs(contract=self.contract(self.with_limit('tokens', '9' * 4300))))
+            self.assertEqual(rec['decision'], 'CONTINUE')
+
+    def test_int_form_limits_of_the_time_budgets_are_covered(self):
+        """TASK-320 AC2 (DEF-0225 (vi)): a wall_time or human_attention limit given as an int is read as a number of
+        seconds and compared with the parsed use."""
+        for name, used, over in (('wall_time', '1s', False), ('wall_time', '2s', True),
+                                 ('human_attention', '1s', False), ('human_attention', '2s', True)):
+            with self.subTest(name=name, used=used):
+                rec = rc.check(inputs(contract=self.contract(self.with_limit(name, 1)),
+                                      budget_use=self.with_use(name, used)))
+                self.assertEqual(status(rec, 8), ('fired', 'ESCALATE') if over else ('passed', None))
 
     def test_a_retries_limit_is_read_as_a_whole_number(self):
         """TASK-294 AC2 (D2, D4): retries limits given as the int 2 or as text are read as numbers, and the used count is compared with >."""
@@ -621,9 +682,19 @@ class R11BudgetForms(unittest.TestCase):
 
     def test_a_retries_limit_in_another_form_gives_error(self):
         """TASK-294 AC2 (D2): a retries limit that is not an int from 0 or text of 0 or a whole number with no sign, space or leading zero gives error."""
-        for limit in ('01', '00', '-1', '+1', ' 1', '1 ', '1.0', '1e0', '', '1\n', '\u0661', True, 1.0, -1, None):
+        for limit in ('01', '00', '-1', '+1', ' 1', '1 ', '1.0', '1e0', '1\n', '\u0661'):
             with self.subTest(limit=limit):
-                self.assert_error(rc.check(inputs(contract=self.contract(self.with_limit('retries', limit)))))
+                rec = rc.check(inputs(contract=self.contract(self.with_limit('retries', limit))))
+                self.assert_error(rec)
+                self.assertEqual(rec['error'], self.PREFIX + 'contract autonomy.budgets retries is not in the form of '
+                                 'specification 2 (reading)')
+        # TASK-320 (DEF-0225 F8): an empty text, a bool, a float, a negative int and None are refused earlier, by the shape
+        # check of the limits, so they never reach the parse; the exact text of that check is asserted apart.
+        for limit in ('', True, 1.0, -1, None):
+            with self.subTest(limit=limit, shape=True):
+                rec = rc.check(inputs(contract=self.contract(self.with_limit('retries', limit))))
+                self.assert_error(rec)
+                self.assertEqual(rec['error'], self.PREFIX + 'contract autonomy.budgets is not an object of limits')
 
     def test_the_budget_form_of_the_real_records_passes_check_8(self):
         """TASK-294 AC2 (D1, D2): the form of the 18 real records, a retries limit '1' with the count 0 reported and the other three uses unreported, passes check 8 and gives no parse line."""
