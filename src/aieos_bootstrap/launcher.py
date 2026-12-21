@@ -128,16 +128,19 @@ the grant):
    session row opened and no end.
 4a. The re-verify scheduler (task TASK-321; specification 4 section 7 item 5; DEF-0030): after the log read
    of step 4 and before execution.task_view, reverify.due(<the log bytes of step 4>, <the key "values" of the
-   trigger's answer of 3b4>) is called once. One line "reverify: due <n>, failed <m>" (the numbers of due
-   entries and failed answers over every DONE task), then the lines "reverify: due <task> <record id> (<reason>)"
-   and "reverify: failed <task> <record id> answers <due id>", at most 20 of them (later lines are dropped),
-   are kept in the findings of every later result, after the stale_trigger line. The step never refuses a start:
-   an answer with no "values" mapping keeps the one line "reverify: the trigger gave no values mapping", and a
+   trigger's answer of 3b4>) is called once, when that answer holds a "values" mapping. One line
+   "reverify: due <n>, failed <m>" (the numbers of due entries and failed answers over every DONE task), then
+   the lines "reverify: due <task> <record id> (<reason>)" and
+   "reverify: failed <task> <record id> answers <due id>", at most 20 of them (later lines are dropped), are kept
+   in the findings of every later result, after the stale_trigger line. The step never refuses a start: an
+   answer with no "values" mapping keeps the one line "reverify: the trigger gave no values mapping", and a
    raise (a log or values out of reverify.due's form) the one line "reverify: a step raised <type>"; start goes
    on. It appends nothing and changes no state; the list is derived again at every start, and a start refused
-   before the log read shows no reverify line. Limits: "due" means derived and shown as due; carrying out a
-   re-verify is an act outside the scheduler; an answer bound to a commit other than the trigger commit of the
-   event that lists the id is not counted; DONE is read without reconcile's evaluated_commit check.
+   at the log read or before it shows no reverify line. Limits: "due" means derived and shown as due; carrying
+   out a re-verify is an act outside the scheduler; an answer bound to a commit other than the trigger commit
+   of the event that lists the id is not counted; a DONE task for which the trigger's values hold no current
+   intent versions can never be answered, so its stale ids stay due; DONE is read without reconcile's
+   evaluated_commit check.
 5. The session id, "launch-" followed by the first 32 hex characters of the SHA-256 of
    "<task_id> <now.isoformat()> <head_commit>".
 6. The 22 inputs at HEAD: resume_inputs.git_inputs (ten), resume_log_inputs.log_inputs (seven), task_id, runtime

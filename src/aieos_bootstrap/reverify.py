@@ -26,11 +26,15 @@ answer, the last one counts. An answer whose outcome is fail or blocking ends "d
 {record_id, refers_to}. An answer is itself a record of the task: a later evidence.stale event that lists it makes
 it due in its turn.
 
-An event whose event_id repeats an earlier one is left out, as reconcile leaves out the log's duplicates, and so is
-an event whose task_id is not a text. It raises ValueError for a log that is not bytes or holds a line that is not
-a JSON event, and for values that is not a mapping with a mapping "tasks"; its one caller (launcher.start) keeps one
-line and goes on. It reads no file, no clock and no environment, starts no process, appends nothing and returns no
-state and no event (INV-001 to INV-004).
+An event whose event_id repeats an earlier one is left out whatever its content: the first one counts, and the
+repeat is not compared with it. reconcile's log check (records.check_log, records.py :832-:838) ignores only an
+identical repeat and refuses a log that holds a repeat with other content, and launcher.start calls due only
+after the stale-evidence trigger's reconcile has passed that check (step 4a of launcher.py reads the log again
+after that step); a caller that calls due on its own gets the first event. An event whose task_id is not a text
+is left out too. It raises ValueError for a log that is not bytes or holds a line that is not a JSON event, and
+for values that is not a mapping with a mapping "tasks"; its one caller (launcher.start) keeps one line and goes
+on. It reads no file, no clock and no environment, starts no process, appends nothing and returns no state and no
+event (INV-001 to INV-004).
 """
 import json
 

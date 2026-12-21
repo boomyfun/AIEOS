@@ -95,7 +95,10 @@ class Due(unittest.TestCase):
         self.assertEqual([d['event_id'] for d in got], [stale._event_id(TASK, C2, 'commit')])
 
     def test_the_output_is_by_task_then_record_id(self):
-        data = log(done(1, OTHER), done(2), stale_event(3, ['r2', 'r1'], task=TASK), stale_event(4, ['r9'], task=OTHER))
+        """OTHER's event comes first in the log and lists r0, so neither the log order nor an order by record id
+        alone puts TASK first; only the order by task, then record id, does."""
+        data = log(done(1, OTHER), done(2), stale_event(3, ['r0'], task=OTHER),
+                   stale_event(4, ['r2', 'r1'], task=TASK))
         got = reverify.due(data, VALUES)
         self.assertEqual(list(got), [TASK, OTHER])
         self.assertEqual([d['record_id'] for d in got[TASK]['due']], ['r1', 'r2'])
@@ -106,9 +109,11 @@ class Due(unittest.TestCase):
         self.assertEqual([d['record_id'] for d in got['due']], ['a1'])
 
     def test_a_duplicate_event_id_is_ignored(self):
+        """The first of two events with one event_id counts: an answer between them answers the id, and the repeat
+        after it is left out (without the dedupe the repeat would be the latest listing and the id due again)."""
         e = stale_event(3, ['r0'])
-        data = log(done(), e, e)
-        self.assertEqual(len(reverify.due(data, VALUES)[TASK]['due']), 1)
+        data = log(done(), stale_record(2, 'r0'), e, answer(4, 'a1'), e)
+        self.assertEqual(reverify.due(data, VALUES), {})
 
     def test_an_event_with_a_task_id_out_of_form_is_left_out(self):
         odd = ev('evidence.stale', 9, {'records': ['r0'], 'reason': 'commit'}, ['TASK-001'], 'x9')
