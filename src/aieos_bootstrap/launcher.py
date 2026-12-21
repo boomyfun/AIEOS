@@ -89,11 +89,15 @@ the grant):
    stands even when start refuses later. Limits: the trigger runs at every start and reads the log again. What
    follows holds for start's default callees only: a caller can replace the trigger, recover, the git reader,
    the log reader and the log appender through the trigger=, recover=, read=, read_log= and append= arguments
-   of start. A policy or decision matrix that cannot be read, an intent file that exists but cannot be read or
+   of start. A policy that cannot be read or that the policy reader refuses, a policy with no articles list or an
+   empty one (reconcile_values.py :106-:118; stale_trigger.py :167-:169), a decision matrix that cannot be read,
+   an intent file that exists but cannot be read or
    decoded, an intent file whose path holds, above the file, a part that is not a folder, an intent file whose result
    from the matrix is form, revisions, entity or argument (stale_trigger._intent_failures, stale_trigger.py
-   :111-:129), or a trigger that cannot reconcile, refuses every start until a decision or the head changes. An
-   intent file that is otherwise missing, or that no row of the matrix names (the reason no_row), refuses nothing:
+   :111-:129), an intent path out of the path-name form (reconcile_values.py :178-:180 with stale_trigger.py
+   :127), or a trigger that cannot reconcile, refuses every start until a decision or the head changes. An
+   intent file that is missing with a path in the path-name form, or that no row of the matrix names (the
+   reason no_row), refuses nothing:
    values_at leaves its entity out and it stays uncovered, and what then reaches stale.stale through reconcile
    is the entity's absence from the task's intent_current, which can make a record stale by intent_version
    (stale.py :168-:170) and so give an evidence.stale event. A log longer than the trigger's log bound
@@ -122,6 +126,18 @@ the grant):
    then a task IN_PROGRESS (a lease still held after the expiry) gives "not granted" with reason "held", and any
    other state outside READY and REWORK gives "not granted" with reason "state"; all before adapter.start, with no
    session row opened and no end.
+4a. The re-verify scheduler (task TASK-321; specification 4 section 7 item 5; DEF-0030): after the log read
+   of step 4 and before execution.task_view, reverify.due(<the log bytes of step 4>, <the key "values" of the
+   trigger's answer of 3b4>) is called once. One line "reverify: due <n>, failed <m>" (the numbers of due
+   entries and failed answers over every DONE task), then the lines "reverify: due <task> <record id> (<reason>)"
+   and "reverify: failed <task> <record id> answers <due id>", at most 20 of them (later lines are dropped),
+   are kept in the findings of every later result, after the stale_trigger line. The step never refuses a start:
+   an answer with no "values" mapping keeps the one line "reverify: the trigger gave no values mapping", and a
+   raise (a log or values out of reverify.due's form) the one line "reverify: a step raised <type>"; start goes
+   on. It appends nothing and changes no state; the list is derived again at every start, and a start refused
+   before the log read shows no reverify line. Limits: "due" means derived and shown as due; carrying out a
+   re-verify is an act outside the scheduler; an answer bound to a commit other than the trigger commit of the
+   event that lists the id is not counted; DONE is read without reconcile's evaluated_commit check.
 5. The session id, "launch-" followed by the first 32 hex characters of the SHA-256 of
    "<task_id> <now.isoformat()> <head_commit>".
 6. The 22 inputs at HEAD: resume_inputs.git_inputs (ten), resume_log_inputs.log_inputs (seven), task_id, runtime
@@ -374,6 +390,7 @@ from aieos_bootstrap import records
 from aieos_bootstrap import resume_check
 from aieos_bootstrap import resume_inputs
 from aieos_bootstrap import resume_log_inputs
+from aieos_bootstrap import reverify
 from aieos_bootstrap import scope_drift
 from aieos_bootstrap import scope_reconcile
 from aieos_bootstrap import stale_trigger
@@ -449,6 +466,29 @@ def _trigger_lines(out):
     shown = ', '.join('%s %d' % (k, counts[k]) for k in sorted(counts)[:20]) or 'none'
     return ['stale_trigger: reconciled, %d appended; uncovered by kind: %s'
             % (len(appended) if isinstance(appended, list) else 0, shown)], None
+
+
+REVERIFY_SHOWN = 20
+
+
+def _reverify_lines(log, answer):
+    """Step 4a (task TASK-321; specification 4 section 7 item 5): the kept lines of the re-verify scheduler,
+    never a refusal. One line "reverify: due <n>, failed <m>" and at most REVERIFY_SHOWN entry lines; a raise, or
+    an answer with no values mapping, gives the one line "reverify: ..." and start goes on."""
+    try:
+        values = answer.get('values') if isinstance(answer, dict) else None
+        if not isinstance(values, dict):
+            return ['reverify: the trigger gave no values mapping']
+        found = reverify.due(log, values)
+        lines = ['reverify: due %d, failed %d' % (sum(len(v['due']) for v in found.values()),
+                                                  sum(len(v['failed']) for v in found.values()))]
+        for task, entry in found.items():
+            lines += ['reverify: due %s %s (%s)' % (task, d['record_id'], d['reason']) for d in entry['due']]
+            lines += ['reverify: failed %s %s answers %s' % (task, f['record_id'], f['refers_to'])
+                      for f in entry['failed']]
+        return lines[:1 + REVERIFY_SHOWN]
+    except Exception as exc:
+        return ['reverify: a step raised %s' % type(exc).__name__]
 
 
 def _text(value):
@@ -788,8 +828,8 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
             return _result('refused', 'expire', ['expire: expire_leases gave %s, not a list' % type(expired).__name__],
                            head_commit=head, gone=gone)
         step = 'stale_trigger'
-        kept, found = _trigger_lines(trigger(root, repo, head, recorder, now, read=read, read_log=read_log,
-                                             append=append))
+        answer = trigger(root, repo, head, recorder, now, read=read, read_log=read_log, append=append)
+        kept, found = _trigger_lines(answer)
         if found:
             return _result('refused', 'stale_trigger', found, head_commit=head, gone=gone)
         gone = list(gone) + kept
@@ -802,6 +842,8 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
         if not isinstance(log, bytes):
             return _result('refused', 'log', ['log: read_log gave %s, not bytes' % type(log).__name__],
                            head_commit=head, gone=gone)
+        step = 'reverify'
+        gone = list(gone) + _reverify_lines(log, answer)
         step = 'view'
         view, found = execution.task_view(log, root, task_id, now, held=held)
         if found is not None:

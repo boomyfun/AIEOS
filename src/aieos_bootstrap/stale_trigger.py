@@ -4,8 +4,8 @@ reconcile.reconcile the values of reconcile_values.values_at, on one log and one
 ``run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=None, append=None, max_tasks=1000,
 max_commits=1000)`` returns a mapping with exactly the keys result ("reconciled" or "refused"), step (None, or the
 step that refused: "argument", "log", "values", "articles", "bound" or "reconcile"), findings (a list of strs),
-values_uncovered (a list: what values_at could not give) and reconcile (reconcile's own mapping, or None). It never
-raises. In order:
+values_uncovered (a list: what values_at could not give), reconcile (reconcile's own mapping, or None) and values
+(the values given to reconcile on "reconciled", else None; task TASK-321). It never raises. In order:
 
 1. Arguments: every one is checked before anything is read; a wrong one gives "refused" with step "argument".
 2. The log: read_log(root) is called once, with the default writer.read_log looked up at call time. A call that raises,
@@ -85,9 +85,9 @@ class _Counter:
         return got
 
 
-def _result(result, step, findings, uncovered=(), recon=None):
+def _result(result, step, findings, uncovered=(), recon=None, values=None):
     return {'result': result, 'step': step, 'findings': list(findings), 'values_uncovered': list(uncovered),
-            'reconcile': recon}
+            'reconcile': recon, 'values': values}
 
 
 def _argument_findings(root, repo, trigger_commit, recorder, now, read, read_log, append, max_tasks, max_commits):
@@ -175,7 +175,7 @@ def run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=N
         if counter.crossed:
             return _result('refused', 'bound', [BOUND_FINDING] + list(out['findings']), uncovered, out)
         if out['result'] == 'reconciled':
-            return _result('reconciled', None, [], uncovered, out)
+            return _result('reconciled', None, [], uncovered, out, values)
         return _result('refused', 'reconcile', out['findings'], uncovered, out)
     except Exception as exc:
         return _result('refused', step, ['run_trigger: an unexpected %s' % type(exc).__name__])

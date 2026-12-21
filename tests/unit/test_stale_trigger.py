@@ -31,7 +31,7 @@ RECONCILED = {'result': 'reconciled', 'reason': None, 'findings': [], 'appended'
               'already': [], 'uncovered': []}
 GIT_REFUSED = {'result': 'refused', 'reason': 'git', 'findings': ['git: a read failed'], 'appended': [],
                'duplicate': [], 'already': [], 'uncovered': []}
-KEYS = {'result', 'step', 'findings', 'values_uncovered', 'reconcile'}
+KEYS = {'result', 'step', 'findings', 'values_uncovered', 'reconcile', 'values'}
 
 
 def ok(out=b''):
@@ -248,7 +248,7 @@ class S6Result(unittest.TestCase):
         out = c.run()
         self.assertEqual(set(out), KEYS)
         self.assertEqual(out, {'result': 'reconciled', 'step': None, 'findings': [], 'values_uncovered': UNCOVERED,
-                               'reconcile': RECONCILED})
+                               'reconcile': RECONCILED, 'values': VALUES})
 
     def test_a_refusal_of_reconcile_is_passed_on(self):
         c = Calls(reconciled=GIT_REFUSED)
@@ -279,6 +279,54 @@ class S6Result(unittest.TestCase):
         out = c.run()
         self.assertIsNot(out['values_uncovered'], UNCOVERED)
         self.assertEqual(out['values_uncovered'], UNCOVERED)
+
+    def test_the_values_are_the_object_given_to_reconcile(self):
+        """TASK-321 AC5: on "reconciled" the key "values" is the very object run_trigger gave reconcile."""
+        c = Calls()
+        out = c.run()
+        (args, kwargs), = c.reconcile_calls
+        self.assertEqual(out['result'], 'reconciled')
+        self.assertIs(out['values'], args[3])
+        self.assertIs(out['values'], VALUES)
+
+    def test_every_refused_result_gives_values_none(self):
+        """TASK-321 AC5 (kills M8): every refused result gives "values" None, at each step of run_trigger, also when
+        reconcile reconciled but the read bound was crossed."""
+        def boom(*args, **kwargs):
+            raise RuntimeError('x')
+
+        def reads_twice(*args, **kwargs):
+            kwargs['read'](REPO, ['a'])
+            kwargs['read'](REPO, ['b'])
+            return RECONCILED
+        empty = {'result': 'present', 'values': {'articles': [], 'tasks': {}}, 'uncovered': [], 'findings': []}
+        intent = {'result': 'present', 'values': VALUES, 'uncovered': [{'ref': 'intent_current', 'detail': 'x'}],
+                  'findings': []}
+        same = ('MAX_TRIGGER_READS', st.MAX_TRIGGER_READS)
+        cases = (
+            ('argument', {}, {'root': ''}, same),
+            ('log', {'log': 'text'}, {}, same),
+            ('bound', {}, {}, ('MAX_TRIGGER_LOG_BYTES', 1)),
+            ('values', {'values': REFUSED}, {}, same),
+            ('values', {'values': 'present'}, {}, same),
+            ('values', {'values': intent}, {}, same),
+            ('values', {'values_at': boom}, {}, same),
+            ('articles', {'values': empty}, {}, same),
+            ('reconcile', {'reconciled': GIT_REFUSED}, {}, same),
+            ('reconcile', {'reconciled': 'done'}, {}, same),
+            ('reconcile', {'reconcile': boom}, {}, same),
+            ('bound', {'reconcile': reads_twice}, {}, ('MAX_TRIGGER_READS', 1)))
+        for step, given, kwargs, bound in cases:
+            with self.subTest(step=step, given=sorted(given), kwargs=kwargs):
+                c = Calls(**{k: v for k, v in given.items() if k in ('log', 'values', 'reconciled')})
+                for name in ('values_at', 'reconcile'):
+                    if name in given:
+                        setattr(c, name, given[name])
+                with mock.patch.object(st, bound[0], bound[1]):
+                    out = c.run(**kwargs)
+                self.assertEqual(set(out), KEYS)
+                self.assertEqual((out['result'], out['step']), ('refused', step))
+                self.assertIsNone(out['values'])
 
 
 class S7Bound(unittest.TestCase):

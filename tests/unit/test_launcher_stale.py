@@ -10,9 +10,10 @@ import inspect
 import pathlib
 import types
 import unittest
+from unittest import mock
 
 from aieos_bootstrap import adapter, adapter_declaration, eventlog, gitread, launcher, reconcile_values
-from aieos_bootstrap import resume_inputs, stale_trigger, startup, writer
+from aieos_bootstrap import resume_inputs, stale, stale_trigger, startup, writer
 
 HERE = pathlib.Path(__file__).resolve()
 REPO = str(HERE.parents[2])
@@ -304,6 +305,7 @@ KEPT = 'stale_trigger: reconciled, 0 appended; uncovered by kind: no rule result
 REFUSED = "stale_trigger: result 'refused', step 'values'"
 NO_MATRIX = 'stale_trigger: decision matrix: docs/pre-genesis/decision-matrix.md is missing'
 NO_POLICY = 'stale_trigger: articles: docs/specs/evaluation-policy-gov-aieos.md is missing'
+REVERIFY_NONE = 'reverify: due 0, failed 0'
 
 
 class TASK315RealTrigger(Base):
@@ -350,6 +352,7 @@ class TASK315RealTrigger(Base):
         self.assertEqual(r['findings'][0], KEPT)
         self.assertEqual(c.of('append'), [])
         self.assertEqual(len(c.of('start')), 1)
+        self.assertEqual(r['findings'][1], REVERIFY_NONE)
 
     def test_a_matrix_that_is_not_there_refuses_the_start(self):
         """TASK-315 AC4, case (a), through the real start: an accepted policy and no decision matrix at the head."""
@@ -393,3 +396,203 @@ class TASK315RealTrigger(Base):
         self.assertEqual(r['findings'][0], 'stale_trigger: reconciled, 1 appended; uncovered by kind: '
                                            'intent_current 1, no rule result 1, rule 3 1')
         self.assertEqual([call[1][1] for call in c.of('append')], ['evidence.stale'])
+        self.assertEqual(r['findings'][1], REVERIFY_NONE)
+
+
+OTHER = 'TASK-099'
+OTHER_LEASE = {'task_id': OTHER, 'fencing_token': FENCING, 'expires_at': LATER}
+TRIGGER_AT = 'd' * 40
+CURRENT = {'docs/specs/s.md': 'v2'}
+TRIGGER_VALUES = {'articles': [], 'tasks': {OTHER: {'intent_current': CURRENT, 'read_set': [],
+                                                    'read_set_estimate': True}}}
+TRIGGER_KEPT = 'stale_trigger: reconciled, 0 appended; uncovered by kind: none'
+NO_VALUES = 'reverify: the trigger gave no values mapping'
+AFTER_LOG = ('view', 'held', 'state', 'inputs', 'start')
+ABSENT = object()
+
+
+def reconciled(values):
+    """A stand-in trigger that reconciles, appends nothing and gives values under the key "values" (no key for
+    ABSENT)."""
+    answer = {'result': 'reconciled', 'step': None, 'findings': [], 'values_uncovered': [],
+              'reconcile': {'result': 'reconciled', 'reason': None, 'findings': [], 'appended': [], 'duplicate': [],
+                            'already': [], 'uncovered': []}}
+    if values is not ABSENT:
+        answer['values'] = values
+    return lambda root, repo, head, recorder, now, **kwargs: dict(answer)
+
+
+def refusing(root, repo, head, recorder, now, **kwargs):
+    """A stand-in trigger that refuses, so that start is refused at the step "stale_trigger" (TASK-315)."""
+    return {'result': 'refused', 'step': 'values', 'findings': ['f'], 'values_uncovered': [], 'reconcile': None,
+            'values': None}
+
+
+def done_log(repo, ids=('r-1',), outcome=None):
+    """The approved log of the repo, then OTHER made DONE as reconcile reads it (the events of the last test of
+    TASK315RealTrigger), one evidence.stale event of OTHER at TRIGGER_AT that lists ids and, when outcome is given,
+    one record.added of OTHER that answers r-1 with that outcome."""
+    data = approved_log(repo).data
+    commit = repo.parents[repo.head][0]
+    rec = {'record_id': 'r-1', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_external_ci',
+           'recorder': 'ci', 'subject': OTHER, 'commit': commit, 'intent_versions': {'docs/specs/s.md': 'v1'},
+           'gate': 'G2', 'outcome': 'pass'}
+    decision = {'record_id': 'dec-9', 'fact_kind': 'interpretation', 'source_class': 'deterministic_tool_local',
+                'recorder': 'aieos-core', 'subject': OTHER, 'decision': 'ACCEPT', 'evaluated_commit': commit}
+    stale_id = stale._event_id(OTHER, TRIGGER_AT, 'commit')
+    events = [('record.added', rec, 'rec-9', None, None),
+              ('task.submitted', {'commit': commit, 'compensating': False}, 'sub-9', FENCING, OTHER_LEASE),
+              ('decision.acceptance', decision, 'acc-9', None, None),
+              ('task.done', {'decision_record': 'dec-9'}, 'done-9', None, None),
+              ('evidence.stale', {'records': list(ids), 'reason': 'commit'}, stale_id, None, None)]
+    if outcome is not None:
+        answer = dict(rec, record_id='a-1', commit=TRIGGER_AT, intent_versions=dict(CURRENT), outcome=outcome,
+                      refers_to='r-1')
+        events.append(('record.added', answer, 'ans-9', None, None))
+    for event_type, payload, event_id, fence, lease in events:
+        got = eventlog.append(data, event_type, payload, event_id, NOW, task_id=OTHER, fencing_token=fence,
+                              lease=lease)
+        if got.result != 'appended':
+            raise AssertionError(got.findings)
+        data += got.line
+    return data
+
+
+class TASK321Reverify(Base):
+    """TASK-321 AC6 (D7, D8): the step "reverify" of launcher.start, after "log" and before "view", over the log
+    bytes of the step "log" and the "values" of a stand-in trigger's answer; it never refuses a start and appends
+    nothing."""
+
+    def go(self, ids=('r-1',), outcome=None, values=TRIGGER_VALUES, trigger=None, **answers):
+        repo = world(WITH)
+        data = done_log(repo, ids, outcome)
+        answers.setdefault('read_log', lambda root: data)
+        c = calls_for(repo, Log(), **answers)
+        return c, launch(c, stub=('start', 'end'), trigger=trigger or reconciled(values))
+
+    def lines(self, r):
+        return [f for f in r['findings'] if f.startswith('reverify: ')]
+
+    def test_a_due_entry_is_kept_after_the_trigger_line_and_the_start_goes_on(self):
+        """The count line and the entry line follow the trigger's line; the log is read once; nothing is appended."""
+        c, r = self.go()
+        self.assert_form(r)
+        self.assertIn(r['reason'], AFTER_LOG)
+        due = 'reverify: due %s r-1 (commit)' % OTHER
+        self.assertEqual(r['findings'][:3], [TRIGGER_KEPT, 'reverify: due 1, failed 0', due])
+        self.assertEqual(len(c.of('read_log')), 1)
+        self.assertEqual(c.of('append'), [])
+
+    def test_a_failed_answer_is_kept_and_a_passing_one_ends_due(self):
+        """A fail answer ends due and is listed; a pass answer ends due and is not listed."""
+        c, r = self.go(outcome='fail')
+        self.assertIn(r['reason'], AFTER_LOG)
+        failed = 'reverify: failed %s a-1 answers r-1' % OTHER
+        self.assertEqual(self.lines(r), ['reverify: due 0, failed 1', failed])
+        c, r = self.go(outcome='pass')
+        self.assertEqual(self.lines(r), [REVERIFY_NONE])
+
+    def test_at_most_twenty_entry_lines_are_kept(self):
+        """21 due ids give the count line and the first 20 entry lines."""
+        ids = ['r-%02d' % n for n in range(1, 22)]
+        c, r = self.go(ids=ids)
+        self.assertEqual(launcher.REVERIFY_SHOWN, 20)
+        expected = ['reverify: due 21, failed 0'] + ['reverify: due %s %s (commit)' % (OTHER, i) for i in ids[:20]]
+        self.assertEqual(self.lines(r), expected)
+
+    def test_a_raise_keeps_one_line_and_the_start_goes_on(self):
+        """Kills M9: a raise inside the step keeps one line and the start is not refused at the step."""
+        with mock.patch.object(launcher.reverify, 'due', side_effect=RuntimeError('x')):
+            c, r = self.go()
+        self.assertIn(r['reason'], AFTER_LOG)
+        self.assertEqual(r['findings'][:2], [TRIGGER_KEPT, 'reverify: a step raised RuntimeError'])
+        self.assertEqual(self.lines(r), ['reverify: a step raised RuntimeError'])
+
+    def test_values_out_of_form_keep_one_line_and_the_start_goes_on(self):
+        """No values mapping, or values that reverify.due refuses, keep one line, and the start goes on."""
+        raised = 'reverify: a step raised ValueError'
+        for values, line in ((None, NO_VALUES), ([], NO_VALUES), ('x', NO_VALUES), (ABSENT, NO_VALUES),
+                             ({'tasks': []}, raised)):
+            with self.subTest(values=values):
+                c, r = self.go(values=values)
+                self.assertIn(r['reason'], AFTER_LOG)
+                self.assertEqual(r['findings'][:2], [TRIGGER_KEPT, line])
+                self.assertEqual(self.lines(r), [line])
+
+    def test_a_start_refused_before_the_log_read_has_no_reverify_line(self):
+        """A start refused at the trigger, the declaration or the log read never reaches the step."""
+        refused = {'result': 'refused', 'max_risk': None, 'findings': ['d']}
+        cases = (({'read_declaration': refused}, None, 'declaration'),
+                 ({'read_log': lambda root: 'text'}, None, 'log'),
+                 ({}, refusing, 'stale_trigger'))
+        for answers, trigger, reason in cases:
+            with self.subTest(reason=reason):
+                c, r = self.go(trigger=trigger, **answers)
+                self.assertEqual(r['reason'], reason)
+                self.assertEqual(self.lines(r), [])
+
+
+class TASK321StaleAnswerAtTheSameHead(Base):
+    """TASK-321 AC11 (DEF-0058 P3; reconcile.py :71-:74), through launcher.start with the real trigger: a stale
+    record added to a DONE task after a start whose trigger appended the task's evidence.stale event at the head
+    makes the rerun's event differ from the stored one under the same event id. The writer refuses it as a
+    conflict, so every later start at that head is refused at the step "stale_trigger" and appends nothing, until
+    the head moves. The writer stand-in decides each append by eventlog.append on the same log held in memory."""
+
+    def test_a_stale_answer_after_a_run_refuses_every_later_start_at_that_head(self):
+        """A start appends; a stale answer follows; two later starts are refused; a moved head appends again."""
+        repo = world(WITH)
+        commit = repo.parents[repo.head][0]
+        log = Log()
+        rec = {'record_id': 'r-1', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_external_ci',
+               'recorder': 'ci', 'subject': TASK, 'commit': commit, 'intent_versions': {'docs/specs/s.md': 'v1'},
+               'gate': 'G2', 'outcome': 'pass'}
+        decision = {'record_id': 'dec-1', 'fact_kind': 'interpretation', 'source_class': 'deterministic_tool_local',
+                    'recorder': 'aieos-core', 'subject': TASK, 'decision': 'ACCEPT', 'evaluated_commit': commit}
+        for event_type, payload, event_id, fence, lease in (
+                ('record.added', rec, 'rec-1', None, None),
+                ('task.submitted', {'commit': commit, 'compensating': False}, 'sub-1', FENCING, LEASE),
+                ('decision.acceptance', decision, 'acc-1', None, None),
+                ('task.done', {'decision_record': 'dec-1'}, 'done-1', None, None)):
+            got = eventlog.append(log.data, event_type, payload, event_id, NOW, task_id=TASK, fencing_token=fence,
+                                  lease=lease)
+            self.assertEqual(got.result, 'appended', got.findings)
+            log.data += got.line
+
+        def append(root, event_type, payload, event_id, appended_at, recorder, task_id=None, **kwargs):
+            got = eventlog.append(log.data, event_type, payload, event_id, appended_at, task_id=task_id)
+            if got.result == 'appended':
+                log.data += got.line
+            return writer.WriteResult(got)
+        stale_id = stale._event_id(TASK, repo.head, 'intent_version')
+        c = calls_for(repo, log, append=append)
+        r = launch(c, stub=('start', 'end'), trigger=None)
+        self.assertEqual((r['result'], r['reason']), ('refused', 'view'))
+        self.assertEqual(r['findings'][0], 'stale_trigger: reconciled, 1 appended; uncovered by kind: '
+                                           'intent_current 1, no rule result 1, rule 3 1')
+        self.assertEqual(log.data.count(b'"type":"evidence.stale"'), 1)
+        self.assertEqual(log.data.count(stale_id.encode('ascii')), 1)
+        answer = dict(rec, record_id='a-1', commit=repo.head, refers_to='r-1')
+        got = eventlog.append(log.data, 'record.added', answer, 'ans-1', NOW, task_id=TASK)
+        self.assertEqual(got.result, 'appended', got.findings)
+        log.data += got.line
+        kept = log.data
+        refused = ["stale_trigger: result 'refused', step 'reconcile'",
+                   "stale_trigger: append: the writer gave 'refused' for %s" % stale_id,
+                   'stale_trigger: event_id %r is on the line with seq 5 with another event' % stale_id]
+        for run in (1, 2):
+            with self.subTest(run=run):
+                c = calls_for(repo, log, append=append)
+                r = launch(c, stub=('start', 'end'), trigger=None)
+                self.closed(r)
+                self.assertEqual(r['reason'], 'stale_trigger')
+                self.assertEqual(r['findings'], refused)
+                self.assertEqual([call[1][1] for call in c.of('append')], ['evidence.stale'])
+                self.assertEqual(c.of('start_session'), [])
+                self.assertEqual(log.data, kept)
+        moved = repo.commit(dict(repo.files[repo.head], **{'docs/n.md': 'n\n'}), [repo.head], 'moved')
+        out = stale_trigger.run_trigger(ROOT, REPO, moved, REC, NOW, read=repo, read_log=lambda root: log.data,
+                                        append=append)
+        self.assertEqual((out['result'], out['step']), ('reconciled', None), out['findings'])
+        self.assertEqual(out['reconcile']['appended'], [stale._event_id(TASK, moved, 'intent_version')])
+        self.assertEqual(log.data.count(b'"type":"evidence.stale"'), 2)
