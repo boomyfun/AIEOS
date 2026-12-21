@@ -1,6 +1,6 @@
 # DEF-0227: the native Resume Check shadow keeps the old reading of a budget form that cannot be parsed
 
-- Status: open
+- Status: done
 - Opened: 2026-12-14 (docs/runs/TASK-294-acceptance.md; KNOWN LIMIT (4) of docs/tasks/TASK-294.yaml :16; D-10499, D-10542)
 - Deferred by: decision agent (A41, A51), D-10542 and the decision that approves the records commit (D-10549)
 - Decision group: A (native/go/resume and its tests, class high)
@@ -24,3 +24,4 @@ Run read-only on docs/Deferred by the records script make_records_294.py before 
 
 ## Log
 - 2026-12-14: opened (docs/runs/TASK-294-acceptance.md, D-10542, D-10549).
+- 2026-12-21 (session a8e50aac; TASK-320 accepted with named limits, D-11177; landed D-11178; docs/runs/TASK-320-acceptance.md; decided by: decision agent (A41, A51), D-11177 and D-11180): closed as done. native/go/resume/resume.go gives the effect of TASK-320's AC1 (a) and (b), and reads the budget forms as the Python Resume Check does: a retries text limit is read, and a fifth budget name, a limit or a reported use that cannot be parsed is refused with the error record (AC5). The rows of native/go/resume/resume_test.go were regenerated from the new Python Resume Check by the scratch script of design D7. The aieos-native runs on the task branch (run 50718519393) and on main after the landing (run 50722638549) succeeded, with the aieosresume test PASS and ok. Accepted limit: row 45 lost its short form of a limit that cannot be parsed (R2 #7 of round 1; D-11164 (3)); the shadow stays advisory. Status: open -> done.

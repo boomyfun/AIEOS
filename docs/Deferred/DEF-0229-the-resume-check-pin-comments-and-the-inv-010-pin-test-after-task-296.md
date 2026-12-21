@@ -1,6 +1,6 @@
 # DEF-0229: the comments of the Resume Check pins and a test of the INV-010 pin list after TASK-296
 
-- Status: open
+- Status: done
 - Opened: 2026-12-17 (docs/runs/TASK-296-acceptance.md; reviews R1 F1, F2, F4 and F6 and R2 (a), (d) and (e); KNOWN LIMIT (3) of docs/tasks/TASK-296.yaml :24; D-10596, D-10597)
 - Deferred by: decision agent (A41, A51), D-10597 and the decision that approves the records commit (D-10600)
 - Decision group: A (a change of .github/workflows/aieos-checks.yml, its own decision under DM A66, with tests/integration/test_ci_resume_pin_logic.py, class high)
@@ -32,3 +32,4 @@ Run read-only on docs/Deferred by the records script make_records_296.py before 
 
 ## Log
 - 2026-12-17: opened (docs/runs/TASK-296-acceptance.md, D-10596, D-10597, D-10600).
+- 2026-12-21 (session a8e50aac; TASK-320 accepted with named limits, D-11177; landed D-11178; docs/runs/TASK-320-acceptance.md; decided by: decision agent (A41, A51), D-11177 and D-11180): closed as done, point by point, at the landed tip (lines of .github/workflows/aieos-checks.yml and tests/integration/test_ci_resume_pin_logic.py there). (i) The comment of the previous value says that the conformance base run accepts it only under its conditions, and that the INV-010 replay step takes any non-empty value as a second accepted engine, with none of these conditions (:329-:330). (ii) The pin's comment says that revision 6 (D-396) first set it, to the version that D-363 accepted (:321). (iii) It names D-5007 (:322). (iv) Both comments say that each change is its own decision (DM A66; D-317) (:323, :331). (v) A test reads the INV-010 step's PINS line and the line that prints the count of accepted engine pins (test_ci_resume_pin_logic.py :233-:247). (vi) A test ties OLD_PIN and NEW_PIN to AIEOS_HISTORICAL_RESUME_CHECKS: the list holds only 64-hex values and neither of them (:249-:260). Wording limits of round 2, accepted (D-11176 (4)): W4, 'any non-empty value' where decision_replay.py refuses a value that is not 64 hex digits, so the step fails closed; W5, the item for emptying the value is opened by these records (DEF-0253); W7, long comment lines. Status: open -> done.
