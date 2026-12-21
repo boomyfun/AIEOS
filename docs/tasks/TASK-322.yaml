@@ -1,0 +1,127 @@
+# Task contract TASK-322 (DEF-0253: the previous-version value of the Resume Check pin, set by TASK-320, is set back to empty and the comments of that block are made true; a clean-up task of the series of master plan section 6 point (6) (c), its item counting toward batch 27's rise, D-11228 (4); session a8e50aac, 2026-12-21; the id TASK-322 is the next free id after docs/tasks/TASK-321.yaml, shown by the chain's Glob).
+# Drafted by the worker, approved by the decision that releases it. Rule 15 approves a contract before any code is written. The base commit, the intent_versions value, the two search hashes and the forbidden list are filled by machine at write time (rule 17). Every byte, size, hash, count and figure of the change is computed by command at the code commit and stated in the code-commit request. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit named under input_state: the local main when this contract was made, which holds the records of TASK-321 (docs/runs/TASK-321-acceptance.md) and was not yet on GitHub (its parent is origin/main at the fix commit of TASK-321). Push 1 (rule 15), under its own decision, carries the records commit and this contract commit.
+# THE DESIGN (the act of DEF-0253 :16-:20 and :27-:31; the precedent is TASK-296 for TASK-294's value). W1: in .github/workflows/aieos-checks.yml the value line of AIEOS_PINNED_RESUME_CHECK_PREVIOUS (:332 at the base) becomes six spaces and AIEOS_PINNED_RESUME_CHECK_PREVIOUS: ''. W2: the comment of that value (:325-:331, seven lines) keeps its line count; its lines :330 and :331 become the two lines of W2 LINES below (the sentence that the value was set by TASK-320 is replaced by one that it is empty since this task). W3: nothing else in the workflow changes; AIEOS_PINNED_RESUME_CHECK and its comment (:316-:324), AIEOS_HISTORICAL_RESUME_CHECKS and the governor pins are unchanged. T1: in tests/integration/test_ci_resume_pin_logic.py ENV_PREVIOUS_LINE (:37) becomes the line with the empty value; the docstring of test_the_previous_value_line_and_the_two_pins (:110-:113) says that the value is empty since TASK-322 (it was empty from TASK-296 to TASK-320's value); the docstring of test_the_historical_list_holds_neither_the_pin_nor_the_replaced_version (:250-:252) ends "which, since TASK-322, takes OLD_PIN as no accepted engine." instead of "which takes OLD_PIN as the second accepted engine only."; OLD_PIN stays; because the comment block keeps its line count, the offset of the assertion j == i + 8 (:91) and the offsets i - 8 and i - 9 (:106-:107) are unchanged.
+# W2 LINES (each begins with six spaces in the file):
+#   # of it as a second accepted engine, with none of these conditions; every other behaviour of the pin stays
+#   # as above. Empty since TASK-322 (DEF-0253). Each change of it is its own decision (DM A66; D-317).
+# WHAT CHANGES: exactly 2 paths, .github/workflows/aieos-checks.yml and tests/integration/test_ci_resume_pin_logic.py. COMMITS on the task branch, in the order of the TASK-296 precedent: first the workflow commit, under its own A66 decision on its exact diff, bound by the file's SHA-256; then the test commit, whose one parent is the workflow commit. Both reach the task branch in push 2.
+# EVIDENCE OF THE CONDITION (DEF-0253 :27, Resume when): main's conformance base run has been read green with the base's Resume Check file equal to the pinned version. It was read at the landing of TASK-321: the aieos-checks run 50774499682 on main at 5f32f708d20d52e9fbef49d8049b05e63f13a01d (D-11220 :35, D-11222 :20) shows, in its base-run notice, outcome pass, "resume check c16e3dd6fae83416875b510db6cfaf956312c6f0928be1d0d6daa571b1bfdeec; base resume check file c16e3dd6fae83416875b510db6cfaf956312c6f0928be1d0d6daa571b1bfdeec; base 98129ae669d6e42d6aa86e778ef2f191195bc526 (the tip main held before the push of 5f32f708d20d52e9fbef49d8049b05e63f13a01d)"; that base is later than 3ab75a1d. So the contract does not wait for another main run. The CI read of this task's own branch must show: the base run with no older file accepted, and the INV-010 step with "1 accepted engine pin(s)" (DEF-0253 :31).
+# OUT OF SCOPE: AIEOS_PINNED_RESUME_CHECK and its value (c16e3dd6...), AIEOS_HISTORICAL_RESUME_CHECKS and the copies in src/aieos_bootstrap/engines; the governor pins; every src file; DEF-0225, DEF-0035 and every other item; permissions, secrets, tokens and triggers of the workflow.
+# RULE 23 (rule 23, the default is "taken"; a "not taken" line gives one of the rule's reasons by its number: (1) the size limits, (2) an owner act, concept-governed or kept with the owner, (3) a design of its own, (4) waits on another item, task or event, (5) taking it would close no item): the search, read-only, at the base, over docs/Deferred: git -C E:/AIEOS grep -l -E 'aieos-checks[.]yml|test_ci_resume_pin_logic|ENV_PREVIOUS_LINE|test_the_previous_value_line_and_the_two_pins|test_the_historical_list_holds' <the base commit> -- docs/Deferred; its output r23_files.txt has 46 lines, sha256 6fd17c2b1a2aa56df3dcf6adfa6dcd42669239ee61d7bfe317d859b443301cdd; their Status lines (the same base, '^- Status:') show 29 done and 17 open. The open ones, one line each, ruled by the approving decision (D-11230): DEF-0253: taken, AC1 to AC7. DEF-0024: not taken (3), its open points are other checks' rules (the deterministic_rule lists, SEC-002 over messages, the evaluator list, OPS-003) and checker points in src, each a design of its own, not yet separated into done and open (its Log of 2026-11-06). DEF-0030: not taken (4) and (3), the call site of specification 4 :83 waits on the submission path, and rule results at the core are a design of their own. DEF-0031: not taken (2) and (4), what remains is governor-spec :165, :196 and :200 (a Genesis amendment) and two sentences of risk-rules and conformance-files that ride with their documents' next revisions (its Log of 2026-11-28). DEF-0035: not taken (3), each open point needs a change of resume_check.py with its own pinned-engine upgrade, which would set again the value this task empties. DEF-0101: not taken (4), its open points wait on a runtime launch. DEF-0115: not taken (3), what remains is that the fetched run data holds no detect line (its Log of 2026-12-07), a change of the fetch in src. DEF-0121: not taken (2), the owed change needs the owner's reversal of DM A82 first (its Log of 2026-12-18). DEF-0137: not taken (4), its open parts wait on the first real use of the replay texts and on older records. DEF-0139: not taken (5), its open points are text of TASK-138's contract, stated limits and a concept-governed article; nothing in this task changes them. DEF-0148: not taken (3), none of its three options is chosen. DEF-0152: not taken (4), its open duties wait on the second real run. DEF-0155: not taken (3), a new pattern of the deterministic_rule step and a reading of what INV-004 forbids. DEF-0162: not taken (3), only its point (c) is open and no design exists for test counts that the code under test cannot write. DEF-0168: not taken (3), whether the evaluator report should block is a C13 control question with no design. DEF-0211: not taken (5), its second point (the rule's static reach) needs a design of its own, so the item stays open whatever this task does to its first point (the starter rule's messages). DEF-0213: not taken (3), its remaining parts (1), (b), (c) and (d) wait on a read-only design decision first (D-10874); it names TASK-296's files only as history. Each gets one state at acceptance (done, still open with the reason, or not related with one line why).
+# TOUCH LIST AND B5B (rule 19 B5b): the item of this task is DEF-0253. The B5b search, read-only, at the base: git -C E:/AIEOS grep -n -i -E 'AIEOS_PINNED_RESUME_CHECK_PREVIOUS|previous-version value|accepted engine pin|second accepted engine|ENV_PREVIOUS_LINE|test_ci_resume_pin_logic' <the base commit> -- docs/Deferred; its output b5b.txt has 39 lines, sha256 41ac14f857e7aaddcce5032e2cce84e2f8ce79195da7bae54186d52e94dd7e63; the open items among its matches are DEF-0035 (:40, the INV-010 step's two pins, a fact of the step), DEF-0213 (:33, a citation of TASK-296's files in its Log, not this item's condition) and DEF-0253; each gets one state at acceptance. Only DEF-0253 is presumed closed.
+# BATCH (point (6) (c)): a clean-up task. DEF-0253 was opened in batch 27 (batches_d11225.txt :232-:236), so by revision 22's order it counts toward batch 27's rise of 25 (1 of 25 if closed as done), not toward batch 26's 20, which stays owed (D-11228 (4)). The counts at the base are by machine at the code commit.
+# SIZE (rule 15): outside tests 1 file, aieos-checks.yml (3 lines replaced); in all about 15 changed lines. The limits are 8 files and 500 lines outside tests (rules 20 and 21).
+# CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md rule R3: the path under tests/** matches, and .github/** is evaluated by the policy by path, never by hand). owner_kept_act is false: no write-set path is an owner-kept path by the reading applied to TASK-296 (OPS-002 must report 0 owner-kept paths: AC5). The .github path is a change of the CI's own workflow and has its own A66 decision.
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree; exactly two base tests of test_ci_resume_pin_logic.py are expected to fail, test_the_env_line_and_its_comment and test_the_previous_value_line_and_the_two_pins, because they require the line with OLD_PIN (as at TASK-296); any other failing base test is a stop.
+# KNOWN LIMITS: (1) the tests compare the workflow's text and a model of the rule; they do not run the workflow; (2) that nothing else in the workflow changed is checked by the reading of the exact diff, not by the tests; (3) OLD_PIN and its two assertions stay although no workflow line holds that value as the previous version any longer; (4) with the previous value empty, a later task that upgrades resume_check.py must set it again in its own A66 step (the pattern of TASK-294 and TASK-320).
+task: TASK-322
+contract_version: v1
+task_type: implementation
+objective: >-
+  Close DEF-0253: the previous-version value of the Resume Check pin, set by TASK-320, is set back to empty, so that the
+  conformance base run accepts no older Resume Check file and the INV-010 replay step takes one accepted engine pin; the
+  comments of that block say what is true.
+traces_to:
+  - docs/Deferred/DEF-0253-the-previous-version-value-of-the-resume-check-pin-set-by-task-320-is-to-be-emptied.md
+input_state:
+  base_commit: 370eba1ee9cd99df8e5096828f5477c84dd86b82
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0253-the-previous-version-value-of-the-resume-check-pin-set-by-task-320-is-to-be-emptied.md: ec34401033c3b8ec0e42702d142542f2f18b972ee78144e155af477225476001
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_resume_pin_logic.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0253-the-previous-version-value-of-the-resume-check-pin-set-by-task-320-is-to-be-emptied.md
+    - docs/Deferred/DEF-0224-the-previous-version-value-of-the-resume-check-pin-set-by-task-294-is-to-be-emptied.md
+    - docs/Deferred/DEF-0129-the-previous-version-value-of-the-resume-check-pin-is-to-be-emptied-after-the-base-run-read.md
+    - docs/plan/master-plan.md
+    - docs/tasks/TASK-296.yaml
+    - docs/tasks/TASK-320.yaml
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_governor_pin_logic.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - tests/conformance/**
+  - tests/property/**
+  - tests/unit/**
+  - tests/run_tests.py
+  - tests/integration/test_ci_governor_pin_logic.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The design as built (W1 to W3, T1). The diff of the workflow replaces exactly three lines, :330, :331 and :332,
+      with the two lines of W2 LINES and the line of W1; no other workflow line changes, and the file keeps its line
+      count. The test file changes only ENV_PREVIOUS_LINE and the docstrings of
+      test_the_previous_value_line_and_the_two_pins and
+      test_the_historical_list_holds_neither_the_pin_nor_the_replaced_version. Both diffs are read whole by the
+      decision agent.
+  - AC2: >-
+      The tests fail where they should. V0: the final test file on the base workflow, run alone: the two tests of the
+      BASE TESTS line fail and every other test passes. Mutant M1: the final workflow with the old value line
+      restored is killed by test_the_previous_value_line_and_the_two_pins. Mutant M0 (no change) fails no test. The
+      figures (ran, failures, errors) and the failing names are stated in the code-commit request.
+  - AC3: >-
+      Scope and bytes, by machine at the code commit (rule 17): the code-commit request states each changed path's
+      SHA-256, size, line count and numstat against the base; no added line holds a CR, a tab or a non-ASCII
+      character, and no added line of the workflow is longer than 120 characters. No test is removed and none is
+      added that cannot fail.
+  - AC4: >-
+      The whole suite passes, one module per run, in a clone of the base with the write-set files at the test
+      commit's blobs: unit, integration and property, their counts stated in the code-commit request; a module that
+      runs out of the local 110 s cap inside the suite passes alone. tests/integration/test_ci_resume_pin_logic.py
+      passes, and tests/integration/test_ci_governor_pin_logic.py is unchanged and passes.
+  - AC5: >-
+      CI of the task branch at the test commit: aieos-checks and aieos-native succeed; the unit, integration and
+      property steps are OK; the rule steps report 0 findings; the GOV-003 evaluator paths step reports every changed
+      path and the OPS-002 step reports 0 of them owner-kept; the GOV-003 base tests step's failing list is that of
+      the BASE TESTS line; the conformance base run passes with no older file accepted (its notice names outcome
+      pass and the base Resume Check file equal to the pinned version); the INV-010 step exits 0, prints one
+      accepted engine pin ("1 accepted engine pin(s)") and its totals line shows failed: 0; the expected shape of the
+      CI read is updated for that line and stated.
+  - AC6: >-
+      Reviews. A Haiku 5.5 reviewer (a model other than the main session's and the decision agent's) and a
+      decision_agent_review: whether the value is empty and nothing else in the workflow changed; whether each comment
+      line now says what is true; whether the test changes check what their docstrings say. Both reviews of the high
+      profile are bound to the evaluated commit before any fast-forward of main.
+  - AC7: >-
+      Closing and limits, stated at acceptance. DEF-0253 is closed as done with a dated Log line that states the emptied
+      value, the CI read of AC5 and the evidence of its Resume when (the TASK-321 landing run's base run). Each item of
+      the RULE 23 list and of the B5B list gets one state. The acceptance states the running totals of master plan
+      section 6 point (6) (c): batch 27's rise of 25 with what this task closes, batch 26's 20 owed, and the older
+      series, and names each point of the KNOWN LIMITS line.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_resume_pin_logic.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
