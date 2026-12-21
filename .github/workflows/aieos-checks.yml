@@ -318,17 +318,17 @@ jobs:
       # do not fail on a version. Pinned: the conformance base run fails unless the base's Resume Check file and the run
       # record's resume_check have this SHA-256, and a push to main that changes the file must leave it at this SHA-256.
       # Set it only once the set file names the Resume Check fixtures (TASK-005b): a pinned base run whose record names
-      # no Resume Check fails. Revision 6 first set it (D-363); TASK-122 (commit 837f4ec; D-5008) set it to the
-      # version that TASK-294 replaced. The value here is the one that TASK-320 set (DEF-0225, DEF-0227, DEF-0229; its own A66
-      # decision; TASK-294 set the one before it). The one place; each change of it is the decision agent's own (DM A66; D-317).
-      AIEOS_PINNED_RESUME_CHECK: '75e702267781f9057ff6ac6f8d126146ec342058b6310cdb3813ec08c7dfd9e7'
+      # no Resume Check fails. Revision 6 (D-396) first set it, to the version that D-363 accepted; TASK-122 (commit 837f4ec;
+      # D-5007, D-5008) set it to the version that TASK-294 replaced. The value here is the one that TASK-320 set (DEF-0225,
+      # DEF-0227, DEF-0229; its own A66 decision; TASK-294 set the one before it). The one place; each change of it is its own decision (DM A66; D-317).
+      AIEOS_PINNED_RESUME_CHECK: 'c16e3dd6fae83416875b510db6cfaf956312c6f0928be1d0d6daa571b1bfdeec'
       # AIEOS_PINNED_RESUME_CHECK_PREVIOUS qualifies the "Pinned:" sentence above. Empty means off. When a pinned upgrade of
       # the Resume Check file lands, this holds the version that the upgrade leaves (the SHA-256 of the file before the
       # upgrade). The conformance base run then also accepts that version as the base's Resume Check file and as the run
       # record's resume_check, but only when it is 64 lowercase hex digits, the base's file equals it and the pushed
-      # head's file equals AIEOS_PINNED_RESUME_CHECK (TASK-121 AC2 and AC3); the INV-010 replay step then takes it as a
-      # second accepted engine; every other behaviour of the pin stays as above. TASK-320 set it to the version it replaced
-      # (temporary, as TASK-294's was; DEF-0224). The one place; changing it is the decision agent's (DM A66; decision D-317).
+      # head's file equals AIEOS_PINNED_RESUME_CHECK (TASK-121 AC2 and AC3); the INV-010 replay step takes any non-empty value
+      # of it as a second accepted engine, with none of these conditions; every other behaviour of the pin stays as above. TASK-320 set it
+      # to the version it replaced (temporary, as TASK-294's was; a later A66 decision empties it, the item for that opened at TASK-320's acceptance). Each change of it is its own decision (DM A66; D-317).
       AIEOS_PINNED_RESUME_CHECK_PREVIOUS: 'a6d5842624ab82caad899f100630adfb687061068de71919bb5ae7bc5c6088c5'
       # AIEOS_PINNED_GOVERNOR_PREVIOUS qualifies the "Pinned:" sentence of AIEOS_PINNED_GOVERNOR above. Empty means off.
       # This is revision 34 (TASK-177). When a new governor version lands, this holds the version that the landing leaves
