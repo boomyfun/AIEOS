@@ -327,9 +327,9 @@ jobs:
       # upgrade). The conformance base run then also accepts that version as the base's Resume Check file and as the run
       # record's resume_check, but only when it is 64 lowercase hex digits, the base's file equals it and the pushed
       # head's file equals AIEOS_PINNED_RESUME_CHECK (TASK-121 AC2 and AC3); the INV-010 replay step takes any non-empty value
-      # of it as a second accepted engine, with none of these conditions; every other behaviour of the pin stays as above. TASK-320 set it
-      # to the version it replaced (temporary, as TASK-294's was; a later A66 decision empties it, the item for that opened at TASK-320's acceptance). Each change of it is its own decision (DM A66; D-317).
-      AIEOS_PINNED_RESUME_CHECK_PREVIOUS: 'a6d5842624ab82caad899f100630adfb687061068de71919bb5ae7bc5c6088c5'
+      # of it as a second accepted engine, with none of these conditions; every other behaviour of the pin stays
+      # as above. Empty since TASK-322 (DEF-0253). Each change of it is its own decision (DM A66; D-317).
+      AIEOS_PINNED_RESUME_CHECK_PREVIOUS: ''
       # AIEOS_PINNED_GOVERNOR_PREVIOUS qualifies the "Pinned:" sentence of AIEOS_PINNED_GOVERNOR above. Empty means off.
       # This is revision 34 (TASK-177). When a new governor version lands, this holds the version that the landing leaves
       # (the SHA-256 of src/aieos_bootstrap/governor.py before it). The conformance base run then also accepts that
