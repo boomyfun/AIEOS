@@ -1,0 +1,268 @@
+# Task contract TASK-321 (roadmap T4b: the re-verify scheduler of specification 4 section 7 item 5, revision 7, DM row F171; session a8e50aac, 2026-12-21; the design D-11188, the spec text D-11192, the scope D-11193, the contract D-11195; the id is the next free id after docs/tasks/TASK-320.yaml).
+# Drafted by the worker, amended by the decision agent in D-11195 (the forbidden list, the ADJUST-ONLY test files, D7, D8, AC1, AC3, AC6, AC8, AC9, AC13, the rule-23 rows of DEF-0031, DEF-0237 and DEF-0238, B5B and the class), and approved by the decision that releases it. Rule 15 approves a contract before any code is written; the code of this task is drafted and tried in a new scratch folder before it is committed. Values filled by machine at write time (the base commit, the intent_versions hashes, the forbidden list) are the chain's output, never typed (rule 17). Every byte, size, hash, count and figure of the code is computed by command at the code commit and stated in the code-commit request. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit changes only this file, and its one parent must be the base commit named under input_state. The records commit that carries the DEF-0245 lines is its parent. Push 1 (rule 15) carries the local commits of the session and this contract; it changes no file outside docs/.
+# THE DESIGN (D-11188, D-11192; specification 4 section 7 item 5, revision 7). D1: the module reverify.py holds one pure function, due(log, intent_current), that reads the event log bytes (the same bytes the launcher read at its step "log") and the current intent versions the stale-evidence trigger used, and returns, for each DONE task, the due entries and the failed answers. DONE is read as reconcile reads it (a task.done event whose decision record accepts). A stale record id that an evidence.stale event of a DONE task lists is due until a record answers it. D2: a record answers a due id when it is a record.added event of the same task, later in the log than the latest evidence.stale event of the task that lists the id, whose refers_to is that id, whose commit is the trigger commit of that event (shown by re-deriving the event id from the task, the commit and the reason with stale._event_id and comparing it with the event's own id: no Git read), whose intent_versions names at least one artefact and equals the current version for each, whose source_class is not agent_declared, and whose outcome is pass, fail or blocking. D3: an answer with outcome fail or blocking ends due and is listed as a failed answer; no task state changes. D4: an answer is itself a record of the task, so rules 2 and 3 of stale.stale apply to it as to any record; when it later becomes stale it is due in its turn. D5: the output per DONE task is the list of due entries {record_id, reason, event_id, evidence_type, gate} (evidence_type and gate where the stale record has them) and the list of failed answers {record_id, refers_to}; the function appends nothing, opens no file, reads no Git, no clock, no environment (INV-001 to INV-004). D6: stale_trigger._result gains the key "values", the exact values object that run_trigger gave reconcile.reconcile on result "reconciled", and None on every other result; no other key and no other behaviour of stale_trigger.py changes. D7: launcher.start gets a step "reverify" after the step "log" (launcher.py :800-:804 at the base) and before "view": it calls reverify.due with the log bytes it read and the "values" of the trigger's answer (at the base, launcher.py :791 passes the answer straight to _trigger_lines, so the start keeps it for the step), and keeps ONE line with the counts of due and failed entries plus at most 20 entry lines in the kept lines of the result. D8: the step never refuses a start: a raise, an answer out of form, or "values" that is not a mapping keeps one line "reverify: ..." and the start goes on (the list is derived again at every start, so nothing is lost); nothing is appended and no state changes. D9: the launcher's module docstring and its Limits of step 3b4 are made true (DEF-0030 (u1) and (u2), as the Log line of DEF-0030 of 2026-12-20 words them).
+# WHAT CHANGES. Outside tests (rule 15 with rules 20 and 21; default 8 files and 500 lines added plus removed): src/aieos_bootstrap/reverify.py (new, planned about 170 lines), src/aieos_bootstrap/stale_trigger.py (about 10 lines), src/aieos_bootstrap/launcher.py (about 60 lines): 3 files, about 240 lines; the counts by script at the code commit are stated in the code-commit request; a count above 8 files or 500 lines is a stop unless a decision allows it by name (rule 21). Tests: tests/unit/test_reverify.py (new), tests/unit/test_stale_trigger.py (the answer's keys), tests/unit/test_launcher_stale.py (the kept lines and the new step), and the sixteen ADJUST-ONLY files named below (AC9). A failing base test outside the write set is a stop. No change of .github/**, docs/**, bench/**, stale.py, reconcile.py or reconcile_values.py.
+# OUT OF SCOPE: the call site of specification 4 :83 (the caller that runs the reconciliation when a task is submitted); rule results at the core; carrying out a re-verify (a CI run fetched again or a review: an act outside the scheduler); counting an answer bound to a base commit later than the trigger commit; whether a failed re-verify reopens a DONE task (governor open point 7); which of rule 1's two readings governs at reconciliation (specification 4 open point 13); the DEF-0058 points P2 and P3 (stale.py and reconcile.py are outside the write set); emptying AIEOS_PINNED_RESUME_CHECK_PREVIOUS (DEF-0253, its own A66 decision); DEF-0245's text guard.
+# TOUCH LIST AND THE RULE-23 TABLE (rule 23, rule 19 B5b): the search is Q1 of D-11193, read-only (t4c/q1_def_t4b.txt, 67 lines from 16 items, the output pinned in the code-commit request by sha256). One row per item; taken (with its AC) or not taken (one reason number of rule 23 and one line). At acceptance each gets one state.
+#   DEF-0030: taken in part: the scheduler, AC1 to AC6 and AC8; (u1) and (u2) of its Log line of 2026-12-20 (launcher.py text), AC7 (D9); not taken: the call site of specification 4 :83, (4), it waits on the submission path; rule results at the core, (3), a design of its own. DEF-0030 stays open and 'Blocks v0.1: yes' stays; its Log line says which points remain.
+#   DEF-0058: not listed under rule 23's last clause (it names stale.py and reconcile.py, outside the write set); it is a roadmap T4 carrier, so the acceptance gives it a state: scheduled again with a named carrier (the next contract that changes stale.py or reconcile.py), and its P3 effect on this scheduler is tested and stated, AC11.
+#   DEF-0031: not taken, (4): its points are texts of the master plan, governor-spec and the governor (its Resume-when); its match is a citation of tests/integration/test_launcher_repo.py :107, an ADJUST-ONLY file. DEF-0056: not related: its match is the decision record's key reverify, not the scheduler. DEF-0101: not taken, (4): its matches log the launcher's earlier steps (closed points); its open points need a runtime launch. DEF-0131: not taken, (3): who drafts after REPLAN or ESCALATE is a design question; this task changes no operation of execution.py. DEF-0142: not taken, not related (its match cites launcher.py's hard-coded read_set for aieos run). DEF-0152: not taken, (4): its match is the gate maker's caller (a different function). DEF-0156: not taken, (3): the intent-version mapper's producer for run-made contracts is a design of its own. DEF-0213: not taken, (4): its open points wait for the adoption event of the recovery. DEF-0233: not taken, (3): the recovery walk's growth is a performance design. DEF-0235: not taken, (3): a re-adopt command is a design of its own. DEF-0236: not taken, (3): the order of the gone records step and recovery is a design of its own. DEF-0237: not taken, (3): its Resume-when is met (tests/unit/test_launcher.py is an ADJUST-ONLY file), but its open points (1) and (3) need a store created through launcher.start and a start that is not stubbed, a test design of their own. DEF-0238: not taken, (3): its one open point (12) (each TASK-303 mutant run per named test) needs a rebuild of the mutant set, as at TASK-315, TASK-316 and TASK-317. DEF-0248: not taken, not related: its match cites DEF-0237 inside the account of aieos done. Each row rests on the q1 context lines and is re-read at acceptance (rule 19 B5b).
+#   ADJUST-ONLY FILES: the sixteen test files of the write set after the first six (from tests/unit/test_launcher.py to tests/property/test_run_read_set_properties.py) call launcher.start or build its stand-in trigger answers (the decision agent's Grep at the base; tests/unit/test_launcher_gone.py :412, :493 and :505 pin the whole findings list of a start that passes the step "log"). They are in the write set only so that the new kept line and the key "values" can be added where a test pins them (AC9), because a contract cannot widen its write set after G0 has read it (L-0019). The code stage runs Q1b, the search of Q1 over these sixteen paths, read-only, its output pinned in the code-commit request; each open item it finds beyond the table above is not taken, with a reason number of rule 23 and one line, ruled in the code-commit decision (these files change no function), and gets a state at acceptance.
+# B5B (rule 19 B5b): no item names reverify.py or stale_trigger's answer keys beyond DEF-0030 and DEF-0058; the code stage Greps the whole tree for the trigger's result keys and the kept lines (Q2: 102 lines in tests); a test outside the write set that would need a change is a stop.
+# CLASS (master plan section 6 point (6) (c), revision 22): a clean-up task of the series after batch 26 only if its acceptance closes at least one open item as done with cited evidence. No row above can close within this change (DEF-0030 stays open, by its Log line of 2026-12-21), so T4b is a PRODUCT task. The decision agent's D-11195 uses the one deferral that point (6) (c) allows for batch 26's clean-up, to the end of the next batch, with the reason: T4b is the next task of the roadmap and DEF-0030 says 'Blocks v0.1: yes'; the owner is told. If the acceptance closes an item as done after all, the class is ruled again at acceptance.
+# SIZE: see WHAT CHANGES. CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md :18, rule R3: until an approved architecture entity exists it matches every path under src/** and tests/**; the machine check at the code commit runs the policy by path, never by hand). owner_kept_act is false: no write-set path is an owner-kept path (OPS-002 must report 0 owner-kept paths).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src; a base test may fail only if this contract changes it (the tests named in WHAT CHANGES); the failing list is computed by a local run at the code commit and stated in the code-commit request; any other failing base test is a stop.
+# KNOWN LIMITS: (1) carrying out a re-verify is an act outside the scheduler; (2) an answer bound to a base commit later than the trigger commit is not counted; (3) the scheduler calls stale._event_id, a private name of another module (D-11194 (4)(a)): the coupling is bound by a test that its id equals the id of the event stale.stale() produces; (4) a stale answer added after a run at the same trigger makes the next append of that run a conflict (reconcile.py :71-:74, DEF-0058 P3): the scheduler inherits it; (5) 'scheduled' is read as 'derived and shown as due', the decision agent's reading, not the concept's meaning; (6) the line shows at most 20 entries; (7) whether a failed re-verify reopens a DONE task stays the governor's open point 7.
+task: TASK-321
+contract_version: v1
+task_type: implementation
+objective: >-
+  The launcher shows, at every start that reconciled, the re-verifies that are due for the DONE tasks: one pure
+  function lists, from the event log and the current intent versions, the stale record ids that no later record of the
+  task answers (specification 4 section 7 item 5), with the failed answers; it appends nothing, changes no state and
+  never refuses a start.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+  - docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md
+input_state:
+  base_commit: 3de3b7eebdace3978919edefbd1fdc23302ab1f6
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: c0ead570da66704f11b750728991c1e738fc0bf136d1de8c642ba9ee6ca743d6
+    docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md: 315e977776e62883b6d86b15f40cf843022eec40c9b3d7a8525bdb9242f202af
+    docs/specs/spec-01-state-and-event-model.md: 9088a6a4cd7fa2d63664e91be57325ce8755ca15016a8fca1722739de46d8366
+    docs/specs/spec-02-aieos-file-format.md: 2988b4ebd638e1f7865c504142fec17ceaef7fbea731611ea8eebe2d082805d7
+    docs/specs/spec-04-verification-and-evidence.md: a2f23dac2b216221707cc63329b0574c5e4cb233bd7bb5ccde0852a5e5455f41
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 78df584957a2cbf728ed9493713fdd8104f8f78ed331189e89461a8fe95d73e4
+write_set:
+  paths:
+    - src/aieos_bootstrap/reverify.py
+    - src/aieos_bootstrap/stale_trigger.py
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_reverify.py
+    - tests/unit/test_stale_trigger.py
+    - tests/unit/test_launcher_stale.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_launcher_end.py
+    - tests/unit/test_launcher_gone.py
+    - tests/unit/test_launcher_outside.py
+    - tests/unit/test_capture_submit.py
+    - tests/unit/test_cli_approve.py
+    - tests/unit/test_cli_approve_flow.py
+    - tests/unit/test_cli_import.py
+    - tests/unit/test_cli_init.py
+    - tests/unit/test_cli_launch.py
+    - tests/unit/test_cli_run.py
+    - tests/integration/test_gitread_repo.py
+    - tests/integration/test_launcher_repo.py
+    - tests/integration/test_writer_files.py
+    - tests/property/test_claude_starter_properties.py
+    - tests/property/test_run_read_set_properties.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/plan/master-plan.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/stale.py
+    - src/aieos_bootstrap/reconcile.py
+    - src/aieos_bootstrap/reconcile_values.py
+    - src/aieos_bootstrap/records.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/resume_check.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      Due (D1, D4, D5). reverify.due, for a log with a DONE task whose evidence.stale events list record ids, gives each
+      id once as a due entry with the record id, the reason, the event_id of the LATEST event that lists it, and the
+      stale record's evidence_type and gate where it has them; a task that is not DONE gives nothing; an id listed by
+      two events gives one entry with the later event; the output order is by task id then record id; an answer that a
+      later evidence.stale event of the task lists is due in its turn (D4).
+  - AC2: >-
+      Answered (D2). A due id is answered only by a record.added of the same task, later in the log than the latest
+      event that lists it, that meets all of: refers_to is the id; its commit is the trigger commit of that event (the
+      re-derived event id equals the event's id); its intent_versions is non-empty and equals the current version of
+      each artefact it names; its source_class is not agent_declared; its outcome is pass, fail or blocking. Each
+      condition has its own test and its own mutant (M1 to M5 and M10 below); a record that fails any one stays unanswered.
+  - AC3: >-
+      Failed answers and purity (D3, D5). An answer with outcome fail or blocking ends due and is listed with its record
+      id and the id it refers to; an answer with outcome pass is not listed; the function returns no state and no
+      event. reverify.py imports only standard-library modules that read no file, process, clock or environment, and
+      the module stale; its import lines are listed in the code-commit request (none of os, io, pathlib, subprocess,
+      tempfile, time, datetime, gitread or writer).
+  - AC4: >-
+      The event-id binding (D2, KNOWN LIMITS (3)). For the same task id, trigger commit and reason, the id that
+      reverify derives equals the id of the event that stale.stale() itself produces, in a test that calls stale.stale
+      on a real input; stale.py is not changed (by the diff, AC9).
+  - AC5: >-
+      The trigger's "values" (D6). run_trigger's answer has the key "values", equal (the same object) to the values it
+      gave reconcile.reconcile when the result is "reconciled", and None for every refused result (each step of
+      run_trigger); no other key and no other behaviour of stale_trigger.py changes (by the diff and the existing tests).
+  - AC6: >-
+      The launcher step (D7, D8). In launcher.start the step "reverify" comes after "log" and before "view"; it
+      uses the log bytes of "log" and the "values" of the trigger's answer; the result keeps one line with the counts
+      of due and failed entries and at most 20 entry lines; a raise, an answer out of form, or "values" that is not a
+      mapping keeps one line "reverify: ..." and the start goes on; the step never refuses a start, appends nothing and
+      changes no state; a start refused before "log" never reaches it.
+  - AC7: >-
+      Texts (D9, DEF-0030 (u1) and (u2)). The launcher's module docstring and the Limits of step 3b4 state what the
+      Log line of DEF-0030 of 2026-12-20 asks for (u1) and (u2), the new step and its limits; they are true of the
+      code; the texts are listed in the code-commit request with their lines.
+  - AC8: >-
+      Tests and mutants. tests/unit/test_reverify.py covers AC1 to AC4 with no subprocess, no tempfile and no file
+      write (the deterministic rule); tests/unit/test_stale_trigger.py covers AC5; tests/unit/test_launcher_stale.py
+      covers AC6. V0: the final test files on the base src fail where the base lacks the behaviour, the figures stated
+      in the code-commit request. Mutants of reverify.py, stale_trigger.py and launcher.py at the AC9 bytes, one per
+      run, each killed by a named test: M1 refers_to is not required; M2 the commit binding is not required; M3 an
+      empty or stale intent_versions answers; M4 an agent_declared record answers; M5 an answer with no outcome
+      answers; M6 a fail answer is dropped instead of listed; M7 a task that is not DONE is listed; M8 the "values"
+      key is returned on a refused result; M9 the step refuses a start on a raise; M10 a record earlier in the log
+      than the latest event that lists the id answers. Every mutant is killed; a mutant that cannot be built is stated
+      with why and is a stop for the decision agent's ruling.
+  - AC9: >-
+      Scope and bytes, by machine at the code commit (rule 17). The code commit changes only paths of the write set; it
+      adds no byte outside it; stale.py, reconcile.py and the workflow are unchanged. The code-commit request states,
+      from command output, each changed path's SHA-256, size, line count and numstat against the base, the rule 20 and
+      21 counts, and the risk class by the policy; no added line holds a CR or a tab. In each ADJUST-ONLY file the diff
+      only adds the reverify lines to an expected list of launcher findings or adds the key "values" to a stand-in
+      trigger answer; each changed line is listed by file in the code-commit request; a file that needs no change is
+      unchanged; any other change in one of them is a stop.
+  - AC10: >-
+      The whole suite passes, one module per run, in a clone of the base with the files at the code commit's blobs:
+      unit, integration and property, their counts stated in the code-commit request; a module that runs out of the
+      local 110 s cap inside the suite passes alone. CI of the task branch at the code commit: aieos-checks and
+      aieos-native succeed; the rule steps report 0 findings; the GOV-003 evaluator paths step reports every changed
+      path and the OPS-002 step reports 0 of them owner-kept; the GOV-003 base tests step's failing list is that of
+      the code-commit request; the conformance base run passes; the INV-010 step exits 0.
+  - AC11: >-
+      DEF-0058 P3 and the real records. A test shows what a stale answer added to a DONE task after a run at the same
+      head does to the trigger's next append (reconcile.py :71-:74) and the acceptance states whether every later
+      start at that head is refused at the step "stale_trigger" until the head moves, with 'Blocks v0.1' and why it is
+      not fixable inside this task (stale.py is outside the write set). A scratch run of reverify.due over the real
+      .aieos/events.jsonl is stated with its counts (DONE tasks, due entries, failed answers); it appends nothing.
+  - AC12: >-
+      Reviews. A Haiku 5.5 reviewer (a model other than the main session's and the decision agent's) and a
+      decision_agent_review, with the full scope and the class B, U or W for each finding, each W in one line (rule
+      22): whether each condition of D2 is what specification 4 section 7 item 5 says; whether the function is pure;
+      whether no path refuses a start; whether the texts of AC7 are true. Both reviews are bound to the evaluated
+      commit before any fast-forward of main.
+  - AC13: >-
+      Closing and limits, stated at acceptance. DEF-0030 gets a dated Log line (the scheduler, (u1) and (u2) done or
+      not, the points that remain); DEF-0058 gets the state of AC11; each item of the rule-23 table and of the Q1b
+      search gets one state (done, still open with the reason, or not related with one line why); each point of KNOWN
+      LIMITS is named; the class is stated as a product task with D-11195's deferral of batch 26's clean-up; an item
+      is opened for any limit that the reviews leave open (rule 18 B1).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/reverify.py, src/aieos_bootstrap/stale_trigger.py, src/aieos_bootstrap/launcher.py, tests/unit/test_reverify.py, tests/unit/test_stale_trigger.py, tests/unit/test_launcher_stale.py, tests/unit/test_launcher.py, tests/unit/test_launcher_end.py, tests/unit/test_launcher_gone.py, tests/unit/test_launcher_outside.py, tests/unit/test_capture_submit.py, tests/unit/test_cli_approve.py, tests/unit/test_cli_approve_flow.py, tests/unit/test_cli_import.py, tests/unit/test_cli_init.py, tests/unit/test_cli_launch.py, tests/unit/test_cli_run.py, tests/integration/test_gitread_repo.py, tests/integration/test_launcher_repo.py, tests/integration/test_writer_files.py, tests/property/test_claude_starter_properties.py, tests/property/test_run_read_set_properties.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8]}
+  - {gate: G3, check: constitution, args: [AC9, AC10, AC11, AC12, AC13, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
