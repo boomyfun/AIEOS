@@ -90,8 +90,9 @@ class Properties(unittest.TestCase):
     def test_adding_a_fired_condition_never_gives_a_milder_decision(self):
         """TASK-320 (DEF-0035 R2 a): the rank is that of specification 3 section 7 written out in SPEC_ORDER (not
         rc.ORDER, so a reordering of the module is seen), and the mutations cover a condition of each check that a
-        well-formed input can fire, one per check (check 1 fires no outcome, so it has none; its place is a second use of
-        check 8, a tokens use over its limit): a commit, put first so that a later
+        well-formed input can fire, one per check except check 1 (a base that is not an ancestor does fire ESCALATE, but it
+        also leaves checks 2 and 3 not run, which can drop a STOP, so adding it is not monotone and the property cannot
+        hold for it; its place is a second use of check 8, a tokens use over its limit): a commit, put first so that a later
         commit's change of the same path stays, that meets the write-set (2), a commit that meets the interface's
         component with a symbol that changed (3), the current intent gone (4), a dependency not DONE (5), an article
         violated (6), the runtime's max_risk gone (7) and the retries use over its limit (8)."""
@@ -102,8 +103,9 @@ class Properties(unittest.TestCase):
             worse = copy.deepcopy(inp)
             choice = rng.randrange(8)
             if choice == 0:
-                # check 1 fires no outcome: a base that is not an ancestor only makes the delta not computable, so checks 2
-                # and 3 are not run; this is not a fired condition added, so the mutation here is a second one of check 8
+                # check 1 is left out: a base that is not an ancestor fires ESCALATE and also makes the delta not
+                # computable, so checks 2 and 3 are not run and a STOP can drop; that is not monotone, so the mutation
+                # here is a second one of check 8
                 worse['budget_use']['tokens'] = {'used': '900k', 'reported': True}
             elif choice == 1:
                 worse['commits'].insert(0, {'id': hexs(rng, 40), 'paths': [{'path': 'src/app/core/a.py',

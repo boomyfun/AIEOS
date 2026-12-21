@@ -567,7 +567,7 @@ class R10CarriedGaps(unittest.TestCase):
 
 
 class R11BudgetForms(unittest.TestCase):
-    """TASK-294 (DEF-0100 point A4; decision D-10499, D1 to D4): a budget form that cannot be parsed gives an error record, never a passed check 8; the cases that are no error are a use that is not reported and a use of a name the contract does not list (DEF-0225 (ii)); each case is built in memory."""
+    """TASK-294 (DEF-0100 point A4; decision D-10499, D1 to D4): a budget form that cannot be parsed gives an error record, never a passed check 8; every use, reported or not and listed or not, must first have the shape {used, reported} or the record has an error (the shape check); beyond that shape, the cases that are no error are a use that is not reported and a use of a name the contract does not list (DEF-0225 (ii)); each case is built in memory."""
     PREFIX = 'an input is missing or malformed: '
 
     def contract(self, budgets):
@@ -636,9 +636,11 @@ class R11BudgetForms(unittest.TestCase):
                                  'specification 2 (reading): ' + name)
 
     def test_a_digit_text_beyond_the_int_conversion_limit_gives_error(self):
-        """TASK-320 AC2 (DEF-0225 (vii)): a tokens or retries text of more than 4300 digits, which int() refuses with
-        ValueError, is a form that cannot be parsed: the error record names the limit or the reported use, never the
-        generic 'could not be read' text; a tokens limit, a retries text limit and a tokens use are each covered."""
+        """TASK-320 AC2 (DEF-0225 (vii)): a text of more than 4300 digits (the default int-conversion limit), which int()
+        refuses with ValueError, is a form that cannot be parsed: the error record names the limit or the reported use,
+        never the generic 'could not be read' text; a limit of each of tokens, retries, wall_time and human_attention and
+        a reported use of each of tokens, wall_time and human_attention are covered, and so is the largest text that
+        int() still accepts (4300 digits), which gives CONTINUE."""
         big = '9' * 4301
         limit = self.PREFIX + 'contract autonomy.budgets %s is not in the form of specification 2 (reading)'
         use = self.PREFIX + 'budget use %s is reported and not in a form that can be parsed (reading)'
@@ -658,13 +660,15 @@ class R11BudgetForms(unittest.TestCase):
 
     def test_int_form_limits_of_the_time_budgets_are_covered(self):
         """TASK-320 AC2 (DEF-0225 (vi)): a wall_time or human_attention limit given as an int is read as a number of
-        seconds and compared with the parsed use."""
+        seconds and compared with the parsed use; the record's budgets entry keeps the raw limit and the raw use
+        (the int and the text as given), for names other than retries as well."""
         for name, used, over in (('wall_time', '1s', False), ('wall_time', '2s', True),
                                  ('human_attention', '1s', False), ('human_attention', '2s', True)):
             with self.subTest(name=name, used=used):
                 rec = rc.check(inputs(contract=self.contract(self.with_limit(name, 1)),
                                       budget_use=self.with_use(name, used)))
                 self.assertEqual(status(rec, 8), ('fired', 'ESCALATE') if over else ('passed', None))
+                self.assertEqual(rec['budgets'][name], {'limit': 1, 'used': used, 'reported': True})
 
     def test_a_retries_limit_is_read_as_a_whole_number(self):
         """TASK-294 AC2 (D2, D4): retries limits given as the int 2 or as text are read as numbers, and the used count is compared with >."""

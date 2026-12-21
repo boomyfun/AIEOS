@@ -675,6 +675,24 @@ class R8Limits(unittest.TestCase):
         state, _ = execution._project(execution.records.check_log(w.log.data).lines, TASK)
         self.assertEqual(state, 'STALE')
 
+    def test_a_check_4_replan_appends_only_the_stale_for_ready_and_rework(self):
+        """TASK-320 AC2 (the reviews of 5bc6f330, R1 point 8 (a)): with the real check, a REPLAN by check 4 (the current
+        version of an intent is no longer the contract's) appends the record and one task.stale, no conflict.detected, for
+        a READY and for a REWORK task alike; no lease is granted and the log projects to STALE."""
+        for state in ('READY', 'REWORK'):
+            with self.subTest(state=state):
+                w = World()
+                if state == 'REWORK':
+                    w.log.add('decision.acceptance', acceptance('REWORK'), 'acc-1')
+                w.check = resume_check.check
+                r = w.run(inputs=full_inputs(w.log.seq, state, intent_current={'SPEC-003': 'v5'}))
+                self.assertEqual((r['result'], r['decision']), ('decided', 'REPLAN'))
+                types = [c[1][1] for c in w.calls if c[0] == 'append_event']
+                self.assertEqual(types, ['decision.execution', 'task.stale'])
+                self.assertIsNone(r['lease'])
+                st, _ = execution._project(execution.records.check_log(w.log.data).lines, TASK)
+                self.assertEqual(st, 'STALE')
+
     def test_the_uncovered_entries_are_sorted_and_unique(self):
         """TASK-032 AC8, AC9: the result's uncovered are the record's string entries, sorted, without duplicates."""
         w = World(rec=record('CONTINUE', uncovered=['b', 'a', 'b', 7]))

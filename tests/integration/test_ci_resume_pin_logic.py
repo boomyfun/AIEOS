@@ -14,7 +14,7 @@ import unittest
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 HEXRE = r'[0-9a-f]{64}'
 OLD_PIN = 'a6d5842624ab82caad899f100630adfb687061068de71919bb5ae7bc5c6088c5'
-NEW_PIN = '75e702267781f9057ff6ac6f8d126146ec342058b6310cdb3813ec08c7dfd9e7'
+NEW_PIN = 'c16e3dd6fae83416875b510db6cfaf956312c6f0928be1d0d6daa571b1bfdeec'
 PIN_LINE = ' ' * 10 + "PINNED_RC = os.environ.get('AIEOS_PINNED_RESUME_CHECK', '')"
 NEW_LINES = {
     'a': [' ' * 10 + "PREV_RC = os.environ.get('AIEOS_PINNED_RESUME_CHECK_PREVIOUS', '')"],

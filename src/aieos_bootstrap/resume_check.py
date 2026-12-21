@@ -9,10 +9,11 @@ section 5) and direct_imports (the direct imports of section 4, one level).
 
 Readings (each marked "(reading)" in the task contract):
 - Every key of the inputs that is missing or not in its section 9 form gives a record with decision null and error.
-  So does a contract budget limit that is not in the form of specification 2 section 5.1, a budget name other than
-  tokens, wall_time, retries and human_attention, and a budget use that is reported and whose form cannot be parsed
-  (reading; decision D-10499). Within well-formed values, a budget use that is not reported, an article with no result
-  and observed_read_set null are uncovered, never an error.
+  So does a contract budget limit whose form cannot be parsed as set out below (reading; that parse is wider than
+  specification 2 section 5.1: it reads an int, and for times it also reads the unit d, which section 5.1 does not
+  allow), a budget name other than tokens, wall_time, retries and human_attention, and a budget use that is reported
+  and whose form cannot be parsed (reading; decision D-10499). Within well-formed values, a budget use that is not
+  reported, an article with no result and observed_read_set null are uncovered, never an error.
 - log_seq is in its section 9 form only when it is an integer from 0 to 2**63 - 1 (decision D-361).
 - commits is base_commit..HEAD in the caller's order, each with its paths against its first parent; a path changed by
   several commits takes the last commit's change; renames are not detected.
@@ -20,8 +21,11 @@ Readings (each marked "(reading)" in the task contract):
   k (thousand) or m (million); times a number with s, m, h or d; retries a whole number, as an int from 0 or, for a
   limit only, as text with no sign, space or leading zero (reading; a retries text is read for a limit only). A form
   that cannot be parsed is an error (reading), never uncovered; this holds for a contract limit and for a reported use
-  of a name the contract lists. An unreported use is not parsed, and a use of a name the contract does not list is
-  ignored. A digit text that Python's int() refuses (more than 4300 digits) is a form that cannot be parsed (reading).
+  of a name the contract lists. Every use, reported or not and listed or not, must have the shape {used, reported}
+  (a non-empty name; reported a bool; used a text, or an int from 0 that is not a bool), else the record has an
+  error; beyond that shape, an unreported use is not parsed, and a use of a name the contract does not list is
+  ignored. A digit text that Python's int() refuses (more than the interpreter's int-conversion limit, 4300 digits
+  by default) is a form that cannot be parsed (reading).
 - source_class is deterministic_tool_local: the bootstrap's Resume Check runs locally.
 - engine_identity is {code_sha256, python}: code_sha256 is the caller's, since a pure module cannot hash its own file
   (null when not given, uncovered then naming it); python is the interpreter's version from sys.version_info.

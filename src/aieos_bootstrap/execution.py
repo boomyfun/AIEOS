@@ -93,7 +93,8 @@ The limits of the Resume Check, appended as returned (AC8; scope note points (i)
   task, and resume_check.py now returns conflict.detected then task.stale for a READY task as for REWORK and
   IN_PROGRESS (TASK-320; DEF-0030). This module appends what check returns; the projection maps task.stale to STALE
   from any state and does not check transitions (see the Limits below), so such a task is STALE with no lease.
-- A check-4 REPLAN gives one task.stale {intent_change, the record's own record_id} for every task state, with no
+- A check-4 REPLAN gives one task.stale {intent_change, the record's own record_id} for each of the three task states
+  the check takes (READY, REWORK, IN_PROGRESS; execution refuses any other state first), with no
   conflict.detected; every conflict.detected has tasks [], and the record names that in its uncovered entries, which
   the result passes on.
 
