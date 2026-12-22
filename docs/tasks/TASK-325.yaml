@@ -1,0 +1,206 @@
+# Task contract TASK-325 (roadmap T11, first task; DEF-0057: the constitution-drift computation counts a result or a task record only of a counted source class, and a scope the matcher cannot evaluate applies; session a8e50aac, 2026-12-22; the id TASK-325 is the next free id after docs/tasks/TASK-324.yaml, checked by the fill script).
+# Drafted by the worker on the design of D-11278 (8), corrected and approved by D-11279. Rule 15 approves a contract before any code is written. The base commit, the intent_versions value and the forbidden list are filled by machine at write time (rule 17). Every byte, size, hash, count and figure of the change is computed by command at the code commit and stated in the code-commit request. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit named under input_state: the local main when this contract was made, which holds the records of TASK-324 and was not yet on GitHub. Push 1 (rule 15), under its own decision, carries this contract commit and the records commit before it.
+# THE FAULT (DEF-0057): (P5) drift.violations counts a well-formed G3 observation of any source class, agent_declared included, as a rule pass (drift.py :113-:116) and as a record that suppresses a failing finding (:157-:160). reconcile.py filters the classes before it calls drift (:96, :311-:320), so the known caller is safe and this is a second wall. (P4) governor.matches is recursive over a pattern's "/" parts, so a very deep scope raises out of drift.violations instead of giving a result (:137).
+# THE DESIGN. D1: drift.py gets its own constant COUNTED with the two classes of reconcile.COUNTED; drift cannot import reconcile, which imports drift; a test asserts that the two are equal. D2: _usable also needs a source_class in COUNTED; a result of another class is named "not a usable rule result" and counts as no result. D3: a task record suppresses a finding only if its source_class is in COUNTED (fail closed: otherwise the event is given). D4: when governor.matches raises an Exception for an article's scope, the article applies and is named "scope cannot be evaluated". D5: the docstring says what the code then does: the provenance and the scope limits (:37-:41) and the sentences on the articles that apply, on usable results and on the one-finding rule (:10-:23); the phrases that test_drift.py :370-:371 asserts stay. D6: no other behaviour changes, no new import, no new key, no new finding text. The docstring keeps its number of lines and COUNTED stands after SOURCE_CLASS, because metrics_report.py (:135, :223) names the line of EVENT_TYPE.
+# CHANGED READING: this changes the approved reading of TASK-030's AC2 (a scope the matcher cannot evaluate), AC3 (which results count) and AC5 (which task records suppress).
+# WHAT CHANGES: exactly 2 paths, src/aieos_bootstrap/drift.py and tests/unit/test_drift.py, in one commit on the task branch.
+# THE OTHER POINTS OF DEF-0057: the CI step texts in refers_to: TASK-031 took the mapping (rule_results_from_steps, reconcile.py :344); what remains is the stated limit that drift itself maps no step text, because the mapping is the caller's (D-664 C4). Two findings after a landing that is not a fast-forward: a stated limit of AC5 and AC11 of TASK-030, kept, because the computation gets one commit and is not told which other commit the task was evaluated at.
+# OUT OF SCOPE: reconcile.py, governor.py and its pin, records.py, the workflow, the other tests, verification_records.py (DEF-0173) and every other item.
+# RULE 23 (the default is "taken"): the search over docs/Deferred for drift.py, drift.violations, _usable and COUNTED finds one item to decide, DEF-0057, open: taken (P4, P5; its two other points are stated above). The other matches are two log lines of DEF-0030 (:36, :39), which record landings, and DEF-0060 and DEF-0061, both done, which name scope_drift.py.
+# TOUCH LIST AND B5B (rule 19 B5b): DEF-0057, by the same search.
+# BATCH (master plan section 6 point (6) (c), revision 23): a product task, the one allowed between two clean-up tasks; it can close DEF-0057. The counts are stated by machine at acceptance.
+# SIZE (rule 15): outside tests 1 file, about 25 changed lines. The limits are 8 files and 500 lines outside tests (rules 20 and 21).
+# CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md rule R3: src/** and tests/** match). owner_kept_act is false: no write-set path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src. No base test is expected to fail: the base tests of drift use the classes deterministic_tool_external_ci and, for records meant to be unusable, the unknown class "nowhere"; the property and integration tests of drift use deterministic_tool_external_ci; reconcile filters the classes before it calls drift; the docstring phrases the base test asserts stay; the module imports stay. Any failing base test is a stop.
+# KNOWN LIMITS: (1) the source class is the writer's statement and is not checked against the channel the record came through (DEF-0051); (2) a matcher call that does not end or exhausts memory is not covered: the guard handles an Exception that is raised; (3) the constant is a second copy of reconcile.COUNTED, held equal by a test only; (4) the CI step texts and the landing that is not a fast-forward, as stated above; (5) the test of the real matcher depends on the interpreter's recursion limit, and the stand-in test does not.
+task: TASK-325
+contract_version: v1
+task_type: implementation
+objective: >-
+  The constitution-drift computation counts a rule result or a task record only when its source class is one that
+  reconciliation counts, and an article whose scope the matcher cannot evaluate applies and is named, instead of an
+  exception.
+traces_to:
+  - docs/Deferred/DEF-0057-the-review-findings-and-limits-carried-from-task-030.md
+input_state:
+  base_commit: ac8989ad6d99fcf9d7e4d333a956e3bf457e3c29
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0057-the-review-findings-and-limits-carried-from-task-030.md: 554d29101d030c70eb30de65b02bbadc518c5636fa946dd6be795934b5b6235d
+write_set:
+  paths:
+    - src/aieos_bootstrap/drift.py
+    - tests/unit/test_drift.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0057-the-review-findings-and-limits-carried-from-task-030.md
+    - docs/plan/v0.1-roadmap.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - docs/tasks/TASK-030.yaml
+    - docs/tasks/TASK-031.yaml
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/reconcile.py
+    - src/aieos_bootstrap/records.py
+    - tests/integration/test_drift_log.py
+    - tests/property/test_drift_properties.py
+    - tests/property/test_reconcile_properties.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The design as built (D1 to D6). The diff is read whole by the decision agent; it changes only the two files, and in
+      the module only the constant, _usable, the selection of the applicable articles, the selection of the task records
+      that suppress, and the module docstring; EVENT_TYPE stays on line 51.
+  - AC2: >-
+      The tests, new in tests/unit/test_drift.py. (T1) test_counted_is_reconciles: drift.COUNTED equals
+      reconcile.COUNTED. (T2) test_a_result_of_a_class_not_counted_is_not_usable: for every class of
+      records.SOURCE_CLASSES outside reconcile.COUNTED, a failing result gives no event and a passing one is no pass; each is named
+      "not a usable rule result" and the article "no rule result". (T3) test_each_counted_class_counts; T3 and T5 take the classes from reconcile.COUNTED. (T4)
+      test_a_task_record_of_a_class_not_counted_does_not_suppress: the event is given and already is empty. (T5)
+      test_a_task_record_of_each_counted_class_suppresses. (T6) test_a_scope_too_deep_for_the_matcher_applies: the real
+      governor.matches and a scope of 5000 "**" parts; the article applies, is named "scope cannot be evaluated" and its
+      failing result gives an event. (T7) test_a_matcher_that_raises_applies: a stand-in that raises an Exception other
+      than RecursionError, the same three assertions. The docstring of each new test names this criterion. No existing test is edited or removed.
+  - AC3: >-
+      The tests fail where they should. V0: the final test file on the base module: T1, T2, T4, T6 and T7 fail; T3, T5
+      and every test of the base pass. Mutants of the final module, each killed by the named test: M1 COUNTED also holds
+      agent_declared (T1, T2, T4); M2 _usable without the class test (T2); M3 a task record suppresses without the class
+      test (T4); M4 no guard around the matcher (T6, T7); M5 the guard catches only RecursionError (T7); M6 after a raise
+      the article is named but does not apply (T6, T7); M7 COUNTED lacks deterministic_tool_local (T1, T3, T5); M8 after a raise the article applies but is not named (T6, T7). M0 (no
+      change) fails no test. The figures and the failing names are stated in the code-commit request.
+  - AC4: >-
+      Scope and suite, by machine at the code commit (rule 17): each changed path's SHA-256, size, line count and numstat
+      against the base; no added line holds a CR, a tab or a non-ASCII character. The whole suite passes, one module per
+      run, in a clone at the code commit: unit, integration and property, their counts stated; a module that runs out of
+      the local 110 s cap inside the suite passes alone.
+  - AC5: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the unit, integration and property
+      steps are OK; the rule steps report 0 findings; the GOV-003 evaluator paths step reports both changed paths and the
+      OPS-002 step reports 0 of them owner-kept; the GOV-003 base tests step reports no failing test; the INV-010 step
+      prints one accepted engine pin and its totals line shows failed: 0. The expected shape is written before the push.
+  - AC6: >-
+      Reviews. A Haiku 5.5 reviewer (a model other than the main session's and the decision agent's) and a
+      decision_agent_review, each finding classed B, U or W: whether any input still lets a result or a record of a class
+      not counted count; whether the guard can hide a failing article or raise; whether each test checks what its name
+      says; whether each docstring says what the code does. Both reviews of the high profile are bound to the evaluated
+      commit before any fast-forward of main.
+  - AC7: >-
+      Closing and limits, stated at acceptance. DEF-0057 gets a dated Log line that states each of its four points (P4
+      and P5 done; the CI step texts: taken by TASK-031, the rest a stated limit; the two findings: a stated limit), and
+      its Status becomes done after the CI run of main at the landed commit has succeeded. Each point of the KNOWN LIMITS
+      line is named, with the running totals of master plan section 6 point (6) (c).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/drift.py, tests/unit/test_drift.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
