@@ -1,0 +1,206 @@
+# Task contract TASK-323 (roadmap T9, first part; DEF-0137 point (1) (a): decision_replay_texts takes the recorder of the records it remakes from the manifest record of the log, not from the acceptance record; session a8e50aac, 2026-12-22; the id TASK-323 is the next free id after docs/tasks/TASK-322.yaml, checked by the chain's script).
+# Drafted by the worker, corrected and approved by D-11253. Rule 15 approves a contract before any code is written. The base commit, the intent_versions value and the forbidden list are filled by machine at write time (rule 17). Every byte, size, hash, count and figure of the change is computed by command at the code commit and stated in the code-commit request. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit named under input_state: the local main when this contract was made, which holds the records of roadmap T9's first part and was not yet on GitHub. Push 1 (rule 15), under its own decision, carries this contract commit and the records commits before it.
+# THE FAULT (DEF-0137, Log of 2026-12-22): check_texts gives eval_inputs and _reviews the recorder of the decision.acceptance payload (decision_replay_texts.py :96). On the real log that is the governor module's default, while the CI, review and manifest records carry the recorder that aieos evaluate was given. The remade records then differ from the logged ones and eval_inputs refuses with "conflict". It is fail closed.
+# THE DESIGN. R1: in check_texts the call of decision_replay._matched_manifests moves before the call of eval_inputs, after the pin check; its arguments do not change and depend on neither eval_inputs nor _reviews. R2: a private helper gives the recorder, in this order: (i) that of the first matched manifest payload, in log order, whose files equal the saved files (the same test as _manifest_of, with one definition of it); (ii) else that of the first matched payload; (iii) else the acceptance payload's, as before. A payload whose recorder is not a non-empty str is passed over (_matched_manifests returns none such; the stand-ins of the tests do). On the real path _prepare_acceptance has refused already when no manifest matches, so (iii) is reached only by a test. R3: that recorder goes to eval_inputs.eval_inputs and to evaluate_command._reviews. R4: no other behaviour changes: no finding text, no order of the later checks, no change of the entry. R5, wording: the module docstring says where the recorder comes from, and three places say what the code does (limit (g) of docs/runs/TASK-261-acceptance.md): :15 the whole files list, names and hashes, is compared; :29 the check of every tracked event log holds for a pass, since the entry stops at the first file with a finding; :31 the entry also prints FAIL lines for usage, arguments and earlier steps, and LIMIT lines. The docstring of the test module (:2-:4) says what of the real steps TheRealSteps does not run.
+# WHAT CHANGES: exactly 2 paths, src/aieos_bootstrap/decision_replay_texts.py and tests/unit/test_decision_replay_texts.py, in one commit on the task branch.
+# OUT OF SCOPE: decision_replay.py (its false text on real records, :126-:127 and :264, is written in DEF-0137 for the next task that changes it), evaluate_command.py, eval_inputs.py, the governor, its pin and the loader for an older governor (roadmap T9, second part), the workflow, and the other limits of TASK-260 and TASK-261.
+# RULE 23 (the default is "taken"): the search over docs/Deferred for decision_replay_texts, check_texts and _manifest_of finds one item, DEF-0137, open. Taken: the fault of point (1) (a), and the wording and test points of its point (1) (b) that lie in the two files and are named in R5, AC2 and AC3. Not taken: (4) the older records after a governor change, due before the first change of governor.py or its pin; (1) (b)'s remaining untested cases (several runs with different pins, several event files, the real log checks in the entry, the reviews step with real steps) by reason (5): the item stays open whatever this task does to them. The other wording points of DEF-0137 lie in files outside the write set.
+# TOUCH LIST AND B5B (rule 19 B5b): DEF-0137 only, by the same search. It stays open.
+# BATCH (master plan section 6 point (6) (c), revision 23): a product task, the one allowed between two clean-up tasks; it closes no item. The counts are stated by machine at acceptance.
+# SIZE (rule 15): outside tests 1 file, about 35 changed lines. The limits are 8 files and 500 lines outside tests (rules 20 and 21).
+# CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md rule R3: src/** and tests/** match). owner_kept_act is false: no write-set path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src; no base test is expected to fail, because the stand-ins of the base tests carry one recorder or none. Any failing base test is a stop.
+# KNOWN LIMITS: (1) when two matching manifests hold the saved files and carry different recorders, the first in log order gives the recorder; the check then fails closed on the records of the other; (2) the recorder is the log writer's statement, as the manifest is (DEF-0110 and the module's own limits); (3) the tests do not show that no other field differs on a real record; the run of AC5 does, for one record; (4) that run uses a runner file and not -B -P (D-11252 (6)), and is same-lineage evidence, never a decision.
+task: TASK-323
+contract_version: v1
+task_type: implementation
+objective: >-
+  The local replay of the saved CI texts (decision_replay_texts) takes the recorder of the records it remakes from the
+  manifest record of the log, so that the saved texts of a real run can be checked against that run's records, and its
+  docstrings say what the code does.
+traces_to:
+  - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+input_state:
+  base_commit: 4317343d1ca621ccfec93140c7903b80eb6d2707
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md: b09bec457961bb10414df0d06707e6e8ec722ea5ad0453e61f76957851bd5cae
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay_texts.py
+    - tests/unit/test_decision_replay_texts.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+    - docs/plan/v0.1-roadmap.md
+    - docs/runs/TASK-260-acceptance.md
+    - docs/runs/TASK-261-acceptance.md
+    - docs/tasks/TASK-261.yaml
+    - .aieos/events.jsonl
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/evaluate_command.py
+    - src/aieos_bootstrap/evaluation_intake.py
+    - src/aieos_bootstrap/gate_records.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The design as built (R1 to R5). The diff is read whole by the decision agent; it changes only the two files, and in
+      the module only check_texts, the helper, what one definition of the files test needs, and the module docstring.
+  - AC2: >-
+      The tests. In TheRealSteps, with the real eval_inputs and the real manifest selection: (a) an acceptance payload
+      whose recorder differs from that of the logged CI and manifest records gives no finding; (b) the same payload with
+      one changed byte of a saved CI file gives exactly the manifest finding, and no conflict. In TheCheck: (c) the
+      recorder of the manifest reaches both eval_inputs and _reviews; (d) with two matching manifests that hold the saved
+      files and carry different recorders, the first in log order gives the recorder; (e) with no matching manifest the
+      acceptance payload's recorder is used and the manifest finding is unchanged. No existing test is edited or removed;
+      a fixture may gain a parameter whose default keeps its present behaviour.
+  - AC3: >-
+      The tests fail where they should. V0: the final test file on the base module: (a), (b), (c) and (d) fail, (a) with
+      the conflict finding, and every test of the base passes. Mutants of the final module, each killed by a test that the
+      code-commit request names: M1 the recorder is again the acceptance payload's; M2 only _reviews gets the acceptance
+      payload's; M3 the last matching manifest gives the recorder; M4 step (ii) of R2 is left out. M0 (no change) fails no
+      test. The figures and the failing names are stated in the code-commit request.
+  - AC4: >-
+      Scope and suite, by machine at the code commit (rule 17): each changed path's SHA-256, size, line count and numstat
+      against the base; no added line holds a CR, a tab or a non-ASCII character. The whole suite passes, one module per
+      run, in a clone at the code commit: unit, integration and property, their counts stated; a module that runs out of
+      the local 110 s cap inside the suite passes alone.
+  - AC5: >-
+      The real record. Before push 2, one run of the entry in a fresh clone at the code commit, on TASK-233's
+      decision.acceptance line with its saved CI texts and reviews file, in the form of D-11252 step TX; its whole output
+      is stated in the code-commit request. The task is accepted only with TEXTS OK; any FAIL line is a finding that the
+      decision agent rules on before push 2.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the unit, integration and property
+      steps are OK; the rule steps report 0 findings; the GOV-003 evaluator paths step reports both changed paths and the
+      OPS-002 step reports 0 of them owner-kept; the GOV-003 base tests step reports no failing test; the INV-010 step
+      prints one accepted engine pin and its totals line shows failed: 0. The expected shape is written before the push.
+  - AC7: >-
+      Reviews. A Haiku 5.5 reviewer (a model other than the main session's and the decision agent's) and a
+      decision_agent_review, each finding classed B, U or W: whether check_texts can now accept texts that aieos evaluate
+      would refuse, or refuse texts that it accepted; whether the choice of the recorder can hide a difference between the
+      log's records; whether each test checks what its docstring says; whether each docstring says what the code does. Both
+      reviews of the high profile are bound to the evaluated commit before any fast-forward of main.
+  - AC8: >-
+      Closing and limits, stated at acceptance. DEF-0137 gets a dated Log line with the result of AC5 and what stays open
+      (the older records after a governor change, the remaining untested cases, the wording points in other files); its
+      Status stays open. A TEXTS OK is cited only after the CI run of main at the landed commit has succeeded, and only as
+      same-lineage evidence (D-9757 C5). Each point of the KNOWN LIMITS line is named, with the running totals of master
+      plan section 6 point (6) (c).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/decision_replay_texts.py, tests/unit/test_decision_replay_texts.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
