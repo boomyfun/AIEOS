@@ -166,7 +166,7 @@ func folder(path string) []string {
 }
 
 // entryPatterns is entry_patterns: a path entry of the write-set or of the effective read-set as patterns, itself and,
-// when it ends with "/", the files of the folder it names.
+// when it ends with "/", <it>/**, which a path with no "/" also meets, as it meets every such pattern.
 func entryPatterns(entry string) []string {
 	if strings.HasSuffix(entry, "/") {
 		return []string{entry, strings.TrimRight(entry, "/") + "/**"}

@@ -345,8 +345,8 @@ func TestDigitBound(t *testing.T) {
 // Each entry of rcCases is checked: its inputs and code_sha256 given to check, the port's record compared with the
 // Python's whole record in the canonical text.
 func TestPythonComputedRecords(t *testing.T) {
-	if len(rcCases) != 63 {
-		t.Fatalf("%d cases, want 63", len(rcCases))
+	if len(rcCases) != 64 {
+		t.Fatalf("%d cases, want 64", len(rcCases))
 	}
 	for _, text := range rcCases {
 		v, err := parseJSON([]byte(text))
@@ -376,7 +376,7 @@ func TestPythonComputedRecords(t *testing.T) {
 	}
 }
 
-// rcCases are the 63 entries of the scratch run's output (SHA-256 d5090f310b19dab8... of the entries joined), each its canonical text.
+// rcCases are the 64 entries of the scratch run's output (SHA-256 de18fedaa7eae39d... of the entries joined with nothing between), each its canonical text.
 var rcCases = []string{
 	`{
   "code_sha256": null,
@@ -18324,6 +18324,364 @@ var rcCases = []string{
     "subject": "TASK-100",
     "uncovered": [
       "engine_identity.code_sha256: not given by the caller"
+    ]
+  }
+}
+`,
+	`{
+  "code_sha256": null,
+  "inputs": {
+    "approved_contract_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "articles": [
+      {
+        "applicability": null,
+        "id": "OPS-001",
+        "scope": {
+          "components": [],
+          "paths": [
+            "docs/policy/a.md"
+          ]
+        },
+        "violated": true
+      },
+      {
+        "applicability": null,
+        "id": "OPS-002",
+        "scope": {
+          "components": [],
+          "paths": [
+            "guides/a.md"
+          ]
+        },
+        "violated": false
+      }
+    ],
+    "base_is_ancestor": true,
+    "budget_use": {
+      "human_attention": {
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "commits": [
+      {
+        "id": "3333333333333333333333333333333333333333",
+        "paths": [
+          {
+            "change": "modified",
+            "path": "docs/notes.md"
+          }
+        ],
+        "submitted": false
+      }
+    ],
+    "components": [
+      {
+        "id": "CMP-API",
+        "paths": [
+          "src/app/api/**"
+        ],
+        "tags": []
+      },
+      {
+        "id": "CMP-CORE",
+        "paths": [
+          "src/app/core"
+        ],
+        "tags": []
+      }
+    ],
+    "contract": {
+      "autonomy": {
+        "budgets": {
+          "human_attention": "10m",
+          "retries": 2,
+          "tokens": "400k",
+          "wall_time": "2h"
+        }
+      },
+      "constitution": [],
+      "contract_version": "v1",
+      "input_state": {
+        "base_commit": "1111111111111111111111111111111111111111",
+        "depends_on": [
+          "TASK-099"
+        ],
+        "intent_versions": {
+          "SPEC-003": "v4"
+        }
+      },
+      "read_set": {
+        "interfaces": [
+          "load_policy"
+        ],
+        "paths": [
+          "guides/"
+        ],
+        "schemas": [
+          "record"
+        ]
+      },
+      "risk": "medium",
+      "task": "TASK-100",
+      "task_type": "implementation",
+      "write_set": {
+        "paths": [
+          "docs/"
+        ]
+      }
+    },
+    "contract_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "dependencies": {
+      "TASK-099": {
+        "stale_evidence": false,
+        "state": "DONE"
+      }
+    },
+    "derived_read_set": [],
+    "head_commit": "2222222222222222222222222222222222222222",
+    "intent_current": {
+      "SPEC-003": "v4"
+    },
+    "interfaces": [
+      {
+        "component": "CMP-API",
+        "id": "load_policy"
+      }
+    ],
+    "log_seq": 7,
+    "observed_read_set": [],
+    "policy_version": "v2",
+    "risk_rules": [
+      {
+        "match": {
+          "paths": [
+            "docs/**",
+            "src/**"
+          ]
+        },
+        "risk": "low"
+      }
+    ],
+    "runtime": {
+      "adapter": "an-adapter",
+      "max_risk": "high"
+    },
+    "schemas": [
+      {
+        "base": {
+          "path": "src/app/api/record.json",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "head": {
+          "path": "src/app/api/record.json",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "name": "record"
+      }
+    ],
+    "symbols": [
+      {
+        "base": "F(a)",
+        "head": "F(a)",
+        "interface": "load_policy"
+      }
+    ],
+    "task_id": "TASK-100",
+    "task_state": "IN_PROGRESS"
+  },
+  "name": "folder entries of both sets in check 6",
+  "record": {
+    "base_commit": "1111111111111111111111111111111111111111",
+    "budgets": {
+      "human_attention": {
+        "limit": "10m",
+        "reported": true,
+        "used": "0m"
+      },
+      "retries": {
+        "limit": 2,
+        "reported": true,
+        "used": 0
+      },
+      "tokens": {
+        "limit": "400k",
+        "reported": true,
+        "used": "10k"
+      },
+      "wall_time": {
+        "limit": "2h",
+        "reported": true,
+        "used": "10m"
+      }
+    },
+    "checks": [
+      {
+        "check": 1,
+        "detail": "1 paths changed since base_commit",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 2,
+        "detail": "delta meets the write-set: docs/notes.md",
+        "outcome": "STOP: scope invalid",
+        "status": "fired"
+      },
+      {
+        "check": 3,
+        "detail": "delta meets no entry of the effective read-set",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 4,
+        "detail": "every intent version is current",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 5,
+        "detail": "every dependency is DONE",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 6,
+        "detail": "an applicable article is violated at HEAD: OPS-001",
+        "outcome": "ESCALATE",
+        "status": "fired"
+      },
+      {
+        "check": 7,
+        "detail": "max_risk high covers the task risk medium",
+        "outcome": null,
+        "status": "passed"
+      },
+      {
+        "check": 8,
+        "detail": "every reported budget use is within its limit",
+        "outcome": null,
+        "status": "passed"
+      }
+    ],
+    "constitution": {
+      "applicable": [
+        "OPS-001",
+        "OPS-002"
+      ],
+      "no_result": [],
+      "violated": [
+        "OPS-001"
+      ]
+    },
+    "contract_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "contract_version": "v1",
+    "decision": "STOP: scope invalid",
+    "delta": [
+      {
+        "change": "modified",
+        "path": "docs/notes.md"
+      }
+    ],
+    "dependencies": {
+      "TASK-099": "DONE"
+    },
+    "engine_identity": {
+      "code_sha256": null,
+      "python": "3.14.0"
+    },
+    "fact_kind": "interpretation",
+    "head_commit": "2222222222222222222222222222222222222222",
+    "intent_versions": {
+      "SPEC-003": {
+        "contract": "v4",
+        "current": "v4"
+      }
+    },
+    "log_seq": 7,
+    "outcomes_fired": [
+      "STOP: scope invalid",
+      "ESCALATE"
+    ],
+    "policy_version": "v2",
+    "read_set": {
+      "entries": [
+        {
+          "entry": "guides/",
+          "kind": "path",
+          "sources": [
+            "declared"
+          ]
+        },
+        {
+          "entry": "load_policy",
+          "kind": "interface",
+          "sources": [
+            "declared"
+          ]
+        },
+        {
+          "entry": "record",
+          "kind": "schema",
+          "sources": [
+            "declared"
+          ]
+        }
+      ],
+      "estimate": false,
+      "unanalysed": [],
+      "unresolved": []
+    },
+    "record_id": "90d0d65b0658d6802920cda0d35ff14995ec9542ec3c1857c43f41faee92d550",
+    "recorder": "the Resume Check (aieos_bootstrap.resume_check)",
+    "runtime": {
+      "adapter": "an-adapter",
+      "max_risk": "high",
+      "task_risk": "medium"
+    },
+    "signatures": [],
+    "source_class": "deterministic_tool_local",
+    "state_effect": [
+      {
+        "event_id": "17bc3def572d1434efa20b0b8397bf02b987b7adc1eb72ff25a28c2e8d4aa78d",
+        "payload": {
+          "paths": [
+            "docs/notes.md"
+          ],
+          "tasks": []
+        },
+        "task_id": "TASK-100",
+        "type": "conflict.detected"
+      },
+      {
+        "event_id": "81f2cb690b2ba85d6e229a5e55f4ac88711fb14f351b1d5f46f35bfa4c650fbc",
+        "payload": {
+          "blocked_by": [
+            "17bc3def572d1434efa20b0b8397bf02b987b7adc1eb72ff25a28c2e8d4aa78d"
+          ],
+          "reason": "scope_invalid"
+        },
+        "task_id": "TASK-100",
+        "type": "task.blocked"
+      }
+    ],
+    "subject": "TASK-100",
+    "uncovered": [
+      "engine_identity.code_sha256: not given by the caller",
+      "conflict.detected tasks: the commits' trailers are not an input"
     ]
   }
 }

@@ -9,15 +9,15 @@ section 5) and direct_imports (the direct imports of section 4, one level).
 
 Readings (each marked "(reading)" in the task contract):
 - Every key of the inputs that is missing or not in its section 9 form gives a record with decision null and error.
-  So does a contract budget limit whose form cannot be parsed as set out below (reading; that parse is wider than
-  specification 2 section 5.1: it reads an int, for times it also reads the unit d, and for tokens, wall_time and
-  human_attention it reads leading zeros, none of which section 5.1 allows), a budget name other than tokens,
+  So does a contract budget limit whose form cannot be parsed as set out below (reading; that parse reads more than
+  specification 2 section 5.1 names: for wall_time and human_attention an int with no unit and the unit d, and for
+  tokens, wall_time and human_attention leading zeros), a budget name other than tokens,
   wall_time, retries and human_attention, and a budget use that is reported and whose form cannot be parsed (reading;
   decision D-10499). Within well-formed values, a budget use that is not reported, an article with no result and
   observed_read_set null are uncovered, never an error.
-- A path entry of the contract's write_set or of the effective read-set that ends with "/" also stands for the files
-  of the folder it names (<it>/**), in checks 2, 3, 6 and 7 and in the paths a conflict.detected lists; the patterns
-  of a risk rule and of an article's scope are read as written (specification 3 section 3, proposed).
+- A path entry of the contract's write_set or of the effective read-set that ends with "/" is also read as <it>/**, in
+  checks 2, 3, 6 and 7 and in the paths a conflict.detected lists (a path with no "/" also meets that, as any <x>/**);
+  a risk rule's patterns and an article's scope.paths are read as written (specification 3 section 3, proposed).
 - log_seq is in its section 9 form only when it is an integer from 0 to 2**63 - 1 (decision D-361).
 - commits is base_commit..HEAD in the caller's order, each with its paths against its first parent; a path changed by
   several commits takes the last commit's change; renames are not detected.
@@ -201,7 +201,7 @@ def matches(pattern, path):
 
 def entry_patterns(entry):
     """A path entry of a contract's write_set or of the effective read-set as patterns: itself and, when it ends with
-    "/", the files of the folder it names, <it>/** (specification 3 section 3, proposed)."""
+    "/", <it>/** (specification 3 section 3, proposed), which a path with no "/" also meets."""
     if isinstance(entry, str) and entry.endswith('/'):
         return [entry, entry.rstrip('/') + '/**']
     return [entry]

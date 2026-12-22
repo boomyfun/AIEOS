@@ -783,6 +783,13 @@ class R12FolderEntries(unittest.TestCase):
         rec = rc.check(inputs(contract=self.contract(write=['docs/']), risk_rules=rules))
         self.assertEqual(rec['runtime']['task_risk'], 'critical')
 
+    def test_a_path_with_no_slash_meets_a_folder_entry(self):
+        """DEF-0035 R2 b, kept: such a path is read as "**/path", so it meets <it>/** too (the safe side)."""
+        rec = rc.check(inputs(contract=self.contract(write=['docs/']), commits=changed('README.md'),
+                              risk_rules=self.RULES))
+        self.assertEqual(status(rec, 2), ('fired', 'STOP: scope invalid'))
+        self.assertEqual(rec['state_effect'][0]['payload']['paths'], ['README.md'])
+
     def test_an_entry_without_a_slash_at_its_end_reads_as_before(self):
         rec = rc.check(inputs(contract=self.contract(write=['docs'], read=['docs']), risk_rules=self.RULES))
         self.assertEqual(status(rec, 2), ('passed', None))
@@ -811,6 +818,8 @@ class R13CarriedPoints(unittest.TestCase):
 
     def test_a_pattern_without_a_slash_matches_in_any_folder(self):
         self.assertTrue(rc.matches('README.md', 'docs/README.md'))
+        # A path with no "/" is read the same way (DEF-0035 R2 b).
+        self.assertTrue(rc.matches('docs/README.md', 'README.md'))
 
     def test_a_null_use_that_is_not_reported_is_an_error(self):
         use = dict(inputs()['budget_use'], retries={'used': None, 'reported': False})
