@@ -376,6 +376,12 @@ class Purity(unittest.TestCase):
 UNCOUNTED = [c for c in sorted(records.SOURCE_CLASSES) if c not in reconcile.COUNTED]
 
 
+def uncounted(article, outcome, rid, cls):
+    """A well-formed result of a class not counted, so that only its class can refuse it."""
+    extra = {'decision_ref': 'D-1'} if cls == 'decision_agent' else {}
+    return result(article, outcome, rid, source_class=cls, **extra)
+
+
 class Counted(unittest.TestCase):
     """TASK-325: the counted source classes, and a scope the matcher cannot evaluate."""
 
@@ -387,8 +393,9 @@ class Counted(unittest.TestCase):
         """TASK-325 AC2: a failing result of a class not counted gives no event and a passing one is no pass."""
         self.assertIn('agent_declared', UNCOUNTED)
         for cls in UNCOUNTED:
-            res = drift.violations(inputs(rule_results=[result('SEC-001', 'fail', 'f', source_class=cls),
-                                                        result('INV-001', 'pass', 'p', source_class=cls)]))
+            given = [uncounted('SEC-001', 'fail', 'f', cls), uncounted('INV-001', 'pass', 'p', cls)]
+            self.assertEqual([records.check_record(r) for r in given], [[], []], cls)
+            res = drift.violations(inputs(rule_results=given))
             self.assertEqual(res['events'], [], cls)
             for entry in (('f', 'not a usable rule result'), ('p', 'not a usable rule result'),
                           ('SEC-001', 'no rule result'), ('INV-001', 'no rule result')):
@@ -403,8 +410,11 @@ class Counted(unittest.TestCase):
 
     def test_a_task_record_of_a_class_not_counted_does_not_suppress(self):
         """TASK-325 AC2: the event is given and already is empty."""
+        self.assertIn('agent_declared', UNCOUNTED)
         for cls in UNCOUNTED:
-            res = drift.violations(inputs(task_records=[result('SEC-001', 'fail', 't', source_class=cls)]))
+            given = uncounted('SEC-001', 'fail', 't', cls)
+            self.assertEqual(records.check_record(given), [], cls)
+            res = drift.violations(inputs(task_records=[given]))
             self.assertEqual((arts(res), res['already']), (['SEC-001'], []), cls)
 
     def test_a_task_record_of_each_counted_class_suppresses(self):

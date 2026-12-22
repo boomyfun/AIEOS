@@ -1,16 +1,16 @@
 """The constitution-drift computation of gov-AIEOS (task TASK-030; specification 4 revision 3, section 7 item 1; concept
-lines 744 and 948: constitution drift is found deterministically).
+lines 744 and 948: constitution drift is found deterministically). TASK-325 changed the readings of AC2, AC3 and AC5.
 
 ``violations`` takes one base commit's facts as values: the commit, its changed paths, the constitution's articles at
 the base, the rule results recorded for that commit, the records of a task whose evaluated commit is that commit, and
-the recorder. It returns one violation.detected event per article whose scope meets a changed path and whose rule
+the recorder. It returns one violation.detected event per article that applies (see below) and whose rule
 failed on that commit, unless that task's own records already hold the same failure (one finding, not two); the
 articles found already; and what it could not check. A malformed input gives an error and no event (fail closed).
 
 - The articles that apply (AC2): an article applies when its scope is a non-empty list of non-empty strings and
   aieos_bootstrap.governor.matches(pattern, path) is true for some pattern and changed path; a scope in any other form,
   or one for which matches raises an Exception, cannot be evaluated, so the article applies and is named as uncovered
-  (as derive_inputs reads another form). An article's other keys are not read: a base commit has no task type.
+  (as governor.derive_inputs reads another form). An article's other keys are not read: a base commit has no task type.
 - Rule results (AC3, AC4): a rule result counts for an article only in specification 2's form for a check observation
   of a constitution article: records.check_record finds nothing, fact_kind "observation", source_class in COUNTED,
   gate "G3", commit the base commit, outcome "pass" or "fail", refers_to the article's id. An applicable article fails
@@ -38,7 +38,7 @@ Limits (TASK-030 AC7 and AC11):
   those of reconciliation, count. The class is the writer's statement and is not checked against the channel the record
   came through, which is the caller's to establish (DEF-0051).
 - The scopes come from the constitution at the base; governor.matches is recursive over a pattern's "/" parts, so a
-  pathological scope (about a thousand parts) makes it raise; the article then applies and is named as uncovered.
+  pathological scope (about a thousand parts) may make it raise; the article then applies and is named as uncovered.
 - It reads no file, no clock and no environment, and makes no process, network or model call (INV-001 to INV-003).
 """
 
