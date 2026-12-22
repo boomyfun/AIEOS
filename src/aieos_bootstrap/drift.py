@@ -8,19 +8,19 @@ failed on that commit, unless that task's own records already hold the same fail
 articles found already; and what it could not check. A malformed input gives an error and no event (fail closed).
 
 - The articles that apply (AC2): an article applies when its scope is a non-empty list of non-empty strings and
-  aieos_bootstrap.governor.matches(pattern, path) is true for some pattern and changed path; a scope in any other form
-  cannot be evaluated, so the article applies and is named as uncovered (as the governor's derive_inputs reads such a
-  scope). An article's other keys are not read: a base commit has no task type.
+  aieos_bootstrap.governor.matches(pattern, path) is true for some pattern and changed path; a scope in any other form,
+  or one for which matches raises an Exception, cannot be evaluated, so the article applies and is named as uncovered
+  (as derive_inputs reads another form). An article's other keys are not read: a base commit has no task type.
 - Rule results (AC3, AC4): a rule result counts for an article only in specification 2's form for a check observation
-  of a constitution article: records.check_record finds nothing, fact_kind "observation", gate "G3", commit equal to
-  the base commit, outcome "pass" or "fail", and refers_to equal to the article's id. An applicable article fails
+  of a constitution article: records.check_record finds nothing, fact_kind "observation", source_class in COUNTED,
+  gate "G3", commit the base commit, outcome "pass" or "fail", refers_to the article's id. An applicable article fails
   when a usable result for it fails; one with no usable result is uncovered, never passed. An entry that is not usable
-  by that form (refers_to aside), a well-formed result of another commit or gate included, is named as uncovered and
-  counts as no result. An entry usable by that form whose refers_to names no article (a CI step text, for example) is
-  counted for no article and not named; each applicable article it leaves without a result is named instead.
-- One finding, not two (AC5): a failing article gives no event when a well-formed observation among the task records
-  has gate "G3", refers_to the article's id, commit equal to the base commit and outcome "fail"; a malformed record
-  never suppresses a finding.
+  by that form (refers_to aside), a well-formed result of another class, commit or gate included, is named as uncovered
+  and counts as no result. An entry usable by that form whose refers_to names no article (a CI step text, for example)
+  is counted for no article and not named; each applicable article it leaves without a result is named instead.
+- One finding, not two (AC5): a failing article gives no event when a well-formed observation among the task records has
+  source_class in COUNTED, gate "G3", refers_to the article's id, commit the base commit and outcome "fail"; a malformed
+  record or one of another class never suppresses a finding.
 - The events (AC6): payload {record_id, fact_kind "observation", source_class "deterministic_tool_local", recorder,
   subject the base commit, commit the base commit, outcome "blocking", blocking_kind "violation", refers_to the article
   id}; record_id is the SHA-256 hex digest of "violation", the commit and the article id joined by LF, and the event
@@ -34,11 +34,11 @@ Limits (TASK-030 AC7 and AC11):
   a step in refers_to, not an article id, so they count as no result here until the caller maps them.
 - The facts are not checked against Git, the CI or the log. The one-finding rule holds only when the base commit is
   the task's evaluated commit; after a landing that is not a fast-forward the findings are two.
-- The provenance of a rule result or a task record is not judged: its source_class is checked for form only (by
-  records.check_record), so a well-formed observation of any source class counts; which channel a record came
-  through is the caller's to establish (DEF-0051).
+- The provenance of a rule result or a task record is judged by its source_class alone: only the classes of COUNTED,
+  those of reconciliation, count. The class is the writer's statement and is not checked against the channel the record
+  came through, which is the caller's to establish (DEF-0051).
 - The scopes come from the constitution at the base; governor.matches is recursive over a pattern's "/" parts, so a
-  pathological scope (about a thousand parts) may raise instead of giving a result.
+  pathological scope (about a thousand parts) makes it raise; the article then applies and is named as uncovered.
 - It reads no file, no clock and no environment, and makes no process, network or model call (INV-001 to INV-003).
 """
 
@@ -51,6 +51,7 @@ from aieos_bootstrap import records
 EVENT_TYPE = 'violation.detected'
 INPUT_KEYS = ('base_commit', 'changed_paths', 'articles', 'rule_results', 'task_records', 'recorder')
 SOURCE_CLASS = 'deterministic_tool_local'
+COUNTED = ('deterministic_tool_external_ci', 'deterministic_tool_local')
 _COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 
 
@@ -111,8 +112,9 @@ def _observation(r):
 
 
 def _usable(r, commit):
-    """AC3's form, refers_to aside: a well-formed G3 observation of this commit with outcome pass or fail."""
-    return (_observation(r) and r.get('gate') == 'G3' and r.get('commit') == commit
+    """AC3's form, refers_to aside: a well-formed G3 observation of a counted class and of this commit, with outcome
+    pass or fail."""
+    return (_observation(r) and r.get('source_class') in COUNTED and r.get('gate') == 'G3' and r.get('commit') == commit
             and r.get('outcome') in ('pass', 'fail'))
 
 
@@ -134,8 +136,14 @@ def violations(inputs):
         if not _evaluable(scope):
             uncovered.add((a['id'], 'scope cannot be evaluated'))
             applicable.append(a['id'])
-        elif any(governor.matches(p, path) for p in scope for path in paths):
-            applicable.append(a['id'])
+        else:
+            try:
+                met = any(governor.matches(p, path) for p in scope for path in paths)
+            except Exception:
+                uncovered.add((a['id'], 'scope cannot be evaluated'))
+                met = True
+            if met:
+                applicable.append(a['id'])
     # Rule results (AC3, AC4).
     results = {}
     for i, r in enumerate(inputs['rule_results']):
@@ -156,7 +164,7 @@ def violations(inputs):
     found = set()
     for r in inputs['task_records']:
         if (_observation(r) and r.get('gate') == 'G3' and r.get('commit') == commit and r.get('outcome') == 'fail'
-                and isinstance(r.get('refers_to'), str)):
+                and r.get('source_class') in COUNTED and isinstance(r.get('refers_to'), str)):
             found.add(r['refers_to'])
     already = sorted(set(failing) & found)
     # The events (AC6).

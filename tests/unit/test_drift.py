@@ -9,6 +9,7 @@ import unittest
 from unittest import mock
 
 from aieos_bootstrap import drift, governor, records
+from aieos_bootstrap import reconcile
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / 'src' / 'aieos_bootstrap' / 'drift.py'
 C = 'a' * 40
@@ -370,6 +371,65 @@ class Purity(unittest.TestCase):
         for s in ('TASK-031', 'maps the CI\'s steps to article ids', 'not a fast-forward', 'appends nothing',
                   'runs no rule', 'no scope-drift or stale-evidence finding', 'not checked against Git'):
             self.assertIn(s, doc)
+
+
+UNCOUNTED = [c for c in sorted(records.SOURCE_CLASSES) if c not in reconcile.COUNTED]
+
+
+class Counted(unittest.TestCase):
+    """TASK-325: the counted source classes, and a scope the matcher cannot evaluate."""
+
+    def test_counted_is_reconciles(self):
+        """TASK-325 AC2: drift.COUNTED equals reconcile.COUNTED."""
+        self.assertEqual(drift.COUNTED, reconcile.COUNTED)
+
+    def test_a_result_of_a_class_not_counted_is_not_usable(self):
+        """TASK-325 AC2: a failing result of a class not counted gives no event and a passing one is no pass."""
+        self.assertIn('agent_declared', UNCOUNTED)
+        for cls in UNCOUNTED:
+            res = drift.violations(inputs(rule_results=[result('SEC-001', 'fail', 'f', source_class=cls),
+                                                        result('INV-001', 'pass', 'p', source_class=cls)]))
+            self.assertEqual(res['events'], [], cls)
+            for entry in (('f', 'not a usable rule result'), ('p', 'not a usable rule result'),
+                          ('SEC-001', 'no rule result'), ('INV-001', 'no rule result')):
+                self.assertIn(entry, unc(res), cls)
+
+    def test_each_counted_class_counts(self):
+        """TASK-325 AC2: a result of each counted class counts, failing or passing."""
+        for cls in reconcile.COUNTED:
+            res = drift.violations(inputs(rule_results=[result('SEC-001', 'fail', source_class=cls),
+                                                        result('INV-001', 'pass', source_class=cls)]))
+            self.assertEqual((arts(res), res['uncovered']), (['SEC-001'], []), cls)
+
+    def test_a_task_record_of_a_class_not_counted_does_not_suppress(self):
+        """TASK-325 AC2: the event is given and already is empty."""
+        for cls in UNCOUNTED:
+            res = drift.violations(inputs(task_records=[result('SEC-001', 'fail', 't', source_class=cls)]))
+            self.assertEqual((arts(res), res['already']), (['SEC-001'], []), cls)
+
+    def test_a_task_record_of_each_counted_class_suppresses(self):
+        """TASK-325 AC2: a task record of each counted class suppresses the event."""
+        for cls in reconcile.COUNTED:
+            res = drift.violations(inputs(task_records=[result('SEC-001', 'fail', 't', source_class=cls)]))
+            self.assertEqual((arts(res), res['already']), ([], ['SEC-001']), cls)
+
+    def assert_applies_and_is_named(self, res):
+        self.assertEqual(arts(res), ['OPS-001'])
+        self.assertIn(('OPS-001', 'scope cannot be evaluated'), unc(res))
+        self.assertNotIn(('OPS-001', 'no rule result'), unc(res))
+
+    def test_a_scope_too_deep_for_the_matcher_applies(self):
+        """TASK-325 AC2: the real governor.matches and a scope of 5000 "**" parts."""
+        a = {'id': 'OPS-001', 'scope': ['/'.join(['**'] * 5000)]}
+        self.assert_applies_and_is_named(drift.violations(inputs(articles=[a],
+                                                                 rule_results=[result('OPS-001', 'fail')])))
+
+    def test_a_matcher_that_raises_applies(self):
+        """TASK-325 AC2: a stand-in that raises an Exception other than RecursionError."""
+        a = {'id': 'OPS-001', 'scope': ['src/**']}
+        with mock.patch.object(governor, 'matches', side_effect=ValueError('x')):
+            res = drift.violations(inputs(articles=[a], rule_results=[result('OPS-001', 'fail')]))
+        self.assert_applies_and_is_named(res)
 
 
 if __name__ == '__main__':
