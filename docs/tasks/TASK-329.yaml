@@ -1,0 +1,214 @@
+# Task contract TASK-329 (clean-up: DEF-0142, the size of the Work Order, and DEF-0030 point (u3); session a8e50aac, 2026-12-22; TASK-329 is the next free id after docs/tasks/TASK-326.yaml and .aieos/tasks/TASK-328.yaml, checked by the fill script).
+# Drafted by the worker on the design of D-11317 (6), corrected and approved by D-11318. Rule 15 approves a contract before any code is written. The base commit, the intent_versions values, the forbidden list, the search note and the batch line are filled by machine at write time (rule 17). Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit named under input_state. Push 1 (rule 15), under its own decision, carries this contract commit only; there is no specification commit before it.
+# THE DESIGN. D1: BUDGETS['files'] in base_inputs.py goes from 524288 to 16384; larger files are held as references (context_compiler._fit, unchanged). D2: the description of get_work_order says what to do with an item that has no content. D3: mcp_server.py gets work_order_text(environ, now, arguments=None, read=None) -> (the result text, is_error); tools/call get_work_order answers from it and still calls its clock once per call. D4: launcher.launch_outside gets the keyword work_order (last, default None), called once after the write set is read and before starter(), inside the try whose finally makes the session's end. D5: cli.py's entry line passes mcp_server.work_order_text; _launch hands it on whenever it is not None, with or without capture and restore. D6: the bound is the constant LAUNCH_WORK_ORDER_MAX = 49000 (characters).
+# THE BOUND IS AN OBSERVATION of one build (2.1.334): results of 49,488 and 49,495 characters arrived inline (two launches of 2026-12-07); a result of 62,895 characters was saved to a file (TASK-327, 2026-12-22). It is not a guarantee of the runtime.
+# MEASURED (D-11317, sizes.txt): TASK-327's Work Order is 62,895 characters; with files at 16384 bytes it is 32,849 (the DEF-0030 file a reference).
+# WHAT CHANGES, outside tests: src/aieos_bootstrap/{base_inputs.py, mcp_server.py, launcher.py, cli.py, reverify.py}: 5 files, about 100 changed lines (limits 8 and 500; rules 20 and 21).
+# OUT OF SCOPE: context_compiler.py, the other budgets, the 16 MiB read bound, `aieos run`, the starter's prompt, every specification (specification 7 is revised after acceptance, under its own decision), .github/**.
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, files with Status open, resumed or waiting-owner; command and output: fill329.py SEARCH over the open items at the base, b5b329.txt, 86 lines, sha256 d1b430c44c88b719bd19f8527830f877589ea8343c6e8fd8120cf7ed606eeb35): DEF-0142: taken (AC1 to AC6, AC12). DEF-0030: taken for (u3) (AC7); not taken for the rest, (5). DEF-0058, DEF-0065, DEF-0077, DEF-0078, DEF-0084, DEF-0090, DEF-0092, DEF-0093, DEF-0101, DEF-0105, DEF-0117, DEF-0185, DEF-0248, DEF-0256: not taken, (5). DEF-0095, DEF-0152, DEF-0156: not taken, (4). DEF-0100, DEF-0131, DEF-0233, DEF-0236, DEF-0237: not taken, (3). DEF-0257: not taken, (3): its check is a design of its own. DEF-0056, DEF-0178, DEF-0242: not related (a record key, a description of a session's calls, another name). DEF-0255: not taken, (4): it needs a base run on main, and the push of this contract makes none; the first task with a code commit after the landing run of TASK-329 is read takes it.
+# BATCH (master plan section 6 point (6) (c)): a clean-up task if its acceptance closes DEF-0142 as done; git read of the item's opening commit: DEF-0142 added 55f676343309bba8436c4f494586639bac6252e2 2026-11-20.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**). owner_kept_act is false (OPS-002 must report 0 owner-kept paths).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src. Expected to fail there, because this contract changes them: test_entry_line and test_imports of tests/unit/test_cli.py, and test_the_keyword_and_the_reasons of tests/unit/test_cli_launch.py. The list is computed by a local run at the code commit and stated in the code-commit request; any other failing base test is a stop.
+# KNOWN LIMITS: (1) the bound is an observation of build 2.1.334; another build may have a lower limit. (2) No session has yet been seen doing a task from a reference only (the earlier launched sessions read the file with Read although its text was held). (3) The size is measured at the launch; an approval or decision of the task, an intent claim or a deferred item opened, closed or dropped between the measure and the session's own call can change the text. (4) With the keyword None nothing is checked; `aieos launch` passes it, another caller need not. (5) A contract whose other layers alone pass the bound, for example with a large traced document, is refused at launch until the contract is changed. (6) The files layer is bounded in bytes and the result in characters. (7) deferred_items and the contract stay outside the layers' budgets; the launch check covers their size. (8) Specification 7 does not name the new refusal reason until its revision after acceptance.
+task: TASK-329
+contract_version: v1
+task_type: implementation
+objective: >-
+  A launched session always gets a Work Order it can read, and a launch that would not give one is refused before
+  any session starts.
+traces_to:
+  - docs/Deferred/DEF-0142-the-owners-one-more-session-of-task-136-reached-the-work-order-tool-and-did-no-work.md
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: 9db8bb587862d88dc6f57e4bb48ac6a08512ee57
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-06-mcp-protocol-and-work-orders.md: 9b6d5955d49065907f9c632db0aa36bbe4366ff7371bcc97b43115a61fcfd789
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 78df584957a2cbf728ed9493713fdd8104f8f78ed331189e89461a8fe95d73e4
+    docs/Deferred/DEF-0142-the-owners-one-more-session-of-task-136-reached-the-work-order-tool-and-did-no-work.md: 86f8d0497489f290e2057c11a2dab0914c9d1f1939e9d50d77307a303fcb9baf
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: 717e841d93cb58a9e402dd330e6cb079e9cf3a12c540971c691ad345bbbacbad
+write_set:
+  paths:
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/mcp_server.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/reverify.py
+    - tests/unit/test_base_inputs.py
+    - tests/unit/test_mcp_server_work_order.py
+    - tests/unit/test_cli_launch.py
+    - tests/unit/test_cli.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0142-the-owners-one-more-session-of-task-136-reached-the-work-order-tool-and-did-no-work.md
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/context_compiler.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      D1. BUDGETS['files'] is 16384 and the other budgets are unchanged. Tests: files over the budget are held as
+      references, the largest first, each with the hash of its text; files within it are held in full. Mutant M1: the
+      old figure.
+  - AC2: >-
+      D2. The description of get_work_order says: an item with no content is read with Read when its ref is a
+      repository path, and with query by its ref otherwise. A test checks both phrases. Mutant M2: the old text.
+  - AC3: >-
+      D3. work_order_text gives exactly the text that tools/call get_work_order sends, and is_error as isError, for a
+      Work Order, an error word and a core_error with detail; tools/call calls it and calls its clock once. Tests
+      compare the two byte for byte. Mutant M3: tools/call serialises on its own without sort_keys.
+  - AC4: >-
+      D4. launch_outside takes work_order (last, default None; neither None nor callable gives "refused" with reason
+      "argument" before the clock). After the write set is read and before starter(), inside the try whose finally
+      makes the end, it calls work_order(a copy of the granted environment, now) once. An error answer, an answer out
+      of form, a raise, or a text longer than the bound gives "refused" with reason "work order": the starter and the
+      capture step are not called, and the session's end and the handoff are made as after any grant. The finding of
+      an error answer shows its error text, cut to 300 characters; that of a too long text gives only the number of
+      characters; the Work Order's own text is never shown. A pass adds one finding with the number of characters.
+      LAUNCH_REASONS gains "work order" at its end. Tests: one character over, exactly at the bound, an error answer,
+      an answer out of form, a raise, a BaseException (the end is made and it is re-raised), the order of the calls.
+      Mutants: M4 >= for >; M5 the starter called after a refusal; M6 no end after a refusal.
+  - AC5: >-
+      D5. cli.py's entry line passes work_order=mcp_server.work_order_text; _launch hands it to launch_outside
+      whenever it is not None, with or without capture and restore. Tests: the entry block by ast; the import list;
+      the keyword present and absent. Mutant M7: not handed on.
+  - AC6: >-
+      D6. The bound is LAUNCH_WORK_ORDER_MAX = 49000, with a comment that cites the inline and saved sizes and says it
+      is an observation of one build. A test reads the value.
+  - AC7: >-
+      DEF-0030 (u3). reverify.py's docstring is corrected and launcher.py's paragraph 4a gains one sentence, so that
+      both say: the check of the log before due is called holds only with start's default trigger and covers the bytes
+      the trigger read, not lines appended after that read. No code of reverify.py changes (shown by an ast comparison
+      without docstrings).
+  - AC8: >-
+      Unchanged: context_compiler.py; the Work Order's keys and form; query; the other MCP tools; every launch refusal
+      and result that does not concern the new keyword; with the keyword None the launch's behaviour. No
+      specification and no .github file in the code commit.
+  - AC9: >-
+      By machine at the code commit (rule 17): each changed path's SHA-256, size, line count and numstat; no added line
+      holds a CR, a tab or a non-ASCII character; the whole suite, one module per run, in a clone at the code commit,
+      with its counts; the failing base tests; TASK-327's saved Work Order, its files layer fitted again with the
+      changed BUDGETS, with its size.
+  - AC10: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; OPS-002 reports 0 owner-kept paths. The expected
+      shape is written before the push.
+  - AC11: >-
+      Reviews: a Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit, each finding classed
+      B, U or W: whether any path starts a session with an unchecked or oversized Work Order when the keyword is given;
+      whether the measured text can differ from the sent text; whether a refusal can leave a lease or a session open;
+      whether each test checks what its name says; whether each text says what the code does.
+  - AC12: >-
+      At acceptance: DEF-0142 gets the closing Log line and Status done after main's CI run at the landed commit; DEF-0105
+      and DEF-0131 get the dated entries; DEF-0030 gets a Log line for (u3); each KNOWN LIMIT is named; the revision of
+      specification 7 that names the new reason and check is stated as the next step, under its own decision.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 900k, wall_time: 6h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9]}
+  - {gate: G3, check: constitution, args: [AC10, AC11, AC12, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
