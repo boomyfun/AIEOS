@@ -1,0 +1,235 @@
+# Task contract TASK-326 (roadmap T15 and clean-up: DEF-0035, the Resume Check's carried findings, and DEF-0225, the last clause of the budget texts; session a8e50aac, 2026-12-22; the id TASK-326 is the next free id after docs/tasks/TASK-325.yaml, checked by the fill script).
+# Drafted by the worker on the design of D-11292, corrected and approved by D-11293. Rule 15 approves a contract before any code is written. The base commit, the intent_versions values and the forbidden list are filled by machine at write time (rule 17). Every byte, size, hash, count and figure of the change is computed by command at the code commit and stated in the code-commit request. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit named under input_state: the local specification commit (specification 3 revision 10 and its matrix row). Push 1 (rule 15), under its own decision, carries the records commit of TASK-325, the specification commit and this contract commit.
+# THE DESIGN (D-11292 (5)). D1 (R2 c): resume_check gets the public helper entry_patterns: a path entry of the contract's write_set or of the effective read-set that ends with "/" also stands for <it>/**; checks 2, 3, 6 and 7 and the paths a conflict.detected lists use it; stale reads a path entry through it (specification 4 section 3 rule 3 reads specification 3's effective read-set); meet, matches and _parts read a pattern as before. D2 (R2 d with R5 F5): when STOP: runtime insufficient fires and a write-set pattern meets no risk rule, the outcome stays the STOP and its detail ends "; a write-set pattern meets no risk rule: <patterns>"; no key, outcome or record form changes. D3 (R3): meet does not recurse; its answers do not change. D4 (DEF-0225 (i)): the docstring names the leading zeros that _amount reads for tokens, wall_time and human_attention. D5: the Go shadow does D1 and D2. D6: R2 b, R5 F2, R5 F3 and R4 are kept and pinned by tests. D7: AIEOS_PINNED_RESUME_CHECK becomes the SHA-256 of the new resume_check.py; AIEOS_PINNED_RESUME_CHECK_PREVIOUS becomes the base file's SHA-256; AIEOS_HISTORICAL_RESUME_CHECKS is unchanged (no record of .aieos/events.jsonl carries the base file's hash). The workflow change is its own commit on the task branch after the code commit, under its own A66 decision; the lines between the pin line and the PREVIOUS line stay 7 comment lines.
+# WHAT CHANGES, outside tests: src/aieos_bootstrap/resume_check.py, src/aieos_bootstrap/stale.py, native/go/resume/resume.go, .github/workflows/aieos-checks.yml: 4 files, about 95 lines (limits 8 and 500; rules 20 and 21). The three test_export_* modules change pin-only, and only if the reference document changes.
+# OUT OF SCOPE: the other readers of a read_set path (context_compiler.py :376, base_inputs.py :653, deferred_touch.py :31; an item at acceptance), the patterns of article scopes and risk rules, decision_replay.py and the engines package, bench/** (the ports keep the old text), emptying AIEOS_PINNED_RESUME_CHECK_PREVIOUS (an item at acceptance; the first later task with a code commit after main's base run is read takes it), every frozen conformance fixture, permissions, secrets, tokens and triggers of the workflow.
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, files with Status open, resumed or waiting-owner; command and output: fill326.py SEARCH over the open items at the base, b5b326.txt, 100 lines, sha256 92cb29ae3c038c8247a3b65ee191199c6e3118ef6933d7efb49ae937aa660c32): DEF-0035: taken (AC1 to AC5). DEF-0225: taken (AC6). DEF-0050: F9 taken (AC3; a Log line); not taken for the rest, (5): its readings wait for specification 4's next revision. DEF-0058: not taken, (5): P3 and P2 touch stale.py and need a design (3), the others lie in reconcile.py. DEF-0030, DEF-0059: not taken, (5). DEF-0100, DEF-0101, DEF-0131, DEF-0139: not taken, (3). DEF-0137: not taken, (5). DEF-0024, DEF-0031, DEF-0063, DEF-0115, DEF-0121, DEF-0148, DEF-0152, DEF-0155, DEF-0162, DEF-0163, DEF-0168, DEF-0188, DEF-0211, DEF-0213, DEF-0242: not taken, (4): other parts of the workflow or files this task does not change. DEF-0008, DEF-0093, DEF-0095, DEF-0245: not related (they cite these files or stand in TASK-320's table).
+# BATCH (master plan section 6 point (6) (c)): a clean-up task if its acceptance closes DEF-0035 and DEF-0225 as done; git reads of the items' opening commits: DEF-0035 added 1659a8cb2e12ff9f4c4e8f34a20379890160dd97 2026-10-10; DEF-0225 added bbca54286a1e48f021735990e087a28205d3320d 2026-12-14. If a point cannot be done as ruled, the acceptance says so and the task is a product task.
+# CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md rule R3; the Go file and the workflow are under native/** and .github/**). owner_kept_act is false (OPS-002 must report 0 owner-kept paths).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src; a base test may fail only if this contract changes it (the pin tests); the failing list is computed by a local run at the code commit and stated in the code-commit request; any other failing base test is a stop.
+# KNOWN LIMITS: (1) a read_set entry ending "/" is still not read as a folder by the Work Order's file choice and base_inputs; (2) an article's scope and a risk rule's pattern ending "/" match no file below them, as before; (3) the new meet computes every pair of parts, so its time is the product of the two part counts; (4) AIEOS_PINNED_RESUME_CHECK_PREVIOUS set to the base's pin is a standing loosening of the base run until a later A66 decision empties it; (5) the three bench ports keep the old text; (6) the Go shadow is advisory; (7) DEF-0050's other points stay open. (8) a write_set entry such as "src/" that met no risk rule before and now meets one such as src/*.py takes that rule's class and no longer escalates, exactly as an entry src/** does.
+task: TASK-326
+contract_version: v1
+task_type: implementation
+objective: >-
+  The Resume Check reads a read_set or write_set path entry that ends with "/" as also standing for the folder's
+  files, names the unmet write-set patterns in the detail of the runtime STOP, matches patterns without recursion,
+  and states the leading zeros it reads; its Go shadow does the same; the carried findings of DEF-0035 that stay
+  as built are pinned by tests.
+traces_to:
+  - docs/Deferred/DEF-0035-the-resume-checks-carried-review-findings.md
+  - docs/Deferred/DEF-0225-the-texts-and-tests-of-the-budget-forms-of-the-resume-check.md
+input_state:
+  base_commit: 36ef81110e40144118fa45a0772d8609bf6f84ef
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-03-resume-check-and-decision-engine.md: dcb6ce7856d74717fab3f7c6a0b08fda38484d0729c3b99cffca93f400ae6dde
+    docs/specs/spec-04-verification-and-evidence.md: a2f23dac2b216221707cc63329b0574c5e4cb233bd7bb5ccde0852a5e5455f41
+    docs/specs/risk-rules-gov-aieos.md: 9a740f4d882f5519b9d5c28227c89a7a47eeb360416cff81904b37f2c71e205b
+    docs/Deferred/DEF-0035-the-resume-checks-carried-review-findings.md: 1413eb3b0e08ab5cb4f129388e485bf42687e474ab032f036d6124f4a9457c77
+    docs/Deferred/DEF-0225-the-texts-and-tests-of-the-budget-forms-of-the-resume-check.md: a2c81f2e4c3558f9a23b99e421384a66a050a871d0d071e110e80269a1d2af71
+write_set:
+  paths:
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/stale.py
+    - native/go/resume/resume.go
+    - native/go/resume/resume_test.go
+    - tests/unit/test_resume_check.py
+    - tests/unit/test_stale.py
+    - tests/property/test_resume_check_properties.py
+    - tests/unit/test_export_resume.py
+    - tests/unit/test_export_reference.py
+    - tests/unit/test_export_governor.py
+    - tests/integration/test_ci_resume_pin_logic.py
+    - tests/integration/test_decision_replay_real_record.py
+    - .github/workflows/aieos-checks.yml
+read_set:
+  paths:
+    - docs/Deferred/DEF-0035-the-resume-checks-carried-review-findings.md
+    - docs/Deferred/DEF-0225-the-texts-and-tests-of-the-budget-forms-of-the-resume-check.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/specs/conformance-files.md
+    - docs/plan/master-plan.md
+    - docs/plan/v0.1-roadmap.md
+    - docs/tasks/TASK-008.yaml
+    - docs/tasks/TASK-320.yaml
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/context_compiler.py
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/deferred_touch.py
+    - src/aieos_bootstrap/resume_log_inputs.py
+    - tests/unit/test_deferred_touch.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - native/go/governor/export.go
+  - native/go/governor/go.mod
+  - native/go/governor/governor.go
+  - native/go/governor/governor_test.go
+  - native/go/governor/json.go
+  - native/go/governor/main.go
+  - native/go/governor/records.go
+  - native/go/resume/export.go
+  - native/go/resume/go.mod
+  - native/go/resume/helpers.go
+  - native/go/resume/json.go
+  - native/go/resume/main.go
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      R2 c. Tests: in check 2 a delta path under a write_set entry ending "/" fires the STOP and the conflict.detected
+      lists it; in check 3 a delta path under a read_set entry ending "/" fires CONTINUE_WITH; in check 6 an article
+      whose scope meets only a file under such an entry applies; a stale record whose read-set entry ends "/" is met
+      by a commit under the folder; in check 7 a write_set entry "docs/" takes the class of a rule "docs/specs/**"; an entry without "/" at its end reads as before. Mutants: M1 entry_patterns gives
+      the entry only; M2 check 2 does not use it; M3 check 3 does not use it; M4 check 6 does not use it; M5 the
+      conflict paths do not use it; M6 stale does not use it; M10 check 7 does not use it. Each is killed by its test.
+  - AC2: >-
+      R2 d with R5 F5. A test: max_risk too low and one unmet write-set pattern give the outcome STOP: runtime
+      insufficient, outcomes_fired as before, and the detail naming the pattern; with no declaration the same; with
+      every pattern met the detail is the old text byte for byte. Mutant M7: the suffix is not added.
+  - AC3: >-
+      R3 (and DEF-0050 F9). meet holds no recursive call. A property test compares it with a small recursive
+      reference written in the test over patterns of up to 4 parts from a, b, *, a* and **; one case of several
+      thousand parts against a pattern of two or three parts answers without an error, both True and False. Mutants: M8 the "**" branch of the first pattern
+      drops one side; M9 the last cell's condition is changed.
+  - AC4: >-
+      R2 b, R5 F2, R5 F3, R4. Tests: matches("README.md", "docs/README.md") is True; a budget use with used null and
+      reported false gives an error record; a risk rule {} gives the task risk critical; a function under _decide
+      that raises KeyError gives a record with decision null and the error naming KeyError. No code of these changes.
+  - AC5: >-
+      The Go shadow. resume.go reads an entry ending "/" as AC1 and adds the suffix of AC2; its rows are regenerated
+      by a scratch script from the new resume_check, released by the code-chain decision; the changed and added
+      entries are named in the code-commit request; aieos-native succeeds.
+  - AC6: >-
+      DEF-0225 (i). The docstring names the leading zeros; a test reads "05k" as 5000 and "01h" as 3600 and refuses
+      the retries text "01".
+  - AC7: >-
+      Pins, scope and suite, by machine at the code commit (rule 17): the old and new SHA-256 of resume_check.py; each
+      changed path's SHA-256, size, line count and numstat; whether the Resume Check reference document changes, and
+      the pins that follow; no added line holds a CR, a tab or a non-ASCII character; the whole suite, one module per
+      run, in a clone at the code commit, with its counts; the workflow commit under its own decision.
+  - AC8: >-
+      CI of the task branch at the workflow commit: aieos-checks and aieos-native succeed; the rule steps report 0
+      findings; OPS-002 reports 0 owner-kept paths; the INV-010 step prints two accepted engine pins with failed: 0.
+      The expected shape is written before the push.
+  - AC9: >-
+      Reviews. A Haiku 5.5 reviewer and a decision_agent_review, each finding classed B, U or W: whether any input
+      reads a "/" entry as less than before; whether the new meet can answer differently from the old; whether a
+      record can change where no point of the design says so; whether each test checks what its name says; whether
+      each text says what the code does. Both are bound to the evaluated commit before any fast-forward of main.
+  - AC10: >-
+      Closing and limits, stated at acceptance: DEF-0035 and DEF-0225 get a dated Log line for each point and the
+      Status done after main's CI run at the landed commit; DEF-0050 gets a Log line for F9; the items of
+      OUT OF SCOPE are opened; each KNOWN LIMIT is named, with the running totals of master plan section 6 point (6) (c).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 900k, wall_time: 6h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7]}
+  - {gate: G3, check: constitution, args: [AC8, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
