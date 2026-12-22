@@ -1,0 +1,32 @@
+# DEF-0256: four readers of contract paths do not read an entry ending "/" as its folder
+
+- Status: open
+- Opened: 2026-12-22 (docs/runs/TASK-326-acceptance.md; review finding R1 item 1 of push 2b of TASK-326; D-11293, D-11302 (6) (c))
+- Deferred by: decision agent (A41, A51), D-11302 and D-11304
+- Decision group: A
+- Blocks v0.1: no (no contract in docs/tasks has a write_set path ending "/", and task_contract.py :202 and launcher.py :1332 refuse such a path; read_set folder entries exist and their files can be missed, see What)
+- Scheduled in: v0.2 or later (concept section 16): the write side is refused at contract approval, and the read side costs text in a Work Order, not a check (D-11293; master plan section 6 point (6) (g))
+
+## What
+TASK-326 made resume_check read an entry ending "/" as its folder (specification 3 section 3; checks 2, 3, 6, 7, the conflict paths and stale). Four other readers still compare such an entry as written:
+1. src/aieos_bootstrap/context_compiler.py :376 (declared = write_set paths and read_set paths, :353): no file under a declared "<folder>/" is chosen for the Work Order by that entry. They can still enter by a schema, the derived read set or a named component. Component selection at :358 uses resume_check.meet on the same entries: by reading meet, a final "/" leaves an empty last name, so a component path that is the folder itself, above it, or a pattern such as <folder>/** or <folder>/* is still met, and one that names a file or a subfolder below it is not.
+2. src/aieos_bootstrap/base_inputs.py :653: the prefix listing is made but resume_check.matches selects no file below it, so the text of the files of a read_set folder is missing from the compiler's inputs.
+3. src/aieos_bootstrap/deferred_touch.py :31: a pattern "<folder>/" touches no open item whose path lies below it. It takes write_set paths only, which task_contract.py refuses with a final "/".
+4. src/aieos_bootstrap/resume_inputs.py :273-274 (_derived): a write entry without "*" is compared by equality, so "<folder>/" selects no .py file and their imports are missing from derived_read_set. Write entries only, so the same limit as 3 applies. Shown by a run on the landed tip: the entry "tests/unit/" gives 0 derived paths and "tests/unit/**" gives 70.
+Points 1 to 3 are read in the code, not shown by a run.
+
+## Why deferred
+Each file is outside TASK-326's write set (resume_inputs.py is in its forbidden list), and specification 3 limits the "/" reading to the Resume Check's checks. The behaviour of these readers is the same before and after TASK-326.
+
+## Resume when
+A task decides the reading for these readers, states it in the specifications and tests it; or before a read_set folder entry is relied on to carry files into a Work Order.
+
+## Depends on
+TASK-326 (accepted, D-11302). Related: DEF-0035 R2 c (closed by TASK-326), DEF-0096 (done: component paths), DEF-0201 (done: its test of a name ending "/" for touched()).
+
+## Search before opening (rule 19 B5c)
+Grep on docs/Deferred, pattern `resume_inputs|derived_read_set|derived read|context_compiler.*(/|folder)|deferred_touch` and `ending (in|with) "/"|ends with "/"|folder entry|"/" entr|trailing slash`. Files hit: DEF-0035 (closed by these records), DEF-0096, DEF-0097, DEF-0098, DEF-0116, DEF-0158, DEF-0166, DEF-0201, DEF-0221, DEF-0244 (all done or closed), DEF-0142 (open: the size of the touched field, another condition). No open item names this condition.
+Entries ending "/" in docs/tasks: two multi-line Greps find a list entry ending "/" inside a read_set block in 27 contracts and inside a write_set block in none; the entries are not counted per key.
+
+## Log
+- 2026-12-22: opened (docs/runs/TASK-326-acceptance.md, D-11302).
