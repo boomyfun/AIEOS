@@ -64,7 +64,9 @@ What it does:
   same object for the whole session" holds only while the task's last approval and last resume record stay, and the
   open deferred items that the contract's write_set.paths touch (the field deferred_items, task TASK-267) stay the
   same, since base_inputs reads them from the log at each call.
-  get_work_order answers the Work Order. query answers only the refs the Work Order holds: an item held in full is
+  get_work_order answers the Work Order; work_order_text(environ, now, arguments, read) gives the text and the isError
+  of that answer (task TASK-329), and `aieos launch` measures it before it starts a session.
+  query answers only the refs the Work Order holds: an item held in full is
   answered as it is, {ref, hash, content}; an item held as a reference is answered from a second build of the same
   inputs with every budget UNBUDGETED, whose item must carry the same hash; every item of a ref in more than one layer
   must carry the same hash; a ref the Work Order does not hold gives out_of_scope, and a ref whose full item cannot be
@@ -121,7 +123,9 @@ CLAIM_TOOLS = [
 ]
 WORK_ORDER_TOOLS = [
     {'name': 'get_work_order',
-     'description': "The session's Work Order, compiled at the session's base at each call; writes nothing.",
+     'description': ("The session's Work Order, compiled at the session's base at each call; writes nothing. An item "
+                     "with no content is read with Read when its ref is a repository path, and with query by its ref "
+                     "otherwise."),
      'inputSchema': {'type': 'object', 'properties': {}}},
     {'name': 'query',
      'description': 'One item the Work Order holds, by its ref, read at the base; writes nothing.',
@@ -452,6 +456,22 @@ def _tool_result(obj, is_error):
     return {'content': [{'type': 'text', 'text': json.dumps(obj, sort_keys=True)}], 'isError': is_error}
 
 
+def _answer(obj, word):
+    """The tools/call result of one tool's (answer, error)."""
+    if isinstance(word, dict):
+        return _tool_result(word, True)
+    if word is not None:
+        return _tool_result({'error': word}, True)
+    return _tool_result(obj, False)
+
+
+def work_order_text(environ, now, arguments=None, read=None):
+    """(the text that tools/call get_work_order sends, its isError) (task TASK-329; DEF-0142): the one place that makes
+    that text, so that a caller can measure it before a session asks for it."""
+    result = _answer(*get_work_order(arguments, environ, now, read))
+    return result['content'][0]['text'], result['isError']
+
+
 def _error(id_, code, message):
     return {'jsonrpc': '2.0', 'id': id_, 'error': {'code': code, 'message': message}}
 
@@ -495,19 +515,16 @@ def handle(line, environ, clock):
         params = msg.get('params')
         if not isinstance(params, dict) or not isinstance(params.get('name'), str) or params['name'] not in TOOL_NAMES:
             return _error(id_, INVALID_PARAMS, 'Invalid params')
+        if params['name'] == 'get_work_order':
+            text, is_error = work_order_text(environ, clock(), params.get('arguments'))
+            return _result(id_, {'content': [{'type': 'text', 'text': text}], 'isError': is_error})
         if params['name'] == 'status':
             obj, word = status(environ, clock())
-        elif params['name'] == 'get_work_order':
-            obj, word = get_work_order(params.get('arguments'), environ, clock())
         elif params['name'] == 'query':
             obj, word = query(params.get('arguments'), environ, clock())
         else:
             obj, word = claim(params['name'], params.get('arguments'), environ, clock())
-        if isinstance(word, dict):
-            return _result(id_, _tool_result(word, True))
-        if word is not None:
-            return _result(id_, _tool_result({'error': word}, True))
-        return _result(id_, _tool_result(obj, False))
+        return _result(id_, _answer(obj, word))
     return _error(id_, METHOD_NOT_FOUND, 'Method not found')
 
 

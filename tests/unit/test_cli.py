@@ -271,7 +271,8 @@ class TASK091AC3NeverRaises(unittest.TestCase):
         __name__ == '__main__':` followed by `from aieos_runtime import claude_starter, task_capture` and
         `sys.exit(main(sys.argv[1:], sys.stdout, os.environ, _clock, starter=claude_starter.starter,
         capture=task_capture.capture, restore=task_capture.restore, stdin=sys.stdin,
-        requested_model=claude_starter.MODEL))`, as TASK-162 AC11 and TASK-206 change it, checked by ast."""
+        requested_model=claude_starter.MODEL, work_order=mcp_server.work_order_text))`, as TASK-162 AC11, TASK-206 and
+        TASK-329 change it, checked by ast."""
         tree = ast.parse((SRC / 'cli.py').read_bytes().decode('utf-8'))
         last = tree.body[-1]
         self.assertIsInstance(last, ast.If)
@@ -280,7 +281,8 @@ class TASK091AC3NeverRaises(unittest.TestCase):
                          ['from aieos_runtime import claude_starter, task_capture',
                           'sys.exit(main(sys.argv[1:], sys.stdout, os.environ, _clock, '
                           'starter=claude_starter.starter, capture=task_capture.capture, '
-                          'restore=task_capture.restore, stdin=sys.stdin, requested_model=claude_starter.MODEL))'])
+                          'restore=task_capture.restore, stdin=sys.stdin, requested_model=claude_starter.MODEL, '
+                          'work_order=mcp_server.work_order_text))'])
 
     def test_clock_form(self):
         """TASK-091 AC3: _clock gives a timezone-aware UTC datetime with microsecond 0."""
@@ -343,7 +345,7 @@ class TASK091AC5Module(unittest.TestCase):
         it, and pathlib, as TASK-166 AC5 adds it, and held_decision_record from aieos_bootstrap, as TASK-204 adds it,
         and held_acceptance_record from aieos_bootstrap, as TASK-242 adds it, and defer_command from aieos_bootstrap, as
         TASK-263 adds it, and flow_limit, gitread and status_flow from aieos_bootstrap, as TASK-276 adds them,
-        and done from aieos_bootstrap, as TASK-312 adds it."""
+        and done from aieos_bootstrap, as TASK-312 adds it, and mcp_server from aieos_bootstrap, as TASK-329 adds it."""
         names = set()
         for n in ast.walk(self.tree()):
             if isinstance(n, ast.Import):
@@ -356,7 +358,8 @@ class TASK091AC5Module(unittest.TestCase):
                                  'aieos_bootstrap.execution', 'aieos_bootstrap.flow_limit',
                                  'aieos_bootstrap.gitread', 'aieos_bootstrap.held_acceptance_record',
                                  'aieos_bootstrap.held_decision_record',
-                                 'aieos_bootstrap.launcher', 'aieos_bootstrap.status_flow',
+                                 'aieos_bootstrap.launcher', 'aieos_bootstrap.mcp_server',
+                                 'aieos_bootstrap.status_flow',
                                  'aieos_runtime.claude_starter',
                                  'aieos_runtime.task_capture'})
 

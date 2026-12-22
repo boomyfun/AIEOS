@@ -136,7 +136,9 @@ the grant):
    answer with no "values" mapping keeps the one line "reverify: the trigger gave no values mapping", and a
    raise (a log or values out of reverify.due's form) the one line "reverify: a step raised <type>"; start goes
    on. It appends nothing and changes no state; the list is derived again at every start, and a start refused
-   at the log read or before it shows no reverify line. Limits: "due" means derived and shown as due; carrying
+   at the log read or before it shows no reverify line. The check of the log before due is called (DEF-0030 (u3))
+   holds only with start's default trigger and covers the bytes the trigger read, not lines appended after that
+   read. Limits: "due" means derived and shown as due; carrying
    out a re-verify is an act outside the scheduler; an answer bound to a commit other than the trigger commit
    of the event that lists the id is not counted; a DONE task for which the trigger's values hold no current
    intent versions can never be answered, so its stale ids stay due; DONE is read without reconcile's
@@ -1258,7 +1260,13 @@ def init_project(root, init_layout=None):
 # ---- launch_outside, `aieos launch` (task TASK-094) ----
 
 LAUNCH_KEYS = ('result', 'reason', 'findings', 'session_id', 'start', 'run', 'end', 'handoff')
-LAUNCH_REASONS = ('argument', 'clock', 'start', 'contract', 'run', 'end', 'handoff', 'root after', 'capture')
+LAUNCH_REASONS = ('argument', 'clock', 'start', 'contract', 'run', 'end', 'handoff', 'root after', 'capture',
+                  'work order')
+# TASK-329 (DEF-0142): the longest text of get_work_order, in characters, with which a session is started. An
+# observation of one runtime build (2.1.334), not a guarantee: results of 49,488 and 49,495 characters arrived
+# inline, one of 62,895 was saved to a file that the session could not use.
+LAUNCH_WORK_ORDER_MAX = 49000
+_WORK_ORDER_ERROR_CUT = 300
 # TASK-225 (DEF-0151): the lease covers the session (the starter's bound, 6600 s) and the capture step up to the
 # submission: nine git calls of at most 60 s, five core reads of at most 30 s and the writer's 30 s lock wait, 720 s;
 # counted to the append; the writer compares the expiry with the clock read before the submission; the other 780 s are
@@ -1270,7 +1278,8 @@ LAUNCH_HOLDER = 'aieos cli launch'
 _LAUNCH_PATH = re.compile(r'[A-Za-z0-9._*/-]+')
 _LAUNCH_FOR = ' for session '
 _LAUNCH_ENVIRONMENT = frozenset({'AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE'})
-_LAUNCH_CALLEES = ('begin', 'contract_at', 'finish', 'finish_outside', 'write_handoff', 'read', 'capture', 'restore')
+_LAUNCH_CALLEES = ('begin', 'contract_at', 'finish', 'finish_outside', 'write_handoff', 'read', 'work_order',
+                   'capture', 'restore')
 _LAUNCH_AFTER = ('argument', 'record')
 _LAUNCH_NOT_WRITTEN = "handoff: not written, the session's end was not done"
 _LAUNCH_BAD_CLOCK = 'clock: the clock gave no timezone-aware UTC time with whole seconds'
@@ -1370,6 +1379,31 @@ def _launch_forbidden(answer):
     except Exception:  # an answer whose own methods raise is not usable
         return None
     return list(forbidden) if usable else None
+
+
+def _launch_work_order(state, work_order, environment):
+    """After the write set of step 5 is read and before the starter (TASK-329; DEF-0142): work_order(a copy of the
+    granted environment, the launch's time) once; True when the session may start. An error answer, an answer out of
+    form, a raise of an Exception or a text longer than LAUNCH_WORK_ORDER_MAX is a finding and gives False. The text of
+    a Work Order is never put in a finding; an error's text is, cut to 300 characters."""
+    findings = state['findings']
+    try:
+        got = work_order(dict(environment), state['now'])
+    except Exception as exc:
+        findings.append('work order: a step raised %s' % type(exc).__name__)
+        return False
+    if not (type(got) is tuple and len(got) == 2 and type(got[0]) is str and type(got[1]) is bool):
+        findings.append('work order: an answer out of form')
+        return False
+    text, is_error = got
+    if is_error:
+        findings.append('work order: an error: %s' % text[:_WORK_ORDER_ERROR_CUT])
+        return False
+    if len(text) > LAUNCH_WORK_ORDER_MAX:
+        findings.append('work order: %d characters, over the bound' % len(text))
+        return False
+    findings.append('work order: %d characters' % len(text))
+    return True
 
 
 def _launch_capture_step(state, clock, head, capture, restore):
@@ -1509,7 +1543,8 @@ def _launch_finish(state, clock, finish, finish_outside, write_handoff):
 
 
 def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, finish=None, finish_outside=None,
-                   write_handoff=None, base='main', read=None, capture=None, restore=None, requested_model=None):
+                   write_handoff=None, base='main', read=None, capture=None, restore=None, requested_model=None,
+                   work_order=None):
     """Launch one session from outside the runtime (task TASK-094; `aieos launch`, specification 7 :34-35, sections 5
     and 7): start with no tier argument (the tier is the declaration read at the base, TASK-117), on a grant the
     contract's write set at the grant's head, the caller's starter, the
@@ -1552,8 +1587,18 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
     "argument" before the clock and begin are called) is the model id the caller says the runtime was asked for; the
     entry line passes the starter's MODEL. It is not given to the starter here; the capture step passes it to
     capture_and_submit, which records it on the submission. With no capture step a None or a value in form changes
-    nothing, and a value out of form is still refused."""
-    callees = (begin, contract_at, finish, finish_outside, write_handoff, read, capture, restore)
+    nothing, and a value out of form is still refused.
+
+    The keyword work_order (task TASK-329; DEF-0142; default None; None or callable, else "refused" with reason
+    "argument" before the clock and begin are called) gives the text a session would get from get_work_order; the
+    entry line passes mcp_server.work_order_text. After the write set is read and before the starter, inside the try
+    whose finally makes the end, it is called once with a copy of the granted environment and the launch's time and
+    must give (text, is_error). An error, an answer out of form, a raise or a text longer than LAUNCH_WORK_ORDER_MAX
+    gives "refused" with reason "work order": the starter and the capture step are not called, and the end and the
+    handoff are made as after any grant. A pass adds one finding with the number of characters. Limits: the bound is
+    an observation of one runtime build; the text is measured at the launch, and an approval, a decision, an intent
+    claim or a deferred item recorded before the session's own call can change it; with None nothing is checked."""
+    callees = (begin, contract_at, finish, finish_outside, write_handoff, read, work_order, capture, restore)
     try:
         found = _launch_argument_findings(root, task_id, clock, starter, callees, base, requested_model)
     except Exception as exc:  # an argument whose own methods raise
@@ -1614,15 +1659,18 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
     if state['write_set'] is None:
         return _launch_finish(state, clock, finish, finish_outside, write_handoff)
     try:
-        try:
-            starter(dict(environment))
-            state['run'] = 'returned'
-        except Exception as exc:
-            state['run'] = 'raised %s' % type(exc).__name__
-            findings.append('run: the starter raised %s' % type(exc).__name__)
-            state['reason'] = 'run'
-        if capture is not None and state['run'] == 'returned':
-            _launch_capture_step(state, clock, head, capture, restore)
+        if work_order is not None and not _launch_work_order(state, work_order, environment):
+            state['reason'] = 'work order'
+        else:
+            try:
+                starter(dict(environment))
+                state['run'] = 'returned'
+            except Exception as exc:
+                state['run'] = 'raised %s' % type(exc).__name__
+                findings.append('run: the starter raised %s' % type(exc).__name__)
+                state['reason'] = 'run'
+            if capture is not None and state['run'] == 'returned':
+                _launch_capture_step(state, clock, head, capture, restore)
     finally:
         out = _launch_finish(state, clock, finish, finish_outside, write_handoff)
     return out

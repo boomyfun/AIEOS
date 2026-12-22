@@ -509,6 +509,25 @@ class TASK082AC6Files(Base):
         self.assertIsNone(findings, findings)
         self.assertEqual(len(git.calls), len({tuple(c) for c in git.calls}))
 
+    def test_files_over_the_budget_are_references(self):
+        """TASK-082 AC6, as TASK-329 AC1 sets it: the files budget is 16384 and the other budgets are as before; files
+        over it are held as references, the largest first, each with the hash of its text; files within it are held in
+        full."""
+        self.assertEqual(base_inputs.BUDGETS, {'constitution': 65536, 'components': 32768, 'traced': 262144,
+                                               'files': 16384, 'handoff': 32768})
+        value = call()[0][0]
+        for small, dropped in (('z' * 7000, ['a/big.md']), ('z' * 8000, ['a/big.md', 'a/mid.md'])):
+            texts = {'a/big.md': 'x' * 20000, 'a/mid.md': 'y' * 9000, 'a/small.md': small}
+            work_order, findings = context_compiler.build_work_order(dict(
+                value, files=dict(value['files'], **texts),
+                derived_read_set=value['derived_read_set'] + sorted(texts)))
+            self.assertIsNone(findings, findings)
+            items = {i['ref']: i for layer in work_order['layers'] if layer['name'] == 'files' for i in layer['items']}
+            self.assertEqual(sorted(ref for ref, item in items.items() if 'content' not in item), dropped)
+            for ref in dropped:
+                self.assertEqual(items[ref]['hash'], hashlib.sha256(texts[ref].encode('utf-8')).hexdigest())
+            self.assertEqual(items['a/small.md']['content'], small)
+
     def test_compiles(self):
         """TASK-082 AC6: the value is accepted by context_compiler.build_work_order."""
         value = call()[0][0]

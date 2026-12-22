@@ -190,6 +190,42 @@ class TASK083AC1Listing(unittest.TestCase):
                                                     % digest.hexdigest()}], 'isError': False})
 
 
+class TASK083AC1WorkOrderText(unittest.TestCase):
+    def test_the_description_says_how_to_read_a_reference(self):
+        """TASK-083 AC1, as TASK-329 AC2 adds: the description of get_work_order says that an item with no content is
+        read with Read when its ref is a repository path, and with query by its ref otherwise."""
+        a = mcp_server.handle(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list'}), ENV, lambda: T0)
+        text = a['result']['tools'][5]['description']
+        self.assertIn('An item with no content is read with Read when its ref is a repository path', text)
+        self.assertIn('and with query by its ref otherwise', text)
+
+    def test_the_text_is_what_the_call_sends(self):
+        """TASK-083 AC1, as TASK-329 AC3 adds: work_order_text gives byte for byte the text and the isError that
+        tools/call get_work_order sends, for a Work Order, an error word and a core_error with its detail."""
+        for found, environ, is_error in ((None, ENV, False), (None, {}, True), ((None, ['made up']), ENV, True)):
+            s = Stand(found=found)
+            with mock.patch.object(writer, 'session_leases', s.session_leases), \
+                    mock.patch.object(writer, 'read_log', s.read_log), \
+                    mock.patch.object(base_inputs, 'work_order_inputs', s.work_order_inputs):
+                given = mcp_server.work_order_text(environ, T0)
+            sent = Stand(found=found).handle(call_line('get_work_order', {}), environ)
+            self.assertEqual(given, (text_of(sent), sent['result']['isError']))
+            self.assertEqual(given[1], is_error)
+
+    def test_the_call_uses_it_with_one_clock_read(self):
+        """TASK-083 AC1, as TASK-329 AC3 adds: tools/call get_work_order answers with what work_order_text gives, and
+        reads its clock once."""
+        clocks = []
+
+        def clock():
+            clocks.append(1)
+            return T0
+        with mock.patch.object(mcp_server, 'work_order_text', return_value=('t', True)) as stand:
+            a = mcp_server.handle(call_line('get_work_order', {}), ENV, clock)
+        self.assertEqual(a['result'], {'content': [{'type': 'text', 'text': 't'}], 'isError': True})
+        self.assertEqual((stand.call_args_list, len(clocks)), ([mock.call(ENV, T0, {})], 1))
+
+
 class RecordingEnv(dict):
     def __init__(self, *a, **k):
         dict.__init__(self, *a, **k)

@@ -125,7 +125,9 @@ What it does:
   them to launcher.launch_outside as keywords only when both are given, and then the session's changes are captured on
   refs/heads/task/<id> and submitted before the session's end (the capture step is capture_submit's). The entry line
   also passes requested_model, the MODEL of that starter (task TASK-206); launch hands it to launch_outside only with
-  capture and restore, and the submission records it.
+  capture and restore, and the submission records it. The entry line also passes work_order,
+  mcp_server.work_order_text (task TASK-329; DEF-0142); launch hands it to launch_outside whenever it is given, with or
+  without capture and restore, and launch_outside starts no session whose Work Order it cannot read or that is too long.
 - approve <task>, edit <task> and reject <task> (task TASK-096; specification 7 section 4, specification 1 section
   12), ``aieos approve``, ``aieos edit`` and ``aieos reject``, record an approval, an edit note or a rejection of the
   task's drafted contract version through launcher.approval_act, which writes through the writer. --class is
@@ -230,6 +232,7 @@ from aieos_bootstrap import gitread
 from aieos_bootstrap import held_acceptance_record
 from aieos_bootstrap import held_decision_record
 from aieos_bootstrap import launcher
+from aieos_bootstrap import mcp_server
 from aieos_bootstrap import status_flow
 
 RUNTIME_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
@@ -708,20 +711,24 @@ def _render_launch(answer, as_json):
     return ''.join(line + '\n' for line in lines)
 
 
-def _launch(task, root, as_json, environ, clock, starter, capture=None, restore=None, requested_model=None):
+def _launch(task, root, as_json, environ, clock, starter, capture=None, restore=None, requested_model=None,
+            work_order=None):
     """(the exit code, the whole output) of launch. capture and restore (task TASK-148) are passed to
     launcher.launch_outside as keywords only when both are not None, and with them requested_model (task TASK-206) only
-    when it is not None; the four-argument call is otherwise unchanged."""
+    when it is not None; work_order (task TASK-329) is passed whenever it is not None; the four-argument call is
+    otherwise unchanged."""
     if in_runtime(environ):
         return 1, _findings([LAUNCH_RUNTIME_REFUSAL], as_json)
     if starter is None:
         return 1, _findings([NO_STARTER], as_json)
     try:
+        extra = {} if work_order is None else {'work_order': work_order}
         if capture is not None and restore is not None:
-            extra = {} if requested_model is None else {'requested_model': requested_model}
+            if requested_model is not None:
+                extra['requested_model'] = requested_model
             answer = launcher.launch_outside(root, task, clock, starter, capture=capture, restore=restore, **extra)
         else:
-            answer = launcher.launch_outside(root, task, clock, starter)
+            answer = launcher.launch_outside(root, task, clock, starter, **extra)
     except Exception as exc:
         return 1, _findings(['launch: a step raised %s' % type(exc).__name__], as_json)
     try:
@@ -1059,7 +1066,8 @@ def _done(task, root, as_json, environ, clock):
     return 0, 'done %s: %s\n' % (task, answer['result'])
 
 
-def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None):
+def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None,
+         work_order=None):
     """(the exit code, the whole output)."""
     try:
         if type(argv) is list and argv and argv[0] == 'defer':
@@ -1090,7 +1098,8 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command == 'launch':
         try:
-            return _launch(session, root, as_json, environ, clock, starter, capture, restore, requested_model)
+            return _launch(session, root, as_json, environ, clock, starter, capture, restore, requested_model,
+                           work_order)
         except Exception as exc:
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command in APPROVAL_COMMANDS:
@@ -1138,7 +1147,8 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
         return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
 
 
-def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None):
+def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None,
+         work_order=None):
     """Run one command; return 0, 1 or 2; never raise an Exception. environ is read by end, init, launch, approve,
     edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record and
     done in the same
@@ -1147,9 +1157,10 @@ def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None,
     TASK-148) are None unless a caller passes them; the entry line passes the two functions of
     src/aieos_runtime.task_capture, and launch hands them to launcher.launch_outside only when both are given.
     requested_model (task TASK-206) is None unless a caller passes one; the entry line passes the starter's MODEL, and
-    launch hands it to launcher.launch_outside only with capture and restore."""
+    launch hands it to launcher.launch_outside only with capture and restore. work_order (task TASK-329) is None unless
+    a caller passes it; the entry line passes mcp_server.work_order_text."""
     try:
-        code, text = _run(argv, environ, clock, starter, capture, restore, stdin, requested_model)
+        code, text = _run(argv, environ, clock, starter, capture, restore, stdin, requested_model, work_order)
     except Exception:
         return 1
     try:
@@ -1170,4 +1181,4 @@ if __name__ == '__main__':
     from aieos_runtime import claude_starter, task_capture
     sys.exit(main(sys.argv[1:], sys.stdout, os.environ, _clock, starter=claude_starter.starter,
                   capture=task_capture.capture, restore=task_capture.restore, stdin=sys.stdin,
-                  requested_model=claude_starter.MODEL))
+                  requested_model=claude_starter.MODEL, work_order=mcp_server.work_order_text))

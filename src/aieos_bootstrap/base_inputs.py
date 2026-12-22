@@ -76,7 +76,7 @@ MAX_FILE_BYTES = 16777216
 MAX_PATTERNS = 1000
 MAX_CONTRACT_BYTES = 1048576
 MAX_DEPTH = 200
-BUDGETS = {'constitution': 65536, 'components': 32768, 'traced': 262144, 'files': 524288, 'handoff': 32768}
+BUDGETS = {'constitution': 65536, 'components': 32768, 'traced': 262144, 'files': 16384, 'handoff': 32768}
 
 CONSTITUTION_PATH = 'docs/pre-genesis/constitution.md'
 HANDOFF_PREFIX = 'docs'

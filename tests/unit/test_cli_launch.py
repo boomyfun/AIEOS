@@ -841,15 +841,16 @@ def dirty_reads():
 
 class TASK127AfterRead(unittest.TestCase):
     def test_the_keyword_and_the_reasons(self):
-        """TASK-094 AC1 (amended by TASK-127 AC1, TASK-148 AC5 and TASK-206): launch_outside has the keywords read, capture,
-        restore and requested_model, default None, after base; LAUNCH_REASONS keeps its seven values, then "root after" and
-        "capture"; a read neither None nor callable gives "refused" with reason "argument", a finding naming read,
-        and no callee and no read called."""
+        """TASK-094 AC1 (amended by TASK-127 AC1, TASK-148 AC5, TASK-206 and TASK-329): launch_outside has the keywords
+        read, capture, restore, requested_model and work_order, default None, after base; LAUNCH_REASONS keeps its seven
+        values, then "root after", "capture" and "work order"; a read neither None nor callable gives "refused" with
+        reason "argument", a finding naming read, and no callee and no read called."""
         params = list(inspect.signature(launcher.launch_outside).parameters.values())
-        self.assertEqual([p.name for p in params][-5:], ['base', 'read', 'capture', 'restore', 'requested_model'])
-        self.assertEqual([p.default for p in params][-4:], [None, None, None, None])
+        self.assertEqual([p.name for p in params][-6:],
+                         ['base', 'read', 'capture', 'restore', 'requested_model', 'work_order'])
+        self.assertEqual([p.default for p in params][-5:], [None, None, None, None, None])
         self.assertEqual(launcher.LAUNCH_REASONS, ('argument', 'clock', 'start', 'contract', 'run', 'end', 'handoff',
-                                                   'root after', 'capture'))
+                                                   'root after', 'capture', 'work order'))
         for bad in (3, 'x', [], {}):
             world = World()
             out = launch(world, read=bad)
@@ -1097,9 +1098,9 @@ class TASK148Cli(unittest.TestCase):
         starter, default None (main and _run also stdin after restore, default None, as TASK-162 AC11 adds it); launch_outside is called with them as keywords only when both are not None, and the
         four-argument call stays as it was otherwise (a lone one is not passed on: launch_outside's own argument check
         is for a caller that passes a lone one)."""
-        for name, tail in (('main', ['starter', 'capture', 'restore', 'stdin', 'requested_model']),
-                           ('_run', ['starter', 'capture', 'restore', 'stdin', 'requested_model']),
-                           ('_launch', ['starter', 'capture', 'restore', 'requested_model'])):
+        for name, tail in (('main', ['starter', 'capture', 'restore', 'stdin', 'requested_model', 'work_order']),
+                           ('_run', ['starter', 'capture', 'restore', 'stdin', 'requested_model', 'work_order']),
+                           ('_launch', ['starter', 'capture', 'restore', 'requested_model', 'work_order'])):
             params = list(inspect.signature(getattr(cli, name)).parameters.values())
             self.assertEqual([p.name for p in params][-len(tail):], tail, name)
             self.assertEqual([p.default for p in params][1 - len(tail):], [None] * (len(tail) - 1), name)
@@ -1508,6 +1509,110 @@ class TASK227RootAfterInside(unittest.TestCase):
                        'a path outside the write set', 'a forbidden path', 'no usable forbidden list keep the refusal'):
             self.assertIn(phrase, text)
         self.assertNotIn('DEF-0147 stays true', text)
+
+
+def work_order_stand_in(world, given=('x' * 10, False), spoil=False):
+    """A work_order stand-in that records its call in the world and gives ``given``, or raises it."""
+    def work_order(environment, now):
+        world.calls.append(('work_order', (dict(environment), now)))
+        world.seq.append('work_order')
+        if spoil:
+            environment.clear()
+        if isinstance(given, BaseException):
+            raise given
+        return given
+    return work_order
+
+
+class TASK329WorkOrder(unittest.TestCase):
+    def refused(self, given, finding):
+        world = World()
+        out = launch(world, work_order=work_order_stand_in(world, given))
+        self.assertEqual((out['result'], out['reason'], out['run']), ('refused', 'work order', None))
+        self.assertEqual(world.names(), ['clock', 'begin', 'contract_at', 'work_order', 'clock', 'finish',
+                                         'write_handoff'])
+        self.assertIn(finding, out['findings'])
+        return out
+
+    def test_a_pass_runs_the_starter(self):
+        """TASK-094 AC1, as TASK-329 AC4 adds: work_order is called once, after contract_at and before the starter, with
+        a copy of the granted environment and the launch's time; a text at the bound gives "done" and one finding with
+        the number of characters."""
+        world = World()
+        out = launch(world, work_order=work_order_stand_in(world, ('x' * 49000, False), spoil=True))
+        self.assertEqual(world.names(), ['clock', 'begin', 'contract_at', 'work_order', 'starter', 'clock', 'finish',
+                                         'write_handoff'])
+        self.assertEqual(world.args('work_order'), [(ENV, NOW)])
+        self.assertEqual(world.args('starter'), [(ENV,)])
+        self.assertEqual((out['result'], out['reason']), ('done', None))
+        self.assertIn('work order: 49000 characters', out['findings'])
+
+    def test_a_long_text_is_refused(self):
+        """TASK-094 AC1, as TASK-329 AC4 adds: one character over the bound gives "refused" with reason "work order",
+        no starter, the end and the handoff made, and no finding holds the text."""
+        out = self.refused(('x' * 49001, False), 'work order: 49001 characters, over the bound')
+        self.assertFalse([f for f in out['findings'] if 'xxxx' in f])
+
+    def test_an_error_a_wrong_answer_and_a_raise_are_refused(self):
+        """TASK-094 AC1, as TASK-329 AC4 adds: an error answer shows its text cut to 300 characters; an answer out of
+        form and a raise are refused."""
+        self.refused(('e' * 400, True), 'work order: an error: ' + 'e' * 300)
+        for given in (None, ('x',), ('x', 1), (b'x', False), ['x', False], ('x', False, 3)):
+            self.refused(given, 'work order: an answer out of form')
+        self.refused(RuntimeError('r'), 'work order: a step raised RuntimeError')
+
+    def test_a_base_exception_ends_the_session(self):
+        """TASK-094 AC1, as TASK-329 AC4 adds: a BaseException from work_order is raised again after the end and the
+        handoff, and the starter is not called."""
+        world = World()
+        with self.assertRaises(StopLaunch):
+            launch(world, work_order=work_order_stand_in(world, StopLaunch()))
+        self.assertEqual(world.names(), ['clock', 'begin', 'contract_at', 'work_order', 'clock', 'finish',
+                                         'write_handoff'])
+
+    def test_the_capture_step_is_not_made_after_a_refusal(self):
+        """TASK-094 AC1, as TASK-329 AC4 adds: with capture and restore, a refused Work Order makes no capture step."""
+        world = World(contract_at=contract_forbidden())
+        with mock.patch.object(launcher.capture_submit, 'capture_and_submit') as step:
+            out = launch(world, work_order=work_order_stand_in(world, ('x' * 49001, False)),
+                         capture=capture_stand_in, restore=restore_stand_in)
+        self.assertEqual((out['reason'], step.call_args_list), ('work order', []))
+
+    def test_the_argument_and_a_refused_contract(self):
+        """TASK-094 AC2, as TASK-329 AC4 adds: a work_order neither None nor callable is refused before the clock; with
+        a contract that is refused it is not called."""
+        for bad in (3, 'x', [], {}):
+            world = World()
+            out = launch(world, work_order=bad)
+            self.assertEqual((out['reason'], world.calls), ('argument', []), bad)
+            self.assertIn('argument: work_order is neither None nor callable', out['findings'])
+        world = World(contract_at=(None, ['no contract']))
+        out = launch(world, work_order=work_order_stand_in(world))
+        self.assertEqual((out['reason'], world.args('work_order')), ('contract', []))
+
+    def test_the_bound(self):
+        """TASK-094 AC1, as TASK-329 AC6 adds: the bound is 49000 characters."""
+        self.assertEqual(launcher.LAUNCH_WORK_ORDER_MAX, 49000)
+
+    def test_the_command_hands_it_on(self):
+        """TASK-094 AC4, as TASK-329 AC5 adds: launch_outside gets work_order whenever main is given one, with or
+        without capture and restore."""
+        def one(*args):
+            return None
+
+        def two(*args):
+            return None
+
+        def three(*args):
+            return None
+        for over, want in (({'work_order': three}, {'work_order': three}),
+                           ({'capture': one, 'work_order': three}, {'work_order': three}),
+                           ({'capture': one, 'restore': two, 'requested_model': 'm1', 'work_order': three},
+                            {'capture': one, 'restore': two, 'requested_model': 'm1', 'work_order': three})):
+            sink, clock, stand = Sink(), Clock(), StandKw()
+            with mock.patch.object(launcher, 'launch_outside', stand):
+                rc = cli.main(cmd(), sink, {}, clock, starter=starter, **over)
+            self.assertEqual((rc, stand.calls), (0, [((ROOT, TASK, clock, starter), want)]))
 
 
 if __name__ == '__main__':
