@@ -1,6 +1,6 @@
 # DEF-0253: the previous-version value of the Resume Check pin, set by TASK-320, is to be emptied after main's base run is read
 
-- Status: open
+- Status: done
 - Opened: 2026-12-21 (docs/runs/TASK-320-acceptance.md; KNOWN LIMIT (3) of docs/tasks/TASK-320.yaml :16; review findings U5 of round 1 and W4 and W5 of round 2; D-11164, D-11176, D-11177)
 - Deferred by: decision agent (A41, A51), D-11177 and the decision that approves the records commit (D-11180)
 - Decision group: A (a change of .github/workflows/aieos-checks.yml, its own decision under DM A66, with the test constants of tests/integration/test_ci_resume_pin_logic.py, class high)
@@ -43,3 +43,4 @@ No open item names this item's condition, so none goes under rule 19 B5a (a) (D-
 
 ## Log
 - 2026-12-21: opened (docs/runs/TASK-320-acceptance.md, D-11177, D-11180).
+- 2026-12-22: done (docs/runs/TASK-322-acceptance.md; decided by: decision agent (A41, A51), D-11247). AIEOS_PINNED_RESUME_CHECK_PREVIOUS is empty since the workflow commit of TASK-322 (DM A66, D-11241 and D-11242), its comment says so, and ENV_PREVIOUS_LINE and two docstrings follow (the test commit, D-11243); landed on main (D-11248). Resume when, met before the task: the landing run of TASK-321, aieos-checks run 50774499682 on main, read the base run with outcome pass and the base's Resume Check file equal to the pinned version. CI read of TASK-322 (AC5): the base run passes with no older file accepted, and the INV-010 step prints one accepted engine pin with 0 failed, on the branch and on main.
