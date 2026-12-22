@@ -127,7 +127,7 @@ What it does:
   also passes requested_model, the MODEL of that starter (task TASK-206); launch hands it to launch_outside only with
   capture and restore, and the submission records it. The entry line also passes work_order,
   mcp_server.work_order_text (task TASK-329; DEF-0142); launch hands it to launch_outside whenever it is given, with or
-  without capture and restore, and launch_outside starts no session whose Work Order it cannot read or that is too long.
+  without capture and restore, and launch_outside starts no session whose Work Order cannot be made or is too long.
 - approve <task>, edit <task> and reject <task> (task TASK-096; specification 7 section 4, specification 1 section
   12), ``aieos approve``, ``aieos edit`` and ``aieos reject``, record an approval, an edit note or a rejection of the
   task's drafted contract version through launcher.approval_act, which writes through the writer. --class is

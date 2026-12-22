@@ -81,7 +81,8 @@ after a new lease was granted carries another token and answers core_error. The 
 launcher's (specification 7), not written here. MCP alone is at most tier T2, as a target and unmeasured; nothing here
 is measured. Whether a server started by a runtime inherits the runtime's environment is unmeasured. Launching this
 program in a runtime and connecting it to one (a Claude Code setting) are the owner's acts (specification 6 section
-10; DM A51 item (4)); this module does neither, and nothing runs it but its tests.
+10; DM A51 item (4)); this module does neither. Besides its tests, a launched session's runtime runs it as its MCP
+server, and `aieos launch` calls its work_order_text.
 """
 
 import datetime

@@ -296,7 +296,8 @@ launch_outside (task TASK-094; `aieos launch`, specification 7 :34-35, sections 
 outside the runtime and returns a mapping with exactly LAUNCH_KEYS; it never raises an Exception. It calls start with
 no tier argument (TASK-117): the tier is the declaration read at the base, so it grants nothing while the base holds
 no declaration for its adapter, and a declaration reads low at most; on a grant it reads the contract's write
-set by base_inputs.contract_at at the grant's head, calls the caller's starter with a copy of the environment, ends the
+set by base_inputs.contract_at at the grant's head, checks the session's Work Order when work_order is given (task
+TASK-329; a refusal calls no starter), calls the caller's starter with a copy of the environment, ends the
 session in every case after a grant (end, or end_outside where end cannot take the session: launch_outside is a second
 caller of end_outside beside `aieos end`), and writes the handoff file by handoff_file.write after an end that gave
 "done", passing the grant's fencing token by the keyword fencing_token (task TASK-111) so that the commit the session
@@ -311,7 +312,7 @@ is refused by handoff_file.write with reason "argument" and handled as any refus
 command passes the starter of src/aieos_runtime, which starts the pinned runtime. launch_outside reads the
 caller's clock twice and calls the caller's starter, the two exceptions to "reads no clock" and "starts no process but
 through gitread" above: the starter does whatever the caller's code does; the core's own code starts no process. A
-BaseException from the starter is re-raised after the end and the handoff. Since task TASK-125 the write set read at
+BaseException from work_order or starter is re-raised after the end and the handoff. Since TASK-125 a write set read at
 the grant's head is refused, with reason "contract" and no starter call, when a path has the project-state directory as
 its first segment (compared in any letter case, the name taken from writer.STATE_DIR) or a first segment that holds
 "*", because such a segment may cover that directory. Since task TASK-126 the same refusal, with the finding of the
@@ -1264,7 +1265,7 @@ LAUNCH_REASONS = ('argument', 'clock', 'start', 'contract', 'run', 'end', 'hando
                   'work order')
 # TASK-329 (DEF-0142): the longest text of get_work_order, in characters, with which a session is started. An
 # observation of one runtime build (2.1.334), not a guarantee: results of 49,488 and 49,495 characters arrived
-# inline, one of 62,895 was saved to a file that the session could not use.
+# inline, one of 62,895 was saved to a file that the session did not get to read.
 LAUNCH_WORK_ORDER_MAX = 49000
 _WORK_ORDER_ERROR_CUT = 300
 # TASK-225 (DEF-0151): the lease covers the session (the starter's bound, 6600 s) and the capture step up to the
@@ -1549,7 +1550,7 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
     and 7): start with no tier argument (the tier is the declaration read at the base, TASK-117), on a grant the
     contract's write set at the grant's head, the caller's starter, the
     session's end in every case after a grant, then the handoff file after a done end. A mapping with exactly
-    LAUNCH_KEYS; it never raises an Exception; a BaseException from the starter is re-raised after the end and the
+    LAUNCH_KEYS; it raises no Exception; a BaseException from work_order or starter is re-raised after the end and the
     handoff. The keyword base (task TASK-106; default "main") names the base branch: a base that gitread.is_base_name
     refuses gives "refused" with reason "argument" before the clock and begin are called, and begin is always called with
     base=base by keyword; `aieos launch` passes no base, so the default "main" holds and an option for other bases is
