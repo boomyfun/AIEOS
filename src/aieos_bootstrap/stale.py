@@ -19,7 +19,7 @@ pass (DEF-0050 F3); keys inside a record other than record_id, commit and intent
   the caller resolved it to; any entry whose patterns the caller gives as None is uncovered and meets nothing (the
   implementer's reading, approved in decision D-548 Q2), and so is one whose patterns are an empty list, which names
   no path (the decision agent's reading, decision D-551 Q2, proposed). Path matching is aieos_bootstrap.resume_check's
-  (specification 3 section 3), called, not copied.
+  (specification 3 section 3), called, not copied, as is its reading of an entry that ends with "/".
 
 The readings of the decision agent (decision D-544 Q2, points 1 to 4, proposed, not the specification's own words):
 - An interface or schema entry is met when a changed path matches one of the patterns the caller resolved it to; an
@@ -144,7 +144,7 @@ def _event_id(task_id, trigger_commit, reason):
 
 def _meets(entry, path):
     if entry['kind'] == 'path':
-        return resume_check.matches(entry['entry'], path)
+        return any(resume_check.matches(p, path) for p in resume_check.entry_patterns(entry['entry']))
     return any(resume_check.matches(p, path) for p in entry['patterns'])
 
 

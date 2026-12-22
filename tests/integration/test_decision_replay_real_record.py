@@ -10,7 +10,7 @@ governor pin, as the CI's replay step gives it, so a decision.acceptance record 
 commit is on the branch task/TASK-233, which the checkout must hold. A decision.execution record of an older engine replays through its byte-identical copy when the copy is given (task TASK-291; DEF-0210);
 a change of the pin here needs that copy only for a record of the engine that PIN replaced: since task TASK-294 (DEF-0100 point A4; DEF-0221 (ii)) the real records
 are those of the engine HISTORICAL_PIN, replayed with its copy given as historical= and as --historical-engine, and without the copy they fail with the finding
-of the missing loader; the engine that PIN replaced at task TASK-320 wrote no record (TASK-320 AC7), so that change needed no new copy;
+of the missing loader; the engine that PIN replaced at task TASK-326 wrote no record (TASK-326 contract, D7), so that change needed no new copy;
 a decision.acceptance record of another governor than the pinned one still fails by design (DEF-0137), and changing the pin here does not end that."""
 
 import hashlib
@@ -20,7 +20,7 @@ import unittest
 from aieos_bootstrap import base_files, decision_replay, gitread, governor, resume_check
 
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
-PIN = 'c16e3dd6fae83416875b510db6cfaf956312c6f0928be1d0d6daa571b1bfdeec'
+PIN = '2b75b696f8251d487be4a8498df07522f0ead006eb5a02299de86b2d19eb8aa2'
 HISTORICAL_PIN = 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'  # the engine that wrote the real records, now given as its copy (task TASK-294; DEF-0221 (ii))
 GOVERNOR_PIN = 'e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e'
 LOG_PATH = '.aieos/events.jsonl'

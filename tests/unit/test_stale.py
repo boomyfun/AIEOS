@@ -171,6 +171,13 @@ class RuleThree(unittest.TestCase):
         rs = [{'entry': 'src/other/**', 'kind': 'path', 'patterns': ['docs/a.md']}]
         self.assertEqual(stale.stale(inputs(read_set=rs))['stale']['commit'], [])
 
+    def test_path_entry_ending_in_a_slash_stands_for_its_folder(self):
+        """TASK-326 AC1: the read-set entry is read as specification 3 reads it, itself and the files of its folder."""
+        rs = [{'entry': 'docs/', 'kind': 'path', 'patterns': ['docs/']}]
+        self.assertEqual(stale.stale(inputs(read_set=rs))['stale']['commit'], ['r1'])
+        rs = [{'entry': 'docs', 'kind': 'path', 'patterns': ['docs']}]
+        self.assertEqual(stale.stale(inputs(read_set=rs))['stale']['commit'], [])
+
     def test_estimate_flag(self):
         """TASK-023 AC3 and TASK-023 AC13: an estimate read-set gives one uncovered entry; a complete one gives none."""
         self.assertIn(('rule 3', 'read_set', 'the read-set is an estimate'),

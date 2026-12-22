@@ -10,10 +10,14 @@ section 5) and direct_imports (the direct imports of section 4, one level).
 Readings (each marked "(reading)" in the task contract):
 - Every key of the inputs that is missing or not in its section 9 form gives a record with decision null and error.
   So does a contract budget limit whose form cannot be parsed as set out below (reading; that parse is wider than
-  specification 2 section 5.1: it reads an int, and for times it also reads the unit d, which section 5.1 does not
-  allow), a budget name other than tokens, wall_time, retries and human_attention, and a budget use that is reported
-  and whose form cannot be parsed (reading; decision D-10499). Within well-formed values, a budget use that is not
-  reported, an article with no result and observed_read_set null are uncovered, never an error.
+  specification 2 section 5.1: it reads an int, for times it also reads the unit d, and for tokens, wall_time and
+  human_attention it reads leading zeros, none of which section 5.1 allows), a budget name other than tokens,
+  wall_time, retries and human_attention, and a budget use that is reported and whose form cannot be parsed (reading;
+  decision D-10499). Within well-formed values, a budget use that is not reported, an article with no result and
+  observed_read_set null are uncovered, never an error.
+- A path entry of the contract's write_set or of the effective read-set that ends with "/" also stands for the files
+  of the folder it names (<it>/**), in checks 2, 3, 6 and 7 and in the paths a conflict.detected lists; the patterns
+  of a risk rule and of an article's scope are read as written (specification 3 section 3, proposed).
 - log_seq is in its section 9 form only when it is an integer from 0 to 2**63 - 1 (decision D-361).
 - commits is base_commit..HEAD in the caller's order, each with its paths against its first parent; a path changed by
   several commits takes the last commit's change; renames are not detected.
@@ -170,30 +174,41 @@ def meet(a, b):
     if not (isinstance(a, str) and isinstance(b, str)):
         return True
     pa, pb = _parts(a), _parts(b)
-    memo = {}
-
-    def go(i, j):
-        key = (i, j)
-        if key in memo:
-            return memo[key]
-        if i == len(pa) and j == len(pb):
-            ok = True
-        elif i < len(pa) and pa[i] == '**':
-            ok = go(i + 1, j) or (j < len(pb) and go(i, j + 1))
-        elif j < len(pb) and pb[j] == '**':
-            ok = go(i, j + 1) or (i < len(pa) and go(i + 1, j))
-        elif i < len(pa) and j < len(pb):
-            ok = _names_meet(pa[i], pb[j]) and go(i + 1, j + 1)
-        else:
-            ok = False
-        memo[key] = ok
-        return ok
-    return go(0, 0)
+    # Row i of the answers from the positions (i, j), filled from the ends, so no call recurses; below is row i + 1.
+    below = None
+    for i in range(len(pa), -1, -1):
+        row = [False] * (len(pb) + 1)
+        for j in range(len(pb), -1, -1):
+            if i == len(pa) and j == len(pb):
+                ok = True
+            elif i < len(pa) and pa[i] == '**':
+                ok = below[j] or (j < len(pb) and row[j + 1])
+            elif j < len(pb) and pb[j] == '**':
+                ok = row[j + 1] or (i < len(pa) and below[j])
+            elif i < len(pa) and j < len(pb):
+                ok = below[j + 1] and _names_meet(pa[i], pb[j])
+            else:
+                ok = False
+            row[j] = ok
+        below = row
+    return below[0]
 
 
 def matches(pattern, path):
     """Whether a path matches a pattern (a path has no wildcard)."""
     return meet(pattern, path)
+
+
+def entry_patterns(entry):
+    """A path entry of a contract's write_set or of the effective read-set as patterns: itself and, when it ends with
+    "/", the files of the folder it names, <it>/** (specification 3 section 3, proposed)."""
+    if isinstance(entry, str) and entry.endswith('/'):
+        return [entry, entry.rstrip('/') + '/**']
+    return [entry]
+
+
+def _entry_matches(entry, path):
+    return any(matches(p, path) for p in entry_patterns(entry))
 
 
 def _folder(path):
@@ -371,7 +386,7 @@ def _verdicts(inp, entries, delta):
     for e in entries:
         name, kind = e['entry'], e['kind']
         if kind == 'path':
-            if any(matches(name, p) for p in delta):
+            if any(_entry_matches(name, p) for p in delta):
                 met.append({'entry': name, 'kind': kind, 'verdict': 'non_breaking',
                             'reason': 'a path entry has no signature; its change is non-breaking'})
             continue
@@ -420,10 +435,10 @@ def _verdicts(inp, entries, delta):
 
 def _task_patterns(inp, entries):
     """write-set and effective read-set as patterns, for check 6."""
-    out = list(inp['contract']['write_set']['paths'])
+    out = [p for w in inp['contract']['write_set']['paths'] for p in entry_patterns(w)]
     for e in entries:
         if e['kind'] == 'path':
-            out.append(e['entry'])
+            out += entry_patterns(e['entry'])
         elif e['kind'] == 'interface':
             comp = _interface_component(inp, e['entry'])
             out += comp if comp is not None else ['**']
@@ -487,7 +502,7 @@ def _task_risk(inp):
         for rule in inp['risk_rules']:
             pats = _rule_patterns(rule)
             cls = rule.get('risk') if isinstance(rule.get('risk'), str) and rule.get('risk') in RISKS else 'critical'
-            if pats is None or any(meet(p, wp) for p in pats):
+            if pats is None or any(meet(p, w) for p in pats for w in entry_patterns(wp)):
                 hit = True
                 if RISKS.index(cls) > RISKS.index(risk):
                     risk = cls
@@ -606,7 +621,7 @@ def _decide(inp, code_sha256):
         put(2, 'not_run', detail='the delta cannot be computed')
         put(3, 'not_run', detail='the delta cannot be computed')
     else:
-        hit = sorted(p for p in delta if any(matches(w, p) for w in c['write_set']['paths']))
+        hit = sorted(p for p in delta if any(_entry_matches(w, p) for w in c['write_set']['paths']))
         if hit:
             put(2, 'fired', 'STOP: scope invalid', 'delta meets the write-set: ' + ', '.join(hit))
         else:
@@ -668,8 +683,10 @@ def _decide(inp, code_sha256):
     task_risk, unmatched = _task_risk(inp)
     max_risk = inp['runtime']['max_risk']
     if max_risk is None or RISKS.index(max_risk) < RISKS.index(task_risk):
-        put(7, 'fired', 'STOP: runtime insufficient',
-            'max_risk %s is below the task risk %s' % (max_risk, task_risk) if max_risk else 'the runtime has no declaration')
+        detail = 'max_risk %s is below the task risk %s' % (max_risk, task_risk) if max_risk else 'the runtime has no declaration'
+        if unmatched:
+            detail += '; a write-set pattern meets no risk rule: ' + ', '.join(unmatched)
+        put(7, 'fired', 'STOP: runtime insufficient', detail)
     elif unmatched:
         put(7, 'fired', 'ESCALATE', 'a write-set pattern meets no risk rule: ' + ', '.join(unmatched))
     else:
@@ -750,7 +767,7 @@ def _effect(decision, checks, inp, event_id, record_id, met, delta, uncovered):
     if decision == 'ESCALATE':
         return [_event(event_id, task, 'task.blocked', {'reason': 'escalate', 'blocked_by': [record_id]})]
     if decision == 'STOP: scope invalid':
-        hit = sorted(p for p in delta if any(matches(w, p) for w in inp['contract']['write_set']['paths']))
+        hit = sorted(p for p in delta if any(_entry_matches(w, p) for w in inp['contract']['write_set']['paths']))
         conflict = _event(event_id, task, 'conflict.detected', {'tasks': [], 'paths': hit})
         uncovered.append('conflict.detected tasks: the commits\' trailers are not an input')
         return [conflict, _event(event_id, task, 'task.blocked',
@@ -760,7 +777,7 @@ def _effect(decision, checks, inp, event_id, record_id, met, delta, uncovered):
 
 def _meets_entry(inp, m, path):
     if m['kind'] == 'path':
-        return matches(m['entry'], path)
+        return _entry_matches(m['entry'], path)
     resolved = _schema_paths(inp, m['entry'])
     return True if resolved is None else any(matches(r, path) for r in resolved)
 
@@ -859,4 +876,4 @@ def direct_imports(source, roots, paths):
     return {'paths': sorted(found), 'unresolved': sorted(unresolved)}
 
 
-__all__ = ['check', 'signature_form', 'direct_imports', 'meet', 'matches', 'ORDER', 'INPUT_KEYS']
+__all__ = ['check', 'signature_form', 'direct_imports', 'meet', 'matches', 'entry_patterns', 'ORDER', 'INPUT_KEYS']

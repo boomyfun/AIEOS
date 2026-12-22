@@ -2,6 +2,7 @@
 memory with fixed seeds. Standard library only; nothing is read or written.
 """
 import copy
+import fnmatch
 import random
 import unittest
 
@@ -65,6 +66,48 @@ def cases():
         rng = random.Random(seed)
         for _ in range(RUNS):
             yield rng, well_formed(rng)
+
+
+def reference_meet(a, b):
+    """A small recursive form of meet for short patterns, written here: names from the root, "**" any number of names,
+    "*" any part of one name, a pattern without "/" read as "**/" followed by it."""
+    def parts(p):
+        return p.split('/') if '/' in p else ['**', p]
+
+    def names(x, y):
+        if '*' not in x and '*' not in y:
+            return x == y
+        if '*' in x and '*' in y:
+            return True
+        return fnmatch.fnmatchcase(y, x) if '*' in x else fnmatch.fnmatchcase(x, y)
+
+    def go(p, q):
+        if not p and not q:
+            return True
+        if p and p[0] == '**':
+            return go(p[1:], q) or bool(q) and go(p, q[1:])
+        if q and q[0] == '**':
+            return go(p, q[1:]) or bool(p) and go(p[1:], q)
+        return bool(p) and bool(q) and names(p[0], q[0]) and go(p[1:], q[1:])
+    return go(parts(a), parts(b))
+
+
+class Meet(unittest.TestCase):
+    """TASK-326 AC3: meet holds no recursive call and answers as the recursive form does."""
+
+    def test_short_patterns_answer_as_the_recursive_reference(self):
+        for seed in SEEDS:
+            rng = random.Random(seed)
+            for _ in range(1000):
+                a, b = ('/'.join(rng.choice(['a', 'b', '*', 'a*', '**']) for _ in range(rng.randint(1, 4)))
+                        for _ in range(2))
+                self.assertEqual(rc.meet(a, b), reference_meet(a, b), (a, b))
+
+    def test_thousands_of_parts_answer_without_an_error(self):
+        deep = '/'.join(['a'] * 5000)
+        self.assertTrue(rc.meet(deep, '**/a'))
+        self.assertFalse(rc.meet(deep, '**/b'))
+        self.assertTrue(rc.meet('a/**/a', deep))
 
 
 class Properties(unittest.TestCase):

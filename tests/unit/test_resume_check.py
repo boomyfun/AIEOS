@@ -5,6 +5,7 @@ import itertools
 import re
 import sys
 import unittest
+import unittest.mock
 
 from aieos_bootstrap import records, resume_check as rc
 
@@ -741,6 +742,95 @@ class R11BudgetForms(unittest.TestCase):
             with self.subTest(name=name, limit=limit, used=used):
                 rec = rc.check(inputs(contract=self.contract(self.with_limit(name, limit)), budget_use=self.with_use(name, used)))
                 self.assertEqual(status(rec, 8), ('fired', 'ESCALATE') if over else ('passed', None))
+
+
+class R12FolderEntries(unittest.TestCase):
+    """TASK-326 AC1: a path entry of the write-set or of the effective read-set that ends with "/" also stands for the
+    files of the folder it names."""
+
+    RULES = [{'match': {'paths': ['docs/**', 'src/**']}, 'risk': 'low'}]
+
+    def contract(self, write=('src/app/core/**',), read=(), **over):
+        read_set = {'paths': list(read), 'interfaces': ['load_policy'], 'schemas': ['record']}
+        return dict(inputs()['contract'], write_set={'paths': list(write)}, read_set=read_set, **over)
+
+    def test_check_2_and_the_conflict_paths_read_a_write_entry_as_its_folder(self):
+        rec = rc.check(inputs(contract=self.contract(write=['docs/']), risk_rules=self.RULES))
+        self.assertEqual(status(rec, 2), ('fired', 'STOP: scope invalid'))
+        self.assertEqual(rec['state_effect'][0]['payload']['paths'], ['docs/notes.md'])
+
+    def test_check_3_reads_a_read_entry_as_its_folder(self):
+        rec = rc.check(inputs(contract=self.contract(read=['docs/'])))
+        self.assertEqual(status(rec, 3), ('fired', 'CONTINUE_WITH'))
+
+    def test_a_replan_lists_the_paths_under_a_read_entry(self):
+        rec = rc.check(inputs(contract=self.contract(read=['docs/']), commits=changed('docs/notes.md', 'src/app/api/x.py'),
+                              symbols=[{'interface': 'load_policy', 'base': 'F(a)', 'head': 'F(b)'}]))
+        self.assertEqual(rec['decision'], 'REPLAN')
+        self.assertEqual(rec['state_effect'][0]['payload']['paths'], ['docs/notes.md'])
+
+    def test_check_6_reads_an_entry_as_its_folder(self):
+        art = {'id': 'OPS-001', 'scope': {'paths': ['docs/policy/a.md'], 'components': []}, 'applicability': None,
+               'violated': True}
+        for write, read in ((['docs/'], []), (['src/app/core/**'], ['docs/'])):
+            with self.subTest(write=write, read=read):
+                rec = rc.check(inputs(contract=self.contract(write=write, read=read, constitution=[]), articles=[art],
+                                      risk_rules=self.RULES))
+                self.assertEqual(rec['constitution']['applicable'], ['OPS-001'])
+
+    def test_check_7_reads_a_write_entry_as_its_folder(self):
+        rules = self.RULES + [{'match': {'paths': ['docs/specs/**']}, 'risk': 'critical'}]
+        rec = rc.check(inputs(contract=self.contract(write=['docs/']), risk_rules=rules))
+        self.assertEqual(rec['runtime']['task_risk'], 'critical')
+
+    def test_an_entry_without_a_slash_at_its_end_reads_as_before(self):
+        rec = rc.check(inputs(contract=self.contract(write=['docs'], read=['docs']), risk_rules=self.RULES))
+        self.assertEqual(status(rec, 2), ('passed', None))
+        self.assertEqual(status(rec, 3), ('passed', None))
+
+
+class R13CarriedPoints(unittest.TestCase):
+    """TASK-326 AC2, AC4 and AC6."""
+
+    SUFFIX = '; a write-set pattern meets no risk rule: src/app/core/**'
+
+    def runtime_stop(self, max_risk, rules):
+        return rc.check(inputs(runtime={'adapter': 'a', 'max_risk': max_risk}, risk_rules=rules))
+
+    def test_the_runtime_stop_names_the_unmet_patterns(self):
+        unmet = [{'match': {'paths': ['docs/**']}, 'risk': 'low'}]
+        for max_risk, text in (('low', 'max_risk low is below the task risk medium'),
+                               (None, 'the runtime has no declaration')):
+            with self.subTest(max_risk=max_risk):
+                rec = self.runtime_stop(max_risk, unmet)
+                self.assertEqual(status(rec, 7), ('fired', 'STOP: runtime insufficient'))
+                self.assertEqual(rec['outcomes_fired'], ['STOP: runtime insufficient'])
+                self.assertEqual(rec['checks'][6]['detail'], text + self.SUFFIX)
+                rec = self.runtime_stop(max_risk, inputs()['risk_rules'])
+                self.assertEqual(rec['checks'][6]['detail'], text)
+
+    def test_a_pattern_without_a_slash_matches_in_any_folder(self):
+        self.assertTrue(rc.matches('README.md', 'docs/README.md'))
+
+    def test_a_null_use_that_is_not_reported_is_an_error(self):
+        use = dict(inputs()['budget_use'], retries={'used': None, 'reported': False})
+        rec = rc.check(inputs(budget_use=use))
+        self.assertIsNone(rec['decision'])
+        self.assertIn('a budget use is not {used, reported}', rec['error'])
+
+    def test_an_empty_risk_rule_counts_as_critical(self):
+        self.assertEqual(rc.check(inputs(risk_rules=[{}]))['runtime']['task_risk'], 'critical')
+
+    def test_a_key_error_below_the_decision_gives_an_error_record(self):
+        with unittest.mock.patch.object(rc, '_task_risk', side_effect=KeyError('x')):
+            rec = rc.check(inputs())
+        self.assertIsNone(rec['decision'])
+        self.assertEqual(rec['error'], 'the check could not complete: KeyError')
+
+    def test_leading_zeros_are_read_for_amounts_and_refused_for_retries(self):
+        self.assertEqual(rc._parsed('tokens', '05k', False), 5000)
+        self.assertEqual(rc._parsed('wall_time', '01h', False), 3600)
+        self.assertIsNone(rc._parsed('retries', '01', False))
 
 
 if __name__ == '__main__':

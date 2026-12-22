@@ -165,6 +165,25 @@ func folder(path string) []string {
 	return []string{path, strings.TrimRight(path, "/") + "/**"}
 }
 
+// entryPatterns is entry_patterns: a path entry of the write-set or of the effective read-set as patterns, itself and,
+// when it ends with "/", the files of the folder it names.
+func entryPatterns(entry string) []string {
+	if strings.HasSuffix(entry, "/") {
+		return []string{entry, strings.TrimRight(entry, "/") + "/**"}
+	}
+	return []string{entry}
+}
+
+// entryMatches reports whether a path matches one of the entries as entryPatterns reads them.
+func entryMatches(entries []string, path string) bool {
+	for _, e := range entries {
+		if anyMatch(entryPatterns(e), []string{path}) {
+			return true
+		}
+	}
+	return false
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // The inputs
 
@@ -636,7 +655,7 @@ func (c *rc) verdicts(entries []rsEntry, delta []string) ([]metEntry, []string) 
 	for _, e := range entries {
 		name, kind := e.entry, e.kind
 		if kind == "path" {
-			if anyMatch([]string{name}, delta) {
+			if anyMatch(entryPatterns(name), delta) {
 				met = append(met, metEntry{name, kind, "non_breaking", "a path entry has no signature; its change is non-breaking"})
 			}
 			continue
@@ -700,11 +719,14 @@ func (c *rc) verdicts(entries []rsEntry, delta []string) ([]metEntry, []string) 
 }
 
 func (c *rc) taskPatterns(entries []rsEntry) []string {
-	out := append([]string(nil), strsOf(c.contract.Val("write_set").(*Obj).Val("paths"))...)
+	var out []string
+	for _, w := range strsOf(c.contract.Val("write_set").(*Obj).Val("paths")) {
+		out = append(out, entryPatterns(w)...)
+	}
 	for _, e := range entries {
 		switch e.kind {
 		case "path":
-			out = append(out, e.entry)
+			out = append(out, entryPatterns(e.entry)...)
 		case "interface":
 			if comp, ok := c.interfaceComponent(e.entry); ok {
 				out = append(out, comp...)
@@ -807,8 +829,10 @@ func (c *rc) taskRisk() (string, []string) {
 			}
 			match := !ok
 			for _, p := range pats {
-				if !match && meet(p, wp) {
-					match = true
+				for _, w := range entryPatterns(wp) {
+					if !match && meet(p, w) {
+						match = true
+					}
 				}
 			}
 			if match {
@@ -1011,7 +1035,7 @@ func decide(inp *Obj, code *string) map[string]any {
 	// Check 2: write-set conflict; check 3: read-set freshness.
 	var writeHit []string
 	for _, p := range sortedDelta {
-		if anyMatch(writePaths, []string{p}) {
+		if entryMatches(writePaths, p) {
 			writeHit = append(writeHit, p)
 		}
 	}
@@ -1123,12 +1147,17 @@ func decide(inp *Obj, code *string) map[string]any {
 	taskRisk, unmatched := st.taskRisk()
 	rt := inp.Val("runtime").(*Obj)
 	maxRisk := rt.Val("max_risk")
+	// The detail of the runtime STOP also names the write-set patterns that no rule meets.
+	alsoUnmatched := ""
+	if len(unmatched) > 0 {
+		alsoUnmatched = "; a write-set pattern meets no risk rule: " + strings.Join(unmatched, ", ")
+	}
 	switch {
 	case maxRisk == nil:
-		put(7, "fired", "STOP: runtime insufficient", "the runtime has no declaration")
+		put(7, "fired", "STOP: runtime insufficient", "the runtime has no declaration"+alsoUnmatched)
 	case riskIndex(maxRisk.(string)) < riskIndex(taskRisk):
 		put(7, "fired", "STOP: runtime insufficient",
-			fmt.Sprintf("max_risk %s is below the task risk %s", maxRisk.(string), taskRisk))
+			fmt.Sprintf("max_risk %s is below the task risk %s", maxRisk.(string), taskRisk)+alsoUnmatched)
 	case len(unmatched) > 0:
 		put(7, "fired", "ESCALATE", "a write-set pattern meets no risk rule: "+strings.Join(unmatched, ", "))
 	default:
@@ -1296,7 +1325,7 @@ func sortedCopy(l []string) []string {
 
 func (c *rc) meetsEntry(m metEntry, path string) bool {
 	if m.kind == "path" {
-		return pathMatches(m.entry, path)
+		return entryMatches([]string{m.entry}, path)
 	}
 	resolved, ok := c.schemaPaths(m.entry)
 	if !ok {
