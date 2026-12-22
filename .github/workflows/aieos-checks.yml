@@ -321,7 +321,7 @@ jobs:
       # no Resume Check fails. Revision 6 (D-396) first set it, to the version that D-363 accepted; TASK-122 (commit 837f4ec;
       # D-5007, D-5008) set it to the version that TASK-294 replaced. The value here is the one that TASK-326 set (DEF-0035,
       # DEF-0225; its own A66 decision; TASK-320 set the one before it). The one place; each change of it is its own decision (DM A66; D-317).
-      AIEOS_PINNED_RESUME_CHECK: '2b75b696f8251d487be4a8498df07522f0ead006eb5a02299de86b2d19eb8aa2'
+      AIEOS_PINNED_RESUME_CHECK: '798b0e6f19b4316f428655992f618fa003453026c8c4632b9567439c473af5d7'
       # AIEOS_PINNED_RESUME_CHECK_PREVIOUS qualifies the "Pinned:" sentence above. Empty means off. When a pinned upgrade of
       # the Resume Check file lands, this holds the version that the upgrade leaves (the SHA-256 of the file before the
       # upgrade). The conformance base run then also accepts that version as the base's Resume Check file and as the run
