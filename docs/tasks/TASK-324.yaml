@@ -1,0 +1,99 @@
+# Task contract TASK-324 (DEF-0238 point (12): each TASK-303 mutant run against one named test; session a8e50aac, 2026-12-22; the id TASK-324 is the next free id after docs/tasks/TASK-323.yaml, checked by the chain's script).
+# Drafted by the worker, corrected and approved by D-11266. Rule 15 approves a contract before any change is committed. The base commit and the intent_versions value are filled by machine at write time (rule 17). Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit named under input_state: the local main when this contract was made, which holds the records of TASK-323 and was not yet on GitHub. Push 1 (rule 15), under its own decision, carries this contract commit and the records commit before it.
+# THE GAP (DEF-0238 (12)): TASK-303's mutants were run per class or module, so a kill did not name the test that was meant to kill it.
+# WHAT CHANGES: exactly 1 new path, docs/runs/TASK-303-mutants-per-test.md, in one commit on the task branch. The run it records was made in scratch before this contract (D-11264, D-11265; ruled to count by D-11266).
+# OUT OF SCOPE: every file under src and tests; a second run; DEF-0238's Log line and Status, which the records chain writes after acceptance.
+# RULE 23 (the default is "taken"): DEF-0238 is taken, by its one open point (12). No open item names the one path of the write set, and no function changes (rule 19 B5b).
+# BATCH (master plan section 6 point (6) (c), revision 23): a clean-up task; DEF-0238 is planned by D-11264. The counts and the rise it counts toward are stated by machine at acceptance.
+# SIZE (rule 15): outside tests 1 file. CHANGE CLASS: low (docs/specs/risk-rules-gov-aieos.md rule R1: docs/**). owner_kept_act is false.
+# EVIDENCE: the low profile is build and lint from the external CI (assurance-model.md section 5). The articles whose scope meets the changed path add their evidence_required (governor-spec.md section 3.2; risk-rules-gov-aieos.md section 4): ai_review for SEC-002 and OPS-003, met by an other_model_review; human_review for OPS-002 and GOV-005, met by a decision_agent_review.
+# WHO ACCEPTS: the decision agent (A41, A51), by its own decision; never a governor result.
+# KNOWN LIMITS: (1) same-lineage evidence; (2) two kills are by an ERROR and not by an assertion; (3) the tests were named from the class runs of TASK-313, so the run shows that each named test kills, not that no other test does; (4) t303-m15 is replaced by TASK-313's m7; (5) the run holds for the commit it was made at.
+task: TASK-324
+contract_version: v1
+task_type: implementation
+objective: >-
+  The record of one run of the TASK-303 mutants, each against one test named beforehand, is in the repository, so that
+  point (12) of DEF-0238 rests on a file and not on scratch outputs.
+traces_to:
+  - docs/Deferred/DEF-0238-wording-and-test-strength-points-left-after-task-303.md
+input_state:
+  base_commit: ac2f013de464cf4ab904333ccb0433a2da90e30e
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0238-wording-and-test-strength-points-left-after-task-303.md: 064759a4aa4fd967cbe794e416b7cfd60bc22739ddf3721d9b649e7feb8a5aca
+write_set:
+  paths:
+    - docs/runs/TASK-303-mutants-per-test.md
+read_set:
+  paths:
+    - docs/Deferred/DEF-0238-wording-and-test-strength-points-left-after-task-303.md
+    - docs/tasks/TASK-303.yaml
+    - docs/runs/TASK-303-acceptance.md
+    - docs/runs/TASK-313-acceptance.md
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - src/**
+  - tests/**
+  - docs/Deferred/**
+  - docs/History/**
+  - docs/Lessons/**
+  - docs/Progress/**
+  - docs/genesis/**
+  - docs/plan/**
+  - docs/pre-genesis/**
+  - docs/records/**
+  - docs/specs/**
+  - docs/tasks/**
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, GOV-005, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The file states, for each of the 26 mutants of the list named before the run: its file, old text, new text, named
+      test and result, filled by a script from the mutant table, the list and the run's output (rule 17), with the
+      SHA-256 of these files, of the runner and of the run script. The old and new texts are JSON strings that read back
+      to the mutant table. It says that the evidence is same-lineage, at which commit the run was made, which kills are
+      by an ERROR, and what the run does not show.
+  - AC2: >-
+      Scope and form, by machine at the commit: one path added; its SHA-256, size and line count stated; no CR, no tab,
+      no non-ASCII character, no e-mail address and no GitHub URL.
+  - AC3: >-
+      CI of the task branch at that commit: aieos-checks and aieos-native succeed; the G1 build and lint steps succeed;
+      the unit, integration and property steps are OK; the rule steps report 0 findings; the GOV-003 evaluator paths step
+      and the OPS-002 step report 0 of 1 changed paths. The expected shape is written before the push.
+  - AC4: >-
+      Reviews. A Haiku 5.5 reviewer (a model other than the main session's and the decision agent's) and a
+      decision_agent_review, both bound to the evaluated commit before any fast-forward of main, each finding classed B, U
+      or W: whether every value in the file equals its source; whether any sentence claims more than the run shows; whether
+      SEC-002, OPS-003, OPS-002 and GOV-005 hold for the file.
+  - AC5: >-
+      Closing, stated at acceptance. DEF-0238 gets a dated Log line naming the file, and its Status becomes done after
+      the CI run of main at the landed commit has succeeded. Each point of the KNOWN LIMITS line is named, with the
+      running totals of master plan section 6 point (6) (c).
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [docs/runs/TASK-303-mutants-per-test.md]}
+  shell: {allow: []}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: low
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G3, check: constitution, args: [AC1, AC2, AC3, AC4, AC5, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, GOV-005, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk low is satisfied together with the evidence_required of the applicable articles (an other_model_review and a decision_agent_review, both bound to the evaluated commit and the contract), before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
