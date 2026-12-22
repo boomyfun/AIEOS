@@ -1,7 +1,8 @@
 """Tests of the local replay of the saved texts of a logged decision.acceptance record (tasks TASK-260 and TASK-261; DEF-0137 point (1)).
 The steps that the module calls are replaced by stand-ins in the classes TheCheck and TheEntry, so each test shows one decision of
-check_texts or of the entry; the class TheRealSteps runs the real steps (only the shared preparation is replaced), and the real
-steps are also tried by their own test modules and by the CI."""
+check_texts or of the entry; the class TheRealSteps runs the real steps with only the shared preparation replaced. It gives no
+reviews text, so the reviews step (evaluate_command._reviews and _fresh) is not run with the real steps, and neither is the
+entry. The real steps are also tried by their own test modules and by the CI."""
 import contextlib
 import datetime
 import io
@@ -21,11 +22,14 @@ CI = {'head_sha': COMMIT, 'runs': [{'run_id': 1, 'attempt': 1, 'log_sha256': 'b'
 REVIEWS_SHA = 'f' * 64
 
 
-def manifest_payload(**changes):
+def manifest_payload(recorder=None, **changes):
     held = {'files': FILES, 'ci': CI, 'reviews_sha256': REVIEWS_SHA}
     held.update(changes)
-    return {'evidence_type': 'evaluation_manifest', 'commit': COMMIT, 'record_id': 'm1',
-            'basis': [json.dumps(held, sort_keys=True)]}
+    payload = {'evidence_type': 'evaluation_manifest', 'commit': COMMIT, 'record_id': 'm1',
+               'basis': [json.dumps(held, sort_keys=True)]}
+    if recorder is not None:
+        payload['recorder'] = recorder
+    return payload
 
 
 class _Raises(Exception):
@@ -159,6 +163,25 @@ class TheCheck(unittest.TestCase):
         found, _ = self.run_check(raises=RuntimeError('x'))
         self.assertEqual(found, ['texts: the check raised RuntimeError'])
 
+    def test_the_recorder_of_the_manifest_reaches_the_inputs_and_the_reviews(self):
+        found, mocks = self.run_check(payloads=[manifest_payload(recorder='writer')])
+        self.assertEqual(found, [])
+        self.assertEqual(mocks['inputs'].call_args[0][9], 'writer')
+        self.assertEqual(mocks['reviews'].call_args[0][4], 'writer')
+
+    def test_the_first_manifest_in_log_order_that_holds_the_saved_files_gives_the_recorder(self):
+        other = manifest_payload(recorder='other files', files=[])
+        first = manifest_payload(recorder='first')
+        second = manifest_payload(recorder='second')
+        found, mocks = self.run_check(matched=[other, first, second])
+        self.assertEqual(found, [])
+        self.assertEqual(mocks['inputs'].call_args[0][9], 'first')
+
+    def test_with_no_accepted_manifest_the_recorder_of_the_acceptance_record_is_used(self):
+        found, mocks = self.run_check(matched=[])
+        self.assertEqual(found, [self.NO_MANIFEST])
+        self.assertEqual(mocks['inputs'].call_args[0][9], 'rec')
+
 
 class TheRealSteps(unittest.TestCase):
     """TASK-260 (D-9736 C3): check_texts over a real saved CI text, a log whose CI records and manifest are made by the
@@ -245,11 +268,12 @@ class TheRealSteps(unittest.TestCase):
             log = self.append(log, 'record.added', record, evaluate_command._event_id(self.TASK, record['record_id']))
         return text, log
 
-    def check(self, text, log):
+    def check(self, text, log, recorder='rec'):
         """check_texts with only the shared preparation replaced; the manifest selection is the real one, over the log's
-        lines up to the end (the index of the line that a real acceptance record would have)."""
+        lines up to the end (the index of the line that a real acceptance record would have). recorder is that of the
+        acceptance record; the logged CI and manifest records of build have 'rec'."""
         prepared = {'task_id': self.TASK, 'commit': self.COMMIT, 'sha': self.SHA, 'cut_log': log, 'policy_ref': self.BASE,
-                    'contract': dict(self.CONTRACT), 'payload': {'recorder': 'rec'}, 'lines': log.split(b'\n'),
+                    'contract': dict(self.CONTRACT), 'payload': {'recorder': recorder}, 'lines': log.split(b'\n'),
                     'loaded': {'changed_paths': ['src/x.py'], 'sources': dict(self.SOURCES), 'provenance': self.PROVENANCE}}
         with mock.patch.object(decision_replay, '_prepare_acceptance', return_value=prepared):
             return texts.check_texts('repo', log, log.count(b'\n'), self.GOVERNOR, self.COMMIT, None, text, None)
@@ -263,6 +287,17 @@ class TheRealSteps(unittest.TestCase):
         changed = self.files()
         changed['run-100-1.api.json'] = changed['run-100-1.api.json'].replace('"id": 100', '"id":  100')
         self.assertEqual(self.check(json.dumps(changed), log),
+                         ['texts: no manifest record of the log that the CI replay accepts holds the SHA-256 of the saved CI files'])
+
+    def test_an_acceptance_record_with_another_recorder_than_the_logged_records_gives_no_finding(self):
+        text, log = self.build(self.files())
+        self.assertEqual(self.check(text, log, recorder='the governor module'), [])
+
+    def test_with_another_recorder_a_changed_saved_file_gives_the_manifest_finding_and_no_conflict(self):
+        text, log = self.build(self.files())
+        changed = self.files()
+        changed['run-100-1.api.json'] = changed['run-100-1.api.json'].replace('"id": 100', '"id":  100')
+        self.assertEqual(self.check(json.dumps(changed), log, recorder='the governor module'),
                          ['texts: no manifest record of the log that the CI replay accepts holds the SHA-256 of the saved CI files'])
 
     def test_a_saved_ci_text_that_read_ci_data_refuses_gives_its_findings(self):

@@ -12,9 +12,12 @@ gate, the contract, the sources, the inputs and the manifest check), so a findin
 the task of the line and the log before it: (1) the CI data is read by the command's own step (evaluate_command._ci, so
 read_ci_data and its refusals); the pin that the saved run logs print (evaluation_sources.pinned_governor, which refuses a log
 without a pin line) must equal the governor pin; (2) the manifests that the CI replay accepts for the evaluated commit
-(decision_replay._matched_manifests) are filtered to those whose files hold the SHA-256 of the saved files, none left being a
-finding; among those left the manifest is the first, in log order, whose reviews_sha256 is that of the reviews text (absent
-when no text is given), else the first of them, and step (4) then gives its own finding for the reviews text; (3) the inputs are made by eval_inputs.eval_inputs from those runs and the log's payloads, with no
+(decision_replay._matched_manifests) are filtered to those whose files list, names and SHA-256, equals that of the saved files,
+none left being a finding; among those left the manifest is the first, in log order, whose reviews_sha256 is that of the reviews
+text (absent when no text is given), else the first of them, and step (4) then gives its own finding for the reviews text;
+(3) the inputs are made by eval_inputs.eval_inputs from those runs and the log's payloads, with the recorder of the first of the
+filtered manifest records in log order (else of the first that the CI replay accepts, else of the acceptance record; one that is
+not a non-empty str is passed over; step (4) uses the same recorder), with no
 refusal and no CI record that the log does not hold (so ci_evidence and the record-id guard are repeated), and the CI mapping
 that they give must equal the manifest's ci; (4) the reviews text, given or not, must match the manifest's reviews_sha256, and
 its review records (the command's own _reviews, so read_reviews) must all be in the log (the command's own _fresh). No clock is
@@ -26,10 +29,12 @@ read: the readers take no time.
 and the reviews file read as it reads it, under the same cap. The entry must run with -B -P (erratum E1.7 of decision_replay.py):
 a guard before the module's other imports exits 1 when it runs as __main__ without -P; it only detects a missing -P, so the
 defence is the invocation, from a fresh checkout. The entry finds the one decision.acceptance line of the tracked event logs at
-HEAD whose event_id is the one given, checks every tracked event log as the CI entry does (records.check_log and the canonical
-form of every line), applies the same engine gate as the CI entry (the engine's SHA-256 at HEAD must be an accepted one; the
-engine is not loaded through the watched load of the CI entry), and prints the findings or "TEXTS OK". It exits 0 only with no
-finding.
+HEAD whose event_id is the one given, checks the tracked event logs as the CI entry does (records.check_log and the canonical
+form of every line; it stops at the first file with a finding, so a pass means that every one of them was checked), applies the
+same engine gate as the CI entry (the engine's SHA-256 at HEAD must be an accepted one; the
+engine is not loaded through the watched load of the CI entry), and prints the findings of the check as FAIL lines, or
+"TEXTS OK". It also prints FAIL lines for usage, for arguments and for the earlier steps, and after the check its LIMIT lines.
+It exits 0 only with no finding.
 
 Limits: the texts are the caller's, trusted as far as their SHA-256 equal the log's; the module runs from the tree under check
 (GOV-003 is not met by it; DEF-0110); it does not repeat the re-fetch of CI runs (a network use, DM A73); the engine is not
@@ -68,15 +73,32 @@ LIMITS = (
 )
 
 
-def _manifest_of(matched, files, wanted, canon, parse):
-    """The manifest to check among the payloads that the CI replay accepts (decision_replay._matched_manifests), or None: those
-    whose files hold the SHA-256 of the saved files; among them the first, in log order, whose reviews_sha256 is the wanted one,
-    else the first (the reviews check then gives its own finding)."""
+def _holding(matched, files, canon, parse):
+    """(payload, manifest) for each payload of matched, in log order, whose manifest's files list equals that of the saved files."""
     held = []
     for item in matched:
         parsed = parse(item['basis'][0])
         if not parsed['findings'] and isinstance(parsed['value'], dict) and canon(parsed['value'].get('files')) == canon(files):
-            held.append(parsed['value'])
+            held.append((item, parsed['value']))
+    return held
+
+
+def _recorder_of(matched, files, default, canon, parse):
+    """The recorder that the remade records take: that of the first payload of matched, in log order, whose files are the saved
+    ones; else that of the first payload of matched; else default (the acceptance payload's). A recorder that is not a non-empty
+    str is passed over."""
+    for item in [payload for payload, _ in _holding(matched, files, canon, parse)] + list(matched):
+        name = item.get('recorder')
+        if isinstance(name, str) and name:
+            return name
+    return default
+
+
+def _manifest_of(matched, files, wanted, canon, parse):
+    """The manifest to check among the payloads that the CI replay accepts (decision_replay._matched_manifests), or None: those
+    whose files hold the SHA-256 of the saved files; among them the first, in log order, whose reviews_sha256 is the wanted one,
+    else the first (the reviews check then gives its own finding)."""
+    held = [value for _, value in _holding(matched, files, canon, parse)]
     for one in held:
         if one.get('reviews_sha256') == wanted:
             return one
@@ -93,7 +115,6 @@ def check_texts(repo, log_bytes, index, governor_pin, checked_commit, read, ci_t
         canon = decision_replay._canon
         task_id, commit, sha = prepared['task_id'], prepared['commit'], prepared['sha']
         cut_log, loaded = prepared['cut_log'], prepared['loaded']
-        recorder = prepared['payload'].get('recorder')
         payloads = evaluation._task_events(lambda _root: cut_log, repo, task_id)[5]
         findings = []
         runs, files = evaluate_command._ci(ci_text, task_id, commit)
@@ -102,15 +123,16 @@ def check_texts(repo, log_bytes, index, governor_pin, checked_commit, read, ci_t
             findings.append('texts: pin: %s' % pinned['findings'][0]['detail'])
         elif pinned['value'] != governor_pin:
             findings.append('texts: the pin that the saved run logs print differs from the governor pin')
+        matched = decision_replay._matched_manifests(prepared['lines'], index, task_id, commit, prepared['policy_ref'], sha,
+                                                     loaded['provenance'], governor_pin, evaluation_sources.parse_json,
+                                                     evaluation_intake.manifest, ci_evidence, evaluate_command._event_id)
+        recorder = _recorder_of(matched, files, prepared['payload'].get('recorder'), canon, evaluation_sources.parse_json)
         made = eval_inputs.eval_inputs(task_id, commit, prepared['policy_ref'], prepared['contract'], sha,
                                        loaded['changed_paths'], runs, loaded['sources'], payloads, recorder)
         if made['refusal'] is not None:
             findings.append('texts: inputs: %s: %s' % (made['refusal']['reason'], made['refusal']['detail']))
             return findings
         given = None if reviews_text is None else evaluate_command._reviews(reviews_text, task_id, commit, made, recorder)
-        matched = decision_replay._matched_manifests(prepared['lines'], index, task_id, commit, prepared['policy_ref'], sha,
-                                                     loaded['provenance'], governor_pin, evaluation_sources.parse_json,
-                                                     evaluation_intake.manifest, ci_evidence, evaluate_command._event_id)
         held = _manifest_of(matched, files, None if given is None else given['sha256'], canon, evaluation_sources.parse_json)
         if held is None:
             findings.append('texts: no manifest record of the log that the CI replay accepts holds the SHA-256 of the saved CI files')
