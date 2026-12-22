@@ -37,3 +37,4 @@ Grep on docs/Deferred, pattern `AIEOS_PINNED_RESUME_CHECK_PREVIOUS|second accept
 
 ## Log
 - 2026-12-22: opened (docs/runs/TASK-326-acceptance.md, D-11302).
+- 2026-12-22 (session a8e50aac; D-11308, D-11314): "the next push of main" under Resume when is loose. A push whose head commit names no task gets no conformance base run; the pushes of D-11308 and D-11311 were such pushes. The first chance is the next push of main whose head commit names a task. Stays open.
