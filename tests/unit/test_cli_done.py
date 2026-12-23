@@ -1,12 +1,13 @@
 """Unit tests of aieos_bootstrap.cli's done command (task TASK-312; DEF-0119; specification 7 revision 33 section 3).
 The tests replace done.done, or gitread.run (class Landed, TASK-334), by a stand-in through mock.patch.object; standard
-output and the clock are stand-ins, and they write no file, read none and start no process. The command through the real writer is
-tested in tests/integration/test_writer_files.py (class DoneRealWriterFiles, TASK-312 AC2). Each test names
-its criteria."""
+output and the clock are stand-ins, and they write no file, read none and start no process. The command through the
+real writer is tested in tests/integration/test_writer_files.py (class DoneRealWriterFiles, TASK-312 AC2). Each test
+names its criteria."""
 
 import datetime
 import io
 import json
+import pathlib
 import unittest
 from unittest import mock
 
@@ -118,13 +119,14 @@ def commit_bytes(parents):
 
 
 class Git:
-    """A stand-in for gitread.run over commits held in a mapping of id to parents; it records the argument lists."""
+    """A stand-in for gitread.run over commits held in a mapping of id to parents; it records its arguments."""
 
     def __init__(self, parents, tip):
-        self.parents, self.tip, self.calls = parents, tip, []
+        self.parents, self.tip, self.calls, self.repos = parents, tip, [], []
 
     def __call__(self, repo, args, timeout=30):
         self.calls.append(list(args))
+        self.repos.append(repo)
         if args[0] == 'rev-parse':
             return {'exit': 0, 'out': (self.tip + '\n').encode('ascii'), 'err': b'', 'error': None}
         if args[-1] not in self.parents:
@@ -154,12 +156,12 @@ class Landed(unittest.TestCase):
         self.assertEqual(git.calls[1:], [['cat-file', '-p', oid(1)], ['cat-file', '-p', oid(2)]])
 
     def test_not_on_the_line(self):
-        """A commit that only another branch holds, and one that stands only behind a merge, are refused."""
+        """A commit that the first-parent line does not hold, and one that stands only behind a merge, are refused."""
         behind = dict(line(2), **{oid(1): [oid(2), oid(9)], oid(9): [oid(2)]})
         for parents, commit in ((line(2), oid(9)), (behind, oid(9))):
             got = self.ask(Git(parents, oid(1)), commit)
-            self.assertEqual(got, 'landed: the accepted commit is not on the first-parent line of refs/heads/main '
-                                  '(at most 1000 commits compared)')
+            self.assertEqual(got, 'landed: the accepted commit was not found on the first-parent line of '
+                                  'refs/heads/main (at most 1000 commits compared)')
 
     def test_the_bound(self):
         """The 1000th commit of the line passes and the 1001st is refused."""
@@ -190,6 +192,7 @@ class Landed(unittest.TestCase):
         with mock.patch.object(gitread, 'run', git):
             self.assertIs(check(oid(2)), True)
             self.assertIsInstance(check(oid(9)), str)
+        self.assertEqual(set(git.repos), {str(pathlib.Path(ROOT).absolute())})
 
 
 if __name__ == '__main__':

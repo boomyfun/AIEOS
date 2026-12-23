@@ -1977,6 +1977,7 @@ class DoneRealWriterFiles(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             with mock.patch.object(writer, 'read_log', lambda *args, **kwargs: self.accepted_log()):
                 code, out = self.go(root)
+            self.assertEqual(self.asked, [C40])
             self.assertEqual(code, 1)
             lines = out.splitlines()
             self.assertEqual(lines[0], 'finding: done: refused nostore')
@@ -2008,6 +2009,7 @@ class DoneRealWriterFiles(unittest.TestCase):
 
             with mock.patch.object(writer, 'read_log', read_then_change):
                 code, out = self.go(root)
+            self.assertEqual(self.asked, [C40])
             self.assertEqual(calls, [1])
             self.assertEqual(code, 1)
             lines = out.splitlines()

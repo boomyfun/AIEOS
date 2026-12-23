@@ -1,7 +1,8 @@
 """The task.done writer of gov-AIEOS (task TASK-131; specification 1 section 5.1, `task.done`: ACCEPTED -> DONE;
 DEF-0119 option C; DEF-0099): the one function that appends the event which makes an accepted task DONE.
 
-``done(root, task_id, event_id, recorder, now, landed=check)`` takes one task whose state in the log is ACCEPTED:
+``done(root, task_id, event_id, recorder, now, landed=check)``, check being the callable of step 5 (the default,
+None, makes step 5 refuse), takes one task whose state in the log is ACCEPTED:
 
 1. Arguments (AC2): every argument is checked before anything is read; a wrong one gives a refusal result. The
    event_id is a non-empty string, or None (the id is then derived, step 6).
@@ -27,10 +28,12 @@ DEF-0119 option C; DEF-0099): the one function that appends the event which make
    read in step 2, so that the writer refuses it when the log changed since.
 
 The check given as landed reads the repository; this module does not. Its answer is trusted: the command aieos done
-gives one that reads the first-parent line of the local base branch.
+gives one that reads the first-parent line of the local base branch, at most 1000 commits, as the local repository
+holds it (a refs/replace entry there is honoured).
 
 The result is a mapping with exactly the keys result ("done", "duplicate" or "refused"), reason, findings and
-appended. An exception raised by read_log or append is caught and becomes a refusal result; none escapes.
+appended. An Exception raised by read_log, landed or append is caught and becomes a refusal result; none of these
+escapes.
 
 Purity (AC5): this module starts no process, opens no file itself, reads no clock and no environment variable, grants
 no lease, creates no store and builds no event-log line itself (the single writer does, INV-004).
@@ -39,7 +42,8 @@ Limits (AC7):
 - The command aieos done (src/aieos_bootstrap/cli.py; TASK-312; specification 7 revision 33) calls it once. The
   launcher does not call it (DEF-0119, option C).
 - This module does not itself check that the accepted commit is on the base branch: it asks landed, and whatever
-  calls done without a true answer is refused. Another writer of the log can still write task.done without it.
+  calls done for an ACCEPTED task without a true answer is refused. Another writer of the log can still write
+  task.done without it.
 - reconcile.accepts trusts the approval_record field as the record holds it, whoever wrote it; neither this module
   nor reconcile re-runs the governor's approval rule (governor.py _approval).
 - A task whose last decision.acceptance is not an accepting record, or whose state is not ACCEPTED, cannot get a
@@ -56,9 +60,9 @@ Limits (AC7):
   the seq or other finding of the record checker refuses the retry with "log").
 - The derived event id is tied to the task and the record id, not to a cycle: a task that is approved again after DONE,
   and whose new decision.acceptance carries the record id of an earlier cycle whose task.done was written under the
-  derived id, gets the answer duplicate (exit 0) and stays ACCEPTED (an earlier task.done under another id does not
-  match, and the run appends); and because the id can be predicted, another event written under it makes every run
-  for that cycle refuse with "conflict".
+  derived id, gets, when its run passes steps 4 and 5, the answer duplicate (exit 0) and stays ACCEPTED (an
+  earlier task.done under another id does not match, and the run appends); and because the id can be predicted,
+  another event written under it makes every run for that cycle that passes those steps refuse with "conflict".
 - The acceptance record is trusted whoever wrote it: reconcile.accepts checks neither its recorder nor its source
   class, so any decision.acceptance with an accepting decision (step 4) counts.
 """

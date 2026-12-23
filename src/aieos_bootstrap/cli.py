@@ -26,7 +26,8 @@ once; any other flag, --fencing-token, --by and --class among them, is a usage e
 inside a runtime; else it calls done.done once with the clock's time, the recorder DONE_RECORDER, no event id, so
 that done.done derives the id from the task and the acceptance record, and landed, a check that the accepted commit is
 on the first-parent line of refs/heads/main of the repository that holds root (_landed; task TASK-334; DEF-0260; at
-most DONE_WALK_MAX commits compared; a Git error refuses). A done or a duplicate answer gives exit 0 and one line, or
+most DONE_WALK_MAX commits compared; a Git error refuses; a refs/replace entry there is honoured). A done or a
+duplicate answer gives exit 0 and one line, or
 one JSON line; a refusal gives exit 1 with its reason and findings; an answer out of form, or a raise in the clock or
 in done.done, gives exit 1 and one finding. An exception raised after the writer's line was written gives exit 1
 although the event may be in the log; a retry then answers duplicate only when the log then holds that line and passes
@@ -1066,7 +1067,7 @@ def _landed(root, commit):
         if not parsed['parents']:
             break
         current = parsed['parents'][0]
-    return ('landed: the accepted commit is not on the first-parent line of %s (at most %d commits compared)'
+    return ('landed: the accepted commit was not found on the first-parent line of %s (at most %d commits compared)'
             % (DONE_BASE, DONE_WALK_MAX))
 
 
