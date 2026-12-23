@@ -1,13 +1,15 @@
 """Property tests of aieos_bootstrap.claude_code_pretool_hook (TASK-072 AC8), standard library only, fixed seeds, at
-most 200 cases each: over generated input bytes (random bytes and JSON calls built from small fixed sets), environments
-and working folders drawn from small fixed sets, and generated answers of
+most 200 cases each: over generated input bytes (random bytes, JSON calls built from small fixed sets and truncated
+prefixes of them), environments and working folders drawn from small fixed sets, and generated answers of
 the store lookup, the contract reader and the core path (stand-ins set on the module's own references), run never
 raises for an Exception, its result has exactly its four keys, outcome and reason are always in OUTCOMES and REASONS,
 the exit code is 0 exactly for an allow, the core is reached only after a live tie, and the findings hold no planted
 text. main gives only 0 or 2. The shell allowlist reader (TASK-076) is read only for a judged Bash or PowerShell
 call. Stand-ins for the store lookup, the contract reader, the shell allowlist reader and the core path, except in
-test_the_real_tie_over_folders, which runs the real store lookup read-only over the host's folders (host-dependent,
-not hermetic); the entry and the channel are the real ones. No file is written."""
+test_the_real_tie_over_folders, which runs the real store lookup read-only over the host's folders and may open a host
+store read-only (host-dependent, not hermetic); the entry and the channel are the real ones, except
+test_main_gives_only_zero_or_two, which stands in for run itself. Standard output is empty whenever main's exit code
+is not 0, a failing flush of the allow excepted (TASK-336 AC8). No file is written."""
 
 import datetime
 import io
@@ -214,6 +216,7 @@ class AC8Properties(unittest.TestCase):
             shell = types.SimpleNamespace(read_allowlist=answer(SHELLS[rng.randrange(len(SHELLS))], calls,
                                                                 'read_allowlist'))
             with mock.patch.object(hook.sys, 'stdin', stdin), mock.patch.object(hook.sys, 'stderr', err), \
+                    mock.patch.object(hook.sys, 'stdout', io.StringIO()), \
                     mock.patch.dict(hook.os.environ, env, clear=True), \
                     mock.patch.object(hook, 'claude_code_store', store), \
                     mock.patch.object(hook, 'task_contract', reader), \
@@ -228,6 +231,46 @@ class AC8Properties(unittest.TestCase):
                 self.assertIn(word, hook.REASONS)
             else:
                 self.assertEqual(err.getvalue(), '')
+
+
+class Task336StandardOutput(unittest.TestCase):
+
+    def test_standard_output_is_empty_unless_the_code_is_zero(self):
+        """TASK-336 AC8: over generated calls, stand-ins and a standard output that may fail, main writes nothing when
+        it returns 2 (a failing flush excepted: the stand-in keeps the text), and nothing or the one allow object when
+        it returns 0."""
+        rng = random.Random(336)
+        seen = set()
+        for _ in range(CASES):
+            env = {hook.SESSION_VAR: 's-1', hook.ROOT_VAR: ROOT, hook.BASE_VAR: VALUES[7]}
+            j, k = rng.choice((0, 0, 0, rng.randrange(len(JUDGED)))), rng.choice((0, 0, 1))
+            out, err = io.StringIO(), io.StringIO()
+            failing = rng.randrange(5) == 0
+            if failing:
+                def flush():
+                    raise OSError(PLANTED)
+                out.flush = flush
+            data = some_bytes(rng)
+            stdin = types.SimpleNamespace(buffer=io.BytesIO(data))
+            store = types.SimpleNamespace(judge=answer(JUDGED[j], [], 'judge'), KEYS=claude_code_store.KEYS)
+            reader = types.SimpleNamespace(read_contract=answer(CONTRACTS[k], [], 'read_contract'))
+            core = types.SimpleNamespace(session_violation=answer(CORES[0], [], 'session_violation'))
+            shell = types.SimpleNamespace(read_allowlist=answer(SHELLS[0], [], 'read_allowlist'))
+            with mock.patch.object(hook.sys, 'stdin', stdin), mock.patch.object(hook.sys, 'stdout', out), \
+                    mock.patch.object(hook.sys, 'stderr', err), \
+                    mock.patch.dict(hook.os.environ, env, clear=True), \
+                    mock.patch.object(hook, 'claude_code_store', store), \
+                    mock.patch.object(hook, 'task_contract', reader), \
+                    mock.patch.object(hook, 'session_violation', core), \
+                    mock.patch.object(hook, 'claude_code_shell_allow', shell):
+                code = hook.main()
+            seen.add((code, bool(out.getvalue())))
+            if code != 0 and not failing:
+                self.assertEqual(out.getvalue(), '')
+            if code == 0 and out.getvalue():
+                self.assertEqual(json.loads(out.getvalue()), hook.ALLOW_OUTPUT)
+        self.assertIn((0, True), seen)
+        self.assertIn((2, False), seen)
 
 
 class AC6TheRealEntryAndChannel(unittest.TestCase):

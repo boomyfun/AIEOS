@@ -1,9 +1,10 @@
 """Unit tests of aieos_bootstrap.claude_code_pretool_hook (TASK-072 AC1 to AC9): run's flow with stand-ins set on the
 module's own references to claude_code_store, task_contract, claude_code_hook, claude_code_channel and
 session_violation, and a stand-in gitread.run for the contract reader's own use; main with stand-ins for standard
-input, standard error, the environment, the working folder and the clock; the AST check of the run seam with hostile
-samples and broken copies; the imports and the docstring's words. No test writes a file, makes a folder or opens a
-store; sources are read by pathlib's read_bytes relative to this file. The real-store cases of step 1 are in
+input, standard output, standard error, the environment, the working folder and the clock; the AST check of the run
+seam with hostile samples and broken copies; the imports and the docstring's words; the approval of an edit
+(TASK-336). No test opens a store; only the real-link test of TASK-336 AC6 writes, inside its own temporary folder;
+sources are read by pathlib's read_bytes relative to this file. The real-store cases of step 1 are in
 tests/integration/test_writer_files.py."""
 
 import ast
@@ -14,6 +15,8 @@ import json
 import os
 import pathlib
 import re
+import stat
+import tempfile
 import types
 import unittest
 from unittest import mock
@@ -801,8 +804,8 @@ TEXT.replace(call_rc, 'task_contract.read_contract(root, base, task, run=None)')
 class AC6Separation(unittest.TestCase):
 
     def test_imports_and_names(self):
-        """TASK-072 AC6: the new module imports only datetime, hashlib, json, os, re and sys and, each as "from
-        aieos_bootstrap import X", claude_code, claude_code_channel, claude_code_hook, claude_code_store,
+        """TASK-072 AC6: the new module imports only datetime, hashlib, json, os, re and sys (and, since TASK-336 AC6,
+        stat) and, each as "from aieos_bootstrap import X", claude_code, claude_code_channel, claude_code_hook, claude_code_store,
         session_violation and task_contract; it opens no file, starts no process, names no project-state string and
         uses no attribute of writer, adapter, eventlog, violation or read_set_record. TASK-076 AC7: it imports
         claude_code_shell_allow too, and uses only its read_allowlist."""
@@ -813,7 +816,7 @@ class AC6Separation(unittest.TestCase):
                 imports.update(('import', a.name) for a in n.names)
             elif isinstance(n, ast.ImportFrom):
                 imports.update((n.module, a.name) for a in n.names)
-        self.assertEqual(imports, {('import', m) for m in ('datetime', 'hashlib', 'json', 'os', 're', 'sys')}
+        self.assertEqual(imports, {('import', m) for m in ('datetime', 'hashlib', 'json', 'os', 're', 'stat', 'sys')}
                          | {('aieos_bootstrap', m) for m in ('claude_code', 'claude_code_channel', 'claude_code_hook',
                                                              'claude_code_shell_allow', 'claude_code_store',
                                                              'session_violation', 'task_contract')})
@@ -829,12 +832,12 @@ class AC6Separation(unittest.TestCase):
         for n in ast.walk(tree):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
                 attrs_of.setdefault(n.value.id, set()).add(n.attr)
-        self.assertEqual(attrs_of['os'], {'getcwd', 'environ'})
-        self.assertEqual(attrs_of['sys'], {'stdin', 'stderr', 'exit'})
+        self.assertEqual(attrs_of['os'], {'getcwd', 'environ', 'path', 'lstat'})
+        self.assertEqual(attrs_of['sys'], {'stdin', 'stdout', 'stderr', 'exit'})
         self.assertEqual(attrs_of['claude_code_store'], {'judge', 'KEYS'})
         self.assertEqual(attrs_of['claude_code_hook'], {'entry', 'RESULT_KEYS'})
         self.assertEqual(attrs_of['claude_code_channel'], {'record_findings', 'redact', 'RECORDER_JOIN'})
-        self.assertEqual(attrs_of['claude_code'], {'RECORDER'})
+        self.assertEqual(attrs_of['claude_code'], {'RECORDER', 'normalise_path'})
         self.assertEqual(attrs_of['claude_code_shell_allow'], {'read_allowlist'})
 
     def test_the_names_equal_the_read_hooks(self):
@@ -1188,14 +1191,14 @@ class AC9WhatIsStated(unittest.TestCase):
         """TASK-072 AC9, TASK-074 AC7 and TASK-076 AC7: every test function of this module names "TASK-072 ACn",
         "TASK-074 ACn" or "TASK-076 ACn" in its own docstring and no other task's AC in qualified form; every test
         function of the property module names one of those three, and every test function of PretoolHookFiles names
-        "TASK-072 ACn"."""
+        "TASK-072 ACn". Widened by TASK-336 (its AC11) by exactly that task."""
         tree = ast.parse(pathlib.Path(__file__).read_bytes().decode('utf-8'))
         for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name.startswith('test')]:
             doc = ' '.join((ast.get_docstring(fn) or '').split())
             with self.subTest(test=fn.name):
-                self.assertTrue(re.findall(r'TASK-07[246] AC[0-9]+', doc))
-                self.assertEqual(re.findall(r'TASK-(?!07[246] )[0-9]+ AC[0-9]+', doc), [])
-        self.assertEqual(re.findall(r'TASK-(?!07[246] )[0-9]+ AC[0-9]+', 'TASK-073 AC1 TASK-075 AC2'),
+                self.assertTrue(re.findall(r'TASK-(?:07[246]|336) AC[0-9]+', doc))
+                self.assertEqual(re.findall(r'TASK-(?!(?:07[246]|336) )[0-9]+ AC[0-9]+', doc), [])
+        self.assertEqual(re.findall(r'TASK-(?!(?:07[246]|336) )[0-9]+ AC[0-9]+', 'TASK-073 AC1 TASK-075 AC2'),
                          ['TASK-073 AC1', 'TASK-075 AC2'])
         here = pathlib.Path(__file__).resolve().parents[1]
         prop_path = here / 'property' / 'test_claude_code_pretool_hook_properties.py'
@@ -1206,7 +1209,7 @@ class AC9WhatIsStated(unittest.TestCase):
         for fn in [n for n in ast.walk(prop) if isinstance(n, ast.FunctionDef) and n.name.startswith('test')]:
             doc = ' '.join((ast.get_docstring(fn) or '').split())
             with self.subTest(test=fn.name):
-                self.assertTrue(re.findall(r'TASK-07[246] AC[0-9]+', doc))
+                self.assertTrue(re.findall(r'TASK-(?:07[246]|336) AC[0-9]+', doc))
         for fn in [n for n in ast.walk(cls[0]) if isinstance(n, ast.FunctionDef) and n.name.startswith('test')]:
             doc = ' '.join((ast.get_docstring(fn) or '').split())
             with self.subTest(test=fn.name):
@@ -1248,8 +1251,9 @@ class WhatIsStatedTask074(unittest.TestCase):
     def test_the_program_is_the_base_program(self):
         """TASK-076 AC7: the hook's program is the base's program: the module's source lines without the line ranges of its
         docstrings (the module's, each class's and each function's; an addition by TASK-107, which changed the module
-        docstring only) hash to the value of the base commit c569dd4f, a digest of the text and so the same under every
-        interpreter version; the same hash of a copy with one statement appended differs."""
+        docstring only) hash to the value TASK-336 renewed for its change of the program (before it, that of the base
+        commit c569dd4f), a digest of the text and so the same under every interpreter version; the same hash of a copy
+        with one statement appended differs. TASK-336 AC11."""
         def program_digest(text):
             drop = set()
             for node in ast.walk(ast.parse(text)):
@@ -1260,7 +1264,7 @@ class WhatIsStatedTask074(unittest.TestCase):
                         drop |= set(range(body[0].lineno, body[0].end_lineno + 1))
             kept = [line for number, line in enumerate(text.splitlines(), 1) if number not in drop]
             return hashlib.sha256('\n'.join(kept).encode('utf-8')).hexdigest()
-        base = '3dd492a439e42a35d9c8c6c9a21f16011c4d5d73ff36c9175cd1bfb2fb6d8b96'
+        base = '9241eeb382cfc603e85fbdbb964cf5c30072f2de6f00cc9bf77d0ba6e35df0f4'
         self.assertEqual(program_digest(TEXT), base)
         self.assertNotEqual(program_digest(TEXT + '\n_BROKEN_COPY = 1\n'), base)
 
@@ -1333,6 +1337,324 @@ class AC4NonWindowsRoot(unittest.TestCase):
         c = Calls(judge=tied(root=root))
         self.assertEqual(c.run(stdin=WRITE_OUT)['reason'], 'no_record')
         self.assertEqual(c.core_args, [])
+
+
+ALLOWED = {'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'allow',
+                                  'permissionDecisionReason': 'AIEOS: this file is in the write set of the task'}}
+PACKAGE_PARENT = os.path.dirname(str(SRC))
+
+
+class Out(io.StringIO):
+    """Standard output that counts its flushes and can fail at a write or at a flush."""
+
+    def __init__(self, fail=None):
+        io.StringIO.__init__(self)
+        self.flushes, self.fail = 0, fail
+
+    def write(self, text):
+        if self.fail == 'write':
+            raise OSError('made-up')
+        return io.StringIO.write(self, text)
+
+    def flush(self):
+        if self.fail == 'flush':
+            raise OSError('made-up')
+        self.flushes += 1
+
+
+def main_over(stdin, calls=None, env=ENV, entry=None, fail=None):
+    """main with the real run over the stand-ins of Calls: (code, standard output, standard error, flushes)."""
+    c = calls or Calls()
+    out, err = Out(fail), io.StringIO()
+    ps = c.patches(entry=entry) + [mock.patch.object(hook.sys, 'stdin', FakeStdin(stdin)),
+                                   mock.patch.object(hook.sys, 'stdout', out),
+                                   mock.patch.object(hook.sys, 'stderr', err),
+                                   mock.patch.dict(hook.os.environ, env, clear=True)]
+    for p in ps:
+        p.start()
+    try:
+        code = hook.main()
+        c.stdout_dropped = hook.sys.stdout is None
+    finally:
+        for p in reversed(ps):
+            p.stop()
+    return code, out.getvalue(), err.getvalue(), out.flushes
+
+
+def edit_call(path, tool='Edit'):
+    return call_bytes(tool, {'file_path': path, 'old_string': 'a', 'new_string': 'b', 'content': 'x'})
+
+
+class Task336TheAllow(unittest.TestCase):
+
+    def test_an_edit_inside_the_write_set_writes_the_allow(self):
+        """TASK-336 AC1: for Edit, a judged write_set allow writes the one allow object, flushes and returns 0; the
+        contract is read once."""
+        c = Calls()
+        code, out, err, flushes = main_over(edit_call(WIN_ROOT + '\\src\\a.py'), c)
+        self.assertEqual((code, json.loads(out), err), (0, ALLOWED, ''))
+        self.assertGreaterEqual(flushes, 1)
+        self.assertEqual(c.log.count('read_contract'), 1)
+
+    def test_a_write_inside_the_write_set_writes_the_allow(self):
+        """TASK-336 AC1: for Write too, with "/" as the separator."""
+        path = WIN_ROOT.replace('\\', '/') + '/src/a.py'
+        code, out, err, _ = main_over(edit_call(path, 'Write'))
+        self.assertEqual((code, json.loads(out), err), (0, ALLOWED, ''))
+
+    def test_run_keeps_its_four_keys(self):
+        """TASK-336 AC1: run's mapping keeps exactly its four keys and its reason words."""
+        out = Calls().run(stdin=WRITE_IN)
+        self.assertEqual(out, {'exit_code': 0, 'outcome': 'allow', 'reason': 'tied_allow', 'findings': []})
+        self.assertEqual(out.approval, (WIN_ROOT, WIN_ROOT + '\\src\\a.py'))
+
+    def quiet(self, stdin, calls=None, entry=None, code=0):
+        got = main_over(stdin, calls, entry=entry)
+        self.assertEqual(got[:2], (code, ''))
+
+    def test_enforce_nothing_writes_nothing(self):
+        """TASK-336 AC2: enforce_nothing writes nothing."""
+        self.quiet(WRITE_IN, Calls(judge={'outcome': 'enforce_nothing', 'reason': 'no_store_found', 'findings': [],
+                                          'root': None, 'lease': None}))
+
+    def test_a_read_writes_nothing(self):
+        """TASK-336 AC2: a read writes nothing."""
+        self.quiet(READ)
+
+    def test_a_bash_call_writes_nothing(self):
+        """TASK-336 AC2: an allowed Bash call writes nothing."""
+        self.quiet(call_bytes('Bash', {'command': 'ls'}), Calls(reader=shell_lists(['ls'])))
+
+    def test_a_powershell_call_writes_nothing(self):
+        """TASK-336 AC2: an allowed PowerShell call writes nothing."""
+        self.quiet(call_bytes('PowerShell', {'command': 'ls'}), Calls(reader=shell_lists(['ls'])))
+
+    def test_an_mcp_call_writes_nothing(self):
+        """TASK-336 AC2: an AIEOS MCP call writes nothing."""
+        self.quiet(call_bytes('mcp__aieos__status', {}))
+
+    def test_a_toolsearch_call_writes_nothing(self):
+        """TASK-336 AC2: a ToolSearch call writes nothing."""
+        self.quiet(call_bytes('ToolSearch', {'query': 'select:mcp__aieos__status'}))
+
+    def test_a_notebook_edit_writes_nothing(self):
+        """TASK-336 AC2: NotebookEdit writes nothing, even when a stand-in entry answers a write_set allow."""
+        stdin = call_bytes('NotebookEdit', {'file_path': WIN_ROOT + '\\src\\a.py'})
+        self.quiet(stdin, code=2)
+        answer = claude_code_hook._result('allow', 'write', 'write_set')
+        self.quiet(stdin, entry=lambda *a: answer)
+
+    def test_an_uncovered_call_writes_nothing(self):
+        """TASK-336 AC2: an uncovered call writes nothing."""
+        self.quiet(call_bytes('Task', {}), code=2)
+
+    def test_another_reason_writes_nothing(self):
+        """TASK-336 AC2: an allow of another concern or reason writes nothing for an Edit input."""
+        for concern, reason in (('read', 'read'), ('write', 'read'), ('mcp', 'write_set')):
+            with self.subTest(concern=concern, reason=reason):
+                answer = claude_code_hook._result('allow', concern, reason)
+                self.quiet(edit_call(WIN_ROOT + '\\src\\a.py'), entry=lambda *a: answer)
+
+    def test_a_withheld_allow_is_exit_zero_with_no_record(self):
+        """TASK-336 AC7: a path the checks refuse gives exit 0, empty standard output and nothing passed to the
+        core."""
+        c = Calls(contract=readable(('src/settings.json',)))
+        got = main_over(edit_call(WIN_ROOT + '\\src\\settings.json'), c)
+        self.assertEqual(got[:3], (0, '', ''))
+        self.assertEqual(c.core_args, [])
+
+    def test_a_failing_write_or_flush_gives_two(self):
+        """TASK-336 AC8: a failing write or flush of the allow gives exit 2, reason "entry", and the line."""
+        line = 'AIEOS: this tool call was refused by the AIEOS hook (entry)\n'
+        for fail in ('write', 'flush'):
+            with self.subTest(fail=fail):
+                code, _, err, _ = main_over(edit_call(WIN_ROOT + '\\src\\a.py'), fail=fail)
+                self.assertEqual((code, err), (2, line))
+
+    def test_a_failed_allow_drops_standard_output(self):
+        """TASK-336 AC8: after a failing write or flush main drops sys.stdout, so that Python's flush at exit cannot
+        turn the exit code 2 into another; after a written allow it keeps it."""
+        for fail, dropped in (('write', True), ('flush', True), (None, False)):
+            with self.subTest(fail=fail):
+                c = Calls()
+                main_over(edit_call(WIN_ROOT + '\\src\\a.py'), c, fail=fail)
+                self.assertEqual(c.stdout_dropped, dropped)
+
+    def test_a_refusal_writes_no_allow(self):
+        """TASK-336 AC8: a write outside the write set stays exit 2, recorded, standard output empty."""
+        c = Calls()
+        got = main_over(WRITE_OUT, c)
+        self.assertEqual(got[:2], (2, ''))
+        self.assertEqual(c.passed()['evidence_type'], 'write_outside_write_set')
+
+
+class Task336TheProgramsFolder(unittest.TestCase):
+
+    def test_the_folder_of_the_running_package_is_inside(self):
+        """TASK-336 AC3: a path under the folder that holds the running package, in any letter case, gets no allow; a
+        root whose own "src" folder is elsewhere is allowed."""
+        inside = os.path.join(PACKAGE_PARENT, 'aieos_bootstrap', 'x.py')
+        self.assertFalse(hook._outside_program(inside))
+        self.assertFalse(hook._outside_program(inside.upper()))
+        self.assertTrue(hook._outside_program(WIN_ROOT + '\\src\\a.py'))
+
+    def test_a_resolved_path_into_the_folder_is_inside(self):
+        """TASK-336 AC3: a path that resolves into the folder gets no allow, and so does a failing resolution or one
+        that gives a UNC form."""
+        path = WIN_ROOT + '\\src\\a.py'
+        target = os.path.join(PACKAGE_PARENT, 'aieos_bootstrap', 'x.py')
+        real = os.path.realpath
+        with mock.patch.object(hook.os.path, 'realpath', lambda p: target if p == path else real(p)):
+            self.assertFalse(hook._may_approve(WIN_ROOT, path))
+        with mock.patch.object(hook.os.path, 'realpath', lambda p: '\\\\host\\share\\a.py' if p == path else real(p)):
+            self.assertFalse(hook._may_approve(WIN_ROOT, path))
+
+        def failing(p):
+            raise OSError('made-up')
+        with mock.patch.object(hook.os.path, 'realpath', failing):
+            self.assertFalse(hook._may_approve(WIN_ROOT, path))
+        self.assertTrue(hook._may_approve(WIN_ROOT, path))
+
+
+def lexical_only():
+    """normalise_path answering "ok" for any path, so that each form check is seen alone."""
+    return mock.patch.object(claude_code, 'normalise_path', lambda *a: ('ok', 'x'))
+
+
+class Task336TheForm(unittest.TestCase):
+
+    def check(self, *paths):
+        with lexical_only():
+            self.assertTrue(hook._plain_path(WIN_ROOT, WIN_ROOT + '\\src\\a.py'))
+            for path in paths:
+                with self.subTest(path=path):
+                    self.assertFalse(hook._plain_path(WIN_ROOT, path))
+
+    def test_a_part_that_begins_with_a_dot(self):
+        """TASK-336 AC4: a part that begins with ".", the root's own parts included."""
+        self.check(WIN_ROOT + '\\.claude\\a.py', 'C:\\.hidden\\p\\a.py', WIN_ROOT + '\\src\\.env')
+
+    def test_a_tilde(self):
+        """TASK-336 AC4: a part that holds "~"."""
+        self.check(WIN_ROOT + '\\PROGRA~1\\a.py', WIN_ROOT + '\\a~.py')
+
+    def test_a_colon(self):
+        """TASK-336 AC4: a part that holds ":", the drive's own colon excepted."""
+        self.check(WIN_ROOT + '\\a.py:stream', WIN_ROOT + '\\b:\\a.py')
+
+    def test_a_part_that_ends_with_a_dot(self):
+        """TASK-336 AC4: a part that ends with a dot."""
+        self.check(WIN_ROOT + '\\src.\\a.py', WIN_ROOT + '\\src\\a.py.')
+
+    def test_a_part_that_ends_with_a_space(self):
+        """TASK-336 AC4: a part that ends with a space."""
+        self.check(WIN_ROOT + '\\src \\a.py', WIN_ROOT + '\\src\\a.py ')
+
+    def test_claude_md(self):
+        """TASK-336 AC4: the file name CLAUDE.md at any depth, any letter case."""
+        self.check(WIN_ROOT + '\\CLAUDE.md', WIN_ROOT + '\\a\\b\\claude.MD')
+
+    def test_settings_like_endings(self):
+        """TASK-336 AC4: a file name that ends .json, .toml, .yaml, .yml, .ini or .cfg."""
+        self.check(*[WIN_ROOT + '\\a\\x' + e for e in ('.json', '.TOML', '.yaml', '.yml', '.ini', '.Cfg')])
+
+    def test_device_and_unc_forms(self):
+        """TASK-336 AC5: "\\\\?\\", "\\\\.\\" and UNC forms get no allow."""
+        self.check('\\\\?\\C:\\made-up-root\\a.py', '\\\\.\\C:\\made-up-root\\a.py', '\\\\host\\share\\a.py',
+                   '//host/share/a.py', '\\src\\a.py', 'src\\a.py')
+
+    def test_two_dots(self):
+        """TASK-336 AC5: a path that holds ".."."""
+        self.check(WIN_ROOT + '\\src\\..\\a.py', WIN_ROOT + '\\a..b.py')
+
+    def test_a_path_not_under_the_root(self):
+        """TASK-336 AC5: a normalised path that is not under the root gets no allow."""
+        self.assertFalse(hook._plain_path(WIN_ROOT, 'C:\\other\\a.py'))
+        self.assertTrue(hook._plain_path(WIN_ROOT, WIN_ROOT + '\\a.py'))
+
+
+def stats(answers):
+    """A stand-in os.lstat giving answers in order; an exception is raised."""
+    left = list(answers)
+
+    def lstat(path):
+        value = left.pop(0)
+        if isinstance(value, BaseException):
+            raise value
+        return value
+    return mock.patch.object(hook.os, 'lstat', lstat)
+
+
+PLAIN = types.SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x10)
+JUNCTION = types.SimpleNamespace(st_mode=stat.S_IFDIR, st_file_attributes=0x410)
+SYMLINK = types.SimpleNamespace(st_mode=stat.S_IFLNK)
+
+
+class Task336TheLinks(unittest.TestCase):
+
+    def test_a_link_at_any_part(self):
+        """TASK-336 AC6: a symlink or a reparse point at any existing part, the drive's side or the file, gives no
+        allow."""
+        for answers in ((PLAIN, JUNCTION, PLAIN, PLAIN), (PLAIN, PLAIN, SYMLINK, PLAIN), (PLAIN, PLAIN, PLAIN, JUNCTION)):
+            with self.subTest(answers=answers), stats(answers):
+                self.assertFalse(hook._no_link('C:\\a\\b\\c.py'))
+        with stats((PLAIN, PLAIN, PLAIN, PLAIN)):
+            self.assertTrue(hook._no_link('C:\\a\\b\\c.py'))
+
+    def test_an_error_gives_no_allow_and_not_found_ends_the_walk(self):
+        """TASK-336 AC6: an OSError other than "not found" gives no allow; a part that does not exist yet ends the
+        walk."""
+        with stats((PLAIN, PermissionError('made-up'), PLAIN)):
+            self.assertRaises(PermissionError, hook._no_link, 'C:\\a\\b.py')
+        with stats((PLAIN, PermissionError('made-up'), PLAIN)), \
+                mock.patch.object(hook, '_outside_program', lambda p: True):
+            self.assertFalse(hook._may_approve(WIN_ROOT, WIN_ROOT + '\\a.py'))
+        with stats((PLAIN, FileNotFoundError('made-up'))):
+            self.assertTrue(hook._no_link('C:\\a\\b.py'))
+
+    @unittest.skipUnless(os.name == 'nt', 'a drive path and a junction need Windows')
+    def test_a_real_junction(self):
+        """TASK-336 AC6: a real junction on this host is seen as a link; the real folder beside it is not."""
+        import _winapi
+        with tempfile.TemporaryDirectory() as top:
+            top = os.path.realpath(top)
+            real, link = os.path.join(top, 'real'), os.path.join(top, 'link')
+            os.mkdir(real)
+            _winapi.CreateJunction(real, link)
+            try:
+                self.assertTrue(hook._no_link(os.path.join(real, 'a.py')))
+                self.assertFalse(hook._no_link(os.path.join(link, 'a.py')))
+            finally:
+                os.rmdir(link)
+
+
+class Task336WhatIsStated(unittest.TestCase):
+
+    def test_the_docstring_states_the_allow_and_its_limits(self):
+        """TASK-336 AC9: the module docstring states the allow, its checks and every limit; the two old sentences are
+        gone."""
+        doc = ' '.join(ast.get_docstring(ast.parse(TEXT)).split())
+        for words in ('permissionDecision "allow"', 'writes to standard output only the allow below',
+                      'a project under a folder that begins with a dot gets no allow', 'a hard link inside the',
+                      'a link made between the check and the edit is not seen', 'lexical beyond the link check',
+                      'an honest edit can be denied', 'never approved, in a user project too',
+                      "Claude's own code and nobody else checks it"):
+            with self.subTest(words=words):
+                self.assertIn(words, doc)
+        for words in ('It writes nothing to standard output', 'This module opens no file, starts no process'):
+            with self.subTest(words=words):
+                self.assertNotIn(words, doc)
+
+    def test_the_carried_sentences(self):
+        """TASK-336 AC10: the sentences of DEF-0092's t74s S1-1 to S1-3 and S3-2 are corrected."""
+        doc = ' '.join(ast.get_docstring(ast.parse(TEXT)).split())
+        self.assertIn('so a non-bytes input, and these ids, do not occur under main', doc)
+        self.assertIn('may still give a shell list', doc)
+        prop = (SRC.parents[1] / 'tests' / 'property' / 'test_claude_code_pretool_hook_properties.py')
+        other = ' '.join(ast.get_docstring(ast.parse(prop.read_bytes().decode('utf-8'))).split())
+        for words in ('truncated', 'except test_main_gives_only_zero_or_two', 'may open a host store read-only'):
+            with self.subTest(words=words):
+                self.assertIn(words, other)
 
 
 if __name__ == '__main__':

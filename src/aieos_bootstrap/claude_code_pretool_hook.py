@@ -58,18 +58,43 @@ store's, the judge's or the core's findings, from standard input, from the envir
    same text with "/record" appended. The input bytes are hashed for any bytes object, a subclass included; an
    input that is not bytes is hashed as no bytes: on the judged path (steps 4 and 5) the entry then refuses it without
    a record, while on the bad-base and contract paths of steps 2 and 3 its record goes to step 5 (the form check,
-   redaction, then the core path) with the empty-bytes hash in its ids (main passes bytes only, so main reaches
-   neither). The tool_use_id and the hash are read from bytes() of the input while the entry parses the object
+   redaction, then the core path) with the empty-bytes hash in its ids (main passes bytes only, so a non-bytes input,
+   and these ids, do not occur under main). The tool_use_id and the hash are read from bytes() of the input while the entry parses the object
    itself, so a bytes subclass whose __bytes__ gives other bytes gets ids from those other bytes (main cannot reach it
    either).
 6. No exception escapes run for an Exception: one gives exit code 2, "refuse", reason "entry", the type name only.
 
 ``main()`` reads standard input whole as bytes, os.environ, the process's working folder (None when os.getcwd() raises
 OSError) and the clock (the process clock rounded up to the next whole second) once for now, and passes the clock
-function itself to run. It writes nothing to standard output; on exit code 2 it writes to standard error the one line
-"AIEOS: this tool call was refused by the AIEOS hook (<reason>)"; an exception while writing that line keeps run's exit
-code; any other exception inside main gives exit code 2, reason "entry", and the line. It never returns 0 or 1 after an
-exception, which, as Claude Code's documentation states (unmeasured, C6), would let the call go ahead.
+function itself to run. It writes to standard output only the allow below, and only with exit code 0 (when its flush
+fails, part of it may be out already, with exit code 2); on exit code 2 it
+writes to standard error the one line "AIEOS: this tool call was refused by the AIEOS hook (<reason>)"; an exception
+while writing that line keeps run's exit code; any other exception inside main, a failing write or flush of the allow
+among them, gives exit code 2, reason "entry", and the line. It never returns 0 or 1 after an exception, which, as
+Claude Code's documentation states (unmeasured, C6), would let the call go ahead.
+
+The approval of an edit (specification 5 revision 9; task TASK-336). Exit code 0 with no output lets the runtime's own
+permission rules decide, which deny an Edit or a Write that no rule names. So main writes to standard output the one
+JSON object hookSpecificOutput with permissionDecision "allow" (ALLOW_OUTPUT) when run gave "tied_allow", the judge's
+answer was concern "write" with reason "write_set" for the tool Edit or Write, and the path passes every check below;
+for every other call it writes nothing. A path that fails a check gets exit code 0, no output and no record. run's
+result keeps its four keys; the root and the path for main are an attribute of the mapping, not a key. The checks:
+- the path is a drive-letter path (no "\\\\?\\", "\\\\.\\" or UNC form), holds no "..", and normalises under the root;
+- no part of the whole path, from the drive on and the root's own parts included, begins with ".", holds "~" or ":"
+  (the drive's own colon excepted) or ends with a dot or a space; the file name is not CLAUDE.md and does not end
+  .json, .toml, .yaml, .yml, .ini or .cfg (any letter case);
+- the path is not under the folder that holds the running package, taken from this module's own __file__, letter case
+  folded, the folder and the path each compared as given and as resolved (os.path.realpath); a resolved UNC form, or a
+  resolution that raises, gives no allow (realpath can keep a part it cannot resolve as it is, without raising);
+- no existing part from the drive to the file is a symlink or a reparse point; an OSError other than "not found" gives
+  no allow (a part that does not exist yet ends the walk).
+Limits of the approval, stated: a project under a folder that begins with a dot gets no allow; a hard link inside the
+write-set reaches its other name; a link made between the check and the edit is not seen; the judge and these checks
+are lexical beyond the link check; a path form that cannot be reduced to a plain path under the root gets no allow, so
+an honest edit can be denied; a settings-like ending is never approved, in a user project too; other files that a tool
+reads as instructions or settings are not named here and can be approved when the write-set holds them; the hook is
+Claude's own code and nobody else checks it at run time. Whether the runtime honours the allow was seen once on build
+2.1.334 (a trial, not a measurement).
 
 Limits, stated:
 - The shell allowlist (TASK-076): no policy file exists, so the policy list reads as empty and, once the owner places
@@ -111,8 +136,12 @@ Limits, stated:
 - The tie, the contract reader and the judge compose here on a Windows root; CI runs on Linux, so that composition and
   the real-store path of a record and then a repeat are shown only with stand-ins.
 
-This module opens no file, starts no process, keeps no state between calls and reaches the store and the event log
-only through the store lookup and the core's violation path. It names the project-state directory only by that phrase.
+This module opens no file (for the approval it asks the file system for the attributes and the resolved name of a path,
+with no directory walk), starts no process, keeps no state between calls and reaches the store and the event log only
+through the store lookup and the core's violation path. It names the project-state directory only by that phrase.
+
+One limit of the shell allowlist reader, repeated here: a contract that read_contract refuses only at its parse or task
+step may still give a shell list; harmless, the hook stops at its step 3 first.
 """
 
 import datetime
@@ -120,6 +149,7 @@ import hashlib
 import json
 import os
 import re
+import stat
 import sys
 
 from aieos_bootstrap import claude_code
@@ -145,7 +175,13 @@ STORE_REASONS = ('argument', 'root_without_session', 'session_without_root', 'se
 RECORDER_TEXT = 'claude_code_pretool_hook, session '
 NOT_READABLE = 'the task contract is not readable at the base'
 STDERR_LINE = 'AIEOS: this tool call was refused by the AIEOS hook (%s)\n'
+APPROVE_TOOLS = ('Edit', 'Write')
+REFUSED_ENDINGS = ('.json', '.toml', '.yaml', '.yml', '.ini', '.cfg')
+ALLOW_OUTPUT = {'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'allow',
+                                       'permissionDecisionReason': 'AIEOS: this file is in the write set of the task'}}
+REPARSE_POINT = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT, a junction among them
 
+_DRIVE_PATH = re.compile(r'[A-Za-z]:[\\/]')
 _SESSION = re.compile(r'[A-Za-z0-9._-]{1,128}')
 _BASE = re.compile(r'[0-9a-f]{40}')
 _TOOL_USE = re.compile(r'[A-Za-z0-9_-]{1,200}')
@@ -183,8 +219,12 @@ def _no_constant(name):
     raise ValueError('a refused constant')
 
 
-def _tool_use_id(stdin_bytes):
-    """The input's tool_use_id by the entry's strict parse, or None."""
+class _Judged(dict):
+    """run's mapping for an allowed edit: the four keys, and beside them the root and the path main may approve."""
+
+
+def _object(stdin_bytes):
+    """The input as a JSON object by a parse as strict as the entry's, or None."""
     if not isinstance(stdin_bytes, bytes):
         return None
     data = bytes(stdin_bytes)
@@ -197,7 +237,13 @@ def _tool_use_id(stdin_bytes):
         return None
     if not isinstance(value, dict):
         return None
-    found = value.get('tool_use_id')
+    return value
+
+
+def _tool_use_id(stdin_bytes):
+    """The input's tool_use_id by the entry's strict parse, or None."""
+    value = _object(stdin_bytes)
+    found = None if value is None else value.get('tool_use_id')
     if type(found) is str and _TOOL_USE.fullmatch(found):
         return found
     return None
@@ -205,22 +251,91 @@ def _tool_use_id(stdin_bytes):
 
 def _tool_name(stdin_bytes):
     """The input's tool_name by a strict parse as strict as _tool_use_id's, or None (TASK-076 AC6)."""
-    if not isinstance(stdin_bytes, bytes):
-        return None
-    data = bytes(stdin_bytes)
-    if data.startswith(b'\xef\xbb\xbf'):
-        return None
-    try:
-        value = json.loads(data.decode('utf-8', 'strict'), object_pairs_hook=_no_duplicates,
-                           parse_constant=_no_constant)
-    except (ValueError, RecursionError):
-        return None
-    if not isinstance(value, dict):
-        return None
-    found = value.get('tool_name')
+    value = _object(stdin_bytes)
+    found = None if value is None else value.get('tool_name')
     if type(found) is str:
         return found
     return None
+
+
+def _edit_path(stdin_bytes):
+    """The file_path of an Edit or a Write call, or None."""
+    value = _object(stdin_bytes)
+    if value is None or value.get('tool_name') not in APPROVE_TOOLS:
+        return None
+    tool_input = value.get('tool_input')
+    found = tool_input.get('file_path') if isinstance(tool_input, dict) else None
+    if type(found) is str:
+        return found
+    return None
+
+
+def _parts(path):
+    return [p for p in path.replace('\\', '/').split('/') if p != '']
+
+
+def _plain_path(root, path):
+    """The form checks of the approval: a drive path, under the root, with no refused part and no refused name."""
+    if not _DRIVE_PATH.match(path):
+        return False
+    if '..' in path:
+        return False
+    if claude_code.normalise_path(root, None, path)[0] != 'ok':
+        return False
+    parts = _parts(path)
+    for index, part in enumerate(parts):
+        if part.startswith('.'):
+            return False
+        if '~' in part:
+            return False
+        if index and ':' in part:
+            return False
+        if part.endswith(('.', ' ')):
+            return False
+    name = parts[-1].casefold()
+    if name == 'claude.md':
+        return False
+    return not name.endswith(REFUSED_ENDINGS)
+
+
+def _inside(folder, path):
+    top = [p.casefold() for p in _parts(folder)]
+    return [p.casefold() for p in _parts(path)][:len(top)] == top
+
+
+def _outside_program(path):
+    """True only when neither form of the path lies under either form of the folder that holds the running package."""
+    given = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    folders = (given, os.path.realpath(given))
+    resolved = os.path.realpath(path)
+    if resolved.startswith('\\\\'):
+        return False
+    return not any(_inside(f, p) for f in folders for p in (path, resolved))
+
+
+def _no_link(path):
+    """True only when no existing part from the drive to the file is a symlink or a reparse point. An OSError other
+    than "not found" is raised to the caller."""
+    parts = _parts(path)
+    current = parts[0] + '\\'
+    for index in range(len(parts)):
+        if index:
+            current = os.path.join(current, parts[index])
+        try:
+            found = os.lstat(current)
+        except FileNotFoundError:
+            return True
+        if stat.S_ISLNK(found.st_mode) or getattr(found, 'st_file_attributes', 0) & REPARSE_POINT:
+            return False
+    return True
+
+
+def _may_approve(root, path):
+    """Whether main may approve the edit of path: every check, and no allow after any exception."""
+    try:
+        return _plain_path(root, path) and _outside_program(path) and _no_link(path)
+    except Exception:
+        return False
 
 
 def _allowlist(stdin_bytes, root, base, task):
@@ -333,7 +448,13 @@ def _run(stdin_bytes, environ, working_folder, now, clock):
         return _result('entry', ['entry: judgement'])
     verdict = judged['verdict']
     if verdict == 'allow':
-        return _result('tied_allow')
+        allowed = _result('tied_allow')
+        if judged['concern'] == 'write' and judged['reason'] == 'write_set':
+            path = _edit_path(stdin_bytes)
+            if path is not None:
+                allowed = _Judged(allowed)
+                allowed.approval = (root, path)
+        return allowed
     if verdict == 'uncovered':
         return _fixed('uncovered')
     if verdict != 'refuse':
@@ -374,7 +495,7 @@ def _say(reason):
 
 def main():
     """The hook's process: standard input, the environment, the working folder and the clock to run; returns run's exit
-    code, and 2 after any exception. Writes nothing to standard output."""
+    code, and 2 after any exception. Writes to standard output only the allow of an approved edit."""
     try:
         stdin_bytes = sys.stdin.buffer.read()
         try:
@@ -385,6 +506,14 @@ def main():
         code, reason = result['exit_code'], result['reason']
         if code != 0 and reason not in REASONS:
             reason = 'entry'
+        approval = getattr(result, 'approval', None)
+        if code == 0 and reason == 'tied_allow' and approval is not None and _may_approve(*approval):
+            try:
+                sys.stdout.write(json.dumps(ALLOW_OUTPUT))
+                sys.stdout.flush()
+            except BaseException:
+                sys.stdout = None  # else Python flushes again at exit, fails and turns the code 2 into 120
+                raise
     except Exception:
         code, reason = 2, 'entry'
     if code != 0:
