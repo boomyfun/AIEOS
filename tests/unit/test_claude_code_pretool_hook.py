@@ -832,7 +832,7 @@ class AC6Separation(unittest.TestCase):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name):
                 attrs_of.setdefault(n.value.id, set()).add(n.attr)
         self.assertEqual(attrs_of['os'], {'getcwd', 'environ', 'path', 'lstat'})
-        self.assertEqual(attrs_of['sys'], {'stdin', 'stdout', 'stderr', 'exit'})
+        self.assertEqual(attrs_of['sys'], {'stdin', 'stdout', 'stderr', 'exit', 'stdlib_module_names'})
         self.assertEqual(attrs_of['claude_code_store'], {'judge', 'KEYS'})
         self.assertEqual(attrs_of['claude_code_hook'], {'entry', 'RESULT_KEYS'})
         self.assertEqual(attrs_of['claude_code_channel'], {'record_findings', 'redact', 'RECORDER_JOIN'})
@@ -1190,14 +1190,15 @@ class AC9WhatIsStated(unittest.TestCase):
         """TASK-072 AC9, TASK-074 AC7 and TASK-076 AC7: every test function of this module names "TASK-072 ACn",
         "TASK-074 ACn" or "TASK-076 ACn" in its own docstring and no other task's AC in qualified form; every test
         function of the property module names one of those three, and every test function of PretoolHookFiles names
-        "TASK-072 ACn". Widened by TASK-336 (its AC11) by exactly that task."""
+        "TASK-072 ACn". Widened by TASK-336 (its AC11) by exactly that task, and by TASK-337 (its AC9) by exactly that
+        one."""
         tree = ast.parse(pathlib.Path(__file__).read_bytes().decode('utf-8'))
         for fn in [n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name.startswith('test')]:
             doc = ' '.join((ast.get_docstring(fn) or '').split())
             with self.subTest(test=fn.name):
-                self.assertTrue(re.findall(r'TASK-(?:07[246]|336) AC[0-9]+', doc))
-                self.assertEqual(re.findall(r'TASK-(?!(?:07[246]|336) )[0-9]+ AC[0-9]+', doc), [])
-        self.assertEqual(re.findall(r'TASK-(?!(?:07[246]|336) )[0-9]+ AC[0-9]+', 'TASK-073 AC1 TASK-075 AC2'),
+                self.assertTrue(re.findall(r'TASK-(?:07[246]|33[67]) AC[0-9]+', doc))
+                self.assertEqual(re.findall(r'TASK-(?!(?:07[246]|33[67]) )[0-9]+ AC[0-9]+', doc), [])
+        self.assertEqual(re.findall(r'TASK-(?!(?:07[246]|33[67]) )[0-9]+ AC[0-9]+', 'TASK-073 AC1 TASK-075 AC2'),
                          ['TASK-073 AC1', 'TASK-075 AC2'])
         here = pathlib.Path(__file__).resolve().parents[1]
         prop_path = here / 'property' / 'test_claude_code_pretool_hook_properties.py'
@@ -1208,7 +1209,7 @@ class AC9WhatIsStated(unittest.TestCase):
         for fn in [n for n in ast.walk(prop) if isinstance(n, ast.FunctionDef) and n.name.startswith('test')]:
             doc = ' '.join((ast.get_docstring(fn) or '').split())
             with self.subTest(test=fn.name):
-                self.assertTrue(re.findall(r'TASK-(?:07[246]|336) AC[0-9]+', doc))
+                self.assertTrue(re.findall(r'TASK-(?:07[246]|33[67]) AC[0-9]+', doc))
         for fn in [n for n in ast.walk(cls[0]) if isinstance(n, ast.FunctionDef) and n.name.startswith('test')]:
             doc = ' '.join((ast.get_docstring(fn) or '').split())
             with self.subTest(test=fn.name):
@@ -1250,9 +1251,10 @@ class WhatIsStatedTask074(unittest.TestCase):
     def test_the_program_is_the_base_program(self):
         """TASK-076 AC7: the hook's program is the base's program: the module's source lines without the line ranges of its
         docstrings (the module's, each class's and each function's; an addition by TASK-107, which changed the module
-        docstring only) hash to the value TASK-336 renewed for its change of the program (before it, that of the base
-        commit c569dd4f), a digest of the text and so the same under every interpreter version; the same hash of a copy
-        with one statement appended differs. TASK-336 AC11."""
+        docstring only) hash to the value TASK-337 renewed for its change of the program (before it, that of
+        TASK-336, and first that of the base commit c569dd4f), a digest of the text and so the same under every
+        interpreter version; the same hash of a copy with one statement appended differs. TASK-336 AC11,
+        TASK-337 AC9."""
         def program_digest(text):
             drop = set()
             for node in ast.walk(ast.parse(text)):
@@ -1263,7 +1265,7 @@ class WhatIsStatedTask074(unittest.TestCase):
                         drop |= set(range(body[0].lineno, body[0].end_lineno + 1))
             kept = [line for number, line in enumerate(text.splitlines(), 1) if number not in drop]
             return hashlib.sha256('\n'.join(kept).encode('utf-8')).hexdigest()
-        base = '67ebe1a802086a8074b343b0a273b4f54eef2e18402db8bda8f1f8a689968077'
+        base = 'bddcf3b0ffe41a62ee99df68c8c4f5fb78047f95bd78a2e2cc5f55d99e8aec80'
         self.assertEqual(program_digest(TEXT), base)
         self.assertNotEqual(program_digest(TEXT + '\n_BROKEN_COPY = 1\n'), base)
 
@@ -1549,16 +1551,17 @@ class Task336TheNamedPath(unittest.TestCase):
         self.assertEqual(c.core_args, [])
 
     def test_a_look_alike_letter_in_the_root_gets_no_allow(self):
-        """TASK-336 AC5: a folder spelt with U+212A for "k" is not the root, though the judge's comparison takes it for
-        the root; no allow object, and nothing passed to the core."""
+        """TASK-336 AC5 and TASK-337 AC5: a folder spelt with U+212A for "k" is not the root, for the approval's own
+        comparison and for the judge: the write is outside, exit 2, recorded, and no allow object."""
         root, path = 'C:\\work\\p', 'C:\\wor\u212a\\p\\a.py'
-        self.assertEqual(claude_code.normalise_path(root, None, path), ('ok', 'a.py'))
+        self.assertEqual(claude_code.normalise_path(root, None, path)[0], 'outside')
+        self.assertFalse(hook._same_root(root, path))
         for tool in ('Edit', 'Write'):
             with self.subTest(tool=tool):
                 c = Calls(judge=tied(root), contract=readable(('a.py',)))
                 got = main_over(edit_call(path, tool), c)
-                self.assertEqual(got[:2], (0, ''))
-                self.assertEqual(c.core_args, [])
+                self.assertEqual(got[:2], (2, ''))
+                self.assertEqual(c.passed()['evidence_type'], 'write_outside_write_set')
 
     def test_the_root_in_another_ascii_case_approves(self):
         """TASK-336 AC1: the root spelt in another ASCII letter case still gives the allow."""
@@ -1755,6 +1758,119 @@ class Task336WhatIsStated(unittest.TestCase):
         for words in ('truncated', 'except test_main_gives_only_zero_or_two', 'may open a host store read-only'):
             with self.subTest(words=words):
                 self.assertIn(words, other)
+
+
+class Task337TheNames(unittest.TestCase):
+
+    def refused(self, *paths):
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertFalse(hook._plain_path(WIN_ROOT, WIN_ROOT + path))
+
+    def taken(self, *paths):
+        for path in paths:
+            with self.subTest(path=path):
+                self.assertTrue(hook._plain_path(WIN_ROOT, WIN_ROOT + path))
+
+    def test_claude_md(self):
+        """TASK-337 AC1: CLAUDE.md at any depth and in any letter case."""
+        self.refused('\\CLAUDE.md', '\\a\\b\\Claude.MD')
+
+    def test_claude_local_md(self):
+        """TASK-337 AC1: CLAUDE.local.md at any depth and in any letter case."""
+        self.refused('\\CLAUDE.local.md', '\\a\\b\\claude.LOCAL.md')
+        self.taken('\\a\\claude.local.txt')
+
+    def test_agents_md(self):
+        """TASK-337 AC1: AGENTS.md at any depth and in any letter case."""
+        self.refused('\\AGENTS.md', '\\a\\b\\agents.MD')
+        self.taken('\\a\\agents.txt')
+
+    def test_the_server_package_folder(self):
+        """TASK-337 AC2: a folder below the root named aieos_bootstrap, or so up to its first dot."""
+        self.refused('\\aieos_bootstrap\\a.py', '\\AIEOS_Bootstrap\\sub\\a.txt', '\\aieos_bootstrap.d\\a.py')
+
+    def test_the_server_module_file(self):
+        """TASK-337 AC2: a module file of that name directly in the root."""
+        self.refused('\\aieos_bootstrap.py', '\\Aieos_Bootstrap.cp312-win_amd64.pyd', '\\aieos_bootstrap')
+
+    def test_the_server_name_deeper_is_taken(self):
+        """TASK-337 AC2: the same name deeper in the tree, or a longer name, is approved."""
+        self.taken('\\src\\aieos_bootstrap\\a.py', '\\src\\aieos_bootstrap.py', '\\aieos_bootstrap_x\\a.py')
+
+    def test_a_root_module_named_like_the_standard_library(self):
+        """TASK-337 AC3: a file directly in the root of a module ending, named up to its first dot like a
+        standard-library module."""
+        self.refused('\\code.py', '\\Types.PYW', '\\json.pyc', '\\select.cp312-win_amd64.pyd')
+
+    def test_a_root_package_named_like_the_standard_library(self):
+        """TASK-337 AC3: the __init__ file of a root-level folder of a standard-library name."""
+        self.refused('\\json\\__init__.py', '\\JSON\\__Init__.pyc', '\\email\\__init__.cp312-win_amd64.pyd')
+
+    def test_what_is_no_shadow_is_taken(self):
+        """TASK-337 AC3: the same name deeper, a name that is no standard-library module, another ending, and a file
+        below the __init__ level."""
+        self.taken('\\src\\code.py', '\\src\\json\\__init__.py', '\\made_up_mod.py', '\\made_up\\__init__.py',
+                   '\\code.txt', '\\json\\__init__.txt', '\\json\\other.py', '\\json\\sub\\__init__.py')
+
+    def test_the_ending_exe(self):
+        """TASK-337 AC4: a name that ends .exe at any depth and in any letter case."""
+        self.refused('\\git.exe', '\\a\\b\\x.EXE')
+        self.taken('\\a\\exe.py')
+
+    def test_the_ending_com(self):
+        """TASK-337 AC4: a name that ends .com."""
+        self.refused('\\git.com', '\\a\\b\\x.Com')
+
+    def test_the_ending_bat(self):
+        """TASK-337 AC4: a name that ends .bat."""
+        self.refused('\\git.bat', '\\a\\b\\x.BAT')
+
+    def test_the_ending_cmd(self):
+        """TASK-337 AC4: a name that ends .cmd."""
+        self.refused('\\git.cmd', '\\a\\b\\x.CMD')
+
+    def test_a_withheld_name_is_exit_zero_with_no_record(self):
+        """TASK-337 AC6: through main, each rule gives exit 0, empty standard output and nothing passed to the core,
+        and a plain name beside them gets the allow."""
+        for rel in ('CLAUDE.local.md', 'docs/AGENTS.md', 'aieos_bootstrap/a.py', 'code.py', 'json/__init__.py',
+                    'tools/git.exe'):
+            with self.subTest(rel=rel):
+                c = Calls(contract=readable((rel,)))
+                got = main_over(edit_call(WIN_ROOT + '\\' + rel.replace('/', '\\')), c)
+                self.assertEqual(got[:3], (0, '', ''))
+                self.assertEqual(c.core_args, [])
+        code, out, err, _ = main_over(edit_call(WIN_ROOT + '\\tools\\git.py'), Calls(contract=readable(('tools/git.py',))))
+        self.assertEqual((code, json.loads(out), err), (0, ALLOWED, ''))
+
+
+class Task337WhatIsStated(unittest.TestCase):
+
+    def test_the_docstring_states_the_rules_and_limits(self):
+        """TASK-337 AC6: the module docstring states each new rule and limit and how the hook's program is run."""
+        doc = ' '.join(ast.get_docstring(ast.parse(TEXT)).split())
+        for words in ('CLAUDE.local.md or AGENTS.md', '.exe, .com, .bat or .cmd', 'is not aieos_bootstrap',
+                      'sys.stdlib_module_names', 'a root-level __init__ file', 'instruction file names is closed',
+                      'can still be edited below its __init__', 'the interpreter that runs the hook',
+                      'an honest edit of a root-level module', 'in the approval only',
+                      'run as a script path, so the root is not on its import path'):
+            with self.subTest(words=words):
+                self.assertIn(words, doc)
+
+    def test_the_base_sentence(self):
+        """TASK-337 AC8: the sentence on AIEOS_BASE names the two revisions' lines."""
+        doc = ' '.join(ast.get_docstring(ast.parse(TEXT)).split())
+        self.assertIn('AIEOS_BASE is a proposal', doc)
+        self.assertIn("that line number is revision 4's", doc)
+        self.assertIn('proposed, :112 carries the base', doc)
+
+    def test_the_shell_allow_sentence(self):
+        """TASK-337 AC7: the shell allowlist reader's docstring states that the policy file exists and holds no shell
+        entries, and no longer that none exists."""
+        path = SRC / 'claude_code_shell_allow.py'
+        doc = ' '.join(ast.get_docstring(ast.parse(path.read_bytes().decode('utf-8'))).split())
+        self.assertIn('exists and holds no shell entries', doc)
+        self.assertNotIn('No policy file exists', doc)
 
 
 if __name__ == '__main__':

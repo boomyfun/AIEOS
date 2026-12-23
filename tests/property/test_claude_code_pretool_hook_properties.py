@@ -273,6 +273,62 @@ class Task336StandardOutput(unittest.TestCase):
         self.assertIn((2, False), seen)
 
 
+def some_case(rng, text):
+    return ''.join(c.upper() if rng.randrange(2) else c.lower() for c in text)
+
+
+def refused_name(rng):
+    """A path below the root, "/" separated, that a name rule of TASK-337 covers, in a random letter case."""
+    folders = ['d' + str(rng.randrange(3)) for _ in range(rng.randrange(3))]
+    kind = rng.randrange(6)
+    if kind == 0:
+        parts = folders + [some_case(rng, rng.choice(('claude.md', 'claude.local.md', 'agents.md')))]
+    elif kind == 1:
+        parts = folders + ['x' + str(rng.randrange(3)) + some_case(rng, rng.choice(('.exe', '.com', '.bat', '.cmd')))]
+    elif kind == 2:
+        parts = [some_case(rng, 'aieos_bootstrap') + rng.choice(('', '.d'))] + folders + ['a.py']
+    elif kind == 3:
+        parts = [some_case(rng, 'aieos_bootstrap' + rng.choice(('.py', '.pyc', '.cp312-win_amd64.pyd')))]
+    elif kind == 4:
+        parts = [some_case(rng, rng.choice(('code', 'json', 'types', 'os')) + rng.choice(('.py', '.pyw', '.pyc')))]
+    else:
+        parts = [some_case(rng, rng.choice(('email', 'json', 'logging'))),
+                 some_case(rng, '__init__' + rng.choice(('.py', '.pyw', '.cp312-win_amd64.pyd')))]
+    return '/'.join(parts)
+
+
+class Task337TheNameRules(unittest.TestCase):
+
+    def one(self, rel):
+        """main over a tied Edit of rel, which the write set names literally: (code, standard output, recorded)."""
+        calls = []
+        contract = dict(CONTRACTS[0], write_set=[rel], forbidden=[])
+        store = types.SimpleNamespace(judge=answer(JUDGED[0], calls, 'judge'), KEYS=claude_code_store.KEYS)
+        reader = types.SimpleNamespace(read_contract=answer(contract, calls, 'read_contract'))
+        core = types.SimpleNamespace(session_violation=answer(CORES[0], calls, 'session_violation'))
+        data = json.dumps({'tool_name': 'Edit', 'tool_input': {'file_path': ROOT + '\\' + rel.replace('/', '\\'),
+                                                               'old_string': 'a', 'new_string': 'b'}}).encode('utf-8')
+        out, err = io.StringIO(), io.StringIO()
+        env = {hook.SESSION_VAR: 's-1', hook.ROOT_VAR: ROOT, hook.BASE_VAR: VALUES[7]}
+        with mock.patch.object(hook.sys, 'stdin', types.SimpleNamespace(buffer=io.BytesIO(data))), \
+                mock.patch.object(hook.sys, 'stdout', out), mock.patch.object(hook.sys, 'stderr', err), \
+                mock.patch.dict(hook.os.environ, env, clear=True), \
+                mock.patch.object(hook, 'claude_code_store', store), mock.patch.object(hook, 'task_contract', reader), \
+                mock.patch.object(hook, 'session_violation', core):
+            code = hook.main()
+        return code, out.getvalue(), 'session_violation' in calls
+
+    def test_no_spelling_of_a_refused_name_gets_the_allow(self):
+        """TASK-337 AC6: over generated spellings of the names of AC1 to AC4, at the depths each rule covers, main
+        writes no allow, exits 0 and records nothing; a plain name under the same stand-ins gets the allow."""
+        self.assertEqual(json.loads(self.one('d0/a.py')[1]), hook.ALLOW_OUTPUT)
+        rng = random.Random(337)
+        for _ in range(CASES):
+            rel = refused_name(rng)
+            with self.subTest(rel=rel):
+                self.assertEqual(self.one(rel), (0, '', False))
+
+
 class AC6TheRealEntryAndChannel(unittest.TestCase):
 
     def test_the_entry_and_the_channel_stay_real(self):

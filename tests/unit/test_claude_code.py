@@ -90,6 +90,25 @@ class Paths(unittest.TestCase):
         self.assertEqual(n(ROOT, 'C:\\proj\\repo\\docs', 'notes\\a.md'), ('ok', 'docs/notes/a.md'))
         self.assertEqual(n(ROOT, None, 'C:/proj/repo/Docs/notes/a.md'), ('ok', 'Docs/notes/a.md'))
 
+    def test_the_root_by_ascii_case_only(self):
+        """TASK-061 AC3 (task TASK-337): only ASCII letters of the root may differ in case; U+212A is not "k", another
+        case of a non-ASCII letter is outside, and no str raises, a lone surrogate included."""
+        n, root = claude_code.normalise_path, 'C:\\work\\p'
+        self.assertEqual(n(root, None, 'c:/WORK/P/a.py'), ('ok', 'a.py'))
+        self.assertEqual(n(root, None, 'C:\\wor\u212a\\p\\a.py')[0], 'outside')
+        self.assertEqual(n('C:\\wor\u212a', None, 'C:\\work\\a.py')[0], 'outside')
+        self.assertEqual(n('C:/x\u00e9/p', None, 'C:/x\u00e9/p/a.py'), ('ok', 'a.py'))
+        self.assertEqual(n('C:/x\u00e9/p', None, 'C:/x\u00c9/p/a.py')[0], 'outside')
+        self.assertEqual(n(root, None, 'C:/wor\ud800/p/a.py')[0], 'outside')
+        self.assertEqual(n('C:/wor\ud800', None, 'C:/wor\ud800/a.py'), ('ok', 'a.py'))
+
+    def test_a_look_alike_root_is_refused(self):
+        """TASK-061 AC3 (task TASK-337): the judge refuses a write under a folder that only str.lower takes for the root,
+        and allows one under the root in another ASCII case."""
+        refused = write('C:\\wor\u212a\\p\\a.py', root='C:\\work\\p', ws=['a.py'])
+        self.assertEqual((refused['verdict'], refused['concern']), ('refuse', 'write'))
+        self.assertEqual(write('C:\\WORK\\p\\a.py', root='C:\\work\\p', ws=['a.py'])['verdict'], 'allow')
+
     def test_outside_and_uncovered(self):
         """TASK-061 AC3: outside root, a relative path with no cwd, and the uncovered forms."""
         n = claude_code.normalise_path

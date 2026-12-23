@@ -45,8 +45,9 @@ Stated limits:
   a name that is not UTF-8 is a line that never equals a sought name, not a refusal.
 - Each existing contract's capabilities.shell.allow reads as empty, by no entries or by entries outside the form; only
   a contract written later with entries in the form gains any.
-- No policy file exists: the policy list reads as empty, so every leased shell call stays refused, and by
-  specification 5 section 8 ends the session, until a policy file with entries exists at the base.
+- The self-build's policy file .aieos/project.yaml exists and holds no shell entries, so the policy list reads as empty:
+  every leased shell call stays refused, and by specification 5 section 8 ends the session, until the policy file holds
+  entries at the base.
 - The entry check accepted with TASK-062 refuses a first word such as timeout or python, so no list can allow the
   project's own command forms (for example "timeout 110 python ..."); under a placed hook those commands stay refused
   whatever the policy holds.

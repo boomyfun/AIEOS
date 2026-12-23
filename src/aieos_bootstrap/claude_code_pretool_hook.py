@@ -91,8 +91,13 @@ result keeps its four keys; the root and the path for main are an attribute of t
   letter U+212A, which lower-cases to "k", is not taken as that letter);
 - the path is a drive-letter path (no "\\\\?\\", "\\\\.\\" or UNC form), holds no "..", and normalises under the root;
 - no part of the whole path, from the drive on and the root's own parts included, begins with ".", holds "~" or ":"
-  (the drive's own colon excepted) or ends with a dot or a space; the file name is not CLAUDE.md and does not end
-  .json, .toml, .yaml, .yml, .ini or .cfg (any letter case);
+  (the drive's own colon excepted) or ends with a dot or a space; the file name is not CLAUDE.md, CLAUDE.local.md or
+  AGENTS.md and does not end .json, .toml, .yaml, .yml, .ini, .cfg, .exe, .com, .bat or .cmd (any letter case);
+- the first part below the root, or its name up to its first dot, is not aieos_bootstrap (any letter case): the MCP
+  server runs "python -m aieos_bootstrap.mcp_server" with the root as its working folder;
+- a file directly in the root that ends .py, .pyw, .pyc or .pyd is not named, up to its first dot, like a
+  standard-library module (sys.stdlib_module_names, any letter case), and neither is the folder of a root-level
+  __init__ file of such an ending (task TASK-337);
 - the path is not under the folder that holds the running package, taken from this module's own __file__, letter case
   folded, the folder and the path each compared as given and as resolved (os.path.realpath); a resolved UNC form, or a
   resolution that raises, gives no allow (realpath can keep a part it cannot resolve as it is, without raising);
@@ -105,9 +110,14 @@ path by the program-folder check; two roots that differ only in the case of an A
 Windows keeps them apart; a root with non-ASCII letters must be given in the same letter case, else an honest edit is
 denied; a path that the contract both names and forbids is approved; a path form that cannot be reduced to a plain
 path under the root gets no allow, so an honest edit can be denied; a settings-like ending is never approved, in a user
-project too; other files that a tool reads as instructions or settings are not named here and can be approved when the
-write-set holds them; the hook is Claude's own code and nobody else checks it at run time. Whether the runtime honours
-the allow was seen once on build 2.1.334 (a trial, not a measurement).
+project too; the list of instruction file names is closed, so a file of another name that a tool reads as instructions
+or settings, or one that an instruction file imports, can be approved when the write-set holds it; a root-level package
+that already shadows a standard-library module can still be edited below its __init__; the standard-library names are
+those of the interpreter that runs the hook, and an honest edit of a root-level module named like one of them (code.py,
+types.py) gets no allow, in a user project too; the name rules are in the approval only, so the judge's verdict does not
+change for them and the runtime's own permission rules decide; the hook's own program is run as a script path, so the
+root is not on its import path; the hook is Claude's own code and nobody else checks it at run time. Whether the runtime
+honours the allow was seen once on build 2.1.334 (a trial, not a measurement).
 
 Limits, stated:
 - The shell allowlist (TASK-076): the self-build's policy file holds no shell entries, so the policy list reads as
@@ -120,8 +130,9 @@ Limits, stated:
   forms (for example "timeout 110 python ..."); under a placed hook those commands stay refused whatever the policy
   holds. The reader's tree walk is a copy of the contract reader's, kept in step by hand; native takeover (A11) retires
   it.
-- AIEOS_BASE is a proposal, beyond specification 5 :108: a launcher that sets only the session id and the root makes
-  every leased session STOP at its first judged call. And the base is fixed at the grant, so main moving during a
+- AIEOS_BASE is a proposal, beyond specification 5 :108 of revision 4 (that line number is revision 4's; since revision
+  5, proposed, :112 carries the base): a launcher that sets only the session id and the root makes every leased session
+  STOP at its first judged call. And the base is fixed at the grant, so main moving during a
   session is not seen. Specification 5 :115's limit extends to the base: a nested runtime chooses its own session
   id, root and base. The hook cannot show that AIEOS_BASE is the tip of main, nor that the root and its Git state
   are untouched by the change; there is no check 0 of the contract against the approved one (specification 3
@@ -192,6 +203,12 @@ NOT_READABLE = 'the task contract is not readable at the base'
 STDERR_LINE = 'AIEOS: this tool call was refused by the AIEOS hook (%s)\n'
 APPROVE_TOOLS = ('Edit', 'Write')
 REFUSED_ENDINGS = ('.json', '.toml', '.yaml', '.yml', '.ini', '.cfg')
+# task TASK-337: names the approval never takes (all compared case folded)
+INSTRUCTION_NAMES = ('claude.md', 'claude.local.md', 'agents.md')
+PROGRAM_ENDINGS = ('.exe', '.com', '.bat', '.cmd')
+MODULE_ENDINGS = ('.py', '.pyw', '.pyc', '.pyd')
+SERVER_PACKAGE = 'aieos_bootstrap'
+STDLIB_NAMES = frozenset(n.casefold() for n in sys.stdlib_module_names)
 ALLOW_OUTPUT = {'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'allow',
                                        'permissionDecisionReason': 'AIEOS: this file is in the write set of the task'}}
 REPARSE_POINT = 0x400  # FILE_ATTRIBUTE_REPARSE_POINT, a junction among them
@@ -296,13 +313,27 @@ def _parts(path):
     return [p for p in path.replace('\\', '/').split('/') if p != '']
 
 
+def _shadows(below):
+    """True when the path below the root (its parts, case folded) is the MCP server's package or module, or a root-level
+    file or package __init__ named like a standard-library module."""
+    first = below[0].split('.')[0]
+    if first == SERVER_PACKAGE:
+        return True
+    if not below[-1].endswith(MODULE_ENDINGS):
+        return False
+    if len(below) == 1:
+        return first in STDLIB_NAMES
+    return len(below) == 2 and below[0] in STDLIB_NAMES and below[1].split('.')[0] == '__init__'
+
+
 def _plain_path(root, path):
     """The form checks of the approval: a drive path, under the root, with no refused part and no refused name."""
     if not _DRIVE_PATH.match(path):
         return False
     if '..' in path:
         return False
-    if claude_code.normalise_path(root, None, path)[0] != 'ok':
+    state, value = claude_code.normalise_path(root, None, path)
+    if state != 'ok':
         return False
     parts = _parts(path)
     for index, part in enumerate(parts):
@@ -315,9 +346,9 @@ def _plain_path(root, path):
         if part.endswith(('.', ' ')):
             return False
     name = parts[-1].casefold()
-    if name == 'claude.md':
+    if name in INSTRUCTION_NAMES or name.endswith(REFUSED_ENDINGS + PROGRAM_ENDINGS):
         return False
-    return not name.endswith(REFUSED_ENDINGS)
+    return not _shadows([p.casefold() for p in value.split('/')])
 
 
 def _inside(folder, path):

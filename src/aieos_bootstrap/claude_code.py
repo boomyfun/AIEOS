@@ -78,6 +78,10 @@ What these functions show, and what they do not (AC9):
   the write-set case-sensitively, so a path that differs from an allowed one only in case is refused (over-refuses).
   Windows reserved device names (for example NUL or CON, "docs/NUL.md" included) are not treated specially, and 8.3
   short names are judged as written.
+- The root's own parts are compared with the path's by ASCII letter case only (task TASK-337): two spellings that differ
+  only in the case of an ASCII letter count as one; any other difference, the case of a non-ASCII letter included, makes
+  the path "outside". So an edit under a root with non-ASCII letters given in another letter case is refused, recorded,
+  and ends the session.
 - A refusal record's refers_to holds up to 200 characters: the whole command text for a push or parse refusal, the
   failing simple command's words joined by spaces for an allowlist refusal, the normalised path for a write inside the
   root, and the path as given for one outside it. So a credential typed into a command would be copied into the
@@ -124,6 +128,8 @@ _SAFE = re.compile(r'[A-Za-z0-9 \t\n_.,/:=+;&|()-]*')
 _STRIP = re.compile(r'''['"\\]''')
 _PUSH = re.compile(r'(?<![A-Za-z0-9_-])push(?![A-Za-z0-9_-])', re.I)
 _GIT = re.compile(r'(?<![A-Za-z0-9_-])git(?:\.exe)?(?![A-Za-z0-9_-])', re.I)
+# the upper-case ASCII letters only (task TASK-337): str.lower also takes U+212A for "k"
+_ASCII_LOWER = {code: code + 32 for code in range(ord('A'), ord('Z') + 1)}
 
 
 def _result(verdict, concern, reason, findings=(), record=None):
@@ -199,7 +205,7 @@ def normalise_path(root, cwd, path):
         rstack.append(n)
     if len(stack) <= len(rstack):
         return 'outside', path
-    if [x.lower() for x in stack[:len(rstack)]] != [x.lower() for x in rstack]:
+    if [x.translate(_ASCII_LOWER) for x in stack[:len(rstack)]] != [x.translate(_ASCII_LOWER) for x in rstack]:
         return 'outside', path
     return 'ok', '/'.join(stack[len(rstack):])
 
