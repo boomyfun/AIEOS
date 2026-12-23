@@ -1,0 +1,218 @@
+# Task contract TASK-334 (clean-up: DEF-0260, the guard of aieos done, and DEF-0249; session a8e50aac, 2026-12-23; TASK-334 is the next free id after .aieos/tasks/TASK-333.yaml, checked by the fill script).
+# Drafted by the worker on the design of D-11374, corrected and approved by D-11376. Rule 15 approves a contract before any code is written. The base commit, the intent_versions values, the forbidden list, the search note and the batch line are filled by machine at write time (rule 17). Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit named under input_state. Push 1 (rule 15), under its own decision, carries this contract commit only; there is no specification commit before it.
+# THE DESIGN (D-11374). D1: done.done takes the keyword landed (last, default None), a callable of the commit; for an ACCEPTED task it is called once, with the evaluated_commit, before the append, and only the answer True lets the append happen. D2 (DEF-0249): that commit must be the commit of a task.submitted of the task after its last task.approved. D3: cli.py gives done.done the callable _landed(root, commit): the commit must be on the first-parent line of refs/heads/main, read with the existing gitread forms (rev-parse, cat-file -p, gitread.parse_commit), at most 1000 commits. No new gitread form, no merge-base, nothing under .github/.
+# WHAT CHANGES, outside tests: src/aieos_bootstrap/{done.py, cli.py}: 2 files, about 90 changed lines (limits 8 and 500; rules 20 and 21).
+# OUT OF SCOPE: reconcile.py, gitread.py, writer.py, evaluation.py, .github/**, every specification (docs/specs/** is class critical, risk rule R6; revision 39 of specification 7 follows the acceptance, under its own decision, with its decision matrix row), `aieos done` for TASK-333 in the real log (not run), the order rule of D-11374 ruling (5) (a rules-book matter), DEF-0255 (a change under .github/, class critical: the next contract after this task, D-11376 (6)).
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, files with Status open, resumed or waiting-owner; command and output: fill334.py SEARCH over the open items at the base, b5b334.txt, 80 lines, sha256 1c18d5c28457f968d4d8b33de3988fe6cc2ecf6ea6d20b556c30e240bc72ba1d): DEF-0260: taken (AC1, AC3, AC4, AC5). DEF-0249: taken (AC2). DEF-0248: taken for (4), the texts of cli.py and done.py, and (5) (AC6, AC7); not taken: (1) to (3), (3), and the writer.py words of (4), (5). DEF-0246, DEF-0247: not taken, (3) (D-11374 (11)); the loose phrase of done.py that DEF-0247 names is corrected (AC7). DEF-0100, DEF-0131, DEF-0187, DEF-0236, DEF-0237: not taken, (3). DEF-0095, DEF-0152, DEF-0192: not taken, (4). DEF-0011, DEF-0030, DEF-0093, DEF-0101, DEF-0105, DEF-0137, DEF-0139, DEF-0185, DEF-0213: not taken, (5).
+# BATCH (master plan section 6 point (6) (c)): a clean-up task if its acceptance closes DEF-0260 as done; git read of the item's opening commit: DEF-0260 added 28d0dc2e1075afd9dd79e852178538192584caac 2026-12-23.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**). owner_kept_act is false (OPS-002 must report 0 owner-kept paths).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src. Expected to fail there, because this contract changes what they assert: in tests/unit/test_done.py the tests that expect an append, or a writer's answer, without the new keyword; test_done_and_duplicate of tests/unit/test_cli_done.py; the tests of DoneRealWriterFiles that expect an append or another reason. The exact list is computed by a local run at the code commit and stated in the code-commit request; any other failing base test is a stop.
+# KNOWN LIMITS: (1) a commit that reached main only behind a merge (as a second parent) is refused. (2) A task whose commit was rebuilt on a moved main stays ACCEPTED and its dependents wait; the way is a new launch (D-11374 (6)). (3) reconcile can still list a landed task uncovered when a merge commit is newer on main than it (reconcile.py :383). (4) The guard reads the local refs/heads/main; it does not say that the commit was pushed or that CI passed. (5) A commit more than 999 first parents below the tip is refused. (6) Another writer of the log can still write task.done without the command (DEF-0247). (7) No test runs the guard against a real repository; it is run twice by hand (AC9). (8) The base branch name is fixed: a project whose base branch is not main is refused; the repository read is the one that holds the root. (9) For a commit that is not on the line the guard reads up to 1000 commits, one Git process each, so a refusal can take long; a log that changes meanwhile gives the refusal "changed" as before. (10) Specification 7 :50 says that the landing is not checked until its revision after acceptance.
+task: TASK-334
+contract_version: v1
+task_type: implementation
+objective: >-
+  aieos done records a task as done only when the accepted commit is on the local main line and is a commit the task
+  submitted.
+traces_to:
+  - docs/Deferred/DEF-0260-a-task-whose-commit-is-rebuilt-on-a-moved-main-is-never-covered-by-reconcile.md
+  - docs/Deferred/DEF-0249-aieos-done-checks-the-evaluated-commit-of-the-acceptance-for-form-only.md
+input_state:
+  base_commit: 28d0dc2e1075afd9dd79e852178538192584caac
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-07-cli-and-zero-friction-path.md: cb1e5caa2dae2b0f81f910ac079095bf220e50cbff15f7434d0faf3aa3d128a1
+    docs/Deferred/DEF-0260-a-task-whose-commit-is-rebuilt-on-a-moved-main-is-never-covered-by-reconcile.md: 2712f42460ea2236fec20ff073812c76a103e9c09a527d626dcc80dfbc0fc9f8
+    docs/Deferred/DEF-0249-aieos-done-checks-the-evaluated-commit-of-the-acceptance-for-form-only.md: 354b247f9a0b014846e3522eb8830bc60fdc3f9dd01da63a32974a7dff1f9a36
+write_set:
+  paths:
+    - src/aieos_bootstrap/done.py
+    - src/aieos_bootstrap/cli.py
+    - tests/unit/test_done.py
+    - tests/unit/test_cli_done.py
+    - tests/integration/test_writer_files.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0260-a-task-whose-commit-is-rebuilt-on-a-moved-main-is-never-covered-by-reconcile.md
+    - docs/Deferred/DEF-0249-aieos-done-checks-the-evaluated-commit-of-the-acceptance-for-form-only.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/reconcile.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      D1. done.done takes landed (last, default None). Only for a task in ACCEPTED, after every record check, it calls
+      landed(evaluated_commit) once, before the append. Only the answer True passes. A non-empty string is refused with
+      reason "landed" and that text as the finding; any other answer, a raise of an Exception, and landed None are
+      refused with reason "landed" and a finding that does not show the answer; nothing is appended. A DONE task whose
+      record is the same gives duplicate without any call. Tests use a recording stand-in that checks the commit
+      passed. Mutants: M1 any truthy answer passes; M2 None passes; M3 the call after the append; M4 the call on a
+      duplicate.
+  - AC2: >-
+      D2. An ACCEPTED task whose evaluated_commit is not the commit of a task.submitted after its last task.approved is
+      refused with reason "record", before landed is called; a commit of an earlier cycle or of another task does not
+      count. The acceptance shows from the code that every acceptance the evaluation writes names such a commit
+      (evaluation.py :358-:361 and :936: the last submission after the last approval). Mutants: M5 no check; M6 the
+      submissions of every cycle.
+  - AC3: >-
+      D3. cli.py's _landed(root, commit) reads refs/heads/main by gitread.run (rev-parse), then follows the first parent
+      by cat-file -p and gitread.parse_commit; it gives True when a commit of that line equals commit, the tip included;
+      it compares at most 1000 commits (DONE_WALK_MAX); a Git error, an answer out of form or a parse error gives a
+      finding text. No other ref is read, and no second parent is followed. Tests: a stand-in of gitread.run that
+      records the argument lists. Mutants: M7 HEAD for refs/heads/main; M8 every parent followed; M9 a Git error gives
+      True; M10 the bound off by one.
+  - AC4: >-
+      cli._done passes landed to done.done. Cases, each with a test: landed; not landed; the commit only on a task
+      branch; behind a merge; the bound passed (the 1000th passes, the 1001st is refused); a Git error; no guard given;
+      a duplicate with no Git read; the refusal of D2. Mutant M11: _done passes a callable that gives True.
+  - AC5: >-
+      The result's keys, the exit codes and the two output forms are unchanged; "landed" is the one new reason. done.py
+      imports nothing new and passes its purity test; cli.py imports nothing new. gitread.py, reconcile.py, every
+      specification and every .github file are unchanged.
+  - AC6: >-
+      DEF-0248 (5): the changed-log test of DoneRealWriterFiles asserts that writer.read_log was called once. The
+      existing tests of done keep what they checked: each one that expects an append gives a landed that answers True
+      only for the commit it expects, and each refusal before the guard asserts that it was not called.
+  - AC7: >-
+      Texts. done.py's docstring states the two new checks and their limits, and drops what they make untrue (the words
+      at :30, :32-:33 and :55-:56); it keeps the words that its own docstring test looks for. It names what an accepting
+      decision is (ACCEPT, or NEEDS_REVIEW with next_task_state ACCEPTED and a non-blank approval_record; DEF-0247's
+      loose phrase, :53-:54) and says that the approval_record is trusted as the record holds it, whoever wrote it.
+      It says of the refused retry that any break of the seq or other finding of the record checker gives it, not only
+      two lines with the same seq (DEF-0248 (4)). cli.py's paragraph on done says that the landing is checked and that a
+      retry answers duplicate only when the log then holds that line and passes records.check_log.
+  - AC8: >-
+      By machine at the code commit (rule 17): each changed path's SHA-256, size, line count and numstat; no added line
+      holds a CR, a tab or a non-ASCII character; the whole suite, one module per run, in a clone at the code commit,
+      with its counts; the failing base tests.
+  - AC9: >-
+      Two runs of the real command in a scratch clone at the code commit, recorded by machine with their times: a task
+      whose accepted commit is on main gives done (its log lines and its store are made for the run and named as made);
+      TASK-333 of the clone's own log, whose accepted commit is not on main's line, gives refused landed and leaves the
+      log's bytes as they were. No run on E:/AIEOS.
+  - AC10: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; OPS-002 reports 0 owner-kept paths. The expected
+      shape is written before the push.
+  - AC11: >-
+      Reviews: a Haiku 5.5 reviewer and a decision_agent_review, both bound to the evaluated commit, each finding classed
+      B, U or W: whether the command can append task.done for a commit that is not on main's first-parent line; whether a
+      Git fault can pass; whether an honest task accepted by this route can be refused; whether each test checks what
+      its name says; whether each text says what the code does.
+  - AC12: >-
+      At acceptance: DEF-0260 is closed only if its page says that the guard and the order close it and names the merge
+      case and the moved-main case as limits; DEF-0249 is closed; both get the closing Log line and Status done after
+      main's CI run at the landed commit; DEF-0247 and DEF-0248 get a Log line; each KNOWN LIMIT is named; the revision
+      of specification 7 is stated as the next step, under its own decision.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 900k, wall_time: 6h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9]}
+  - {gate: G3, check: constitution, args: [AC10, AC11, AC12, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
