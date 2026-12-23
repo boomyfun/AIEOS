@@ -92,3 +92,12 @@ a7ecabbca694682aea918ff41093920eff63749b is the branch base, the contract commit
 - rec296l/fetch_out_main296_1.txt sha256 560bed12f85f0d55a1c779df4a65d7b0fe7cc027a1c0b5ffd7ac8932c2732b2c
 - rec296l/check_out_main296.txt sha256 38e885d4158f0c8ba40cc88c683785a109dfde688d5ccf1476a1f3e22e7fa43c
 - rec296l/at_main296/log_49884918239.txt sha256 54099c0670cd76832a25f9c73c171e9d03f6124a5dc016e1bbe4cc1b794ed30f
+
+## Late review (DEF-0262), 2026-12-24, made after acceptance, standing for human_review
+TASK-296: PASS at the accepted head 92a9965c7055d9dd0188d743f079222d18bc1709. Reviewer: a decision-agent instance, claude-opus-5-6 (subagent agent-a3c6761104f6538c1 of session a8e50aac), same lineage as the worker, not independent in kind. It took no part in the task's reviews or acceptance. No class B finding. Ruled by D-11424 ruling (5), recorded under D-11425. Not checked by the review: hashes against bytes, any test or CI run.
+Property coverage: the accepted-version rule and the INV-010 replay entry are covered by no property test; the entry is met by type only.
+- U1: the workflow comment said the INV-010 step takes the previous value under the conditions of the sentence before; it takes any non-empty value. Corrected by TASK-320; today's .github/workflows/aieos-checks.yml :329-:331 say it.
+- W1: the assertions on OLD_PIN compare values inside the test file only. Accepted limit, Blocks v0.1: no.
+- W2: no test read the INV-010 step's PINS line; added by TASK-320.
+- W (all five tasks of that review): the contract's constitution list omits INV-005 and INV-006. Accepted limit, Blocks v0.1: no.
+- Why they stay: each accepted limit above is wording or test strength, so no check, governor result, record or secret depends on it. None can be fixed inside the task, which was accepted and landed before this review.

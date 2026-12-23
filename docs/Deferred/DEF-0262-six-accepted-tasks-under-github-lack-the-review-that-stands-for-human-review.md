@@ -1,6 +1,6 @@
 # DEF-0262: six accepted tasks with a path under .github/ declare risk high and lack the review that stands for human_review
 
-- Status: open
+- Status: done
 - Opened: 2026-12-23 (session a8e50aac; docs/runs/TASK-335-acceptance.md)
 - Deferred by: decision agent (A41, A51), D-11388 (7) and D-11394 (6), recorded under D-11398
 - Decision group: A (the late reviews are records; no contract and no code)
@@ -35,3 +35,4 @@ Grep over docs/Deferred, pattern `human_review|second decision_agent_review|risk
 
 ## Log
 - 2026-12-23: opened (D-11388 (7), D-11394 (6), recorded under D-11398).
+- 2026-12-24 (session a8e50aac; decided by: decision agent (A41, A51), D-11424 (5), recorded under D-11425): done. The six late reviews standing for human_review (TASK-291, 294, 296, 320, 322 and 326) all PASS with no class B finding; each acceptance page holds its section, with the property coverage and every finding. The reviewers are of the worker's model lineage, so the reviews are not independent in kind. The U sentences that still stand are DEF-0265; accepted limits 14, each named on its page.

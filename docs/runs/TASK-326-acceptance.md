@@ -89,3 +89,11 @@ Push 2 (D-11298) and push 2b (D-11301): the branch task/TASK-326, a new branch a
 - p3u326/fetch_out_m326.txt sha256 5f4204c116f815b91cd35e681c1011228b9f8f43e87a43e1b94df2cbad2170ee
 - p3u326/check_out_m326.txt sha256 00ecff6665de55703a3acb9b4c1eb798121ab980c502ea066e19f0d41b322488
 - p4t326/derived326_run.txt sha256 bf391b8edfae50768e2713c1530d949042ced1e28f7ccb4640fdeca7a864438b
+
+## Late review (DEF-0262), 2026-12-24, made after acceptance, standing for human_review
+TASK-326: PASS at the accepted head e127ff430b411288401d5df00b54768bb943f501. Reviewer: a decision-agent instance, claude-opus-5-6 (subagent agent-a876718bf77e2041c of session a8e50aac), same lineage as the worker, not independent in kind. It took no part in the task's reviews or acceptance. No class B and no U finding. Ruled by D-11424 ruling (5), recorded under D-11425. Not checked by the review: hashes against bytes, any test or CI run.
+Property coverage: INV-005 and the equivalence of meet are covered; folder entries, the unmet-pattern suffix, what meet means against a path listing and random agreement of the Go shadow are not. The entry is met in part.
+- W1: specification 3 cites resume_check.py lines that this change moved. Accepted limit, Blocks v0.1: no.
+- W2: the contract's constitution list omits INV-005; a property test covers it. Accepted limit, Blocks v0.1: no.
+- W3: the property test's "holds no recursive call" is shown only through the 5,000-part case; this page already records it. Accepted limit, Blocks v0.1: no.
+- Why they stay: each accepted limit above is wording or test strength, so no check, governor result, record or secret depends on it. None can be fixed inside the task, which was accepted and landed before this review.

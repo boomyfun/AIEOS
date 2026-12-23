@@ -151,3 +151,16 @@ D-11180 accepted the landing read-back, and the exit condition is met. The branc
 - p3t320/check_out_m320.txt sha256 4becc6ca8e9fd2bc4b7bed19b4452ac67ba486a49c71c47e7579377bcc15b268
 - p3t320/pins_out_d11178.txt sha256 d13d8a6b77e9352f80c294c59638b12e34e884bff3250119e98ade0b548d7dc6
 - r320/b5c320.txt sha256 ce4def36d8ba4843114f5546abd862df14fd92eb5199378e5fe46dada135cea1
+
+## Late review (DEF-0262), 2026-12-24, made after acceptance, standing for human_review
+TASK-320: PASS at the accepted head 3ab75a1d2b8b958c684ea89fa539f27fd26b065c. Reviewer: a decision-agent instance, claude-opus-5-6 (subagent agent-a3c6761104f6538c1 of session a8e50aac), same lineage as the worker, not independent in kind. It took no part in the task's reviews or acceptance. No class B finding. Ruled by D-11424 ruling (5), recorded under D-11425. Not checked by the review: hashes against bytes, any test or CI run.
+Property coverage: INV-005 is covered and stronger than before; which events a decision gives, the digit-limit forms, the INV-010 replay and the accepted-version rule are not. The entry is met in part.
+- U1: tests/integration/test_decision_replay_real_record.py :1-:3, the sentence of TASK-294 U4. Still stands: DEF-0265.
+- U2: resume_check.py :46-:47 says no Resume Check fixture is named by the set file until TASK-005b, so no CI conformance run calls check; stale (pre-existing). Still stands: DEF-0265.
+- U3: tests/unit/test_execution.py :731-:732, the docstring omits deferred_items, which :743 accepts (pre-existing). Still stands: DEF-0265.
+- U4: resume_check.py :334 and native/go/resume/resume.go :500: a limit of more than 4300 digits is reported as "not in the form of specification 2"; it has that form and cannot be parsed. The result, an error, is right. Still stands: DEF-0265.
+- W1: the two pin tests of TASK-294 W1 still do not discriminate. Accepted limit, Blocks v0.1: no.
+- W2: the Go row "row 45: forms that cannot be parsed" stops at a foreign budget name, so its unparsable limits are never reached. Accepted limit, Blocks v0.1: no.
+- Observation, not a finding: a budget name outside ASCII would make the Go port refuse where the Python gives an error record; both fail closed.
+- W (all five tasks of that review): the contract's constitution list omits INV-005 and INV-006. Accepted limit, Blocks v0.1: no.
+- Why they stay: each accepted limit above is wording or test strength, so no check, governor result, record or secret depends on it. None can be fixed inside the task, which was accepted and landed before this review.

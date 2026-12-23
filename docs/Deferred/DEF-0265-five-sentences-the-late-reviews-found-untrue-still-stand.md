@@ -1,0 +1,32 @@
+# DEF-0265: five sentences that the late reviews found untrue or misleading still stand
+
+- Status: open
+- Opened: 2026-12-24 (session a8e50aac; the late reviews of DEF-0262)
+- Deferred by: decision agent (A41, A51), D-11424 (5), recorded under D-11425
+- Decision group: A (texts in src, tests and native/go; a change of resume_check.py needs a new pin, a historical copy and its own A66 decision)
+- Blocks v0.1: no (each is a docstring, a comment or a message text; every branch involved fails closed)
+- Scheduled in: v0.2 or later (concept section 16): text only, no point is a contract breach, a wrong check result, a lost record, a secret or an owner matter (master plan section 6 point (6) (g)); a task that changes one of the files may take its point earlier
+
+## What
+- (i) src/aieos_bootstrap/decision_replay.py :181-:182: "The record cannot choose the engine" is untrue on the historical path.
+- (ii) tests/integration/test_decision_replay_real_record.py :1-:3: line 13 is said to be replayed with the checked tree's engine; it is replayed through the historical copy.
+- (iii) src/aieos_bootstrap/resume_check.py :46-:47: no Resume Check fixture named until TASK-005b; stale.
+- (iv) tests/unit/test_execution.py :731-:732: the docstring omits deferred_items.
+- (v) src/aieos_bootstrap/resume_check.py :334 and native/go/resume/resume.go :500: a limit of more than 4300 digits is reported as "not in the form of specification 2".
+
+What goes wrong if it is not done: a reader is misled.
+
+## Why deferred
+Text only; a change of resume_check.py moves its pin.
+
+## Resume when
+A task changes one of the files named.
+
+## Depends on
+Related: DEF-0262 (done, the source), DEF-0225 (done).
+
+## Search before opening (rule 19 B5c)
+Grep over docs/Deferred, pattern `record cannot choose|TASK-005b|not in the form of specification|omits deferred_items|replayed with the checked tree|R10Purity|AC10, AC11`: hits in DEF-0027 (done), 0029 and 0030 (TASK-005b, another condition), 0049 (another test) and 0225 (done). No open item names these conditions.
+
+## Log
+- 2026-12-24: opened (D-11424 (5), recorded under D-11425).

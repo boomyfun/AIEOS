@@ -105,3 +105,17 @@ TASK-293 (docs/tasks/TASK-293.yaml) is superseded by TASK-294, and TASK-292 by T
 - rec294l/check_out_main294.txt sha256 6246cb623f2d7c1247f42cd036c79cd1826d9c957ee55723242d7f7ed80c1218
 - n2t294/n2_verify_294.py sha256 6f69835b95abf457dc0381d4b89c17d7e6e9c9230ef00112d5309abf8b55844f
 - n2t294/n2_out_294.txt sha256 f2be7cbfdc8c7631a33ba879f2a630dca477d23c940f23b57df77bf55603fc41
+
+## Late review (DEF-0262), 2026-12-24, made after acceptance, standing for human_review
+TASK-294: PASS at the accepted head 86b97ef5c0105b348464f41058d76cbc505a93f9. Reviewer: a decision-agent instance, claude-opus-5-6 (subagent agent-a3c6761104f6538c1 of session a8e50aac), same lineage as the worker, not independent in kind. It took no part in the task's reviews or acceptance. No class B finding. Ruled by D-11424 ruling (5), recorded under D-11425. Not checked by the review: hashes against bytes, any test or CI run.
+Property coverage: INV-005 is covered; the new error rules D1 to D3, the retries text limits and the INV-010 replay and pin rule are not. The entry is met in part.
+- U1: resume_check.py :12, the forms of a limit that give an error were wider than said. Corrected by TASK-320 and TASK-326 (DEF-0225, done).
+- U2: resume_check.py :21-:22, an unreported use was not excepted. Corrected by TASK-320 (DEF-0225 (ii)).
+- U3: the workflow comment did not say that a non-empty previous value is also a second accepted engine in the INV-010 step. Corrected by TASK-296 and TASK-320: today's .github/workflows/aieos-checks.yml :329-:331 say it.
+- U4: tests/integration/test_decision_replay_real_record.py :1-:3 says line 13 is "replayed with the checked tree's engine"; it is replayed through the historical copy. Still stands: DEF-0265.
+- W1: the two pin tests "without the pin" and "a wrong pin" give no historical copy and no longer discriminate (tests/unit/test_decision_replay.py asserts the specific findings). Accepted limit, Blocks v0.1: no.
+- W2: test_decision_replay.py asserts the usage text without --historical-engine. Corrected by TASK-303 (DEF-0222 (vii), done; today :532).
+- W3: two tests of test_resume_check.py mixed shape-refused and parse cases; corrected by TASK-320.
+- W4: an amount of more than 4300 digits gave the generic ValueError text, still an error; corrected by TASK-320.
+- W (all five tasks of that review): the contract's constitution list omits INV-005 and INV-006. Accepted limit, Blocks v0.1: no.
+- Why they stay: each accepted limit above is wording or test strength, so no check, governor result, record or secret depends on it. None can be fixed inside the task, which was accepted and landed before this review.

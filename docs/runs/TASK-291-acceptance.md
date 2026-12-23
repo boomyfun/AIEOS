@@ -90,3 +90,13 @@ Stops and slips of the route, from the planning to these records, are each ruled
 - rec291l/ff_out_main291.txt sha256 b8b5858f13f2900844928cdb06e02640dcd637e18ff6063cd9e71477ebf1c020
 - rec291l/fetch_out_main291_1.txt sha256 3b531df7c9ad5c4a1fa76bf13ad97b815420ccac2d6cc6ed1dd8114db2231f83
 - rec291l/check_out_main291.txt sha256 2e8fb7f3c9522e1b814af4af58595a23d3a7faa05c461dd7e47caaadcaa58f8c
+
+## Late review (DEF-0262), 2026-12-24, made after acceptance, standing for human_review
+TASK-291: PASS at the accepted head 6a1b1ccb71ecf51e0ea2c5f0065afefc811ac9bb. Reviewer: a decision-agent instance, claude-opus-5-6 (subagent agent-a3c6761104f6538c1 of session a8e50aac), same lineage as the worker, not independent in kind. It took no part in the task's reviews or acceptance. No class B finding. Ruled by D-11424 ruling (5), recorded under D-11425. Not checked by the review: hashes against bytes, any test or CI run.
+Property coverage: INV-010 (replay) and the fail-closed rule of the historical loader are covered by no property test; the entry is met by type only.
+- U1: src/aieos_bootstrap/decision_replay.py (today :181-:182): "The record cannot choose the engine" is untrue on the historical path. Still stands: DEF-0265.
+- U2: the step-3 sentence of the module docstring had the same exception. Corrected by TASK-303 (DEF-0222 (viii), done): today's :22-:24 say "on the present path".
+- W1: at the accepted head the command form, the usage text and the first sentence of the workflow comment omit --historical-engine. The first two were corrected by TASK-303 (DEF-0222 (vii), done; today :11 and :987). The comment's sentence still omits it (today .github/workflows/aieos-checks.yml :904), and the sentences after it name it. Accepted limit, Blocks v0.1: no.
+- W2: the new integration docstrings cite "TASK-291 AC4 (D4)", but AC4 is the scope and bytes criterion. Corrected by TASK-303 (DEF-0222 (vi), done); no test cites it today.
+- W (all five tasks of that review): the contract's constitution list omits INV-005 and INV-006. Accepted limit, Blocks v0.1: no.
+- Why they stay: each accepted limit above is wording or test strength, so no check, governor result, record or secret depends on it. None can be fixed inside the task, which was accepted and landed before this review.

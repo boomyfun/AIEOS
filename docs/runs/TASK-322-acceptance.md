@@ -59,3 +59,11 @@ Push 2 (D-11246): the branch task/TASK-322, a new branch, no force. Push 3 (D-11
 - p8t322/m1_d11243.txt sha256 ea8a8207765fb17ff484c71185aa474fc20e807b2622610fb5131e70f7d8a80f
 - p8t322/v0_d11243.txt sha256 f9b4d4da24be34dbcad90c274cb7eafa26de08f0a377701120cee75e3c183be1
 - p8t322/suite_k322_out.txt sha256 dee4f45840466ad1af440c95c9106c015d08123d894db65e799f15a10ab8f7dc
+
+## Late review (DEF-0262), 2026-12-24, made after acceptance, standing for human_review
+TASK-322: PASS at the accepted head ed13216b9f556005939991d303ab774ef6e72f41. Reviewer: a decision-agent instance, claude-opus-5-6 (subagent agent-a3c6761104f6538c1 of session a8e50aac), same lineage as the worker, not independent in kind. It took no part in the task's reviews or acceptance. No class B finding and no U finding. Ruled by D-11424 ruling (5), recorded under D-11425. Not checked by the review: hashes against bytes, any test or CI run.
+Property coverage: the accepted-version rule and the INV-010 replay entry are covered by no property test; the entry is met by type only.
+- Mismatch named, not a breach: the reviewed range holds three commits on five paths, the task two commits on two paths; the third is a records commit made on main before the task commits.
+- W1: the contract's known limit (3) says "its two assertions"; this page counts three uses of OLD_PIN. Accepted limit, Blocks v0.1: no.
+- W (all five tasks of that review): the contract's constitution list omits INV-005 and INV-006. Accepted limit, Blocks v0.1: no.
+- Why they stay: each accepted limit above is wording or test strength, so no check, governor result, record or secret depends on it. None can be fixed inside the task, which was accepted and landed before this review.
