@@ -1,6 +1,6 @@
 # DEF-0255: the previous-version value of the Resume Check pin, set by TASK-326, is to be emptied after main's base run is read
 
-- Status: open
+- Status: done
 - Opened: 2026-12-22 (docs/runs/TASK-326-acceptance.md; D-11302 (6) (b))
 - Deferred by: decision agent (A41, A51), D-11302 and D-11304
 - Decision group: A (a change of .github/workflows/aieos-checks.yml, its own decision under DM A66, with the test constants of tests/integration/test_ci_resume_pin_logic.py, class high)
@@ -39,3 +39,4 @@ Grep on docs/Deferred, pattern `AIEOS_PINNED_RESUME_CHECK_PREVIOUS|second accept
 - 2026-12-22: opened (docs/runs/TASK-326-acceptance.md, D-11302).
 - 2026-12-22 (session a8e50aac; D-11308, D-11314): "the next push of main" under Resume when is loose. A push whose head commit names no task gets no conformance base run; the pushes of D-11308 and D-11311 were such pushes. The first chance is the next push of main whose head commit names a task. Stays open.
 - 2026-12-23 (session a8e50aac; docs/runs/TASK-334-acceptance.md; decided by: decision agent (A41, A51), D-11376 (6), recorded under D-11386): the Resume when is met. Main's run after the landing of TASK-334 (aieos-checks run 51301783199) made the conformance base run with outcome pass, and the base's Resume Check file was the pinned version. TASK-334 did not take this item, although it had a code commit, because the change is under .github/ (class critical, its own decision under DM A66); that departs from the line Scheduled in. It is the next task contract, before the next launch. Stays open.
+- 2026-12-23 (session a8e50aac; docs/runs/TASK-335-acceptance.md; decided by: decision agent (A41, A51), D-11394 and D-11396, recorded under D-11398): done. AIEOS_PINNED_RESUME_CHECK_PREVIOUS is emptied in .github/workflows/aieos-checks.yml by TASK-335 (on main at 405fd88843b7130b8cdc652326cc110ae6f3773f); the CI read of main at that commit ended mismatches 0 with the base's Resume Check file equal to the pinned version (run 51344729610). The CI of the task branch (contract AC5) had also ended mismatches 0, with one accepted engine pin and no older file accepted. The Resume when was met by main's run named in the entry above this one (the contract's EVIDENCE line).
