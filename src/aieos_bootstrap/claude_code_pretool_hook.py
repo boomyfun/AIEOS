@@ -68,17 +68,20 @@ store's, the judge's or the core's findings, from standard input, from the envir
 OSError) and the clock (the process clock rounded up to the next whole second) once for now, and passes the clock
 function itself to run. It writes to standard output only the allow below, and only with exit code 0 (when its flush
 fails, part of it may be out already, with exit code 2); on exit code 2 it
-writes to standard error the one line "AIEOS: this tool call was refused by the AIEOS hook (<reason>)"; an exception
-while writing that line keeps run's exit code; any other exception inside main, a failing write or flush of the allow
-among them, gives exit code 2, reason "entry", and the line. It never returns 0 or 1 after an exception, which, as
+writes to standard error the one line "AIEOS: this tool call was refused by the AIEOS hook (<reason>)"; an Exception
+while writing that line keeps run's exit code; any other Exception inside main, a failing write or flush of the allow
+among them, gives exit code 2, reason "entry", and the line. It never returns 0 or 1 after an Exception, which, as
 Claude Code's documentation states (unmeasured, C6), would let the call go ahead.
 
 The approval of an edit (specification 5 revision 9; task TASK-336). Exit code 0 with no output lets the runtime's own
-permission rules decide, which deny an Edit or a Write that no rule names. So main writes to standard output the one
+permission rules decide, which, when prompts are off as the starter sets them, deny an Edit or a Write that no rule
+names (seen in one trial). So main writes to standard output the one
 JSON object hookSpecificOutput with permissionDecision "allow" (ALLOW_OUTPUT) when run gave "tied_allow", the judge's
 answer was concern "write" with reason "write_set" for the tool Edit or Write, and the path passes every check below;
 for every other call it writes nothing. A path that fails a check gets exit code 0, no output and no record. run's
 result keeps its four keys; the root and the path for main are an attribute of the mapping, not a key. The checks:
+- the write-set names the normalised path as itself, in an entry with no "*": a wildcard entry approves nothing, and
+  a bare name approves only that file at the root;
 - the path is a drive-letter path (no "\\\\?\\", "\\\\.\\" or UNC form), holds no "..", and normalises under the root;
 - no part of the whole path, from the drive on and the root's own parts included, begins with ".", holds "~" or ":"
   (the drive's own colon excepted) or ends with a dot or a space; the file name is not CLAUDE.md and does not end
@@ -89,8 +92,9 @@ result keeps its four keys; the root and the path for main are an attribute of t
 - no existing part from the drive to the file is a symlink or a reparse point; an OSError other than "not found" gives
   no allow (a part that does not exist yet ends the walk).
 Limits of the approval, stated: a project under a folder that begins with a dot gets no allow; a hard link inside the
-write-set reaches its other name; a link made between the check and the edit is not seen; the judge and these checks
-are lexical beyond the link check; a path form that cannot be reduced to a plain path under the root gets no allow, so
+write-set reaches its other name; a link made between the check and the edit is not seen; a drive alias that realpath
+does not resolve is not seen; the judge and these checks are lexical beyond the link check and the resolution of the
+path by the program-folder check; a path form that cannot be reduced to a plain path under the root gets no allow, so
 an honest edit can be denied; a settings-like ending is never approved, in a user project too; other files that a tool
 reads as instructions or settings are not named here and can be approved when the write-set holds them; the hook is
 Claude's own code and nobody else checks it at run time. Whether the runtime honours the allow was seen once on build
@@ -268,6 +272,12 @@ def _edit_path(stdin_bytes):
     if type(found) is str:
         return found
     return None
+
+
+def _named_as_itself(root, path, paths):
+    """True only when the normalised path is literally an entry of the write-set, and that entry holds no "*"."""
+    state, value = claude_code.normalise_path(root, None, path)
+    return state == 'ok' and value in paths and '*' not in value
 
 
 def _parts(path):
@@ -451,7 +461,7 @@ def _run(stdin_bytes, environ, working_folder, now, clock):
         allowed = _result('tied_allow')
         if judged['concern'] == 'write' and judged['reason'] == 'write_set':
             path = _edit_path(stdin_bytes)
-            if path is not None:
+            if path is not None and _named_as_itself(root, path, paths):
                 allowed = _Judged(allowed)
                 allowed.approval = (root, path)
         return allowed
@@ -495,7 +505,7 @@ def _say(reason):
 
 def main():
     """The hook's process: standard input, the environment, the working folder and the clock to run; returns run's exit
-    code, and 2 after any exception. Writes to standard output only the allow of an approved edit."""
+    code, and 2 after any Exception. Writes to standard output only the allow of an approved edit."""
     try:
         stdin_bytes = sys.stdin.buffer.read()
         try:

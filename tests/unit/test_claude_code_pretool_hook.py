@@ -3,7 +3,7 @@ module's own references to claude_code_store, task_contract, claude_code_hook, c
 session_violation, and a stand-in gitread.run for the contract reader's own use; main with stand-ins for standard
 input, standard output, standard error, the environment, the working folder and the clock; the AST check of the run
 seam with hostile samples and broken copies; the imports and the docstring's words; the approval of an edit
-(TASK-336). No test opens a store; only the real-link test of TASK-336 AC6 writes, inside its own temporary folder;
+(TASK-336). No test opens a store or writes a file; the junction test of TASK-336 AC6 looks at one Windows has;
 sources are read by pathlib's read_bytes relative to this file. The real-store cases of step 1 are in
 tests/integration/test_writer_files.py."""
 
@@ -16,7 +16,6 @@ import os
 import pathlib
 import re
 import stat
-import tempfile
 import types
 import unittest
 from unittest import mock
@@ -1264,7 +1263,7 @@ class WhatIsStatedTask074(unittest.TestCase):
                         drop |= set(range(body[0].lineno, body[0].end_lineno + 1))
             kept = [line for number, line in enumerate(text.splitlines(), 1) if number not in drop]
             return hashlib.sha256('\n'.join(kept).encode('utf-8')).hexdigest()
-        base = '9241eeb382cfc603e85fbdbb964cf5c30072f2de6f00cc9bf77d0ba6e35df0f4'
+        base = 'e2200b4421de6c618d0571e8d111d2f10aa4bff6d09298e1da682e94e066fdd2'
         self.assertEqual(program_digest(TEXT), base)
         self.assertNotEqual(program_digest(TEXT + '\n_BROKEN_COPY = 1\n'), base)
 
@@ -1488,6 +1487,47 @@ class Task336TheAllow(unittest.TestCase):
         self.assertEqual(c.passed()['evidence_type'], 'write_outside_write_set')
 
 
+class Task336TheNamedPath(unittest.TestCase):
+
+    def withheld(self, write_set, path):
+        c = Calls(contract=readable(write_set))
+        got = main_over(edit_call(path), c)
+        self.assertEqual(got[:3], (0, '', ''))
+        self.assertEqual(c.core_args, [])
+
+    def approved(self, write_set, path):
+        code, out, err, _ = main_over(edit_call(path), Calls(contract=readable(write_set)))
+        self.assertEqual((code, json.loads(out), err), (0, ALLOWED, ''))
+
+    def test_a_wildcard_entry_approves_nothing(self):
+        """TASK-336 AC1: a path the write set only matches by a wildcard entry is allowed by the judge and gets no
+        allow object, with nothing passed to the core."""
+        for entry in ('src/**', 'src/*.py', '*.py'):
+            with self.subTest(entry=entry):
+                self.withheld((entry,), WIN_ROOT + '\\src\\a.py')
+
+    def test_the_text_of_a_wildcard_entry_is_not_a_name(self):
+        """TASK-336 AC1: a path that is literally the text of a wildcard entry gets no allow object."""
+        for entry, path in (('src/*', '\\src\\*'), ('src/**', '\\src\\**')):
+            with self.subTest(entry=entry):
+                self.withheld((entry,), WIN_ROOT + path)
+
+    def test_a_bare_name_approves_the_file_at_the_root_only(self):
+        """TASK-336 AC1: a bare name entry approves the file at the root and not one of the same name in a folder."""
+        self.approved(('a.py',), WIN_ROOT + '\\a.py')
+        self.withheld(('a.py',), WIN_ROOT + '\\src\\a.py')
+
+    def test_other_white_space_at_the_end_gets_no_allow(self):
+        """TASK-336 AC4: a name that ends in other white space, U+00A0, under a wildcard entry gets no allow object."""
+        for name in ('CLAUDE.md', 'x.json'):
+            with self.subTest(name=name):
+                self.withheld(('docs/**',), WIN_ROOT + '\\docs\\' + name + '\u00a0')
+
+    def test_a_literal_entry_beside_a_wildcard_one_approves(self):
+        """TASK-336 AC1: a literal entry of a write set that also holds a wildcard entry still gives the allow."""
+        self.approved(('docs/**', 'src/a.py'), WIN_ROOT + '\\src\\a.py')
+
+
 class Task336TheProgramsFolder(unittest.TestCase):
 
     def test_the_folder_of_the_running_package_is_inside(self):
@@ -1614,18 +1654,13 @@ class Task336TheLinks(unittest.TestCase):
 
     @unittest.skipUnless(os.name == 'nt', 'a drive path and a junction need Windows')
     def test_a_real_junction(self):
-        """TASK-336 AC6: a real junction on this host is seen as a link; the real folder beside it is not."""
-        import _winapi
-        with tempfile.TemporaryDirectory() as top:
-            top = os.path.realpath(top)
-            real, link = os.path.join(top, 'real'), os.path.join(top, 'link')
-            os.mkdir(real)
-            _winapi.CreateJunction(real, link)
-            try:
-                self.assertTrue(hook._no_link(os.path.join(real, 'a.py')))
-                self.assertFalse(hook._no_link(os.path.join(link, 'a.py')))
-            finally:
-                os.rmdir(link)
+        """TASK-336 AC6: a real junction is seen as a link and a real folder is not. The junction is the one Windows
+        itself keeps at C:\\Documents and Settings; nothing is written, and a host without it skips the test."""
+        link = 'C:\\Documents and Settings'
+        if not os.path.isjunction(link):
+            self.skipTest('this host does not have that junction')
+        self.assertFalse(hook._no_link(link + '\\a.py'))
+        self.assertTrue(hook._no_link('C:\\Users\\a.py'))
 
 
 class Task336WhatIsStated(unittest.TestCase):
@@ -1638,7 +1673,11 @@ class Task336WhatIsStated(unittest.TestCase):
                       'a project under a folder that begins with a dot gets no allow', 'a hard link inside the',
                       'a link made between the check and the edit is not seen', 'lexical beyond the link check',
                       'an honest edit can be denied', 'never approved, in a user project too',
-                      "Claude's own code and nobody else checks it"):
+                      "Claude's own code and nobody else checks it", 'names the normalised path as itself',
+                      'the path is a drive-letter path', 'no part of the whole path',
+                      'the path is not under the folder that holds the running package',
+                      'no existing part from the drive to the file', 'a drive alias that realpath does not resolve',
+                      'when prompts are off', 'by the program-folder check'):
             with self.subTest(words=words):
                 self.assertIn(words, doc)
         for words in ('It writes nothing to standard output', 'This module opens no file, starts no process'):
