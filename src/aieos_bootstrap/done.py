@@ -1,10 +1,10 @@
 """The task.done writer of gov-AIEOS (task TASK-131; specification 1 section 5.1, `task.done`: ACCEPTED -> DONE;
 DEF-0119 option C; DEF-0099): the one function that appends the event which makes an accepted task DONE.
 
-``done(root, task_id, event_id, recorder, now)`` takes one task whose state in the log is ACCEPTED:
+``done(root, task_id, event_id, recorder, now, landed=check)`` takes one task whose state in the log is ACCEPTED:
 
 1. Arguments (AC2): every argument is checked before anything is read; a wrong one gives a refusal result. The
-   event_id is a non-empty string, or None (the id is then derived, step 5).
+   event_id is a non-empty string, or None (the id is then derived, step 6).
 2. The log (AC2): read once through read_log (default writer.read_log, bound at call time) and checked by
    records.check_log; a finding gives a refusal result and nothing is appended.
 3. The state (AC2): execution.task_states gives the task's state from the same log bytes. A state other than ACCEPTED
@@ -13,11 +13,21 @@ DEF-0119 option C; DEF-0099): the one function that appends the event which make
    nothing; a DONE task with another record is refused.
 4. The record (AC2): the task's last decision.acceptance after its last task.approved must satisfy
    reconcile.accepts, have a non-empty record_id and an evaluated_commit in commit form; otherwise it is refused.
-5. The append (AC2): one task.done event, payload {decision_record: that record_id}, through append (default
+   An accepting decision is ACCEPT, or NEEDS_REVIEW with next_task_state ACCEPTED and an approval_record that is a
+   string with a non-space character. For an ACCEPTED task the evaluated_commit must also be the commit of a
+   task.submitted of the task after its last task.approved (TASK-334, DEF-0249).
+5. The landing (TASK-334, DEF-0260): for an ACCEPTED task, landed(evaluated_commit) is called once, after every
+   record check and before the append. Only the answer True lets the append happen. A non-empty string is refused
+   with reason "landed" and that text as the finding; any other answer, a raise of an Exception, and no landed at
+   all are refused with reason "landed". A DONE task whose record is the same gives duplicate without a call.
+6. The append (AC2): one task.done event, payload {decision_record: that record_id}, through append (default
    writer.append_event) with the task id and no fencing token, as decision.acceptance is appended by evaluation.
    With event_id None the id is the sha256 of 'task-done-event', the task id and the record id, joined by newlines
    (as held_acceptance_record.py does for its record); the append carries expected_log_sha256, the sha256 of the bytes
    read in step 2, so that the writer refuses it when the log changed since.
+
+The check given as landed reads the repository; this module does not. Its answer is trusted: the command aieos done
+gives one that reads the first-parent line of the local base branch.
 
 The result is a mapping with exactly the keys result ("done", "duplicate" or "refused"), reason, findings and
 appended. An exception raised by read_log or append is caught and becomes a refusal result; none escapes.
@@ -26,13 +36,12 @@ Purity (AC5): this module starts no process, opens no file itself, reads no cloc
 no lease, creates no store and builds no event-log line itself (the single writer does, INV-004).
 
 Limits (AC7):
-- The command aieos done (src/aieos_bootstrap/cli.py; TASK-312; specification 7 revision 33) calls it once, and is
-  to be run after the accepted commit has landed; nothing checks that. The launcher does not call it (DEF-0119,
-  option C).
-- It does not check that the accepted commit is on the base branch; reconcile's walk leaves a task whose accepted
-  commit is not reached uncovered, and never fresh.
-- reconcile.accepts trusts the approval_record field as the governor wrote it; neither this module nor reconcile
-  re-runs the governor's approval rule (governor.py _approval).
+- The command aieos done (src/aieos_bootstrap/cli.py; TASK-312; specification 7 revision 33) calls it once. The
+  launcher does not call it (DEF-0119, option C).
+- This module does not itself check that the accepted commit is on the base branch: it asks landed, and whatever
+  calls done without a true answer is refused. Another writer of the log can still write task.done without it.
+- reconcile.accepts trusts the approval_record field as the record holds it, whoever wrote it; neither this module
+  nor reconcile re-runs the governor's approval rule (governor.py _approval).
 - A task whose last decision.acceptance is not an accepting record, or whose state is not ACCEPTED, cannot get a
   task.done from here, whatever its earlier records say.
 - The append is guarded by the hash of the bytes this module read (expected_log_sha256): a log that changed since is
@@ -43,17 +52,15 @@ Limits (AC7):
   program outside the writer is not excluded (writer.py, append_event's docstring): one made before the writer's
   read-back of its own line makes that read-back raise, and the result is then a refusal ("store") although the line
   may be in the log; one made after the read-back is not found at all. A retry after such a refusal gives duplicate
-  only when the log then holds that line and passes records.check_log; otherwise it depends on the log (an outside
-  line written before ours gives two lines with the same seq, and the retry is refused with "log").
+  only when the log then holds that line and passes records.check_log; otherwise it depends on the log (any break of
+  the seq or other finding of the record checker refuses the retry with "log").
 - The derived event id is tied to the task and the record id, not to a cycle: a task that is approved again after DONE,
   and whose new decision.acceptance carries the record id of an earlier cycle whose task.done was written under the
   derived id, gets the answer duplicate (exit 0) and stays ACCEPTED (an earlier task.done under another id does not
   match, and the run appends); and because the id can be predicted, another event written under it makes every run
   for that cycle refuse with "conflict".
 - The acceptance record is trusted whoever wrote it: reconcile.accepts checks neither its recorder nor its source
-  class, so any decision.acceptance with an accepting decision counts.
-- The evaluated_commit of the record is checked for its form only, not against the commits of the task's
-  task.submitted events.
+  class, so any decision.acceptance with an accepting decision (step 4) counts.
 """
 
 import datetime
@@ -124,7 +131,7 @@ def _own_events(events, task_id):
     return mine[approved[-1] + 1:] if approved else mine
 
 
-def done(root, task_id, event_id, recorder, now, read_log=None, append=None):
+def done(root, task_id, event_id, recorder, now, read_log=None, append=None, landed=None):
     """Append the task.done event of one ACCEPTED task (TASK-131 AC2); returns a mapping with RESULT_KEYS."""
     read_log = writer.read_log if read_log is None else read_log
     append = writer.append_event if append is None else append
@@ -174,6 +181,19 @@ def done(root, task_id, event_id, recorder, now, read_log=None, append=None):
         if named and named[-1] == record_id:
             return _result('duplicate', None, [], None)
         return _refused('state', ['state: the task is DONE with another decision record'])
+    if commit not in [e['payload'].get('commit') for e in after if e['type'] == 'task.submitted']:
+        return _refused('record', ['record: the evaluated_commit of %s is not the commit of a task.submitted of the task '
+                                   'after its last task.approved' % record_id])
+    if landed is None:
+        return _refused('landed', ['landed: no check that the accepted commit has landed was given'])
+    try:
+        answer = landed(commit)
+    except Exception as exc:
+        return _refused('landed', ['landed: the check raised %s' % type(exc).__name__])
+    if answer is not True:
+        if type(answer) is str and answer != '':
+            return _refused('landed', [answer])
+        return _refused('landed', ['landed: the check gave an answer that is neither True nor a text'])
     if event_id is None:
         event_id = hashlib.sha256('\n'.join(('task-done-event', task_id, record_id)).encode('utf-8')).hexdigest()
     try:

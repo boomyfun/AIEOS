@@ -1887,8 +1887,9 @@ class DoneRealWriterFiles(unittest.TestCase):
     """TASK-312 AC2, the real-writer level of aieos done (moved here from tests/unit, where the CI's rule refuses
     tempfile and open): cli.main over a temporary root with the real writer, a store made by writer.open_store and a
     log in which the task is ACCEPTED, built with eventlog.append and written by an append-mode open. The clock is a
-    stand-in, and so is the log read in the test of a root without a store; in the test of a changed log, the
-    real log read is wrapped so that it adds an outside line after its first call."""
+    stand-in, so is cli._landed (TASK-334: these roots are no Git repository; it answers True only for the accepted
+    commit and records what it was asked), and so is the log read in the test of a root without a store; in the test
+    of a changed log, the real log read is wrapped so that it adds an outside line after its first call."""
 
     TASK = 'TASK-501'
     FENCE = {'epoch': 'e0', 'counter': 1}
@@ -1918,7 +1919,14 @@ class DoneRealWriterFiles(unittest.TestCase):
     def go(self, root, environ=None):
         from aieos_bootstrap import cli
         out = RunEndToEnd.Out()
-        rc = cli.main(['done', self.TASK, '--root', root], out, {} if environ is None else environ, lambda: T0)
+        self.asked = []
+
+        def landed(root, commit):
+            self.asked.append(commit)
+            return True if commit == C40 else 'landed: not the accepted commit'
+
+        with mock.patch.object(cli, '_landed', landed):
+            rc = cli.main(['done', self.TASK, '--root', root], out, {} if environ is None else environ, lambda: T0)
         return rc, ''.join(out.writes)
 
     def test_the_first_run_appends_one_task_done(self):
@@ -1929,6 +1937,7 @@ class DoneRealWriterFiles(unittest.TestCase):
             self.prepare(root)
             before = read(writer.log_path(root))
             self.assertEqual(self.go(root), (0, 'done TASK-501: done\n'))
+            self.assertEqual(self.asked, [C40])
             after = read(writer.log_path(root))
             self.assertTrue(after.startswith(before))
             lines = after[len(before):].decode('utf-8').splitlines()
@@ -1946,6 +1955,7 @@ class DoneRealWriterFiles(unittest.TestCase):
             self.assertEqual(self.go(root)[0], 0)
             once = read(writer.log_path(root))
             self.assertEqual(self.go(root), (0, 'done TASK-501: duplicate\n'))
+            self.assertEqual(self.asked, [])
             self.assertEqual(read(writer.log_path(root)), once)
 
     def test_inside_a_runtime_the_log_is_unchanged(self):
@@ -1957,6 +1967,7 @@ class DoneRealWriterFiles(unittest.TestCase):
             before = read(writer.log_path(root))
             got = self.go(root, {'AIEOS_SESSION_ID': 's'})
             self.assertEqual(got, (1, 'finding: %s\n' % cli.DONE_RUNTIME_REFUSAL))
+            self.assertEqual(self.asked, [])
             self.assertEqual(read(writer.log_path(root)), before)
 
     def test_a_root_without_a_store_is_refused(self):
@@ -1997,6 +2008,7 @@ class DoneRealWriterFiles(unittest.TestCase):
 
             with mock.patch.object(writer, 'read_log', read_then_change):
                 code, out = self.go(root)
+            self.assertEqual(calls, [1])
             self.assertEqual(code, 1)
             lines = out.splitlines()
             self.assertEqual(lines[0], 'finding: done: refused changed')

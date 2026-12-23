@@ -23,13 +23,14 @@ answers repeated.
 
 done (task TASK-312; DEF-0119; specification 7 revision 33 section 3): argv is done, the task, --root and --json, each
 once; any other flag, --fencing-token, --by and --class among them, is a usage error (exit 2). It refuses (exit 1)
-inside a runtime; else it calls done.done once with the clock's time, the recorder DONE_RECORDER and no event id, so
-that done.done derives the id from the task and the acceptance record. A done or a duplicate answer gives exit 0 and
-one line, or one JSON line; a refusal gives exit 1 with its reason and findings; an answer out of form, or a raise
-in the clock or in done.done, gives exit 1 and one finding. It does not check that the accepted commit has
-reached the base branch: it is to be run after the landing, and nothing checks that. An exception raised after the
-writer's line was written gives exit 1 although the event may be in the log; a retry then answers duplicate
-when the log holds that line and passes its check, and otherwise its answer depends on the log (done.py's limits).
+inside a runtime; else it calls done.done once with the clock's time, the recorder DONE_RECORDER, no event id, so
+that done.done derives the id from the task and the acceptance record, and landed, a check that the accepted commit is
+on the first-parent line of refs/heads/main of the repository that holds root (_landed; task TASK-334; DEF-0260; at
+most DONE_WALK_MAX commits compared; a Git error refuses). A done or a duplicate answer gives exit 0 and one line, or
+one JSON line; a refusal gives exit 1 with its reason and findings; an answer out of form, or a raise in the clock or
+in done.done, gives exit 1 and one finding. An exception raised after the writer's line was written gives exit 1
+although the event may be in the log; a retry then answers duplicate only when the log then holds that line and passes
+records.check_log, and otherwise its answer depends on the log (done.py's limits).
 
 defer (task TASK-263; DEF-0158; specification 7 revision 26 section 3): argv is defer and one of the sub-commands open,
 limit, drop, close or list, then that sub-command's own flags. This module does not parse them: before its own parse,
@@ -331,6 +332,8 @@ ACCEPT_OUT_OF_FORM = 'accept: record gave an answer out of form'
 DONE_RUNTIME_REFUSAL = 'done: refused inside a runtime (it writes; specification 7 section 3)'
 DONE_OUT_OF_FORM = 'done: done gave an answer out of form'
 DONE_RECORDER = 'aieos cli done'
+DONE_BASE = 'refs/heads/main'
+DONE_WALK_MAX = 1000
 _APPROVAL_EVENTS = {'approve': 2, 'edit': 1, 'reject': 1}
 IMPORT_RUNTIME_REFUSAL = ('import: refused inside a runtime (it writes; specification 7 :34 names end and launch, and '
                           'import is refused for the same reason)')
@@ -1043,12 +1046,36 @@ def _accept(task, root, decision_id, as_json, environ, clock):
     return 0, 'recorded an acceptance of %s by %s: record %s\n' % (task, decision_id, answer['record_id'])
 
 
+def _landed(root, commit):
+    """True when commit is on the first-parent line of DONE_BASE (the tip included, at most DONE_WALK_MAX commits
+    compared) in the repository that holds root, else a finding text (task TASK-334)."""
+    repo = str(pathlib.Path(root).absolute())
+    got = gitread.run(repo, ['rev-parse', '--verify', '--end-of-options', DONE_BASE])
+    current = got['out'].decode('ascii', 'replace').strip()
+    if got['error'] is not None or got['exit'] != 0 or gitread.OBJECT_ID.fullmatch(current) is None:
+        return 'landed: git gave no commit for %s' % DONE_BASE
+    for _ in range(DONE_WALK_MAX):
+        if current == commit:
+            return True
+        got = gitread.run(repo, ['cat-file', '-p', current])
+        if got['error'] is not None or got['exit'] != 0:
+            return 'landed: git could not read a commit of %s' % DONE_BASE
+        parsed = gitread.parse_commit(got['out'])
+        if parsed['error'] is not None:
+            return 'landed: a commit of %s is out of form' % DONE_BASE
+        if not parsed['parents']:
+            break
+        current = parsed['parents'][0]
+    return ('landed: the accepted commit is not on the first-parent line of %s (at most %d commits compared)'
+            % (DONE_BASE, DONE_WALK_MAX))
+
+
 def _done(task, root, as_json, environ, clock):
     """(the exit code, the whole output) of done."""
     if in_runtime(environ):
         return 1, _findings([DONE_RUNTIME_REFUSAL], as_json)
     try:
-        answer = done.done(root, task, None, DONE_RECORDER, clock())
+        answer = done.done(root, task, None, DONE_RECORDER, clock(), landed=lambda commit: _landed(root, commit))
     except Exception as exc:
         return 1, _findings(['done: a step raised %s' % type(exc).__name__], as_json)
     try:

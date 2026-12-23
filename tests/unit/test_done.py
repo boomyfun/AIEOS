@@ -68,9 +68,9 @@ class Log:
     def approved(self):
         return self.add('task.approved', {'contract_version': 'v1', 'contract_hash': HASH, 'approval_record': 'appr-1'})
 
-    def submitted(self):
-        return self.add('task.submitted', {'commit': COMMIT, 'compensating': False}, fencing_token=FENCE,
-                        lease={'task_id': TASK, 'fencing_token': FENCE, 'expires_at': NOW + H1})
+    def submitted(self, commit=COMMIT, task_id=TASK):
+        return self.add('task.submitted', {'commit': commit, 'compensating': False}, task_id=task_id,
+                        fencing_token=FENCE, lease={'task_id': task_id, 'fencing_token': FENCE, 'expires_at': NOW + H1})
 
     def decided(self, rid, verdict='ACCEPT', nxt='ACCEPTED', **over):
         d = {'record_id': rid, 'fact_kind': 'interpretation', 'source_class': 'deterministic_tool_local',
@@ -93,8 +93,20 @@ class Result:
         self.result, self.reason, self.findings = result, reason, findings
 
 
-def run(log, **kw):
-    return done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, append=log.append, **kw)
+class Guard:
+    """A stand-in for landed: it records each commit asked and answers True only for the commit it expects."""
+
+    def __init__(self, want=COMMIT):
+        self.want, self.calls = want, []
+
+    def __call__(self, commit):
+        self.calls.append(commit)
+        return True if commit == self.want else 'landed: not the expected commit'
+
+
+def run(log, guard=None, **kw):
+    return done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, append=log.append,
+                     landed=Guard() if guard is None else guard, **kw)
 
 
 def state_of(log):
@@ -116,18 +128,19 @@ class D1Arguments(unittest.TestCase):
                ('now', NOW.replace(microsecond=5)), ('now', '2026-11-12')]
         for name, value in bad:
             log = Log().accepted()
+            guard = Guard()
             args = dict(good, **{name: value})
-            res = done.done(read_log=log.read_log, append=log.append, **args)
+            res = done.done(read_log=log.read_log, append=log.append, landed=guard, **args)
             self.assertEqual((res['result'], res['reason']), ('refused', 'argument'), (name, value))
             self.assertTrue(any(name.split('_')[0] in f for f in res['findings']), (name, res['findings']))
-            self.assertEqual((log.reads, log.appends), (0, []), name)
+            self.assertEqual((log.reads, log.appends, guard.calls), (0, [], []), name)
             self.assertEqual(set(res), done.RESULT_KEYS)
 
     def test_defaults_are_bound_at_call_time(self):
         """TASK-131 AC2: read_log and append default to writer.read_log and writer.append_event, bound at call time."""
         log = Log().accepted()
         with mock.patch.object(writer, 'read_log', log.read_log), mock.patch.object(writer, 'append_event', log.append):
-            res = done.done(FS_ROOT, TASK, EV, REC, NOW)
+            res = done.done(FS_ROOT, TASK, EV, REC, NOW, landed=Guard())
         self.assertEqual(res['result'], 'done', res)
         self.assertEqual((log.reads, len(log.appends)), (1, 1))
 
@@ -138,19 +151,21 @@ class D2Log(unittest.TestCase):
         """TASK-131 AC2: a log that records.check_log finds anything in gives "refused", reason "log", nothing appended."""
         log = Log().accepted()
         log.log += b'this is not a log line\n'
-        res = run(log)
+        guard = Guard()
+        res = run(log, guard)
         self.assertEqual((res['result'], res['reason']), ('refused', 'log'), res)
-        self.assertEqual(log.appends, [])
+        self.assertEqual((log.appends, guard.calls), ([], []))
 
     def test_a_read_that_fails_or_is_not_bytes_is_refused(self):
         """TASK-131 AC2: read_log raising, or giving anything but bytes, gives "refused", reason "log"."""
         def boom(root):
             raise OSError('no')
         for reader in (boom, lambda root: 'text', lambda root: None):
-            appends = []
-            res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=reader, append=lambda *a, **k: appends.append(a))
+            appends, guard = [], Guard()
+            res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=reader, append=lambda *a, **k: appends.append(a),
+                            landed=guard)
             self.assertEqual((res['result'], res['reason']), ('refused', 'log'), res)
-            self.assertEqual(appends, [])
+            self.assertEqual((appends, guard.calls), ([], []))
 
 
 class D3State(unittest.TestCase):
@@ -176,25 +191,28 @@ class D3State(unittest.TestCase):
             log = Log()
             build(log)
             self.assertEqual(state_of(log), want, want)
-            res = run(log)
+            guard = Guard()
+            res = run(log, guard)
             self.assertEqual((res['result'], res['reason']), ('refused', 'state'), (want, res))
-            self.assertEqual(log.appends, [], want)
+            self.assertEqual((log.appends, guard.calls), ([], []), want)
         log = Log()
         log.decided('d')
-        res = run(log)
+        guard = Guard()
+        res = run(log, guard)
         self.assertEqual((res['result'], res['reason']), ('refused', 'state'), res)
-        self.assertEqual(log.appends, [])
-        res = run(Log())
-        self.assertEqual((res['result'], res['reason']), ('refused', 'state'), res)
+        self.assertEqual((log.appends, guard.calls), ([], []))
+        res = run(Log(), guard)
+        self.assertEqual((res['result'], res['reason'], guard.calls), ('refused', 'state', []), res)
 
     def test_a_done_task_with_another_record_is_refused(self):
         """TASK-131 AC2, AC3: a DONE task whose last task.done names another record than the last accepting
         decision.acceptance is refused with reason "state" and nothing appended."""
         log = Log().accepted('dec-1').add('task.done', {'decision_record': 'dec-other'})
         self.assertEqual(state_of(log), 'DONE')
-        res = run(log)
+        guard = Guard()
+        res = run(log, guard)
         self.assertEqual((res['result'], res['reason']), ('refused', 'state'), res)
-        self.assertEqual(log.appends, [])
+        self.assertEqual((log.appends, guard.calls), ([], []))
 
 
 class D4Record(unittest.TestCase):
@@ -204,17 +222,19 @@ class D4Record(unittest.TestCase):
         with next_task_state ACCEPTED and no approval record) is refused with reason "record"."""
         log = Log().accepted('dec-1').decided('dec-2', 'NEEDS_REVIEW', 'ACCEPTED')
         self.assertEqual(state_of(log), 'ACCEPTED')
-        res = run(log)
+        guard = Guard()
+        res = run(log, guard)
         self.assertEqual((res['result'], res['reason']), ('refused', 'record'), res)
-        self.assertEqual(log.appends, [])
+        self.assertEqual((log.appends, guard.calls), ([], []))
 
     def test_an_accepting_record_without_a_commit_is_refused(self):
         """TASK-131 AC2, AC3: an accepting record with no evaluated_commit is refused with reason "record"."""
         log = Log().approved().submitted().decided('dec-1', evaluated_commit=None)
         self.assertEqual(state_of(log), 'ACCEPTED')
-        res = run(log)
+        guard = Guard()
+        res = run(log, guard)
         self.assertEqual((res['result'], res['reason']), ('refused', 'record'), res)
-        self.assertEqual(log.appends, [])
+        self.assertEqual((log.appends, guard.calls), ([], []))
 
     def test_the_last_decision_after_the_last_approval_is_the_one_named(self):
         """TASK-131 AC2: the record named is the task's last decision.acceptance after its last task.approved, not an
@@ -276,9 +296,9 @@ class D5Append(unittest.TestCase):
                              (lambda *a, **k: Result('refused', None, []), ('refused', 'store')),
                              (lambda *a, **k: Result('duplicate'), ('duplicate', None)),
                              (lambda *a, **k: Result('appended'), ('done', None))):
-            res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, append=append)
+            res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, append=append, landed=Guard())
             self.assertEqual((res['result'], res['reason']), want, res)
-        res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log,
+        res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, landed=Guard(),
                         append=lambda *a, **k: Result('refused', 'fence', 'one string'))
         self.assertEqual((res['result'], res['reason']), ('refused', 'store'), res)
 
@@ -290,7 +310,7 @@ class D8Derived(unittest.TestCase):
         literals 'task-done-event', the task id and the record id, joined by newlines."""
         want = hashlib.sha256('\n'.join(('task-done-event', TASK, 'dec-1')).encode('utf-8')).hexdigest()
         log = Log().accepted('dec-1')
-        res = done.done(FS_ROOT, TASK, None, REC, NOW, read_log=log.read_log, append=log.append)
+        res = done.done(FS_ROOT, TASK, None, REC, NOW, read_log=log.read_log, append=log.append, landed=Guard())
         self.assertEqual((res['result'], res['reason']), ('done', None), res)
         self.assertEqual(log.appends, [('task.done', want, TASK, None, {'decision_record': 'dec-1'})])
         self.assertEqual(state_of(log), 'DONE')
@@ -300,7 +320,7 @@ class D8Derived(unittest.TestCase):
         ids = []
         for rid in ('dec-1', 'dec-2', 'dec-1'):
             log = Log().accepted(rid)
-            done.done(FS_ROOT, TASK, None, REC, NOW, read_log=log.read_log, append=log.append)
+            done.done(FS_ROOT, TASK, None, REC, NOW, read_log=log.read_log, append=log.append, landed=Guard())
             ids.append(log.appends[-1][1])
         self.assertNotEqual(ids[0], ids[1])
         self.assertEqual(ids[0], ids[2])
@@ -308,7 +328,7 @@ class D8Derived(unittest.TestCase):
     def test_a_string_id_is_kept(self):
         """TASK-312 AC2 (m7): a string event_id is the appended id, as before."""
         log = Log().accepted('dec-1')
-        res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, append=log.append)
+        res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, append=log.append, landed=Guard())
         self.assertEqual(res['result'], 'done', res)
         self.assertEqual(log.appends[-1][1], EV)
 
@@ -316,9 +336,10 @@ class D8Derived(unittest.TestCase):
         """TASK-312 AC2: the empty string and any value that is not a string are refused before any read, as before."""
         for bad in ('', 5, 0, [], b'x'):
             log = Log().accepted('dec-1')
-            res = done.done(FS_ROOT, TASK, bad, REC, NOW, read_log=log.read_log, append=log.append)
+            guard = Guard()
+            res = done.done(FS_ROOT, TASK, bad, REC, NOW, read_log=log.read_log, append=log.append, landed=guard)
             self.assertEqual((res['result'], res['reason']), ('refused', 'argument'), bad)
-            self.assertEqual((log.reads, log.appends), (0, []), bad)
+            self.assertEqual((log.reads, log.appends, guard.calls), (0, [], []), bad)
 
     def test_the_append_carries_the_hash_of_the_bytes_read(self):
         """TASK-312 AC2 (m2): the guard given to the append is the SHA-256 of the bytes that read_log gave, and the log
@@ -384,6 +405,96 @@ class D6Chain(unittest.TestCase):
         uncovered = []
         self.assertEqual(reconcile._done_tasks(events, uncovered), {TASK: COMMIT})
         self.assertEqual(uncovered, [])
+
+
+class D9Landed(unittest.TestCase):
+
+    def test_only_true_appends(self):
+        """TASK-334 AC1: landed is asked once with the evaluated_commit; only the answer True appends. A text is the
+        finding; any other answer is refused with a finding that does not show it."""
+        neither = 'landed: the check gave an answer that is neither True nor a text'
+        for answer, finding in (('landed: not yet', 'landed: not yet'), (1, neither), (False, neither),
+                                (None, neither), ('', neither), ([True], neither), (b'x', neither)):
+            log, asked = Log().accepted('dec-1'), []
+
+            def check(commit):
+                asked.append(commit)
+                return answer
+            res = run(log, check)
+            self.assertEqual((res['result'], res['reason'], res['findings']), ('refused', 'landed', [finding]), answer)
+            self.assertEqual((asked, log.appends), ([COMMIT], []), answer)
+
+    def test_a_raise_and_no_check_are_refused(self):
+        """TASK-334 AC1: a check that raises, and a call with no landed, are refused with reason "landed" and append
+        nothing."""
+        def boom(commit):
+            raise OSError('secret text')
+        log = Log().accepted('dec-1')
+        res = run(log, boom)
+        self.assertEqual((res['result'], res['reason'], res['findings']),
+                         ('refused', 'landed', ['landed: the check raised OSError']))
+        res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, append=log.append)
+        self.assertEqual((res['result'], res['reason']), ('refused', 'landed'), res)
+        self.assertEqual(log.appends, [])
+
+    def test_the_check_is_before_the_append(self):
+        """TASK-334 AC1: the check runs before the append."""
+        log, order = Log().accepted('dec-1'), []
+
+        def check(commit):
+            order.append('landed')
+            return True
+
+        def append(*args, **keywords):
+            order.append('append')
+            return log.append(*args, **keywords)
+        res = done.done(FS_ROOT, TASK, EV, REC, NOW, read_log=log.read_log, append=append, landed=check)
+        self.assertEqual((res['result'], order), ('done', ['landed', 'append']), res)
+
+    def test_a_duplicate_asks_nothing(self):
+        """TASK-334 AC1: a DONE task whose record is the same gives duplicate with no call of landed."""
+        log = Log().accepted('dec-1').add('task.done', {'decision_record': 'dec-1'})
+        guard = Guard()
+        res = run(log, guard)
+        self.assertEqual((res['result'], guard.calls, log.appends), ('duplicate', [], []), res)
+
+
+class D10Submitted(unittest.TestCase):
+
+    def refused(self, log):
+        self.assertEqual(state_of(log), 'ACCEPTED')
+        guard = Guard('b' * 40)
+        res = run(log, guard)
+        self.assertEqual((res['result'], res['reason']), ('refused', 'record'), res)
+        self.assertEqual((guard.calls, log.appends), ([], []))
+
+    def test_a_commit_the_task_never_submitted_is_refused(self):
+        """TASK-334 AC2 (DEF-0249): the evaluated_commit must be the commit of a task.submitted of the task."""
+        self.refused(Log().approved().submitted().decided('dec-1', evaluated_commit='b' * 40))
+
+    def test_a_commit_of_another_task_is_refused(self):
+        """TASK-334 AC2: a submission of another task does not count."""
+        log = Log().approved()
+        log.add('task.approved', {'contract_version': 'v1', 'contract_hash': HASH, 'approval_record': 'appr-2'},
+                task_id='TASK-502')
+        log.submitted('b' * 40, task_id='TASK-502').submitted().decided('dec-1', evaluated_commit='b' * 40)
+        self.refused(log)
+
+    def test_a_commit_of_an_earlier_cycle_is_refused(self):
+        """TASK-334 AC2: a submission before the last task.approved does not count."""
+        log = Log().approved().submitted('b' * 40).decided('dec-1', evaluated_commit='b' * 40)
+        log.add('task.done', {'decision_record': 'dec-1'})
+        log.add('task.stale', {'cause': 'intent_change', 'refers_to': 'SPEC-001'})
+        log.add('task.replanned', {'contract_version': 'v2', 'contract_hash': HASH}).approved()
+        log.submitted().decided('dec-2', evaluated_commit='b' * 40)
+        self.refused(log)
+
+    def test_an_earlier_submission_of_the_same_cycle_counts(self):
+        """TASK-334 AC2: any submission after the last task.approved counts."""
+        log = Log().approved().submitted('b' * 40).decided('d', 'NEEDS_REWORK', 'REWORK').submitted()
+        log.decided('dec-1', evaluated_commit='b' * 40)
+        res = run(log, Guard('b' * 40))
+        self.assertEqual(res['result'], 'done', res)
 
 
 def purity_findings(source):
