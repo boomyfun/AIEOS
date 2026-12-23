@@ -1,6 +1,6 @@
 # DEF-0261: a launched session can edit only the files that a settings rule names, and that file changes only at the owner's prompt
 
-- Status: open
+- Status: done
 - Opened: 2026-12-23 (session a8e50aac; docs/runs/TASK-334-acceptance.md)
 - Deferred by: decision agent (A41, A51), D-11376 (5) and D-11386
 - Decision group: A for the code (the pre-tool hook's answer or the starter, class high); a change of the live settings file waits for the owner's permission at the prompt (master-plan.md :117, DM A73)
@@ -37,3 +37,4 @@ its Work Order, another condition). DEF-0101, DEF-0105 and DEF-0187 were read wh
 
 ## Log
 - 2026-12-23: opened (D-11376 (5), D-11386).
+- 2026-12-24 (session a8e50aac; docs/runs/TASK-336-acceptance.md; decided by: decision agent (A41, A51), D-11422 on the owner's yes at MAIN 496901, recorded under D-11424): done for point 1. TASK-336 is on main at e58cf8234da54175619d9c3dcb149507195ebbfc, and main's CI read of that commit ended mismatches 0 (aieos-checks run 51436758362, aieos-native run 51436758293). No launched session has run with this hook yet. What stays denied: AIEOS's own program under src, paths with a dot part, settings files; no item of its own and not a v0.1 blocker (the owner's line at MAIN 487746). Point 2 (the two Edit rules) is not done and moves to DEF-0264; the instruction files the hook does not refuse are DEF-0263.
