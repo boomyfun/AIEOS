@@ -1263,7 +1263,7 @@ class WhatIsStatedTask074(unittest.TestCase):
                         drop |= set(range(body[0].lineno, body[0].end_lineno + 1))
             kept = [line for number, line in enumerate(text.splitlines(), 1) if number not in drop]
             return hashlib.sha256('\n'.join(kept).encode('utf-8')).hexdigest()
-        base = 'e2200b4421de6c618d0571e8d111d2f10aa4bff6d09298e1da682e94e066fdd2'
+        base = '3954d9f869ec1e3baab4505fdf71038ce564e756b66e49228ea41b113d3f15e1'
         self.assertEqual(program_digest(TEXT), base)
         self.assertNotEqual(program_digest(TEXT + '\n_BROKEN_COPY = 1\n'), base)
 
@@ -1518,10 +1518,33 @@ class Task336TheNamedPath(unittest.TestCase):
         self.withheld(('a.py',), WIN_ROOT + '\\src\\a.py')
 
     def test_other_white_space_at_the_end_gets_no_allow(self):
-        """TASK-336 AC4: a name that ends in other white space, U+00A0, under a wildcard entry gets no allow object."""
+        """TASK-336 AC4: a name that ends in other white space, U+00A0, gets no allow object: under a wildcard entry
+        (exit 0), and as the one literal entry of a write set, which the judge refuses (exit 2)."""
         for name in ('CLAUDE.md', 'x.json'):
             with self.subTest(name=name):
                 self.withheld(('docs/**',), WIN_ROOT + '\\docs\\' + name + '\u00a0')
+        c = Calls(contract=readable(('docs/CLAUDE.md\u00a0',)))
+        got = main_over(edit_call(WIN_ROOT + '\\docs\\CLAUDE.md\u00a0'), c)
+        self.assertEqual(got[:2], (2, ''))
+        self.assertEqual(c.core_args, [])
+
+    def test_a_look_alike_letter_in_the_root_gets_no_allow(self):
+        """TASK-336 AC5: a folder spelt with U+212A for "k" is not the root, though the judge's comparison takes it for
+        the root; no allow object, and nothing passed to the core."""
+        root, path = 'C:\\work\\p', 'C:\\wor\u212a\\p\\a.py'
+        self.assertEqual(claude_code.normalise_path(root, None, path), ('ok', 'a.py'))
+        for tool in ('Edit', 'Write'):
+            with self.subTest(tool=tool):
+                c = Calls(judge=tied(root), contract=readable(('a.py',)))
+                got = main_over(edit_call(path, tool), c)
+                self.assertEqual(got[:2], (0, ''))
+                self.assertEqual(c.core_args, [])
+
+    def test_the_root_in_another_ascii_case_approves(self):
+        """TASK-336 AC1: the root spelt in another ASCII letter case still gives the allow."""
+        c = Calls(judge=tied('C:\\work\\p'), contract=readable(('a.py',)))
+        code, out, err, _ = main_over(edit_call('c:\\WORK\\P\\a.py'), c)
+        self.assertEqual((code, json.loads(out), err), (0, ALLOWED, ''))
 
     def test_a_literal_entry_beside_a_wildcard_one_approves(self):
         """TASK-336 AC1: a literal entry of a write set that also holds a wildcard entry still gives the allow."""
@@ -1677,10 +1700,14 @@ class Task336WhatIsStated(unittest.TestCase):
                       'the path is a drive-letter path', 'no part of the whole path',
                       'the path is not under the folder that holds the running package',
                       'no existing part from the drive to the file', 'a drive alias that realpath does not resolve',
-                      'when prompts are off', 'by the program-folder check'):
+                      'when prompts are off', 'by the program-folder check', 'compared with only ASCII letters',
+                      'count as one, also where Windows keeps them apart',
+                      'a root with non-ASCII letters must be given in the same letter case',
+                      'both names and forbids is approved'):
             with self.subTest(words=words):
                 self.assertIn(words, doc)
-        for words in ('It writes nothing to standard output', 'This module opens no file, starts no process'):
+        for words in ('It writes nothing to standard output', 'This module opens no file, starts no process',
+                      'no policy file exists'):
             with self.subTest(words=words):
                 self.assertNotIn(words, doc)
 

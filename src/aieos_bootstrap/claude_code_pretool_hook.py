@@ -5,9 +5,10 @@ A program for a PreToolUse hook: before a tool call it ties the call to the sess
 task's contract at the base the launcher gives, judges the call against that contract's write-set and, for a Bash or
 PowerShell call, the shell allowlist read at that base from the policy file and the contract (TASK-076), and records
 every refusal on the write-set, git push or the shell allowlist through the core's violation
-path. Here no hook is placed: nothing wires this program into Claude Code, no matcher is chosen and no setting
-is changed by this task; placing it is the owner's (A51 item (4)), and the launcher that sets AIEOS_SESSION_ID,
-AIEOS_ROOT and AIEOS_BASE is specification 7's and not built here.
+path. By task TASK-072 no hook is placed: that task wired nothing into Claude Code, chose no matcher and changed no
+setting; a settings file outside this repository has since been made to run this program. Placing it is the owner's
+(A51 item (4)), and the launcher that sets AIEOS_SESSION_ID, AIEOS_ROOT and AIEOS_BASE is specification 7's and not
+built here.
 
 ``run(stdin_bytes, environ, working_folder, now, clock=None)`` judges one hook call, every outside value an argument,
 and returns a mapping with exactly exit_code, outcome ("allow" or "refuse"), reason (a word of REASONS) and findings.
@@ -70,8 +71,10 @@ function itself to run. It writes to standard output only the allow below, and o
 fails, part of it may be out already, with exit code 2); on exit code 2 it
 writes to standard error the one line "AIEOS: this tool call was refused by the AIEOS hook (<reason>)"; an Exception
 while writing that line keeps run's exit code; any other Exception inside main, a failing write or flush of the allow
-among them, gives exit code 2, reason "entry", and the line. It never returns 0 or 1 after an Exception, which, as
-Claude Code's documentation states (unmeasured, C6), would let the call go ahead.
+among them, gives exit code 2, reason "entry", and the line. Two Exceptions are caught before that handler: the
+OSError of os.getcwd (no folder is passed), and any Exception in the checks of the approval (exit code 0, no allow).
+For an Exception that reaches main's own handler it never returns 0 or 1, which, as Claude Code's documentation states
+(unmeasured, C6), would let the call go ahead.
 
 The approval of an edit (specification 5 revision 9; task TASK-336). Exit code 0 with no output lets the runtime's own
 permission rules decide, which, when prompts are off as the starter sets them, deny an Edit or a Write that no rule
@@ -82,6 +85,8 @@ for every other call it writes nothing. A path that fails a check gets exit code
 result keeps its four keys; the root and the path for main are an attribute of the mapping, not a key. The checks:
 - the write-set names the normalised path as itself, in an entry with no "*": a wildcard entry approves nothing, and
   a bare name approves only that file at the root;
+- the path begins with the root's own parts, compared with only ASCII letters allowed to differ in letter case (the
+  letter U+212A, which lower-cases to "k", is not taken as that letter);
 - the path is a drive-letter path (no "\\\\?\\", "\\\\.\\" or UNC form), holds no "..", and normalises under the root;
 - no part of the whole path, from the drive on and the root's own parts included, begins with ".", holds "~" or ":"
   (the drive's own colon excepted) or ends with a dot or a space; the file name is not CLAUDE.md and does not end
@@ -94,16 +99,19 @@ result keeps its four keys; the root and the path for main are an attribute of t
 Limits of the approval, stated: a project under a folder that begins with a dot gets no allow; a hard link inside the
 write-set reaches its other name; a link made between the check and the edit is not seen; a drive alias that realpath
 does not resolve is not seen; the judge and these checks are lexical beyond the link check and the resolution of the
-path by the program-folder check; a path form that cannot be reduced to a plain path under the root gets no allow, so
-an honest edit can be denied; a settings-like ending is never approved, in a user project too; other files that a tool
+path by the program-folder check; two roots that differ only in the case of an ASCII letter count as one, also where
+Windows keeps them apart; a root with non-ASCII letters must be given in the same letter case, else an honest edit is
+denied; a path that the contract both names and forbids is approved; a path form that cannot be reduced to a plain
+path under the root gets no allow, so an honest edit can be denied; a settings-like ending is never approved, in a user project too; other files that a tool
 reads as instructions or settings are not named here and can be approved when the write-set holds them; the hook is
 Claude's own code and nobody else checks it at run time. Whether the runtime honours the allow was seen once on build
 2.1.334 (a trial, not a measurement).
 
 Limits, stated:
-- The shell allowlist (TASK-076): no policy file exists, so the policy list reads as empty and, once the owner places
-  this hook, every shell call is refused (and ends the session, specification 5 :79-80) while a session holds a live
-  lease, until a policy file with entries exists at the base. Each existing contract's capabilities.shell.allow reads as
+- The shell allowlist (TASK-076): the self-build's policy file holds no shell entries, so the policy list reads as
+  empty and, under this hook as it is placed, every shell call is refused (and ends the session, specification 5
+  :79-80) while a session holds a live lease, until a policy file with entries exists at the base. Each existing
+  contract's capabilities.shell.allow reads as
   empty, by no entries or by entries outside the reader's form; only a contract written later with entries in the form
   gains any. The reader's grammars are fixed forms, narrower than YAML: any other shape reads as empty. The entry check
   accepted with TASK-062 refuses a first word such as timeout or python, so no list can allow the project's own command
@@ -224,7 +232,8 @@ def _no_constant(name):
 
 
 class _Judged(dict):
-    """run's mapping for an allowed edit: the four keys, and beside them the root and the path main may approve."""
+    """run's mapping for an allowed edit: the four keys; the root and the path main may approve are its attribute
+    "approval", not keys."""
 
 
 def _object(stdin_bytes):
@@ -340,10 +349,16 @@ def _no_link(path):
     return True
 
 
+def _same_root(root, path):
+    """True only when the path begins with the root's own parts; only ASCII letters may differ in letter case."""
+    top = [p.encode('utf-8').lower() for p in _parts(root)]
+    return [p.encode('utf-8').lower() for p in _parts(path)][:len(top)] == top
+
+
 def _may_approve(root, path):
     """Whether main may approve the edit of path: every check, and no allow after any exception."""
     try:
-        return _plain_path(root, path) and _outside_program(path) and _no_link(path)
+        return _same_root(root, path) and _plain_path(root, path) and _outside_program(path) and _no_link(path)
     except Exception:
         return False
 
@@ -505,7 +520,8 @@ def _say(reason):
 
 def main():
     """The hook's process: standard input, the environment, the working folder and the clock to run; returns run's exit
-    code, and 2 after any Exception. Writes to standard output only the allow of an approved edit."""
+    code, and 2 after an Exception that reaches its own handler (the OSError of os.getcwd and any Exception of the
+    approval's checks are caught before it). Writes to standard output only the allow of an approved edit."""
     try:
         stdin_bytes = sys.stdin.buffer.read()
         try:
