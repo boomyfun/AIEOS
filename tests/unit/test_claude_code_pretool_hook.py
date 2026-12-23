@@ -1263,7 +1263,7 @@ class WhatIsStatedTask074(unittest.TestCase):
                         drop |= set(range(body[0].lineno, body[0].end_lineno + 1))
             kept = [line for number, line in enumerate(text.splitlines(), 1) if number not in drop]
             return hashlib.sha256('\n'.join(kept).encode('utf-8')).hexdigest()
-        base = '3954d9f869ec1e3baab4505fdf71038ce564e756b66e49228ea41b113d3f15e1'
+        base = '67ebe1a802086a8074b343b0a273b4f54eef2e18402db8bda8f1f8a689968077'
         self.assertEqual(program_digest(TEXT), base)
         self.assertNotEqual(program_digest(TEXT + '\n_BROKEN_COPY = 1\n'), base)
 
@@ -1479,6 +1479,26 @@ class Task336TheAllow(unittest.TestCase):
                 main_over(edit_call(WIN_ROOT + '\\src\\a.py'), c, fail=fail)
                 self.assertEqual(c.stdout_dropped, dropped)
 
+    def test_a_failing_refusal_line_drops_standard_error(self):
+        """TASK-336 AC8: after a failing write or flush of the refusal line main drops sys.stderr, so that Python's flush
+        at exit cannot turn the exit code 2 into another; after a written line it keeps it."""
+        for fail, dropped in (('write', True), ('flush', True), (None, False)):
+            with self.subTest(fail=fail):
+                err, out = Out(fail), Out()
+                ps = Calls().patches() + [mock.patch.object(hook.sys, 'stdin', FakeStdin(WRITE_OUT)),
+                                          mock.patch.object(hook.sys, 'stdout', out),
+                                          mock.patch.object(hook.sys, 'stderr', err),
+                                          mock.patch.dict(hook.os.environ, ENV, clear=True)]
+                for p in ps:
+                    p.start()
+                try:
+                    code, after = hook.main(), hook.sys.stderr
+                finally:
+                    for p in reversed(ps):
+                        p.stop()
+                self.assertEqual((code, out.getvalue()), (2, ''))
+                self.assertIs(after, None if dropped else err)
+
     def test_a_refusal_writes_no_allow(self):
         """TASK-336 AC8: a write outside the write set stays exit 2, recorded, standard output empty."""
         c = Calls()
@@ -1560,6 +1580,17 @@ class Task336TheProgramsFolder(unittest.TestCase):
         self.assertFalse(hook._outside_program(inside))
         self.assertFalse(hook._outside_program(inside.upper()))
         self.assertTrue(hook._outside_program(WIN_ROOT + '\\src\\a.py'))
+
+    def test_the_resolved_form_of_the_folder_is_inside(self):
+        """TASK-336 AC3: a path under the resolved form of the program's folder gets no allow, also when it lies under
+        no part of the folder as given."""
+        path = 'Q:\\made-up-resolved\\a.py'
+        real = os.path.realpath
+        self.assertTrue(hook._outside_program(path))
+        with mock.patch.object(hook.os.path, 'realpath',
+                               lambda p: 'Q:\\made-up-resolved'
+                               if os.path.normcase(p) == os.path.normcase(PACKAGE_PARENT) else real(p)):
+            self.assertFalse(hook._outside_program(path))
 
     def test_a_resolved_path_into_the_folder_is_inside(self):
         """TASK-336 AC3: a path that resolves into the folder gets no allow, and so does a failing resolution or one
@@ -1703,11 +1734,14 @@ class Task336WhatIsStated(unittest.TestCase):
                       'when prompts are off', 'by the program-folder check', 'compared with only ASCII letters',
                       'count as one, also where Windows keeps them apart',
                       'a root with non-ASCII letters must be given in the same letter case',
-                      'both names and forbids is approved'):
+                      'both names and forbids is approved', 'The allow goes out with exit code 0',
+                      'main then drops sys.stderr', 'Some Exceptions do not reach',
+                      'lists no directory'):
             with self.subTest(words=words):
                 self.assertIn(words, doc)
         for words in ('It writes nothing to standard output', 'This module opens no file, starts no process',
-                      'no policy file exists'):
+                      'no policy file exists', 'Two Exceptions are caught before that handler',
+                      'and only with exit code 0', 'with no directory walk'):
             with self.subTest(words=words):
                 self.assertNotIn(words, doc)
 

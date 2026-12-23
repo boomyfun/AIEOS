@@ -60,19 +60,21 @@ store's, the judge's or the core's findings, from standard input, from the envir
    input that is not bytes is hashed as no bytes: on the judged path (steps 4 and 5) the entry then refuses it without
    a record, while on the bad-base and contract paths of steps 2 and 3 its record goes to step 5 (the form check,
    redaction, then the core path) with the empty-bytes hash in its ids (main passes bytes only, so a non-bytes input,
-   and these ids, do not occur under main). The tool_use_id and the hash are read from bytes() of the input while the entry parses the object
-   itself, so a bytes subclass whose __bytes__ gives other bytes gets ids from those other bytes (main cannot reach it
-   either).
+   and these ids, do not occur under main). The tool_use_id and the hash are read from bytes() of the input while the
+   entry parses the object itself, so a bytes subclass whose __bytes__ gives other bytes gets ids from those other
+   bytes (main cannot reach it either).
 6. No exception escapes run for an Exception: one gives exit code 2, "refuse", reason "entry", the type name only.
 
 ``main()`` reads standard input whole as bytes, os.environ, the process's working folder (None when os.getcwd() raises
 OSError) and the clock (the process clock rounded up to the next whole second) once for now, and passes the clock
-function itself to run. It writes to standard output only the allow below, and only with exit code 0 (when its flush
-fails, part of it may be out already, with exit code 2); on exit code 2 it
-writes to standard error the one line "AIEOS: this tool call was refused by the AIEOS hook (<reason>)"; an Exception
-while writing that line keeps run's exit code; any other Exception inside main, a failing write or flush of the allow
-among them, gives exit code 2, reason "entry", and the line. Two Exceptions are caught before that handler: the
-OSError of os.getcwd (no folder is passed), and any Exception in the checks of the approval (exit code 0, no allow).
+function itself to run. It writes to standard output only the allow below. The allow goes out with exit code 0; when
+its flush fails, part of it may be out already, and then the exit code is 2. On exit code 2 it writes to standard error
+the one line "AIEOS: this tool call was refused by the AIEOS hook (<reason>)"; an Exception while writing or flushing
+that line keeps run's exit code, and main then drops sys.stderr, so that Python's flush at exit cannot turn the code 2
+into 120; any other Exception inside main, a failing write or flush of the allow among them, gives exit code 2, reason
+"entry", and the line. Some Exceptions do not reach main's own handler: any in run, the reading of the write-set's own
+name for the path included (reason "entry", exit code 2); the OSError of os.getcwd (no folder is passed); any in
+_may_approve's checks (exit code 0, no allow); and one while the line is written (the exit code is kept).
 For an Exception that reaches main's own handler it never returns 0 or 1, which, as Claude Code's documentation states
 (unmeasured, C6), would let the call go ahead.
 
@@ -102,10 +104,10 @@ does not resolve is not seen; the judge and these checks are lexical beyond the 
 path by the program-folder check; two roots that differ only in the case of an ASCII letter count as one, also where
 Windows keeps them apart; a root with non-ASCII letters must be given in the same letter case, else an honest edit is
 denied; a path that the contract both names and forbids is approved; a path form that cannot be reduced to a plain
-path under the root gets no allow, so an honest edit can be denied; a settings-like ending is never approved, in a user project too; other files that a tool
-reads as instructions or settings are not named here and can be approved when the write-set holds them; the hook is
-Claude's own code and nobody else checks it at run time. Whether the runtime honours the allow was seen once on build
-2.1.334 (a trial, not a measurement).
+path under the root gets no allow, so an honest edit can be denied; a settings-like ending is never approved, in a user
+project too; other files that a tool reads as instructions or settings are not named here and can be approved when the
+write-set holds them; the hook is Claude's own code and nobody else checks it at run time. Whether the runtime honours
+the allow was seen once on build 2.1.334 (a trial, not a measurement).
 
 Limits, stated:
 - The shell allowlist (TASK-076): the self-build's policy file holds no shell entries, so the policy list reads as
@@ -148,9 +150,10 @@ Limits, stated:
 - The tie, the contract reader and the judge compose here on a Windows root; CI runs on Linux, so that composition and
   the real-store path of a record and then a repeat are shown only with stand-ins.
 
-This module opens no file (for the approval it asks the file system for the attributes and the resolved name of a path,
-with no directory walk), starts no process, keeps no state between calls and reaches the store and the event log only
-through the store lookup and the core's violation path. It names the project-state directory only by that phrase.
+This module opens no file (for the approval it asks the file system for the attributes of each existing part of the
+path and for the resolved name of a path, and lists no directory), starts no process, keeps no state between calls and
+reaches the store and the event log only through the store lookup and the core's violation path. It names the
+project-state directory only by that phrase.
 
 One limit of the shell allowlist reader, repeated here: a contract that read_contract refuses only at its parse or task
 step may still give a shell list; harmless, the hook stops at its step 3 first.
@@ -510,18 +513,21 @@ def _whole_second_now():
 
 
 def _say(reason):
-    """Writes the standard-error line; False when the write raised (the exit code is kept either way)."""
+    """Writes and flushes the standard-error line; False when that raised (the exit code is kept either way)."""
     try:
         sys.stderr.write(STDERR_LINE % reason)
+        sys.stderr.flush()
     except Exception:
+        sys.stderr = None  # else Python flushes again at exit, fails and turns the code 2 into 120
         return False
     return True
 
 
 def main():
     """The hook's process: standard input, the environment, the working folder and the clock to run; returns run's exit
-    code, and 2 after an Exception that reaches its own handler (the OSError of os.getcwd and any Exception of the
-    approval's checks are caught before it). Writes to standard output only the allow of an approved edit."""
+    code, and 2 after an Exception that reaches its own handler. The Exceptions that do not reach it: any in run (reason
+    "entry", exit code 2), the OSError of os.getcwd, any in _may_approve's checks (no allow) and one while the
+    standard-error line is written. Writes to standard output only the allow of an approved edit."""
     try:
         stdin_bytes = sys.stdin.buffer.read()
         try:
