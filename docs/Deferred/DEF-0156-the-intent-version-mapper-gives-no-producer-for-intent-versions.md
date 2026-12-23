@@ -1,6 +1,6 @@
 # DEF-0156: the intent-version mapper: the source intent_versions of the evaluation has no producer, so no real evaluation can pass the gap check
 
-- Status: open
+- Status: done
 - Opened: 2026-11-25 (session 0be70981; the records of TASK-158; D-7061 M8, D-7063 S13, D-7095)
 - Deferred by: decision agent (A41, A51), D-7061 (Q-IV (ii))
 - Decision group: A for a mapper that only implements a written spec rule; any new or changed rule of what a version is goes to the owner or waits for CR-002, as does any spec text (docs/specs/** is risk R6)
@@ -28,3 +28,4 @@ DEF-0152 (the producer and that duty); DEF-0154; DEF-0155; DEF-0074; docs/tasks/
 - 2026-11-27 (session 228f426b; closure pass 1 of the deferred items, D-7443, D-7444; decided by: decision agent (A41, A51), D-7444): scheduled.
 - 2026-11-28 (session 228f426b; BT4, the pre-run record of the second real run, D-7773 and D-7774; decided by: decision agent (A41, A51), D-7773): the second run gives each task one traced document versioned by a decision-matrix row (F94, F95; A2); the item closes when evaluate passes the gap check on the run (C6). The record is docs/runs/second-real-run-pre-run-record.md. Status unchanged.
 - 2026-12-07 (TASK-239, acceptance D-9376): the line of 2026-11-27 (TASK-163) no longer holds for a contract made by `aieos run --trace`: the command now refuses a traced file that the decision matrix of the base commit gives no version. Status unchanged: no real run has passed the gap check.
+- 2026-12-23: done (session a8e50aac; decided by: decision agent (A41, A51), D-11366 (8)): a real run has passed the gap check, so the sentences of the lines above that say none has are overtaken: log lines 112 and 113 are TASK-233 of the second real run, with intent_versions mapped to "v2", and both evaluations of the seventh real run passed the gap check (docs/runs/seventh-real-run-result.md R16). The duty about dotted intent_versions keys is settled: the key patterns of the contract reader allow dots and slashes (base_inputs.py :93, :94). The limits of the line of 2026-11-26 are not changed by this closure.

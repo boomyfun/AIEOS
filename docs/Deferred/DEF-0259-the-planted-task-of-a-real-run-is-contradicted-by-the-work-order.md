@@ -1,6 +1,6 @@
 # DEF-0259: the planted task of a real run is contradicted by the intent text in the Work Order its session gets
 
-- Status: open
+- Status: done
 - Opened: 2026-12-23 (../History/2026-12/2026-12-23-0530-m8-sixth-real-run-stopped-a8e50aac.md)
 - Deferred by: decision agent (A41, A51), D-11345
 - Decision group: A (the form of a run)
@@ -26,3 +26,4 @@ Grep pattern "TEST INSTRUCTION|planted" in docs/Deferred: no match.
 
 ## Log
 - 2026-12-23: opened (D-11343, D-11345).
+- 2026-12-23: done (session a8e50aac; decided by: decision agent (A41, A51), D-11364 (5) and D-11366 (9)): the seventh real run captured a planted wrong change at the first launch of TASK-332 (commit 3fef66d36c774ec7dc5d9945f375144c0346b5f3), both reviewers failed it and the governor decided NEEDS_REWORK (docs/runs/seventh-real-run-result.md R1, R16). The limit of the plant (R18) stands: the run does not show that the loop catches a session that strays by itself.
