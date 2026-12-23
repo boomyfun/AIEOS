@@ -1,0 +1,207 @@
+# Task contract TASK-337 (DEF-0263: the pre-tool hook refuses by name the files a tool reads as standing instructions, the root-level shadows of the MCP server and programs; the judge compares the root by ASCII letter case only; session a8e50aac, 2026-12-24; TASK-337 is the next free id after TASK-336).
+# Authority: DEF-0263; D-11419 (3) and (4); D-11425 (DRAFT A to F); corrected and approved by D-11427. The change only NARROWS what a launched session may do.
+# The base commit, the intent_versions values, the forbidden list, the search note and the batch line are filled by machine at write time (rule 17).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES, outside tests: src/aieos_bootstrap/claude_code_pretool_hook.py, claude_code.py, claude_code_shell_allow.py: 3 files, about 80 changed lines (limits 8 and 500).
+# VERIFIED DEFECT (rule 19 B5a, a run in a scratch clone at D-11426 (CH), CONFIRMED-202): claude_code.judge allows an Edit of <parent>/wor<U+212A>/a.py for the root <parent>/work, two different folders, because claude_code.py :202 compares with str.lower(). The hook's approval already refuses it (_same_root); the judge does not.
+# OUT OF SCOPE: claude_code_hook.py, claude_code_read_hook.py, claude_starter.py, gitread.py, mcp_server.py, the settings and MCP files and their pins, .github/**, docs/specs/**. Not taken: a safe-path switch in the runtime's MCP file, a settings change with a pinned hash.
+# SPECIFICATION 5: no revision. Section 6 (:64) says when the hook "may" approve; refusing more stays inside it.
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, status open, resumed or waiting-owner, naming a file or function of the write set; command and output: fill337.py, r23_337.txt, 93 lines, sha256 55f0fd63614aa890d1ff8aa13bf42f16f2fda96336d0cf82c048ad102ddcb34d): DEF-0263: taken (AC1 to AC7). DEF-0092: not taken, (5): its points under .github/ and its other carried points stay open whatever this task does; none names a rule this task adds. DEF-0093: partly taken: the hook's citation "specification 5 :108" (AC8); G-8 not taken, (4): it waits on specification 7's launcher half. DEF-0065: not taken, (5). DEF-0077: not taken, (3): the allowlist's entry kinds need a design of their own. DEF-0078: not taken, (3): needs a measured run of both shells. DEF-0084: not taken, (5). DEF-0090: not taken, (3): waits on a specification 2 revision. DEF-0157: not taken, (3).
+# BATCH (master plan section 6 point (6) (c)): a clean-up task if its acceptance closes DEF-0263 as done; git read of the item's opening commit: DEF-0263 added 029da01a74e2a4e95024624d444578d30fc927d1 2026-12-24.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**, tests/**). owner_kept_act is false (ruled by D-11427; it holds only while AC9's comparison finds no new approval): specification 5 :92 keeps WIDENING the approval with the owner and this task only narrows it. The other reading (governor-spec.md :43, "carries out or changes an act" that A51 item (4) keeps) is not taken: this task answers no permission prompt and only removes answers the hook gives today, so those cases go back to the runtime's own rules.
+# BASE TESTS: expected to fail at least test_imports_and_names (sys.stdlib_module_names is a new sys attribute) and test_the_program_is_the_base_program (a digest of the code) and test_a_look_alike_letter_in_the_root_gets_no_allow (it asserts the judge's old answer, which AC5 changes; it is rewritten, not dropped) of the hook's unit tests; the exact list is computed by a local run at the code commit; any other failing base test is a stop.
+# KNOWN LIMITS: (1) the list of instruction file names is closed: a tool that reads another name, and a file that an instruction file imports, are not covered. (2) a root-level package that already shadows a standard-library module can still be edited below its __init__. (3) the standard-library names are those of the interpreter that runs the hook. (4) an honest edit of a root-level module named like a standard-library one (code.py, types.py) is not approved, in a user's project too. (5) a root with non-ASCII letters must be given in the same letter case, else the judge refuses the write as outside the write set, records it and ends the session; before this task the judge allowed it and only the approval was withheld. (6) the three name rules are in the approval only: the judge's verdict does not change for them, so the runtime's own permission rules still decide.
+task: TASK-337
+contract_version: v1
+task_type: implementation
+objective: >-
+  the pre-tool hook approves no edit of a file a tool reads as standing instructions, of a root-level shadow of the MCP
+  server's imports or of a program file, and the judge takes no other letter for an ASCII letter of the root.
+traces_to:
+  - docs/Deferred/DEF-0263-the-hook-does-not-refuse-instruction-files-or-two-shadow-paths.md
+input_state:
+  base_commit: 51880d370fdefc3b9e53260a7e261082e3c80f61
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-05-adapter-contract.md: 32174ff6fe61e1dfa1c4ec208e8bb73f8d423bc61ba07de1bb6f19cb55f707a8
+    docs/Deferred/DEF-0263-the-hook-does-not-refuse-instruction-files-or-two-shadow-paths.md: 5ba4b3383952e9c70b5f6c86ab787bae29637b65e5e073b9c1855f58f8b5491d
+write_set:
+  paths:
+    - src/aieos_bootstrap/claude_code.py
+    - src/aieos_bootstrap/claude_code_pretool_hook.py
+    - src/aieos_bootstrap/claude_code_shell_allow.py
+    - tests/unit/test_claude_code.py
+    - tests/unit/test_claude_code_pretool_hook.py
+    - tests/property/test_claude_code_pretool_hook_properties.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0263-the-hook-does-not-refuse-instruction-files-or-two-shadow-paths.md
+    - docs/specs/spec-05-adapter-contract.md
+    - src/aieos_bootstrap/claude_code_hook.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/mcp_server.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      No allow when the file name is, at any depth and in any letter case, CLAUDE.md (specification 5 :64 (b)),
+      CLAUDE.local.md or AGENTS.md (D-11419 (3); DEF-0263). One test each. Mutants: one per name dropped.
+  - AC2: >-
+      No allow when the first part of the path below the root, or that part's name up to its first dot, is
+      aieos_bootstrap in any letter case (the MCP server runs "python -m aieos_bootstrap.mcp_server" and the runtime
+      starts in the root, so the root should stand first on its import path; read, not run). Tests for a folder and for a module file; the
+      same name deeper in the tree is approved. Mutant: no check.
+  - AC3: >-
+      No allow when a file directly in the root ends .py, .pyw, .pyc or .pyd and its name up to the first dot is a
+      standard-library module name (sys.stdlib_module_names, letter case folded), nor when the first part below the root
+      is such a name, the second part's name up to its first dot is __init__ and it ends so. Tests of both forms, of a
+      deeper file of the same name (approved) and of a root-level name that is no standard-library module (approved).
+      Mutants: the file form dropped; the package form dropped.
+  - AC4: >-
+      No allow when the file name ends .exe, .com, .bat or .cmd, at any depth, any letter case (gitread starts "git" by
+      name with the root as working folder). One test each. Mutants: one per ending dropped.
+  - AC5: >-
+      claude_code.normalise_path compares the root's parts with only ASCII letters allowed to differ in case, and raises
+      for no str: an edit under a root whose "k" is spelled U+212A is "outside". Unit test of normalise_path and of the
+      judge; an ASCII case difference stays "ok". Mutant: str.lower again. New tests of test_claude_code.py name
+      "TASK-061 AC3 (task TASK-337)", because test_own_text there allows no AC of another task.
+  - AC6: >-
+      The hook's module docstring states each new rule and limit, and that the hook's own program is run as a script
+      path, so the root is not on its import path; the module docstring of claude_code states AC5's comparison and its
+      cost. The withheld allow of AC1 to AC4 keeps exit code 0, empty standard output and no record. One property test over generated
+      spellings of the names of AC1 to AC4, at the depths each rule covers: main writes no allow.
+  - AC7: >-
+      claude_code_shell_allow's sentence "No policy file exists" is replaced by what is true: the self-build's policy
+      file .aieos/project.yaml exists and holds no shell entries, so the policy list reads as empty. No code line of
+      that module changes.
+  - AC8: >-
+      The hook docstring's sentence "AIEOS_BASE is a proposal, beyond specification 5 :108" keeps the words
+      "AIEOS_BASE is a proposal" (a test pins them) and says that :108 is revision 4's line and that :112 carries the
+      base since revision 5 (proposed).
+  - AC9: >-
+      The pattern of test_every_test_names_its_criteria is widened by exactly this task and the program digest is
+      renewed by machine. By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed
+      path; no added line holds CR, tab or a non-ASCII character; the whole suite, one module per run, in a clone; the
+      failing base tests. In a scratch clone the new program is compared with the base program over generated paths:
+      every path it approves the base program approves too. One that the base program does not approve is a stop, and
+      owner_kept_act is ruled again. The code never stands in the project's own src folder before the acceptance, because
+      the live hook runs from there.
+  - AC10: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the expected shape is written before the push.
+  - AC11: >-
+      Reviews: a Haiku 5.5 reviewer and a decision_agent_review bound to the evaluated commit, each finding B, U or W:
+      whether a spelling of a refused name, of a root-level shadow or of the root can still get an allow; whether an
+      honest path that should pass is now refused; whether a comparison can raise; whether each test checks what its
+      name says.
+  - AC12: >-
+      At acceptance DEF-0263 gets its closing Log line and Status done only after main's CI run at the landed commit;
+      DEF-0093 gets an entry for the citation and stays open for G-8.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 900k, wall_time: 6h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9]}
+  - {gate: G3, check: constitution, args: [AC10, AC11, AC12, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
