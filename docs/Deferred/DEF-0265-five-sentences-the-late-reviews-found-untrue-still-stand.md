@@ -30,3 +30,4 @@ Grep over docs/Deferred, pattern `record cannot choose|TASK-005b|not in the form
 
 ## Log
 - 2026-12-24: opened (D-11424 (5), recorded under D-11425).
+- 2026-12-25 (TASK-341, docs/runs/TASK-341-acceptance.md): a sixth point: src/aieos_bootstrap/records.py :76 cites specification 2 ':283' for the keys recorded and not checked; that text now stands at :287. Text only; Blocks v0.1: no.
