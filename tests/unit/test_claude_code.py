@@ -92,7 +92,7 @@ class Paths(unittest.TestCase):
 
     def test_the_root_by_ascii_case_only(self):
         """TASK-061 AC3 (task TASK-337): only ASCII letters of the root may differ in case; U+212A is not "k", another
-        case of a non-ASCII letter is outside, and no str raises, a lone surrogate included."""
+        case of a non-ASCII letter is outside, and no path here raises, one with a lone surrogate included."""
         n, root = claude_code.normalise_path, 'C:\\work\\p'
         self.assertEqual(n(root, None, 'c:/WORK/P/a.py'), ('ok', 'a.py'))
         self.assertEqual(n(root, None, 'C:\\wor\u212a\\p\\a.py')[0], 'outside')

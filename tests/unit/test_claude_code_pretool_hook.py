@@ -1265,7 +1265,7 @@ class WhatIsStatedTask074(unittest.TestCase):
                         drop |= set(range(body[0].lineno, body[0].end_lineno + 1))
             kept = [line for number, line in enumerate(text.splitlines(), 1) if number not in drop]
             return hashlib.sha256('\n'.join(kept).encode('utf-8')).hexdigest()
-        base = 'bddcf3b0ffe41a62ee99df68c8c4f5fb78047f95bd78a2e2cc5f55d99e8aec80'
+        base = 'ec8552626757ebea65baff0eb9f8735a03b552f5f1110040a0c5912f506064fc'
         self.assertEqual(program_digest(TEXT), base)
         self.assertNotEqual(program_digest(TEXT + '\n_BROKEN_COPY = 1\n'), base)
 
@@ -1794,6 +1794,13 @@ class Task337TheNames(unittest.TestCase):
         """TASK-337 AC2: a module file of that name directly in the root."""
         self.refused('\\aieos_bootstrap.py', '\\Aieos_Bootstrap.cp312-win_amd64.pyd', '\\aieos_bootstrap')
 
+    def test_the_runtime_package(self):
+        """TASK-337 AC2, widened by D-11432: a root-level folder or module named aieos_runtime, from which the launch
+        command imports the starter; the same name deeper, or a longer one, is approved."""
+        self.refused('\\aieos_runtime\\__init__.py', '\\AIEOS_Runtime\\claude_starter.py', '\\aieos_runtime.d\\a.py',
+                     '\\aieos_runtime.py')
+        self.taken('\\src\\aieos_runtime\\a.py', '\\aieos_runtime_x\\a.py')
+
     def test_the_server_name_deeper_is_taken(self):
         """TASK-337 AC2: the same name deeper in the tree, or a longer name, is approved."""
         self.taken('\\src\\aieos_bootstrap\\a.py', '\\src\\aieos_bootstrap.py', '\\aieos_bootstrap_x\\a.py')
@@ -1834,7 +1841,7 @@ class Task337TheNames(unittest.TestCase):
         """TASK-337 AC6: through main, each rule gives exit 0, empty standard output and nothing passed to the core,
         and a plain name beside them gets the allow."""
         for rel in ('CLAUDE.local.md', 'docs/AGENTS.md', 'aieos_bootstrap/a.py', 'code.py', 'json/__init__.py',
-                    'tools/git.exe'):
+                    'tools/git.exe', 'aieos_runtime/claude_starter.py'):
             with self.subTest(rel=rel):
                 c = Calls(contract=readable((rel,)))
                 got = main_over(edit_call(WIN_ROOT + '\\' + rel.replace('/', '\\')), c)
@@ -1849,7 +1856,8 @@ class Task337WhatIsStated(unittest.TestCase):
     def test_the_docstring_states_the_rules_and_limits(self):
         """TASK-337 AC6: the module docstring states each new rule and limit and how the hook's program is run."""
         doc = ' '.join(ast.get_docstring(ast.parse(TEXT)).split())
-        for words in ('CLAUDE.local.md or AGENTS.md', '.exe, .com, .bat or .cmd', 'is not aieos_bootstrap',
+        for words in ('CLAUDE.local.md or AGENTS.md', '.exe, .com, .bat or .cmd',
+                      'is not aieos_bootstrap or aieos_runtime', 'the list of program endings is closed too',
                       'sys.stdlib_module_names', 'a root-level __init__ file', 'instruction file names is closed',
                       'can still be edited below its __init__', 'the interpreter that runs the hook',
                       'an honest edit of a root-level module', 'in the approval only',

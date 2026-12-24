@@ -93,11 +93,12 @@ result keeps its four keys; the root and the path for main are an attribute of t
 - no part of the whole path, from the drive on and the root's own parts included, begins with ".", holds "~" or ":"
   (the drive's own colon excepted) or ends with a dot or a space; the file name is not CLAUDE.md, CLAUDE.local.md or
   AGENTS.md and does not end .json, .toml, .yaml, .yml, .ini, .cfg, .exe, .com, .bat or .cmd (any letter case);
-- the first part below the root, or its name up to its first dot, is not aieos_bootstrap (any letter case): the MCP
-  server runs "python -m aieos_bootstrap.mcp_server" with the root as its working folder;
+- the first part below the root, or its name up to its first dot, is not aieos_bootstrap or aieos_runtime (any letter
+  case): the MCP server runs "python -m aieos_bootstrap.mcp_server" with the root as its working folder, and
+  "python -m aieos_bootstrap.cli" run from the root imports the starter from aieos_runtime;
 - a file directly in the root that ends .py, .pyw, .pyc or .pyd is not named, up to its first dot, like a
-  standard-library module (sys.stdlib_module_names, any letter case), and neither is the folder of a root-level
-  __init__ file of such an ending (task TASK-337);
+  standard-library module (sys.stdlib_module_names, any letter case), and neither is the folder, by its whole name, of
+  a root-level __init__ file of such an ending (task TASK-337);
 - the path is not under the folder that holds the running package, taken from this module's own __file__, letter case
   folded, the folder and the path each compared as given and as resolved (os.path.realpath); a resolved UNC form, or a
   resolution that raises, gives no allow (realpath can keep a part it cannot resolve as it is, without raising);
@@ -111,7 +112,8 @@ Windows keeps them apart; a root with non-ASCII letters must be given in the sam
 denied; a path that the contract both names and forbids is approved; a path form that cannot be reduced to a plain
 path under the root gets no allow, so an honest edit can be denied; a settings-like ending is never approved, in a user
 project too; the list of instruction file names is closed, so a file of another name that a tool reads as instructions
-or settings, or one that an instruction file imports, can be approved when the write-set holds it; a root-level package
+or settings, or one that an instruction file imports, can be approved when the write-set holds it; the list of program
+endings is closed too, so a script of another ending (.js, .vbs) can be approved; a root-level package
 that already shadows a standard-library module can still be edited below its __init__; the standard-library names are
 those of the interpreter that runs the hook, and an honest edit of a root-level module named like one of them (code.py,
 types.py) gets no allow, in a user project too; the name rules are in the approval only, so the judge's verdict does not
@@ -207,7 +209,7 @@ REFUSED_ENDINGS = ('.json', '.toml', '.yaml', '.yml', '.ini', '.cfg')
 INSTRUCTION_NAMES = ('claude.md', 'claude.local.md', 'agents.md')
 PROGRAM_ENDINGS = ('.exe', '.com', '.bat', '.cmd')
 MODULE_ENDINGS = ('.py', '.pyw', '.pyc', '.pyd')
-SERVER_PACKAGE = 'aieos_bootstrap'
+PROGRAM_PACKAGES = ('aieos_bootstrap', 'aieos_runtime')
 STDLIB_NAMES = frozenset(n.casefold() for n in sys.stdlib_module_names)
 ALLOW_OUTPUT = {'hookSpecificOutput': {'hookEventName': 'PreToolUse', 'permissionDecision': 'allow',
                                        'permissionDecisionReason': 'AIEOS: this file is in the write set of the task'}}
@@ -314,10 +316,10 @@ def _parts(path):
 
 
 def _shadows(below):
-    """True when the path below the root (its parts, case folded) is the MCP server's package or module, or a root-level
-    file or package __init__ named like a standard-library module."""
+    """True when the path below the root (its parts, case folded) is a package or module named like one of AIEOS's own
+    program packages, or a root-level file or package __init__ named like a standard-library module."""
     first = below[0].split('.')[0]
-    if first == SERVER_PACKAGE:
+    if first in PROGRAM_PACKAGES:
         return True
     if not below[-1].endswith(MODULE_ENDINGS):
         return False

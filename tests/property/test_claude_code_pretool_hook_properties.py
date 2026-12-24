@@ -286,7 +286,8 @@ def refused_name(rng):
     elif kind == 1:
         parts = folders + ['x' + str(rng.randrange(3)) + some_case(rng, rng.choice(('.exe', '.com', '.bat', '.cmd')))]
     elif kind == 2:
-        parts = [some_case(rng, 'aieos_bootstrap') + rng.choice(('', '.d'))] + folders + ['a.py']
+        parts = [some_case(rng, rng.choice(('aieos_bootstrap', 'aieos_runtime'))) + rng.choice(('', '.d'))]
+        parts += folders + ['a.py']
     elif kind == 3:
         parts = [some_case(rng, 'aieos_bootstrap' + rng.choice(('.py', '.pyc', '.cp312-win_amd64.pyd')))]
     elif kind == 4:
