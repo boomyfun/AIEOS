@@ -1,6 +1,6 @@
 # DEF-0263: the pre-tool hook does not refuse by name the files a tool reads as standing instructions, nor two shadow paths
 
-- Status: open
+- Status: done
 - Opened: 2026-12-24 (session a8e50aac; docs/runs/TASK-336-acceptance.md)
 - Deferred by: decision agent (A41, A51), D-11419 (3), (4) and D-11422 (5), recorded under D-11424
 - Decision group: A (a task on the hook, class high; it only narrows what the hook approves)
@@ -28,3 +28,4 @@ Grep over docs/Deferred, pattern `CLAUDE\.local|AGENTS\.md|git\.exe|shadow|stand
 
 ## Log
 - 2026-12-24: opened (D-11419 (4), D-11422 (5), recorded under D-11424).
+- 2026-12-24 (session a8e50aac; docs/runs/TASK-337-acceptance.md; decided by: decision agent (A41, A51), D-11437, recorded under D-11439): done. TASK-337 is on main at e13dbee97bf312c96f1862e495922642f750a656, and main's CI read of that commit ended mismatches 0 (aieos-checks run 51490869913, aieos-native run 51490869945). The hook approves no edit of CLAUDE.md, CLAUDE.local.md, AGENTS.md, a root-level shadow of the MCP server's imports or a program file; claude_code_shell_allow.py's sentence is corrected. The judge compares the root by ASCII letter case only. A root-level git.exe is refused by the program endings; the reason stands in the contract's AC4, not in the docstring. No launched session has run with this hook.
