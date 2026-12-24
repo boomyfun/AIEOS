@@ -29,8 +29,8 @@ and drift.violations (TASK-030).
    evidence.stale events by task id, then the violation.detected events), under the ids those functions derive. One
    exception (TASK-338): a stale event is left out when the log as read holds an evidence.stale event with the same
    event_id, task id and reason and another payload, and gives the task the uncovered entry "stale event not appended:
-   reason <reason>, records not listed <ids>". A rerun at the same trigger over an unchanged log appends nothing new: a
-   violation.detected event comes back as "duplicate", and the stale records already listed by an earlier
+   reason <reason>, records not listed <ids>". A rerun at the same trigger, with nothing logged since, appends nothing
+   new: a violation.detected event comes back as "duplicate", and the stale records already listed by an earlier
    evidence.stale event are not given again (stale.stale's own rule), so no evidence.stale event is made for them. The
    first other result stops the appends; the log is append-only, so nothing is undone.
 
@@ -48,8 +48,8 @@ tests pass stand-ins.
 
 Readings (the implementer's, not the contract's own words):
 - A task's decision record is looked up among the log's decision.acceptance events of that task; when several carry
-  the same record_id, the last one counts, unless their evaluated_commit values differ (step 2: ambiguous). When a
-  task has several task.done events, the last one counts.
+  the same record_id, the last one counts; when it accepts and has an evaluated_commit, but another match has another
+  one or none, the record is ambiguous (step 2). When a task has several task.done events, the last one counts.
 - stale.stale's own uncovered entries are passed on as {ref the task id, detail "<rule>, <its ref>: <its detail>"}.
 - A left-out task record is named by its record_id, or by "task_records[i]", its index in the list given to drift.
 - An append's result counts by its ``result`` text, as evaluation and submit read the writer's result: an object
@@ -71,17 +71,18 @@ Limits (AC12):
 - The walk has a bound. A merge's changed paths are not read (gitread's one pinned form gives none for a merge), so
   the tasks whose range holds one, and a merge trigger, are uncovered.
 - A DONE task for which stale.stale gives an error gets no stale computation in that run, and is named: for example a
-  task whose id has four or more digits (stale.stale takes exactly three) or whose record.added payloads repeat a
+  task whose id does not have exactly three digits (stale.stale takes no other) or whose record.added payloads repeat a
   record_id. stale.stale raising, or a failure inside the source-class filter, still refuses the whole run with reason
   "stale".
-- An evidence.stale event's id is derived from the task, the trigger and the reason only (TASK-023): a record added to
-  a DONE task after a run at the same trigger is not listed at that trigger (its event is left out and the record is
-  named), until a run at a later trigger lists it. A line written by hand under that id, task and reason with another
-  payload leaves the event out the same way.
+- An evidence.stale event's id is derived from the task, the trigger and the reason only (TASK-023): once the log holds
+  such an event, a stale record added to that task later is not listed for that trigger and reason (its event is left
+  out and the record is named), until a run at a later trigger lists it. A line written by hand under that id, task and
+  reason with another payload leaves the event out the same way.
 - A decision record whose record_id is repeated among the task's decision.acceptance events counts by its last
-  match when the matches agree on evaluated_commit, whatever the earlier ones decided (record ids are not checked for
-  uniqueness by the record checker). The task records given to drift are those of the tasks whose last
-  decision.acceptance evaluated the trigger, ambiguous or not.
+  match, whatever the earlier ones decided, unless that match accepts with an evaluated_commit and another match has
+  another one or none: then the task is uncovered as ambiguous (record ids are not checked for uniqueness by the
+  record checker). The task records given to drift are those of the tasks whose last decision.acceptance evaluated
+  the trigger, ambiguous or not.
 - The mapping helper names a step that the mapping does not name and a mapped step that is absent from the steps
   given; duplicate step names give duplicate record ids (a failure among them makes the article fail at drift), and
   a step's keys other than name and conclusion are not read.
@@ -467,6 +468,7 @@ def reconcile(root, repo, trigger_commit, values, rule_results, recorder, now, m
         held = {e['event_id']: e for e in events if e['type'] == 'evidence.stale'}
         plan = []
         for e in stale_events:
+            item = (e['event_type'], e['payload'], e['event_id'], e['task_id'])
             old = held.get(e['event_id'])
             if (old is not None and old.get('task_id') == e['task_id']
                     and old['payload'].get('reason') == e['payload']['reason'] and old['payload'] != e['payload']):
@@ -474,7 +476,7 @@ def reconcile(root, repo, trigger_commit, values, rule_results, recorder, now, m
                 uncovered.append({'ref': e['task_id'], 'detail': 'stale event not appended: reason %s, records not '
                                                                  'listed %s' % (e['payload']['reason'], ', '.join(left))})
                 continue
-            plan.append((e['event_type'], e['payload'], e['event_id'], e['task_id']))
+            plan.append(item)
         plan += [(e['event_type'], e['payload'], e['event_id'], None) for e in drift_events]
     except _Stop as stop:
         return _result('refused', stop.reason, stop.findings, uncovered=uncovered)
