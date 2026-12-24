@@ -39,6 +39,8 @@ PROMPT = ('Call the AIEOS tool get_work_order of the connected aieos MCP server,
           'within its limits, and stop when it is done.')
 MCP_FILE = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-mcp.json'
 MCP_SHA256 = 'cbfc039cd668ca362c5713ad5498a3c18eeca7a59505363756e303c81035f882'
+# The PYTHONPATH of the MCP file above, kept in step by hand (task TASK-339; DEF-0258).
+MCP_TREE = 'E:\\AIEOS\\src'
 SETTINGS_FILE = 'C:\\Users\\Admin\\AIEOS-runtime\\claude-settings.json'
 SETTINGS_SHA256 = 'c0f2e19246889ac12dcc08e64c0c3edf281ffcdbc318ee2ba05e5be60c0094e1'
 DISALLOWED_TOOLS = ('Agent', 'CronCreate', 'RemoteTrigger', 'SendMessage', 'PushNotification')

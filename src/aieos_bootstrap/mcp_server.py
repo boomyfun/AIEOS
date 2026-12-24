@@ -66,6 +66,8 @@ What it does:
   same, since base_inputs reads them from the log at each call.
   get_work_order answers the Work Order; work_order_text(environ, now, arguments, read) gives the text and the isError
   of that answer (task TASK-329), and `aieos launch` measures it before it starts a session.
+  work_order_for_tree(tree) gives that text only when this code's tree is the one the session's server loads, else
+  an error that names both (task TASK-339).
   query answers only the refs the Work Order holds: an item held in full is
   answered as it is, {ref, hash, content}; an item held as a reference is answered from a second build of the same
   inputs with every budget UNBUDGETED, whose item must carry the same hash; every item of a ref in more than one layer
@@ -82,7 +84,7 @@ launcher's (specification 7), not written here. MCP alone is at most tier T2, as
 is measured. Whether a server started by a runtime inherits the runtime's environment is unmeasured. Launching this
 program in a runtime and connecting it to one (a Claude Code setting) are the owner's acts (specification 6 section
 10; DM A51 item (4)); this module does neither. Besides its tests, a launched session's runtime runs it as its MCP
-server, and `aieos launch` calls its work_order_text.
+server, and `aieos launch` calls its work_order_text, through work_order_for_tree (task TASK-339).
 """
 
 import datetime
@@ -471,6 +473,19 @@ def work_order_text(environ, now, arguments=None, read=None):
     that text, so that a caller can measure it before a session asks for it."""
     result = _answer(*get_work_order(arguments, environ, now, read))
     return result['content'][0]['text'], result['isError']
+
+
+def work_order_for_tree(tree):
+    """A callee of work_order_text's form for a session whose server loads aieos_bootstrap from the folder tree (task
+    TASK-339; DEF-0258). When the folder two levels above this file is not tree, both taken by os.path.realpath and
+    os.path.normcase, the callee compiles nothing and gives (a text that names both folders, True); else it gives what
+    work_order_text gives. The trees are compared by path, not by content."""
+    def measured(environ, now, arguments=None, read=None):
+        own = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+        if os.path.normcase(own) != os.path.normcase(os.path.realpath(tree)):
+            return 'server tree: the session\'s server loads %s, this launch measures %s' % (tree, own), True
+        return work_order_text(environ, now, arguments, read)
+    return measured
 
 
 def _error(id_, code, message):

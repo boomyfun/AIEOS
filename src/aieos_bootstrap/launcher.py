@@ -84,8 +84,10 @@ the grant):
    run_trigger gave <type>, not a mapping"; a raise gives the one line "stale_trigger: a step raised <type>".
    On "reconciled" one line
    "stale_trigger: reconciled, <n> appended; uncovered by kind: <kind> <count>, ..." (or "none"; a kind is an
-   uncovered entry's detail up to its first comma or colon, over the values' and reconcile's entries, at most 20
-   kinds) is kept in the findings of every later result, after the recover lines. What the trigger appended
+   uncovered entry's detail up to its first comma or colon, over the values' and reconcile's entries, except
+   that reconcile's four decision-record details count under one kind each, without the record id (task
+   TASK-339); at most 20 kinds are shown, followed by ", and <n> more kinds" when there are more) is kept in the
+   findings of every later result, after the recover lines. What the trigger appended
    stands even when start refuses later. Limits: the trigger runs at every start and reads the log again. What
    follows holds for start's default callees only: a caller can replace the trigger, recover, the git reader,
    the log reader and the log appender through the trigger=, recover=, read=, read_log= and append= arguments
@@ -137,8 +139,9 @@ the grant):
    raise (a log or values out of reverify.due's form) the one line "reverify: a step raised <type>"; start goes
    on. It appends nothing and changes no state; the list is derived again at every start, and a start refused
    at the log read or before it shows no reverify line. The check of the log before due is called (DEF-0030 (u3))
-   holds only with start's default trigger and covers the bytes the trigger read, not lines appended after that
-   read. Limits: "due" means derived and shown as due; carrying
+   is made by start's default trigger and by start's default recover (startup.recover), which refuses on a
+   finding; each covers only the bytes it read, not lines appended after that read. Limits: "due" means derived
+   and shown as due; carrying
    out a re-verify is an act outside the scheduler; an answer bound to a commit other than the trigger commit
    of the event that lists the id is not counted; a DONE task for which the trigger's values hold no current
    intent versions can never be answered, so its stale ids stay due; DONE is read without reconcile's
@@ -449,10 +452,23 @@ def _recover_lines(out):
     return lines
 
 
+_RECORD_DETAIL = 'decision record '
+_RECORD_ENDS = (' not in the log', ' is not an ACCEPT decision', ' has no evaluated_commit',
+                ' is ambiguous: its matches differ on evaluated_commit')
+
+
 def _kind(entry):
-    """The kind of an uncovered entry (TASK-315): its detail up to the first comma or colon, else a type name."""
+    """The kind of an uncovered entry (TASK-315): its detail up to the first comma or colon, else a type name. Each
+    of reconcile's four decision-record details is one kind without the record id, whatever the id holds (task
+    TASK-339, AC4)."""
     detail = entry.get('detail') if isinstance(entry, dict) else None
-    return detail.replace(':', ',').split(',', 1)[0] if isinstance(detail, str) else type(detail).__name__
+    if not isinstance(detail, str):
+        return type(detail).__name__
+    if detail.startswith(_RECORD_DETAIL):
+        for end in _RECORD_ENDS:
+            if detail.endswith(end):
+                return _RECORD_DETAIL.rstrip() + end
+    return detail.replace(':', ',').split(',', 1)[0]
 
 
 def _trigger_lines(out):
@@ -470,6 +486,8 @@ def _trigger_lines(out):
             counts[_kind(entry)] = counts.get(_kind(entry), 0) + 1
     appended = recon.get('appended')
     shown = ', '.join('%s %d' % (k, counts[k]) for k in sorted(counts)[:20]) or 'none'
+    if len(counts) > 20:
+        shown += ', and %d more kinds' % (len(counts) - 20)
     return ['stale_trigger: reconciled, %d appended; uncovered by kind: %s'
             % (len(appended) if isinstance(appended, list) else 0, shown)], None
 
@@ -1592,7 +1610,9 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
 
     The keyword work_order (task TASK-329; DEF-0142; default None; None or callable, else "refused" with reason
     "argument" before the clock and begin are called) gives the text a session would get from get_work_order; the
-    entry line passes mcp_server.work_order_text. After the write set is read and before the starter, inside the try
+    entry line passes mcp_server.work_order_for_tree(claude_starter.MCP_TREE) (task TASK-339; DEF-0258), whose
+    answer is an error when the session's server loads another source tree than this code's, so that no session is
+    started on a Work Order measured elsewhere. After the write set is read and before the starter, inside the try
     whose finally makes the end, it is called once with a copy of the granted environment and the launch's time and
     must give (text, is_error). An error, an answer out of form, a raise or a text longer than LAUNCH_WORK_ORDER_MAX
     gives "refused" with reason "work order": the starter and the capture step are not called, and the end and the
@@ -2041,6 +2061,17 @@ def _import_contract(task_id, head):
     return _IMPORT_TEMPLATE % {'task': task_id, 'head': head, 'state': writer.STATE_DIR}
 
 
+def _store_check(root, task_id):
+    """Before the contract is written (task TASK-339; DEF-0257): the local store is read once by
+    writer.read_sessions, which only reads. "done", "no_store" and "root" go on; any other answer stops with
+    reason "log"."""
+    got = writer.read_sessions(root, task_id)
+    if not isinstance(got, writer.StoreResult):
+        raise _import_stop('log', ['log: the local store: read_sessions gave an answer that is not a StoreResult'])
+    if got.result != 'done' and not (got.result == 'refused' and got.reason in ('no_store', 'root')):
+        raise _import_stop('log', ['log: the local store: %s' % got.reason])
+
+
 def _import_write(write_contract, root, task_id, text):
     """Step 7: the path written, or a stop with reason "exists", "layout" or "write"."""
     want = '%s/tasks/%s.yaml' % (writer.STATE_DIR, task_id)
@@ -2059,11 +2090,13 @@ def import_task(root, task_id, clock, read=None, read_log=None, write_contract=N
     """Make and record a drafting task (task TASK-097; `aieos import`, specification 7 section 3 :29): a mapping with
     exactly IMPORT_KEYS; it never raises an Exception. Its steps, in order: argument; clock; head (start's own reader,
     _head, 40 lowercase hex); log (read_log, then
-    records.check_log); exists (any event of the task in the log); the template; write (write_contract, whose
-    "exists" and "layout" pass through); append (task.drafted with the text's hash, no fencing token). A refusal
-    carries the reason of the step that refuses; the template is no reason of its own. A raise gives the reason the
-    function's step variable holds at that point (the step last entered), one of argument, clock, head, log, exists,
-    write and append: "log" for a raise in the exists check, and "exists" for a raise while the template is built."""
+    records.check_log); exists (any event of the task in the log); the template; the local store (task TASK-339:
+    writer.read_sessions, reason "log", so that no contract is written for a store that cannot be read); write
+    (write_contract, whose "exists" and "layout" pass through); append (task.drafted with the text's hash, no
+    fencing token). A refusal carries the reason of the step that refuses; the template is no reason of its own. A
+    raise gives the reason the function's step variable holds at that point (the step last entered), one of
+    argument, clock, head, log, exists, write and append: "log" for a raise in the store check, and "exists" for a
+    raise while the template is built."""
     callees = (read, read_log, write_contract, append)
     step = 'argument'
     path = contract_hash = event_id = None
@@ -2093,6 +2126,8 @@ def import_task(root, task_id, clock, read=None, read_log=None, write_contract=N
             raise _import_stop('exists', ['exists: %s has events in the log' % task_id])
         text = _import_contract(task_id, head)
         digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
+        step = 'log'
+        _store_check(root, task_id)
         step = 'write'
         path = _import_write(write_contract, root, task_id, text)
         contract_hash = digest
@@ -2461,16 +2496,16 @@ def run_task(root, task_id, intent, source_class, who, write, clock, read=None, 
     base (never a refusal); the intent's id and claim; intent (a dry run of eventlog.append: a claim that would answer
     "conflict" is refused before anything is written, TASK-104); the kind; trace (only with a trace, TASK-163: each
     entry read at the head; then, TASK-239, the decision matrix at the head must give each of them a version); the kind's
-    template; write (write_contract,
+    template; the local store (task TASK-339: writer.read_sessions, reason "log"); write (write_contract,
     before any append, whose "exists" and "layout" pass through); append (the intent's claim with its record's
     recorder, then task.drafted with RUN_RECORDER, no fencing token). A refusal carries the reason of the step that
     refuses, "exists" and "intent" among them (these two are refusal reasons only); the class at the base, the intent's
     id and claim, the kind and the kind's template are no reasons of their own; the write step passes write_contract's
     "exists" and "layout". A raise gives the reason the function's step variable holds at that point (the step last
     entered), one of argument, clock, head, log, trace (only with a trace), write and append: "log" for a raise in the
-    exists check, the intent's id and claim, the dry run of eventlog.append and the kind (the class raises no
-    Exception: its failures give "class: ..." findings and the run goes on); for a raise while the kind's template is
-    filled, "log" without a trace and "trace" after a trace was read."""
+    exists check, the intent's id and claim, the dry run of eventlog.append, the kind and the store check (the class
+    raises no Exception: its failures give "class: ..." findings and the run goes on); for a raise while the kind's
+    template is filled, "log" without a trace and "trace" after a trace was read."""
     callees = (read, read_log, read_base, write_contract, append)
     step = 'argument'
     found = []
@@ -2514,6 +2549,8 @@ def run_task(root, task_id, intent, source_class, who, write, clock, read=None, 
             versions = _run_trace_versions(read, root, head, trace)
         text = _run_contract(kind, task_id, head, intent_id, write, owner_kept_act, versions)
         digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
+        step = 'log'
+        _store_check(root, task_id)
         step = 'write'
         path = _import_write(write_contract, root, task_id, text)
         contract_hash = digest

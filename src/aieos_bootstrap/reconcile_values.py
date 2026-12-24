@@ -10,8 +10,8 @@ the answer is never partial. The function never raises.
 
 The tasks are the DONE tasks of the log: the task ids of its task.done events, after
 records.check_log finds nothing. A task id that is not TASK- and three digits, the form stale.stale
-takes, is left out with one uncovered entry, because an error of stale.stale refuses reconcile's
-whole run. The contract of each other task is read at commit by base_inputs.contract_at, and its
+takes, is left out with one uncovered entry, since stale.stale does not take it.
+The contract of each other task is read at commit by base_inputs.contract_at, and its
 facts are:
 - read_set: one entry per path of read_set.paths ({entry, kind "path", patterns [path]}), one per
   interface ({entry, kind "interface", patterns the path of its component by

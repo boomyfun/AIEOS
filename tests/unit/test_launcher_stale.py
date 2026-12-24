@@ -458,6 +458,45 @@ def done_log(repo, ids=('r-1',), outcome=None):
     return data
 
 
+class TASK339CountLine(Base):
+    """Task TASK-339 AC4: the count line of step 3b4 through launcher.start with a stand-in trigger."""
+
+    def line(self, *details):
+        answer = {'result': 'reconciled', 'step': None, 'findings': [], 'values_uncovered': [],
+                  'reconcile': {'appended': [], 'uncovered': [{'ref': 'TASK-001', 'detail': d} for d in details]}}
+        repo = world()
+        c = calls_for(repo, approved_log(repo), trigger=answer)
+        r = launch(c, stub=('start', 'end'))
+        head = 'stale_trigger: reconciled, 0 appended; uncovered by kind: '
+        self.assertTrue(r['findings'][0].startswith(head), r['findings'])
+        return r['findings'][0][len(head):]
+
+    def test_many_ambiguous_ids_do_not_hide_another_kind(self):
+        """task TASK-339 AC4: twenty records with ambiguous ids are one kind, so the stale entry is still shown."""
+        details = ['decision record dec-%02d is ambiguous: its matches differ on evaluated_commit' % i
+                   for i in range(20)]
+        self.assertEqual(self.line(*(details + ['stale event not appended: x'])),
+                         'decision record is ambiguous: its matches differ on evaluated_commit 20, '
+                         'stale event not appended 1')
+
+    def test_each_record_detail_is_one_kind_without_its_id(self):
+        """task TASK-339 AC4: each of the four details counts without the id, whatever the id holds."""
+        ends = ('not in the log', 'is not an ACCEPT decision', 'has no evaluated_commit',
+                'is ambiguous: its matches differ on evaluated_commit')
+        for end in ends:
+            with self.subTest(end=end):
+                self.assertEqual(self.line('decision record a,b:c %s' % end, 'decision record d\ne %s' % end),
+                                 'decision record %s 2' % end)
+
+    def test_more_than_twenty_kinds_are_counted(self):
+        """task TASK-339 AC4: the line shows twenty kinds and says how many it leaves out, and nothing at twenty."""
+        kinds = ['kind %02d' % i for i in range(22)]
+        shown = ', '.join('%s 1' % k for k in kinds[:20])
+        self.assertEqual(self.line(*kinds[:20]), shown)
+        self.assertEqual(self.line(*kinds[:21]), shown + ', and 1 more kinds')
+        self.assertEqual(self.line(*kinds), shown + ', and 2 more kinds')
+
+
 class TASK321Reverify(Base):
     """TASK-321 AC6 (D7, D8): the step "reverify" of launcher.start, after "log" and before "view", over the log
     bytes of the step "log" and the "values" of a stand-in trigger's answer; it never refuses a start and appends

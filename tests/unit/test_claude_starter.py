@@ -263,6 +263,10 @@ class TASK132AC3Arguments(unittest.TestCase):
         self.assertEqual(claude_starter.SETTINGS_SHA256,
                          'c0f2e19246889ac12dcc08e64c0c3edf281ffcdbc318ee2ba05e5be60c0094e1')
 
+    def test_the_server_tree_constant(self):
+        """TASK-134 AC3, as task TASK-339 AC3 adds: MCP_TREE is the source tree the pinned MCP file names."""
+        self.assertEqual(claude_starter.MCP_TREE, 'E:\\AIEOS\\src')
+
     def test_refusals_of_the_runtime_files(self):
         """TASK-134 AC3: a missing, non-regular or hash-differing MCP file or settings file each raises StarterError
         before any process starts."""

@@ -8,13 +8,14 @@ import ast
 import datetime
 import hashlib
 import json
+import os
 import pathlib
 import random
 import types
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import base_inputs, context_compiler, mcp_server, writer
+from aieos_bootstrap import base_inputs, context_compiler, launcher, mcp_server, writer
 
 HERE = pathlib.Path(__file__).resolve()
 SRC = HERE.parents[2] / 'src' / 'aieos_bootstrap' / 'mcp_server.py'
@@ -224,6 +225,52 @@ class TASK083AC1WorkOrderText(unittest.TestCase):
             a = mcp_server.handle(call_line('get_work_order', {}), ENV, clock)
         self.assertEqual(a['result'], {'content': [{'type': 'text', 'text': 't'}], 'isError': True})
         self.assertEqual((stand.call_args_list, len(clocks)), ([mock.call(ENV, T0, {})], 1))
+
+
+class TASK083AC1WorkOrderTree(unittest.TestCase):
+    OWN = str(SRC.parent.parent)
+
+    def measured(self, tree, stand):
+        with mock.patch.object(writer, 'session_leases', stand.session_leases), \
+                mock.patch.object(writer, 'read_log', stand.read_log), \
+                mock.patch.object(base_inputs, 'work_order_inputs', stand.work_order_inputs):
+            return mcp_server.work_order_for_tree(tree)(ENV, T0)
+
+    def test_another_tree_is_an_error_and_starts_no_session(self):
+        """TASK-083 AC1, as task TASK-339 AC3 adds: for another tree the answer is an error that names both folders,
+        nothing is compiled, and launch_outside keeps the finding and calls no starter."""
+        other = str(SRC.parent.parent.parent / 'elsewhere')
+        stand = Stand()
+        text, is_error = self.measured(other, stand)
+        self.assertEqual((is_error, stand.calls), (True, []))
+        self.assertTrue(text.startswith('server tree: '), text)
+        self.assertIn(other, text)
+        self.assertIn(self.OWN, text)
+        started = []
+        granted = {'result': 'granted', 'reason': None, 'findings': [], 'session_id': 's-1',
+                   'fencing_token': {'epoch': 'e1', 'counter': 1}, 'head_commit': BASE, 'environment': dict(ENV)}
+        answer = launcher.launch_outside(
+            'C:/made-up', 'TASK-100', lambda: T0, started.append, begin=lambda *args, **kwargs: granted,
+            contract_at=lambda *args: (({'write_set': {'paths': ['src/x.py']}}, CH), None),
+            finish=lambda *args: {'result': 'done', 'findings': []},
+            write_handoff=lambda *args, **kwargs: {'result': 'none', 'findings': []},
+            read=lambda *args, **kwargs: None, work_order=mcp_server.work_order_for_tree(other))
+        self.assertEqual((answer['result'], answer['reason'], answer['run'], started),
+                         ('refused', 'work order', None, []))
+        found = [f for f in answer['findings'] if f.startswith('work order: ')]
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].startswith('work order: an error: server tree: '), found)
+
+    def test_the_same_tree_gives_the_work_order_text(self):
+        """TASK-083 AC1, as task TASK-339 AC3 adds: for this code's own tree, also written with other separators or,
+        where the system ignores it, another case, the answer is what work_order_text gives."""
+        forms = [self.OWN, self.OWN.replace(os.sep, '/') + '/']
+        if os.path.normcase('A') == os.path.normcase('a'):
+            forms.append(self.OWN.swapcase())
+        sent = Stand().handle(call_line('get_work_order', {}))
+        for form in forms:
+            with self.subTest(form=form):
+                self.assertEqual(self.measured(form, Stand()), (text_of(sent), False))
 
 
 class RecordingEnv(dict):

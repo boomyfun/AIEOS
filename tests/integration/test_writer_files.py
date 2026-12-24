@@ -967,6 +967,82 @@ class RunEndToEnd(unittest.TestCase):
             self.assertFalse(os.path.lexists(os.path.join(root, writer.STATE_DIR)))
 
 
+class TASK339StoreCheck(unittest.TestCase):
+    """Task TASK-339 AC1 and AC2: run and import through cli.main over a temporary folder with a real local store;
+    only the Git reader and the base read are stood in."""
+
+    POLICY = RunEndToEnd.POLICY
+    Out = RunEndToEnd.Out
+    call = RunEndToEnd.call
+    RUN = ['run', 'TASK-2', 'a made-up intent', '--class', 'decision_agent', '--by', 'D-1', '--write', 'docs/a.md']
+    IMPORT = ['import', 'TASK-1']
+
+    def make_store(self, root, case):
+        """Make the case's unusable store and give the store's file name: for "a folder" the name of a new folder."""
+        path = writer.store_path(root)
+        if case == 'a folder':
+            return os.path.basename(tempfile.mkdtemp(dir=os.path.dirname(path)))
+        if case == 'no database':
+            with open(path, 'ab') as f:
+                f.write(b'this is no database, and it is longer than one header' * 4)
+        else:
+            writer.open_store(root, 'e0')
+            con = sqlite3.connect(path)
+            try:
+                con.execute('DROP TABLE log_watermark' if case == 'no table' else 'CREATE TABLE extra (x)')
+                con.commit()
+            finally:
+                con.close()
+        return writer.STORE_NAME
+
+    def test_an_unusable_store_refuses_before_the_contract(self):
+        """task TASK-339 AC1 and AC2: run and import refuse "log" over a store the check cannot read, with no
+        contract file and no line in the log."""
+        cases = (('no table', 'tables'), ('a table too many', 'tables'), ('no database', 'unreadable'),
+                 ('a folder', 'link'))
+        for case, reason in cases:
+            for argv in (self.RUN, self.IMPORT):
+                with self.subTest(case=case, command=argv[0]), tempfile.TemporaryDirectory() as root:
+                    self.assertEqual(self.call(root, ['init'])[0], 0)
+                    name = self.make_store(root, case)
+                    with mock.patch.object(writer, 'STORE_NAME', name):
+                        rc, out = self.call(root, argv)
+                    self.assertEqual(rc, 1, out)
+                    self.assertIn('refused log', out)
+                    self.assertIn('log: the local store: %s' % reason, out)
+                    self.assertEqual(os.listdir(os.path.join(root, writer.STATE_DIR, 'tasks')), [])
+                    self.assertEqual(writer.read_log(root), b'')
+
+    def test_a_good_store_and_no_store_go_through(self):
+        """task TASK-339 AC1 and AC2: over a good store run and import are done and the store's row is unchanged;
+        over no store they are done and no store is made."""
+        for stored in (True, False):
+            with self.subTest(stored=stored), tempfile.TemporaryDirectory() as root:
+                self.assertEqual(self.call(root, ['init'])[0], 0)
+                if stored:
+                    writer.open_store(root, 'e0')
+                    before = read(writer.store_path(root))
+                for argv in (self.IMPORT, self.RUN):
+                    rc, out = self.call(root, argv)
+                    self.assertEqual(rc, 0, out)
+                if stored:
+                    self.assertEqual(read(writer.store_path(root)), before)
+                else:
+                    self.assertFalse(os.path.lexists(writer.store_path(root)))
+
+    def test_a_root_the_check_does_not_take_is_left_to_the_write_step(self):
+        """task TASK-339 AC1 and AC2: for a root folder that does not exist, with a log reader that reads it as empty,
+        the refusal is the write step's own, not the check's "log"."""
+        with tempfile.TemporaryDirectory() as holder:
+            root = os.path.join(holder, 'absent')
+            self.assertEqual(writer.read_sessions(root, 'TASK-1').reason, 'root')
+            for argv in (self.RUN, self.IMPORT):
+                with self.subTest(command=argv[0]), mock.patch.object(writer, 'read_log', lambda r: b''):
+                    rc, out = self.call(root, argv)
+                    self.assertEqual(rc, 1, out)
+                    self.assertIn('write: write_contract gave refused root', out)
+
+
 class SubmissionThenHandoffFiles(unittest.TestCase):
 
     def test_an_end_after_a_submission_is_done_and_the_handoff_holds_the_commit(self):

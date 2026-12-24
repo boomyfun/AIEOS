@@ -128,8 +128,11 @@ What it does:
   refs/heads/task/<id> and submitted before the session's end (the capture step is capture_submit's). The entry line
   also passes requested_model, the MODEL of that starter (task TASK-206); launch hands it to launch_outside only with
   capture and restore, and the submission records it. The entry line also passes work_order,
-  mcp_server.work_order_text (task TASK-329; DEF-0142); launch hands it to launch_outside whenever it is given, with or
-  without capture and restore, and launch_outside starts no session whose Work Order cannot be made or is too long.
+  mcp_server.work_order_for_tree(claude_starter.MCP_TREE) (tasks TASK-329 and TASK-339; DEF-0142, DEF-0258); launch
+  hands it to launch_outside whenever it is given, with or without capture and restore, and launch_outside starts no
+  session whose Work Order cannot be made, is too long, or was measured in another source tree than the one the
+  session's server loads. run and import write no contract when the local store cannot be read (task TASK-339;
+  DEF-0257).
 - approve <task>, edit <task> and reject <task> (task TASK-096; specification 7 section 4, specification 1 section
   12), ``aieos approve``, ``aieos edit`` and ``aieos reject``, record an approval, an edit note or a rejection of the
   task's drafted contract version through launcher.approval_act, which writes through the writer. --class is
@@ -1186,7 +1189,8 @@ def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None,
     src/aieos_runtime.task_capture, and launch hands them to launcher.launch_outside only when both are given.
     requested_model (task TASK-206) is None unless a caller passes one; the entry line passes the starter's MODEL, and
     launch hands it to launcher.launch_outside only with capture and restore. work_order (task TASK-329) is None unless
-    a caller passes it; the entry line passes mcp_server.work_order_text."""
+    a caller passes it; the entry line passes mcp_server.work_order_for_tree(claude_starter.MCP_TREE) (task
+    TASK-339)."""
     try:
         code, text = _run(argv, environ, clock, starter, capture, restore, stdin, requested_model, work_order)
     except Exception:
@@ -1209,4 +1213,5 @@ if __name__ == '__main__':
     from aieos_runtime import claude_starter, task_capture
     sys.exit(main(sys.argv[1:], sys.stdout, os.environ, _clock, starter=claude_starter.starter,
                   capture=task_capture.capture, restore=task_capture.restore, stdin=sys.stdin,
-                  requested_model=claude_starter.MODEL, work_order=mcp_server.work_order_text))
+                  requested_model=claude_starter.MODEL,
+                  work_order=mcp_server.work_order_for_tree(claude_starter.MCP_TREE)))

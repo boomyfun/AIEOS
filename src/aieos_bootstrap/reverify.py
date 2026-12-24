@@ -6,7 +6,7 @@ among them intent_current, the current intent versions). It returns {task id: {"
 each DONE task that has a due entry or a failed answer, the tasks in sorted order. The contract's D1 names the
 second argument intent_current; it is the values mapping, since the current versions are kept per task there.
 
-DONE is read as reconcile reads it (reconcile.py :216-:237): the last task.done event of the task names a decision
+DONE is read as reconcile reads it (reconcile._done_tasks): the last task.done event of the task names a decision
 record, and the last decision.acceptance event of the task with that record_id accepts (_accepts, a copy of
 reconcile.accepts that a test binds to it: this module cannot import reconcile, which imports gitread and writer).
 reconcile's further check of an evaluated_commit is not repeated: reconcile appends an evidence.stale event only for
