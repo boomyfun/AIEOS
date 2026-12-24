@@ -7,7 +7,8 @@
 # annotations and the conclusions of the steps after it. A code task's commits carry the trailer "AIEOS-Task: <id>";
 # their contract is the file docs/tasks/<id>.yaml or, for a contract the core wrote, .aieos/tasks/<id>.yaml (revision 18),
 # added on main by its own commit; the task steps judge only such
-# commits. Revision 3 adds: the conformance base run (the runner, the frozen set, the fixtures, the bound scenario file
+# commits, and from revision 50 on eight of them also judge the pushed commit of main (DEF-0030).
+# Revision 3 adds: the conformance base run (the runner, the frozen set, the fixtures, the bound scenario file
 # and the records, all from the base) and, right after it, the candidate run (the same base inputs with only the head's
 # governor files), each written as one annotation; the conformance inputs and the records on GOV-003's list; the pinned
 # governor in one place, the job's AIEOS_PINNED_GOVERNOR; and deterministic_rule for module aliases, `from os import`,
@@ -286,15 +287,20 @@
 # write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: until the task
 # that changes the starter lands, the starter on main does not satisfy the rule; only the step deterministic_rule bound to
 # a task applies it. The rule pins the names the starter asks the runtime to deny, not what the runtime then denies.
-# Revision 50 (TASK-340; DEF-0030, option (i); the decision D-11467 that approves this exact diff; the decision agent's own
-# decision under DM A66) TIGHTENS and loosens nothing: eight steps that left with "no task" on a push to main now run
-# there too: G1 build, unit_test, integration_test, property_test, deterministic_rule, OPS-003 pattern rules,
-# static_security_analysis and lint. On any other ref their condition is as before. It grants no write access, uses no
-# secret or token and changes no setting; the EVALUATOR lists are unchanged. The last limit of revision 49, that only a
-# task applies deterministic_rule, no longer holds on main. Limits: on main deterministic_rule checks no changed path,
-# G0 scope and the base tests still do not run there, and a red run on main reports only, for main already holds the
-# commit. A change of a rule that lands before the code it governs turns main red until that code lands, and a package
-# index that cannot be reached turns it red too.
+# Revision 50 (TASK-340; DEF-0030, option (i); the decision D-11467 and the one that approves this text; the
+# decision agent's own decisions under DM A66) TIGHTENS and loosens nothing: eight steps that left with "no task" on a
+# push to main now run there too: G1 build, unit_test, integration_test, property_test, deterministic_rule, OPS-003
+# pattern rules, static_security_analysis and lint. On any other ref their condition is as before. It grants no write
+# access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. For a push to main it
+# supersedes what older paragraphs say of these steps: that lint leaves when the run has no task (revision 19), that the
+# rules run over the files of a task run (revisions 20 and 28), that nothing runs check_capture and its pin test without
+# a task (revision 29), and that only a task applies deterministic_rule (revisions 40, 42 and 49). Limits: these eight
+# steps check only the last commit of a push; on main deterministic_rule checks no changed path, for G0 detect lists no
+# commit there, so its rules on package manifests, vendored folders and paths under .aieos/ are not applied (if main was
+# moved back before the run fetched it, that list can hold commits, and then their paths are checked); G0 scope and the
+# base tests still do not run there; and a red run on main reports only, for main already holds the commit. A change of
+# a rule that lands before the code it governs turns main red until that code lands, and a package index that cannot be
+# reached turns it red too.
 name: aieos-checks
 
 on:
