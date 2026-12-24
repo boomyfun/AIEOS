@@ -1,0 +1,115 @@
+# Task contract TASK-340 (DEF-0030, option (i): eight task steps of the CI also run on a push to main; session a8e50aac, 2026-12-24; the id TASK-340 is the next free id after docs/tasks/TASK-339.yaml, checked by the fill script).
+# Drafted by the worker, approved by the decision that releases it. Rule 15 approves a contract before any code is written. The base commit, the intent_versions value, the two search hashes and their counts are filled by machine at write time (rule 17). Every byte, size, hash, count and figure of the change is computed by command at the code commit and stated in the code-commit request. Whether this contract is approved is recorded in the decision files, not here.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit named under input_state: the local main when this contract was made, which holds the records of TASK-339 and was not yet on GitHub. Push 1 (rule 15), under its own decision, carries those two commits.
+# THE DESIGN (ruled as the design to build by D-11463; DEF-0030's point that a commit of main has no rule results). W1: a paragraph "# Revision 50" stands directly after the one of revision 49 and says what W2 to W4 do and do not do; it names TASK-340 and the decision that approves this exact diff. W2: six shell steps (G1 build, unit_test, integration_test, property_test, static_security_analysis, lint) leave with "no task" only when GITHUB_REF is not refs/heads/main: the guard is one line, [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' <task.json of the step>. W3: deterministic_rule and OPS-003 leave with "no task" only on another ref; on main deterministic_rule prints that changed paths are not checked on a push to main. W4: import os in the two Python steps and the comments that would else be untrue. On every ref but main each condition gives what it gave before. G0 detect and its print, G0 scope and GOV-003 base tests are unchanged; range-base.txt is not filled on main; no permission, secret, token, setting, pin, EVALUATOR entry or trigger changes. T1: tests/integration/test_ci_main_steps.py (new) compares the step texts. T2: in tests/integration/test_ci_lint_step.py only NO_TASK_LINE becomes the new guard line.
+# WHAT CHANGES: exactly 3 paths, .github/workflows/aieos-checks.yml, tests/integration/test_ci_main_steps.py and tests/integration/test_ci_lint_step.py. COMMITS on the task branch: first the workflow commit, under its own A66 decision on its exact diff, bound by the file's SHA-256; then the test commit, whose one parent is the workflow commit. Both reach the task branch in push 2.
+# OUT OF SCOPE: G0 detect and G0 scope; GOV-003 base tests; the conformance steps; every src file; a check of changed paths by deterministic_rule on main; what else DEF-0030 holds; permissions, secrets, tokens and triggers of the workflow.
+# RULE 23 (the default is "taken"; a "not taken" line gives one of the rule's reasons by its number: (1) the size limits, (2) an owner act, concept-governed or kept with the owner, (3) a design of its own, (4) waits on another item, task or event, (5) taking it would close no item): the search, read-only, at the base, over docs/Deferred: git -C E:/AIEOS grep -l -E 'aieos-checks[.]yml|test_ci_lint_step|test_ci_main_steps|NO_TASK_LINE|G0 detect: no task|"task": null' <the base commit> -- docs/Deferred; its output r23_files.txt has 49 lines, sha256 0d1e82115daaad82a89e7526344da43dae31600765a848db0f0f24765840a2e6. The open ones, one line each, ruled by the approving decision: DEF-0030: taken in part, AC1 to AC7 (option (i)); the item stays open. DEF-0024: not taken (3), its open points are other checks' rules (the deterministic_rule lists, SEC-002 over messages, the evaluator list, OPS-003) and checker points in src, each a design of its own. DEF-0031: not taken (2) and (4), what remains is a Genesis amendment of the governor spec and sentences that ride with their documents' next revisions. DEF-0101: not taken (3), its open point has no design and lies in the launcher. DEF-0115: not taken (3), after this task a task commit pushed straight to main no longer finds these eight steps hollow, but the item's remaining point is a change of the fetch in src. DEF-0121: not taken (2), the owed change needs the owner's reversal of DM A82 first. DEF-0137: not taken (4) and (5), its loader for older records comes just before the first task that changes the governor or its pin, its other open points are in src, and correcting the INV-010 comments it names would not close it. DEF-0139: not taken (5), its open points are text of TASK-138's contract, stated limits and a concept-governed article. DEF-0148: not taken (3), none of its three options is chosen. DEF-0152: not taken (4), its open duties wait on a later real run. DEF-0155: not taken (3), a new pattern of the deterministic_rule step and a reading of what INV-004 forbids; running the step on main changes no pattern. DEF-0162: not taken (3), only its point (c) is open and it has no design. DEF-0168: not taken (3), a C13 control question with no design. DEF-0211: not taken (5), its second point needs a design of its own, so the item stays open whatever this task does. DEF-0213: not taken (3), its remaining parts wait on a read-only design decision first. Each gets one state at acceptance.
+# TOUCH LIST AND B5B (rule 19 B5b): the item of this task is DEF-0030. The B5b search, read-only, at the base: git -C E:/AIEOS grep -n -i -E 'no task|task-gated|OPS-003 pattern|NO_TASK_LINE|changed paths are not checked' <the base commit> -- docs/Deferred; its output b5b.txt has 58 lines, sha256 694e0c00777d91ed6434d15f2cd3ab72a1cd7a958c43a702890c24df06f492b0; the open items among its matches are DEF-0030, DEF-0115, DEF-0137, DEF-0139, DEF-0152 and DEF-0213, all in the RULE 23 list; each gets one state at acceptance. Sentences outside docs/Deferred: docs/plan/c13-control-design.md:17 says that every task-bound step prints "no task" on a push with no task; it is a dated design analysis, is not edited here and is named at acceptance. No sentence of docs/specs or src found by the same words says these steps do not run on main.
+# BATCH (point (6) (c)): DEF-0030 blocks v0.1 and stays open; this task closes no item. The counts are stated by machine at the code commit and the acceptance.
+# SIZE (rule 15): outside tests 1 file, aieos-checks.yml; the line counts are stated by machine at the code commit. The limits are 8 files and 500 lines outside tests (rules 20 and 21).
+# CHANGE CLASS: critical_cr, risk critical (docs/specs/risk-rules-gov-aieos.md rule R9: .github/**, also an evaluator path of GOV-003). owner_kept_act is false: no write access, secret, token or setting, and no pin value is added; OPS-002 must report 0 owner-kept paths (AC6). The .github path has its own A66 decision.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical (docs/pre-genesis/assurance-model.md :82-:85): the CI's unit, integration, property, rule and static security results; the cross-model entry by a way-2 review of another model in its own session and a decision_agent_review; and a second, separate decision_agent_review that stands for human_review, by another instance; all bound to the evaluated commit, the contract and the pins; never a governor result.
+# PROPERTY_TEST AND THE RELATED INVARIANTS (assurance-model.md :84): the related invariants are INV-002, INV-003 and INV-007 (the INV articles of the constitution line below; INV-001, INV-004, INV-005, INV-006, INV-008, INV-009, INV-010 and INV-011 name scopes that plainly exclude the three paths; GOV-001, the concept file, and GOV-002, the scenario files, are left out for the same reason). The property_test entry is met by type: tests/property/test_governor_properties.py exercises INV-007 (a stale record never satisfies), no property module exercises INV-002 or INV-003, and none tests this change.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree; exactly three base tests of tests/integration/test_ci_lint_step.py are expected to fail: test_the_step_has_the_condition_no_working_directory_and_the_fixed_lines, test_the_run_text_names_pyflakes_only_in_two_lines_and_has_one_exit_and_one_if and test_the_run_text_equals_the_exact_expected_lines, because they require the old guard line; any other failing base test is a stop.
+# KNOWN LIMITS: (1) the tests compare the workflow's text; they do not run it; (2) that nothing else in the workflow changed is checked by the reading of the exact diff, not by the tests; (3) on main deterministic_rule checks no changed path, and G0 scope and the base tests do not run there; (4) a red run on main reports only, for main already holds the commit; (5) a change of a rule that lands before the code it governs turns main red until that code lands, and a package index that cannot be reached turns it red too; (6) the six shell guard lines are longer than 120 characters because each stays one line; (7) both reviews of the decision agent are of the same model family as the worker (A41; CR-002 part 4).
+task: TASK-340
+contract_version: v1
+task_type: implementation
+objective: >-
+  Take DEF-0030's option (i): eight task steps of the CI also run on a push to main, so that a commit of main carries
+  their results. On every other ref they behave as before.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: 99d8c25d42533f2c48bdc9775961fa80573d7917
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: 8a496622ad52bbbc97c2c41b76fe5b13c753a1ce3faeabc6def666d63fdb9baf
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_main_steps.py
+    - tests/integration/test_ci_lint_step.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/Deferred/DEF-0115-a-task-commit-pushed-straight-to-main-makes-the-task-gated-ci-steps-hollow.md
+    - docs/tasks/TASK-185.yaml
+    - docs/tasks/TASK-335.yaml
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_step_forms.py
+    - tests/integration/test_ci_lint_step.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - tests/conformance/**
+  - tests/property/**
+  - tests/unit/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The design as built (W1 to W4). The diff of the workflow holds only the Revision 50 paragraph, the eight guards,
+      the two import lines, the line of deterministic_rule that says changed paths are not checked, and the comments of
+      W4. No other line changes. The diff is read whole by the decision agent.
+  - AC2: >-
+      The new test fails where it should. On the base workflow it fails. Mutant M1 (one guard turned round, so that main
+      skips), mutant M2 (a Python guard without its ref test) and mutant M3 (a shell step with the old line) are each
+      killed. Mutant M0 (no change) fails no test. The figures (ran, failures, errors) and the failing names are stated
+      in the code-commit request.
+  - AC3: >-
+      The change of the lint test is one line, NO_TASK_LINE, and the lint tests pass on the new workflow.
+  - AC4: >-
+      Behaviour, run in scratch and stated in the code-commit request, since the tests compare text only. Each of the
+      six shell guard lines, taken from the final file, runs in bash for the ref of main and for a task ref, with and
+      without a task, and leaves only for a task ref with no task. The scripts of deterministic_rule and OPS-003, taken
+      from the final file, run in a clone with no task and the ref of main and give 0 findings and exit 0.
+  - AC5: >-
+      Scope and bytes, by machine at the code commit (rule 17): the code-commit request states each changed path's
+      SHA-256, size, line count and numstat against the base; no added line holds a CR, a tab or a non-ASCII
+      character. The whole suite passes, one module per run, in a clone of the base with the write-set files at the
+      test commit's blobs.
+  - AC6: >-
+      CI of the task branch at the test commit: aieos-checks and aieos-native succeed; the unit, integration and
+      property steps are OK; the rule steps report 0 findings; the static security and lint steps succeed; the GOV-003
+      evaluator paths step reports every changed path and the OPS-002 step reports 0 of them owner-kept; the GOV-003
+      base tests step's failing list is that of the BASE TESTS line; the conformance base run passes. CI of main after
+      the landing: the eight steps run and succeed, and deterministic_rule prints its changed-paths line.
+  - AC7: >-
+      Reviews and limits, stated at acceptance. A way-2 review by a Haiku 5.5 reviewer and a decision_agent_review are
+      the cross-model pair; a second, separate decision_agent_review stands for human_review and also says whether the
+      CI's property_test covers the related invariants. DEF-0030 gets a dated Log line that states what is done and
+      what remains; DEF-0115 gets a dated line. Each item of the RULE 23 list and of the B5B list gets one state. The
+      acceptance states the running totals of master plan section 6 point (6) (c) and names each point of the KNOWN
+      LIMITS line.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_main_steps.py, tests/integration/test_ci_lint_step.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
