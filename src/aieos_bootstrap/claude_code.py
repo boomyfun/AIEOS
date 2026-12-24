@@ -80,8 +80,8 @@ What these functions show, and what they do not (AC9):
   short names are judged as written.
 - The root's own parts are compared with the path's by ASCII letter case only (task TASK-337): two spellings that differ
   only in the case of an ASCII letter count as one; any other difference, the case of a non-ASCII letter included, makes
-  the path "outside". So an edit under a root with non-ASCII letters given in another letter case is refused, recorded,
-  and ends the session.
+  the path "outside". So an edit under a root with non-ASCII letters, given with one of those letters in another case,
+  is refused, recorded, and ends the session.
 - A refusal record's refers_to holds up to 200 characters: the whole command text for a push or parse refusal, the
   failing simple command's words joined by spaces for an allowlist refusal, the normalised path for a write inside the
   root, and the path as given for one outside it. So a credential typed into a command would be copied into the

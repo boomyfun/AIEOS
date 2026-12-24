@@ -289,9 +289,11 @@ def refused_name(rng):
         parts = [some_case(rng, rng.choice(('aieos_bootstrap', 'aieos_runtime'))) + rng.choice(('', '.d'))]
         parts += folders + ['a.py']
     elif kind == 3:
-        parts = [some_case(rng, 'aieos_bootstrap' + rng.choice(('.py', '.pyc', '.cp312-win_amd64.pyd')))]
+        parts = [some_case(rng, rng.choice(('aieos_bootstrap', 'aieos_runtime'))
+                           + rng.choice(('.py', '.pyc', '.cp312-win_amd64.pyd')))]
     elif kind == 4:
-        parts = [some_case(rng, rng.choice(('code', 'json', 'types', 'os')) + rng.choice(('.py', '.pyw', '.pyc')))]
+        parts = [some_case(rng, rng.choice(('code', 'json', 'types', 'os'))
+                           + rng.choice(('.py', '.pyw', '.pyc', '.pyd')))]
     else:
         parts = [some_case(rng, rng.choice(('email', 'json', 'logging'))),
                  some_case(rng, '__init__' + rng.choice(('.py', '.pyw', '.cp312-win_amd64.pyd')))]
@@ -320,8 +322,9 @@ class Task337TheNameRules(unittest.TestCase):
         return code, out.getvalue(), 'session_violation' in calls
 
     def test_no_spelling_of_a_refused_name_gets_the_allow(self):
-        """TASK-337 AC6: over generated spellings of the names of AC1 to AC4, at the depths each rule covers, main
-        writes no allow, exits 0 and records nothing; a plain name under the same stand-ins gets the allow."""
+        """TASK-337 AC6: over the names of AC1 to AC4, generated in random ASCII letter cases at the depths each rule
+        covers, main writes no allow, exits 0 and records nothing; a plain name under the same stand-ins gets the
+        allow."""
         self.assertEqual(json.loads(self.one('d0/a.py')[1]), hook.ALLOW_OUTPUT)
         rng = random.Random(337)
         for _ in range(CASES):

@@ -1265,7 +1265,7 @@ class WhatIsStatedTask074(unittest.TestCase):
                         drop |= set(range(body[0].lineno, body[0].end_lineno + 1))
             kept = [line for number, line in enumerate(text.splitlines(), 1) if number not in drop]
             return hashlib.sha256('\n'.join(kept).encode('utf-8')).hexdigest()
-        base = 'ec8552626757ebea65baff0eb9f8735a03b552f5f1110040a0c5912f506064fc'
+        base = 'a3104018cf3dcd5d6ce6f93d497cb2981403e46fa13194f45fe05956fff58478'
         self.assertEqual(program_digest(TEXT), base)
         self.assertNotEqual(program_digest(TEXT + '\n_BROKEN_COPY = 1\n'), base)
 

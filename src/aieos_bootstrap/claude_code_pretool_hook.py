@@ -83,7 +83,8 @@ permission rules decide, which, when prompts are off as the starter sets them, d
 names (seen in one trial). So main writes to standard output the one
 JSON object hookSpecificOutput with permissionDecision "allow" (ALLOW_OUTPUT) when run gave "tied_allow", the judge's
 answer was concern "write" with reason "write_set" for the tool Edit or Write, and the path passes every check below;
-for every other call it writes nothing. A path that fails a check gets exit code 0, no output and no record. run's
+for every other call it writes nothing. A path that the judge allows and that fails a check gets exit code 0, no output
+and no record; a path that the judge refuses, one outside the root among them, gets exit code 2 (steps 4 and 5). run's
 result keeps its four keys; the root and the path for main are an attribute of the mapping, not a key. The checks:
 - the write-set names the normalised path as itself, in an entry with no "*": a wildcard entry approves nothing, and
   a bare name approves only that file at the root;
@@ -108,15 +109,17 @@ Limits of the approval, stated: a project under a folder that begins with a dot 
 write-set reaches its other name; a link made between the check and the edit is not seen; a drive alias that realpath
 does not resolve is not seen; the judge and these checks are lexical beyond the link check and the resolution of the
 path by the program-folder check; two roots that differ only in the case of an ASCII letter count as one, also where
-Windows keeps them apart; a root with non-ASCII letters must be given in the same letter case, else an honest edit is
-denied; a path that the contract both names and forbids is approved; a path form that cannot be reduced to a plain
+Windows keeps them apart; a root with non-ASCII letters must be given in the same letter case of those letters, else
+the judge refuses an honest edit, records it and ends the session; a path that the contract both names and forbids is
+approved; a path form that cannot be reduced to a plain
 path under the root gets no allow, so an honest edit can be denied; a settings-like ending is never approved, in a user
 project too; the list of instruction file names is closed, so a file of another name that a tool reads as instructions
 or settings, or one that an instruction file imports, can be approved when the write-set holds it; the list of program
 endings is closed too, so a script of another ending (.js, .vbs) can be approved; a root-level package
 that already shadows a standard-library module can still be edited below its __init__; the standard-library names are
 those of the interpreter that runs the hook, and an honest edit of a root-level module named like one of them (code.py,
-types.py) gets no allow, in a user project too; the name rules are in the approval only, so the judge's verdict does not
+types.py), or of the __init__ file of a root-level package so named (code/__init__.py), gets no allow, in a user
+project too; the name rules are in the approval only, so the judge's verdict does not
 change for them and the runtime's own permission rules decide; the hook's own program is run as a script path, so the
 root is not on its import path; the hook is Claude's own code and nobody else checks it at run time. Whether the runtime
 honours the allow was seen once on build 2.1.334 (a trial, not a measurement).
@@ -205,7 +208,7 @@ NOT_READABLE = 'the task contract is not readable at the base'
 STDERR_LINE = 'AIEOS: this tool call was refused by the AIEOS hook (%s)\n'
 APPROVE_TOOLS = ('Edit', 'Write')
 REFUSED_ENDINGS = ('.json', '.toml', '.yaml', '.yml', '.ini', '.cfg')
-# task TASK-337: names the approval never takes (all compared case folded)
+# task TASK-337: the words of the approval's name rules, all compared case folded (_plain_path, _shadows)
 INSTRUCTION_NAMES = ('claude.md', 'claude.local.md', 'agents.md')
 PROGRAM_ENDINGS = ('.exe', '.com', '.bat', '.cmd')
 MODULE_ENDINGS = ('.py', '.pyw', '.pyc', '.pyd')
@@ -316,8 +319,9 @@ def _parts(path):
 
 
 def _shadows(below):
-    """True when the path below the root (its parts, case folded) is a package or module named like one of AIEOS's own
-    program packages, or a root-level file or package __init__ named like a standard-library module."""
+    """True when the first part below the root (below: the path's parts there, case folded), up to its first dot, names
+    one of AIEOS's own program packages, or the path is a root-level file or package __init__ named like a
+    standard-library module."""
     first = below[0].split('.')[0]
     if first in PROGRAM_PACKAGES:
         return True
