@@ -45,7 +45,6 @@ F1, by name: evaluation_derive.plain_data_problem assumes tree-shaped input; it 
 walks. This module meets that by construction: every value it passes on is a fresh result of a text parser, never a
 container that a caller gave or that two sources share. One exception: rules_from_policy copies its refused rule with a
 shallow copy, so such copies share one list; no such copy is passed on, because a refused rule refuses the read.
-F2 is carried, not fixed here: line 4 of the docstring of evaluation_derive.py is false when read literally.
 
 pinned_governor(ci_logs) returns {value, findings}: the pinned hash of governor.py that the CI printed as the echo of the
 job environment, in the saved logs of gh run view --log (job TAB step TAB timestamp and message). Every log must be in

@@ -1,7 +1,7 @@
 """The pure derivations of the evaluation sources (TASK-157, BT3b-2b; decisions D-7014 to D-7018).
 
 Four functions and nothing else is public. None does any I/O: no file, no process, no clock, no network, no environment.
-The module imports hashlib, math and evaluation_policy only, and none of them raises an Exception for any argument.
+The module imports hashlib, math and evaluation_policy only. None of the four functions raises an Exception for any argument.
 
 ruleset_version(governor_bytes, pinned_sha256) gives {value, findings}: value is the text "governor-sha256:" followed by
 the sha256 hex of governor_bytes (the bytes of src/aieos_bootstrap/governor.py that the CALLER read at the pinned
@@ -30,7 +30,7 @@ str, bool, None, int and finite float, nested; anything else is refused (the exa
 refused), and so is a nest of more than 50 levels of containers (the top container is level 1). detail has at most 40
 characters.
 
-Limits: nothing calls this module yet; the loader of the inputs (the git reads at the pinned ref) is BT3b-2c's. Caller obligations: changed_paths is a rename-free
+Callers: evaluation_sources (the loader of the inputs, the git reads at the pinned ref) and evaluation_intake (plain_data_problem). Caller obligations: changed_paths is a rename-free
 listing of the changed files (a renamed evidence file must have its old path listed too) and is not C-quoted (a quoted spelling would pass as an ordinary path).
 """
 import hashlib

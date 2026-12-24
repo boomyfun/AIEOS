@@ -52,9 +52,12 @@ cannot see the mapping that evaluation.evaluate_task declares, so passing the sa
 caller's duty; a change of the detect step's output wording or of the log form makes the answer a refusal (fail closed).
 The type records have the limits that gate_records states for type_records: build and lint cover src and tests only,
 compileall -q and the default pyflakes checks and nothing more; attempts that disagree on one of the two steps refuse the
-whole call (the rerun rule of (4)); the record_id binds neither the outcome nor the intent versions, so a differing
-record already in the log under it is a conflict for the caller; the governor counts every CI-class record of that type in
-the log, so whoever writes the log is trusted.
+whole call, so the whole evaluation is refused (the rerun rule of (4)); the record_id binds neither the outcome nor the
+intent versions. The guard of the evaluation selects log records by record_id only: a record under the same record_id
+must equal the new record or the evaluation refuses with conflict, and an equal one is listed in already_in_log; a
+CI-class record under any other id is not checked by the guard and is counted by the governor, so whoever writes the log
+is trusted.
+
 The caller's duties: pass EVERY attempt of every run of the task branch (the module cannot know how many attempts there
 are, so an omitted earlier attempt is invisible and the highest attempt given decides); pass EVERY path the commit changes,
 including the old side of a rename (a diff without rename detection), because the .github rule sees only the list given

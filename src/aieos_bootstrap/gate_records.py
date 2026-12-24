@@ -57,7 +57,8 @@ takes the records.
 The limit of the constitution gate: its CI steps do not check the run-made contract's AC1 (the change does what the intent
 states), nor the path part of its AC2 (no other path is changed; G0 scope checks that). Each of the seven steps checks only
 what its own workflow text says, with the limits that text states (SEC-002 does not check account names; INV-010 replay
-does not replay decision.acceptance records; deterministic_rule is an accident filter; OPS-003 pattern rules checks only
+recomputes a decision.acceptance record only with the pinned governor hash and fails it without; deterministic_rule is an
+accident filter; OPS-003 pattern rules checks only
 effect labels and three named words; bandit skips named rules for named files and for tests). The run-made AC1 is judged by
 the decision agent's review while the task is in review (decision-matrix row A82). Passing gates alone do not meet the
 evidence profile of a run-made low task, so the governor still answers INSUFFICIENT_EVIDENCE for it (the contract of
@@ -73,8 +74,9 @@ fail when one failed), and none otherwise. The record has no gate key; it has ev
 record_id is the SHA-256 of "ci-type", the task, the commit, the type and the dimension joined by LF, the dimension last
 because it alone may hold a LF. Limits: a build record is the conclusion of the step "G1 build" (compileall -q over src
 and tests: the files compile, and nothing more) and a lint record that of the lint step (pyflakes with its default checks
-over src and tests), so neither checks a change outside src and tests, such as a docs change; both steps conclude success
-in a run that has no task; the CI class rests on the steps the caller gives; only build and lint are made, so an entry of
+over src and tests), so neither checks a change outside src and tests, such as a docs change; on a ref other than main
+both steps conclude success in a run that has no task, and on a push to main they run; the CI class rests on the steps
+the caller gives; only build and lint are made, so an entry of
 another CI type stays unmet; the record_id binds neither the outcome nor the intent versions; the governor counts every
 record in the log of the CI source class with that type under that dimension, so whoever writes the log is trusted; this
 module is on EVIDENCE_DEFINING_PATHS (evaluation_policy.py). A gate record satisfies no
@@ -84,10 +86,11 @@ What the caller owes (the limits of this function): (1) the arguments are plain 
 a subclass whose methods lie or change between two reads is outside the guarantee. (2) The plan entries are given
 without their optional args key: an entry with any key other than gate and check makes the whole call an error. (3) The
 steps are those of the CI run on the given commit; the function cannot check that, and it stamps the CI source class on
-what it is given. (4) The mapped steps of the default map for scope, build and lint (the task detection and scope
-steps, the build step and the lint step) and three of its constitution steps (deterministic_rule, OPS-003 pattern rules,
-static_security_analysis) also conclude as success in a run that has NO task, where each prints a note and exits 0; the
-other four constitution steps run their checks on every push (ci_evidence refuses a run whose detect step says no task).
+what it is given. (4) The task detection and scope steps also conclude as success in a run that has NO task, on any
+ref, where each prints a note and exits 0. The build step, the lint step and three constitution steps
+(deterministic_rule, OPS-003 pattern rules, static_security_analysis) do so on a ref other than main; on a push to main
+they run, deterministic_rule checking no changed path there. The other four constitution steps run their checks on
+every push (ci_evidence refuses a run whose detect step says no task).
 The caller must give steps only of a run whose detect step names this task. (5) The record_id binds the task, the commit and the gate,
 not the outcome or the intent versions: a rerun gives the same id, which the governor refuses within one request.
 (6) DEFAULT_CHECK_MAP is one shared module dict, not copied by the function; callers do not change it.
