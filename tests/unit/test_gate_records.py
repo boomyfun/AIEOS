@@ -549,6 +549,10 @@ class TASK342TheFiveTypes(unittest.TestCase):
 
     def test_the_map_names_the_five_types_and_copies_neither_build_nor_lint(self):
         self.assertEqual(tuple(gate_records._TYPE_STEPS), self.KINDS)
+        self.assertEqual(gate_records._TYPE_STEPS, {
+            'unit_test': 'unit_test', 'integration_test': 'integration_test', 'property_test': 'property_test',
+            'deterministic_rule': 'deterministic_rule (INV-001, INV-002, INV-004)',
+            'static_security_analysis': 'static_security_analysis (bandit, every package pinned by version and hash)'})
 
     def test_each_named_step_is_a_name_line_of_the_workflow_exactly_once(self):
         text = (ROOT / '.github/workflows/aieos-checks.yml').read_bytes().decode('utf-8')

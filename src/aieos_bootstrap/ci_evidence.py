@@ -185,7 +185,7 @@ def _argument_error(task_id, commit, contract_sha256, intent_versions, plan, cha
             return 'a typed entry has a dimension that is not a non-empty text that UTF-8 can encode'
         kind = item['evidence_type']
         if not isinstance(kind, str) or (kind not in ('build', 'lint') and kind not in gate_records._TYPE_STEPS):
-            return 'a typed entry has an evidence_type that is not build, lint or a type of a test or rule step'
+            return 'a typed entry has an evidence_type that is not one of build, lint, ' + ', '.join(gate_records._TYPE_STEPS)
     return None
 
 

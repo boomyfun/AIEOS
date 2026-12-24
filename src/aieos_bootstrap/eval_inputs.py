@@ -42,8 +42,8 @@ a refusal, so the values returned are never turned into no decision. The type re
 gate_records states for type_records: build and lint cover src and tests only; a record of a test type does not show that
 a test covers the change, and code of the head can make its step succeed (DEF-0162); one step can meet the property_test
 entries of several articles, by type only, which does not show that a property concerns the invariant; their CI class
-rests on the caller's fetched run data, and only the types of _TYPED are made. A plan entry whose check is named as a type
-is not covered by this: the gate maker has no steps for it and it stays uncovered.
+rests on the caller's fetched run data, and only the types of _TYPED are made. A plan entry whose check is named as one
+of those types other than build and lint is not covered by this: the gate maker has no steps for it and it stays uncovered.
 
 owner_kept_act reaches the module as the text true or false (the subset reader gives scalars as texts) and is converted
 to the bool; evaluation.evaluate_task binds the field to the contract bytes again.

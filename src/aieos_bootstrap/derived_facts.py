@@ -64,9 +64,11 @@ answer of the reader is the service's statement, and whoever writes the log can 
 used (a run run again keeps its run id and gives new job ids, taken as given as specification 7 section 3 takes it). A binding
 with an incomplete step gives no entry even for a failed step, so a fail record of such a gate is lowered by the check; the
 evaluation keeps the stated class of a fail record (specification 2 revision 18), and the builder does not. A fact of a test type
-says only that the step that ran the head's own tests ended with that result: code of the head can make it succeed (DEF-0162), and
+says only that the step of that type ended with that result: code of the head can make it succeed (DEF-0162), and
 one step is the fact of the type alone, for every article that names it: it does not show that a property concerns an invariant.
-The check keeps a
+No fact shows that its step ran its check: the step of each of the seven types also ends in success in a run of the task branch
+whose detect step found no task, and the fetched answer holds no detect line, so such a run gives facts too (DEF-0115);
+ci_evidence refuses such a run by its log, this module cannot. The check keeps a
 record of a core record id by id alone, so the caller must pass it every record of the task. A record
 that makes the builder raise blanks every fact of the task (fail closed). The arguments are plain data as records.check_log
 gives them; a subclass whose methods answer differently on each call is outside the reading.

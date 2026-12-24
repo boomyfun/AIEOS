@@ -713,7 +713,7 @@ class TASK165TheTypedRecords(unittest.TestCase):
         self.assertEqual(type_part(out), [(DELIVERY_BUILD_ID, 'build', 'delivery', 'pass')])
 
     def test_a_profile_without_build_or_lint_gives_the_gate_records_only(self):
-        self.assertEqual(call()['ci_records'], ci_records())
+        self.assertEqual(call(sources=untyped_sources())['ci_records'], ci_records())
 
     def test_a_type_record_passes_the_guard_against_the_log(self):
         made = call(sources=typed_sources())['ci_records']

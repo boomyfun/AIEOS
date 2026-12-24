@@ -80,11 +80,11 @@ evidence_type and dimension, and its record_id is the SHA-256 of "ci-type", the 
 dimension joined by LF, the dimension last because it alone may hold a LF. Limits: a build record is the conclusion of
 the step "G1 build" (compileall -q over src and tests: the files compile, and nothing more) and a lint record that of the
 lint step (pyflakes with its default checks over src and tests), so neither checks a change outside src and tests, such
-as a docs change. A record of a test type is the exit of a run of the tests of the head itself: it does not show that a
-test covers the change, and code of the head can make the step succeed, for one by ending the process with 0 before
-another test reports, or by skipping every test (DEF-0162). One step can meet the property_test entries of several
-articles, by type only: it does not show that a property concerns the invariant. A deterministic_rule or
-static_security_analysis record checks only what its own workflow text says. On a ref other than main the steps of all
+as a docs change. A record of a test type is the conclusion of the step that runs the tests of the head itself: it does
+not show that a test covers the change, and code of the head can make the step succeed, for one by ending the process
+with 0 before another test reports, or by skipping every test (DEF-0162). One step can meet the property_test entries of
+several articles, by type only: it does not show that a property concerns the invariant. The step of a deterministic_rule
+or static_security_analysis record checks only what its own workflow text says. On a ref other than main the steps of all
 seven types conclude success in a run that has no task (ci_evidence refuses such a run); on a push to main they
 run. The CI class rests on the steps the caller gives; a type outside the seven is not made, so an entry of another CI
 type stays unmet; the record_id binds neither the outcome nor the intent versions; the governor counts a record in the
