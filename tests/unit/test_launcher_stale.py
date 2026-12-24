@@ -533,11 +533,11 @@ class TASK321Reverify(Base):
 
 
 class TASK321StaleAnswerAtTheSameHead(Base):
-    """TASK-321 AC11 (task TASK-338; DEF-0058 P3), through launcher.start with the real trigger: a stale record added
-    to a DONE task after a start whose trigger appended the task's evidence.stale event at the head is not listed at
-    that head. The later starts leave the event out, count it as uncovered and are not refused at the step
-    "stale_trigger"; a moved head appends an event that lists it. The writer stand-in decides each append by
-    eventlog.append on the same log held in memory."""
+    """TASK-321 AC11 (task TASK-338; DEF-0058 P3), with the real trigger: a stale record added to a DONE task after a
+    start whose trigger appended the task's evidence.stale event at the head is not listed at that head. The later
+    starts, through launcher.start, leave the event out, count it as uncovered and are not refused at the step
+    "stale_trigger"; at a moved head stale_trigger.run_trigger, called directly, appends an event that lists it. The
+    writer stand-in decides each append by eventlog.append on the same log held in memory."""
 
     def test_a_stale_answer_after_a_run_is_counted_and_later_starts_at_that_head_go_on(self):
         """TASK-321 AC11 (task TASK-338): a start appends; a stale answer follows; two later starts are not refused at

@@ -842,21 +842,28 @@ class R11EdgePoints(unittest.TestCase):
             self.assertFalse(any(d.startswith('stale event not appended') for _, d in unc(res)), res['uncovered'])
 
     def test_a_malformed_event_over_a_stored_line_still_refuses(self):
-        """TASK-031 AC8 (task TASK-338): a planned stale event that lacks a key gives "refused", reason "append", also
-        when a stored line has its id, task and reason and another payload; nothing is appended or left out."""
+        """TASK-031 AC8 (task TASK-338): a planned stale event that lacks a key, has another event type or has a
+        payload out of form gives "refused", reason "append", also when a stored line has its id, task and reason and
+        another payload; the log does not change and no entry says that it was left out. The same event in form is left
+        out."""
         eid = digest('evidence.stale', TASK, cid(3), 'commit')
-        whole = {'event_id': eid, 'event_type': 'evidence.stale', 'task_id': TASK,
-                 'payload': {'records': ['r-late'], 'reason': 'commit'}}
-        for key in whole:
+        late = {'records': ['r-late'], 'reason': 'commit'}
+        whole = {'event_id': eid, 'event_type': 'evidence.stale', 'task_id': TASK, 'payload': late}
+        bad = [{k: v for k, v in whole.items() if k != key} for key in whole]
+        bad += [dict(whole, event_type=t) for t in ('no.such.type', 'task.unblocked')]
+        bad += [dict(whole, payload=p) for p in (
+            dict(late, extra=1), dict(late, records='abc'), dict(late, records=['r-late', '']), {'reason': 'commit'},
+            {'records': ['r-late']}, ['r-late'])]
+        for event in bad + [whole]:
             log = done_task(Log())
             log.add('evidence.stale', {'records': ['r-' + TASK], 'reason': 'commit'}, eid)
-            bad = {k: v for k, v in whole.items() if k != key}
-            given = {'stale': {}, 'events': [bad], 'uncovered': [], 'error': None}
+            kept = log.log
+            given = {'stale': {}, 'events': [event], 'uncovered': [], 'error': None}
             with mock.patch.object(stale, 'stale', return_value=given):
                 res = run(log, results=[])
-            self.assertEqual((res['result'], res['reason']), ('refused', 'append'), key)
-            self.assertEqual(log.appends, [], key)
-            self.assertFalse(any(d.startswith('stale event not appended') for _, d in unc(res)), key)
+            want = ('reconciled', None) if event is whole else ('refused', 'append')
+            self.assertEqual((res['result'], res['reason'], log.log), want + (kept,), event)
+            self.assertEqual(any(d.startswith('stale event not appended') for _, d in unc(res)), event is whole, event)
 
     def test_matches_that_differ_on_the_commit_leave_the_task_uncovered(self):
         """TASK-031 AC2 (task TASK-338): when the decision.acceptance events with the record_id of task.done differ on

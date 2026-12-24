@@ -27,12 +27,13 @@ and drift.violations (TASK-030).
    trigger with the records of every task whose last decision.acceptance evaluated the trigger.
 6. The appends (AC8): every returned event through writer.append_event, with no fencing token, in a fixed order (the
    evidence.stale events by task id, then the violation.detected events), under the ids those functions derive. One
-   exception (TASK-338): a stale event is left out when the log as read holds an evidence.stale event with the same
-   event_id, task id and reason and another payload, and gives the task the uncovered entry "stale event not appended:
-   reason <reason>, records not listed <ids>". A rerun at the same trigger, with nothing logged since, appends nothing
-   new: a violation.detected event comes back as "duplicate", and the stale records already listed by an earlier
-   evidence.stale event are not given again (stale.stale's own rule), so no evidence.stale event is made for them. The
-   first other result stops the appends; the log is append-only, so nothing is undone.
+   exception (TASK-338): a stale event of the right type and payload form (records.check_payload) is left out when the
+   log as read holds an evidence.stale event with the same event_id, task id and reason and another payload, and gives
+   the task the uncovered entry "stale event not appended: reason <reason>, records not listed <ids>". A rerun at the
+   same trigger after a run that ended "reconciled", with nothing logged since and the same arguments (now aside),
+   appends nothing new: a violation.detected event comes back as "duplicate", and the stale records already listed by
+   an earlier evidence.stale event are not given again (stale.stale's own rule), so no evidence.stale event is made for
+   them. The first other result stops the appends; the log is append-only, so nothing is undone.
 
 The result (AC10) is a mapping with exactly the keys result ("reconciled" or "refused"), reason, findings, appended,
 duplicate, already and uncovered. An exception raised by a called function is caught and becomes a result; none
@@ -468,15 +469,16 @@ def reconcile(root, repo, trigger_commit, values, rule_results, recorder, now, m
         held = {e['event_id']: e for e in events if e['type'] == 'evidence.stale'}
         plan = []
         for e in stale_events:
-            item = (e['event_type'], e['payload'], e['event_id'], e['task_id'])
             old = held.get(e['event_id'])
             if (old is not None and old.get('task_id') == e['task_id']
+                    and e['event_type'] == 'evidence.stale'
+                    and not records.check_payload('evidence.stale', e['payload'])
                     and old['payload'].get('reason') == e['payload']['reason'] and old['payload'] != e['payload']):
                 left = sorted(set(e['payload']['records']) - set(old['payload']['records']))
                 uncovered.append({'ref': e['task_id'], 'detail': 'stale event not appended: reason %s, records not '
                                                                  'listed %s' % (e['payload']['reason'], ', '.join(left))})
                 continue
-            plan.append(item)
+            plan.append((e['event_type'], e['payload'], e['event_id'], e['task_id']))
         plan += [(e['event_type'], e['payload'], e['event_id'], None) for e in drift_events]
     except _Stop as stop:
         return _result('refused', stop.reason, stop.findings, uncovered=uncovered)
