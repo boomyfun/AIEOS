@@ -18,7 +18,8 @@ REQ_LINE = 'pyflakes==4.0.3 --hash=sha256:330ba92b8c1db2eb0b8f4068f6c58674e2649a
 INSTALL_LINE = ('"$A/venv/bin/pip" install --quiet --disable-pip-version-check --no-deps --require-hashes '
                 '--only-binary :all: -r "$A/requirements.txt"')
 LAST_LINE = '"$A/venv/bin/pyflakes" "$GITHUB_WORKSPACE/work/src" "$GITHUB_WORKSPACE/work/tests"'
-NO_TASK_LINE = 'if grep -q \'"task": null\' task.json; then echo "lint: no task"; exit 0; fi'
+NO_TASK_LINE = ('if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q \'"task": null\' task.json; then '
+                'echo "lint: no task"; exit 0; fi')
 EXPECTED_RUN = [
     'set -euo pipefail',
     NO_TASK_LINE,
