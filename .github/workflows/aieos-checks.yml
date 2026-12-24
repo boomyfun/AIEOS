@@ -286,6 +286,15 @@
 # write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: until the task
 # that changes the starter lands, the starter on main does not satisfy the rule; only the step deterministic_rule bound to
 # a task applies it. The rule pins the names the starter asks the runtime to deny, not what the runtime then denies.
+# Revision 50 (TASK-340; DEF-0030, option (i); the decision D-11467 that approves this exact diff; the decision agent's own
+# decision under DM A66) TIGHTENS and loosens nothing: eight steps that left with "no task" on a push to main now run
+# there too: G1 build, unit_test, integration_test, property_test, deterministic_rule, OPS-003 pattern rules,
+# static_security_analysis and lint. On any other ref their condition is as before. It grants no write access, uses no
+# secret or token and changes no setting; the EVALUATOR lists are unchanged. The last limit of revision 49, that only a
+# task applies deterministic_rule, no longer holds on main. Limits: on main deterministic_rule checks no changed path,
+# G0 scope and the base tests still do not run there, and a red run on main reports only, for main already holds the
+# commit. A change of a rule that lands before the code it governs turns main red until that code lands, and a package
+# index that cannot be reached turns it red too.
 name: aieos-checks
 
 on:
@@ -1925,7 +1934,7 @@ jobs:
         working-directory: work
         run: |
           set -euo pipefail
-          if grep -q '"task": null' ../task.json; then echo "G1 build: no task"; exit 0; fi
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "G1 build: no task"; exit 0; fi
           python3 --version
           python3 -m compileall -q src tests
           echo "G1 build: compiled src and tests"
@@ -1935,7 +1944,7 @@ jobs:
         working-directory: work
         run: |
           set -euo pipefail
-          if grep -q '"task": null' ../task.json; then echo "unit_test: no task"; exit 0; fi
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "unit_test: no task"; exit 0; fi
           PYTHONPATH=src python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
 
       - name: integration_test
@@ -1943,7 +1952,7 @@ jobs:
         working-directory: work
         run: |
           set -euo pipefail
-          if grep -q '"task": null' ../task.json; then echo "integration_test: no task"; exit 0; fi
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "integration_test: no task"; exit 0; fi
           PYTHONPATH=src python3 -m unittest discover -s tests/integration -p 'test_*.py' -v
 
       - name: property_test
@@ -1951,7 +1960,7 @@ jobs:
         working-directory: work
         run: |
           set -euo pipefail
-          if grep -q '"task": null' ../task.json; then echo "property_test: no task"; exit 0; fi
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "property_test: no task"; exit 0; fi
           PYTHONPATH=src python3 -m unittest discover -s tests/property -p 'test_*.py' -v
 
       - name: deterministic_rule (INV-001, INV-002, INV-004)
@@ -1960,8 +1969,8 @@ jobs:
         shell: python3 {0}
         run: |
           # AIEOS CI: deterministic_rule, the tool parts of INV-001, INV-002 and INV-004 (constitution section 3, way 1), for a
-          # task commit (D-181 C2). Standard library only. Run in the checkout of the pushed commit, after G0 detect.
-          # Checks every file Git tracks under src/ and tests/ at HEAD, and the task's changed paths:
+          # task commit (D-181 C2) and a push to main. Standard library only. Run in the checkout of the pushed commit, after
+          # G0 detect. Checks every file Git tracks under src/ and tests/ at HEAD, and the task's changed paths (none on main):
           # - file rule (INV-002): only .py files; no package manifest and no vendored package anywhere in the change;
           # - import rule (INV-001, INV-002): every import resolves to the standard library (this Python's own list of its module
           #   names) or to the own packages aieos_bootstrap and aieos_runtime (revision 20); a pinned deny-list of standard-library modules is refused as well
@@ -1984,6 +1993,7 @@ jobs:
           #   the pattern rule of check_subprocess; nothing else is relaxed, and its test modules get no allowance.
           import ast
           import json
+          import os
           import re
           import subprocess
           import sys
@@ -2470,9 +2480,12 @@ jobs:
 
           def main():
               t = json.load(open('../task.json'))
-              if t['task'] is None:
+              on_main = os.environ.get('GITHUB_REF') == 'refs/heads/main'
+              if t['task'] is None and not on_main:
                   print('deterministic_rule: no task')
                   return 0
+              if on_main:
+                  print('deterministic_rule: changed paths are not checked on a push to main')
               findings = []
               # the paths the task's own commits change (written by G0 detect), not main's later commits (D-182 C2 (1))
               changed = set()
@@ -2510,13 +2523,15 @@ jobs:
         working-directory: work
         shell: python3 {0}
         run: |
-          # AIEOS CI: the tool part of OPS-003 ("unmeasured means advisory") for a task commit (D-181 P1, C2). Standard library
-          # only. Run in the checkout of the pushed commit, after G0 detect. Over every file Git tracks under src/ and tests/:
+          # AIEOS CI: the tool part of OPS-003 ("unmeasured means advisory") for a task commit and a push to main
+          # (D-181 P1, C2). Standard library only. Run in the checkout of the pushed commit, after G0 detect. Over
+          # every file Git tracks under src/ and tests/:
           # - a line that uses an effect label (MEASURED, ENFORCED, GUARANTEED) must cite a decision-matrix row on that line;
           # - in src/, no string is exactly "valid", "accepted" or "approved" (lowercase, an exact and case-sensitive match): the
           #   module's results never call a record valid, accepted or approved (TASK-001 AC7); state names such as ACCEPTED pass.
           import ast
           import json
+          import os
           import re
           import subprocess
           import sys
@@ -2532,7 +2547,7 @@ jobs:
 
           def main():
               t = json.load(open('../task.json'))
-              if t['task'] is None:
+              if t['task'] is None and os.environ.get('GITHUB_REF') != 'refs/heads/main':
                   print('OPS-003: no task')
                   return 0
               findings = []
@@ -2564,7 +2579,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          if grep -q '"task": null' task.json; then echo "static_security_analysis: no task"; exit 0; fi
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' task.json; then echo "static_security_analysis: no task"; exit 0; fi
           A="$RUNNER_TEMP/aieos-sa"
           python3 -m venv "$A/venv"
           cat > "$A/requirements.txt" <<'PINS'
@@ -2599,7 +2614,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
-          if grep -q '"task": null' task.json; then echo "lint: no task"; exit 0; fi
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' task.json; then echo "lint: no task"; exit 0; fi
           A="$RUNNER_TEMP/aieos-lint"
           python3 -m venv "$A/venv"
           cat > "$A/requirements.txt" <<'PINS'
