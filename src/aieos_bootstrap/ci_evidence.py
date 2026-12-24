@@ -24,15 +24,16 @@ after its single ##[endgroup] must hold exactly one line "G0 detect: task <task_
 and exactly one line "G0 contract sha256 <sha>" equal to the expected contract sha256; the lines before the endgroup
 echo the script's source: every line of the log must still be in the pinned form, but the message text of those lines is
 never read. A log that is not UTF-8 text (a lone surrogate) is refused with log_format. (4) The rerun agreement: ALL eligible runs and attempts must agree on the
-detect line and, for every step name of DEFAULT_CHECK_MAP, on the list of the conclusions of the steps of that name; a
-flaky failure followed by a pass is therefore refused and the remedy is a new commit (the cost of this rule). (5) The
+detect line and, for every step name of DEFAULT_CHECK_MAP and for the step of each type that typed wants
+(gate_records._TYPE_STEPS), on the list of the conclusions of the steps of that name; a flaky failure followed by a pass
+is therefore refused and the remedy is a new commit (the cost of this rule). (5) The
 maker: gate_records.gate_records is called once with the steps of the run with the highest (run_id, attempt) and that
 run's id as its run_id argument, the plan entries rebuilt with exactly gate and check (the optional args key of a
 contract's entry is dropped), a fresh copy of the intent versions and a fresh copy of DEFAULT_CHECK_MAP (the constant is
 never passed and never changed).
 
 (6) The type records (task TASK-165; DEF-0159 part A): typed is None or a list of dicts with exactly the keys
-dimension and evidence_type (build or lint), checked with the other arguments (a wrong form is refusal argument). Only
+dimension and evidence_type (one of the seven types that type_records makes), checked with the other arguments (a wrong form is refusal argument). Only
 when it holds a pair, gate_records.type_records is called once with the steps of the same chosen run, and its records
 follow the gate records; its error or an Exception of it is refusal maker. With typed None or empty the answer is that of
 the gate maker alone; uncovered and evidence do not change.
@@ -51,9 +52,11 @@ the task is in review (decision-matrix row A82); the module
 cannot see the mapping that evaluation.evaluate_task declares, so passing the same copy of the intent versions is the
 caller's duty; a change of the detect step's output wording or of the log form makes the answer a refusal (fail closed).
 The type records have the limits that gate_records states for type_records: build and lint cover src and tests only,
-compileall -q and the default pyflakes checks and nothing more; attempts that disagree on one of the two steps refuse the
-whole call, so the whole evaluation is refused (the rerun rule of (4)); the record_id binds neither the outcome nor the
-intent versions. The guard of the evaluation (in eval_inputs) selects log records by record_id only: a record under the
+compileall -q and the default pyflakes checks and nothing more; a record of a test type does not show that a test covers
+the change, and code of the head can make its step succeed (DEF-0162); one step can meet the property_test entries of
+several articles, by type only, which does not show that a property concerns the invariant; attempts that disagree on
+the step of a wanted type refuse the whole call, so the whole evaluation is refused (the rerun rule of (4)); the
+record_id binds neither the outcome nor the intent versions. The guard of the evaluation (in eval_inputs) selects log records by record_id only: a record under the
 same record_id must equal the new record or the evaluation refuses with conflict, and an equal one is listed in
 already_in_log; a CI-class record under any other id is not checked by the guard and is counted by the governor, as
 evidence of its gate or type, only when it is bound to the evaluated commit and to no stale intent version and when its
@@ -180,8 +183,9 @@ def _argument_error(task_id, commit, contract_sha256, intent_versions, plan, cha
             return 'a typed entry is not a mapping with exactly the keys dimension and evidence_type'
         if not _text(item['dimension']) or not _encodes(item['dimension']):
             return 'a typed entry has a dimension that is not a non-empty text that UTF-8 can encode'
-        if not isinstance(item['evidence_type'], str) or item['evidence_type'] not in ('build', 'lint'):
-            return 'a typed entry has an evidence_type that is not build or lint'
+        kind = item['evidence_type']
+        if not isinstance(kind, str) or (kind not in ('build', 'lint') and kind not in gate_records._TYPE_STEPS):
+            return 'a typed entry has an evidence_type that is not build, lint or a type of a test or rule step'
     return None
 
 
@@ -277,7 +281,12 @@ def ci_evidence(task_id, commit, contract_sha256, intent_versions, plan, changed
             lines.append(line)
         if any(line != lines[0] for line in lines):
             return _refuse('rerun', 'the attempts disagree on the detect line')
-        for name in _mapped_names():
+        names = _mapped_names()
+        for item in typed or ():
+            name = gate_records._TYPE_STEPS.get(item['evidence_type'])
+            if name is not None and name not in names:
+                names.append(name)
+        for name in names:
             seen_lists = [tuple(s['conclusion'] for s in run['steps'] if s['name'] == name) for run in eligible]
             if any(item != seen_lists[0] for item in seen_lists):
                 return _refuse('rerun', 'the attempts disagree on the step ' + name)

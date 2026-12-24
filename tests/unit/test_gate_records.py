@@ -466,7 +466,7 @@ WRONG_WANTED = [
     {}, 'build', (), 7, ['build'], [[]], [{'dimension': 'functional'}], [{'evidence_type': 'build'}],
     [{'dimension': 'functional', 'evidence_type': 'build', 'gate': 'G1'}], [{'dimension': '', 'evidence_type': 'build'}],
     [{'dimension': 7, 'evidence_type': 'build'}], [{'dimension': '\ud800', 'evidence_type': 'build'}],
-    [{'dimension': 'functional', 'evidence_type': 'unit_test'}], [{'dimension': 'functional', 'evidence_type': ''}],
+    [{'dimension': 'functional', 'evidence_type': 'tests'}], [{'dimension': 'functional', 'evidence_type': ''}],
     [{'dimension': 'functional', 'evidence_type': ['build']}]]
 
 
@@ -538,6 +538,42 @@ class TASK165TheTypeMaker(unittest.TestCase):
         with mock.patch.object(gate_records.hashlib, 'sha256', mock.Mock(side_effect=Boom())):
             with self.assertRaises(Boom):
                 typed()
+
+
+class TASK342TheFiveTypes(unittest.TestCase):
+    """TASK-342 AC1 and AC2: the five types whose step _TYPE_STEPS names, made like build and lint."""
+    KINDS = ('unit_test', 'integration_test', 'property_test', 'deterministic_rule', 'static_security_analysis')
+
+    def wanted(self, *kinds):
+        return [{'dimension': 'functional', 'evidence_type': k} for k in kinds]
+
+    def test_the_map_names_the_five_types_and_copies_neither_build_nor_lint(self):
+        self.assertEqual(tuple(gate_records._TYPE_STEPS), self.KINDS)
+
+    def test_each_named_step_is_a_name_line_of_the_workflow_exactly_once(self):
+        text = (ROOT / '.github/workflows/aieos-checks.yml').read_bytes().decode('utf-8')
+        lines = [ln.strip() for ln in text.split('\n')]
+        for name in gate_records._TYPE_STEPS.values():
+            self.assertEqual(lines.count('- name: ' + name), 1, name)
+
+    def test_each_type_gives_its_record_from_its_step(self):
+        for kind, name in gate_records._TYPE_STEPS.items():
+            for conclusion, outcome in (('success', 'pass'), ('failure', 'fail')):
+                out = typed(wanted=self.wanted(kind), steps=all_steps() + [step(name, conclusion)])
+                ident = hashlib.sha256('\n'.join(('ci-type', TASK, COMMIT, kind, 'functional')).encode('utf-8')).hexdigest()
+                self.assertEqual(out, {'records': [record(ident, kind, outcome)], 'error': None}, (kind, conclusion))
+                self.assertEqual(records.check_record(out['records'][0]), [], kind)
+
+    def test_an_absent_repeated_skipped_or_cancelled_step_gives_no_record(self):
+        for kind, name in gate_records._TYPE_STEPS.items():
+            for extra in ([], [step(name), step(name)], [step(name, 'skipped')], [step(name, 'cancelled')], [step(name, None)]):
+                out = typed(wanted=self.wanted(kind), steps=all_steps() + extra)
+                self.assertEqual(out, {'records': [], 'error': None}, (kind, extra))
+
+    def test_a_record_names_its_step_when_the_data_is_there(self):
+        numbered = dict(step('property_test'), job_id=5, number=9)
+        out = gate_records.type_records(TASK, COMMIT, dict(IV), self.wanted('property_test'), [numbered], 'external CI', 100)
+        self.assertEqual(out['records'][0]['ci_run'], {'run_id': '100', 'job_id': '5', 'step': '9'})
 
 
 class TASK195CiRun(unittest.TestCase):

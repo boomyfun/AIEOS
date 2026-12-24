@@ -39,7 +39,7 @@ The ci_run key (task TASK-195; specification 2 section 6.2 :151): ``gate_records
 last argument run_id (None or a positive integer), and each step may carry the optional keys job_id and number (each a
 positive integer: the job's databaseId and the step's number of the saved run view). A record gets the key ci_run
 {run_id, job_id, step} when and only when run_id is given and every step that the record rests on (every step that the
-check map names for the covered entries of the gate; for a build or lint record the one mapped step) carries a job id and
+check map names for the covered entries of the gate; for a type record the one mapped step) carries a job id and
 a number. The step it names is the one with the LOWEST number, then the lowest job id, among those rested-on steps whose
 conclusion is the one the outcome names (success for pass, failure for fail); the three values are the decimal text of
 the positive integer. With no run_id, or with a step that lacks either key, the record is byte for byte the record
@@ -68,23 +68,30 @@ evidence profile of a run-made low task, so the governor still answers INSUFFICI
 TASK-164, AC7).
 
 type_records(task_id, commit, intent_versions, wanted, steps, recorder, run_id=None) (task TASK-165; DEF-0159 part A) makes
-the evidence records of the types build and lint for the wanted (dimension, evidence type) pairs from the same step
-conclusions. wanted is a list of dicts with exactly the keys dimension (a non-empty text that UTF-8 can encode) and
-evidence_type (build or lint); the other arguments, the optional run_id included, are checked as for gate_records. It returns a mapping with exactly the
-keys records and error. For each pair, in order, a repeated pair once, one record is made when every step that
-DEFAULT_CHECK_MAP names for the check of the type's name occurs exactly once and concluded success or failure (outcome
-fail when one failed), and none otherwise. The record has no gate key; it has evidence_type and dimension, and its
-record_id is the SHA-256 of "ci-type", the task, the commit, the type and the dimension joined by LF, the dimension last
-because it alone may hold a LF. Limits: a build record is the conclusion of the step "G1 build" (compileall -q over src
-and tests: the files compile, and nothing more) and a lint record that of the lint step (pyflakes with its default checks
-over src and tests), so neither checks a change outside src and tests, such as a docs change; on a ref other than main
-both steps conclude success in a run that has no task, and on a push to main they run; the CI class rests on the steps
-the caller gives; only build and lint are made, so an entry of another CI type stays unmet; the record_id binds neither
-the outcome nor the intent versions; the governor counts a record in the log of the CI source class with that type under
-that dimension, this one or another, only under the conditions that the docstring of ci_evidence states (the commit, the
-intent versions and the derived-channel check of evaluation), and whoever writes the log is trusted; this module is on
-EVIDENCE_DEFINING_PATHS (evaluation_policy.py). A gate record satisfies no build or lint entry, since it carries no
-evidence_type and no dimension.
+the evidence records of seven types for the wanted (dimension, evidence type) pairs from the same step conclusions:
+build, lint, unit_test, integration_test, property_test, deterministic_rule and static_security_analysis (the last five
+from specification 2 revision 38, DEF-0267). wanted is a list of dicts with exactly the keys dimension (a non-empty text
+that UTF-8 can encode) and evidence_type (one of the seven); the other arguments, the optional run_id included, are
+checked as for gate_records. It returns a mapping with exactly the keys records and error. For each pair, in order, a
+repeated pair once, one record is made when every step of the check of the type's name occurs exactly once and concluded
+success or failure (outcome fail when one failed), and none otherwise; the steps of build and lint are those
+DEFAULT_CHECK_MAP names, the step of each other type the one _TYPE_STEPS names. The record has no gate key; it has
+evidence_type and dimension, and its record_id is the SHA-256 of "ci-type", the task, the commit, the type and the
+dimension joined by LF, the dimension last because it alone may hold a LF. Limits: a build record is the conclusion of
+the step "G1 build" (compileall -q over src and tests: the files compile, and nothing more) and a lint record that of the
+lint step (pyflakes with its default checks over src and tests), so neither checks a change outside src and tests, such
+as a docs change. A record of a test type is the exit of a run of the tests of the head itself: it does not show that a
+test covers the change, and code of the head can make the step succeed, for one by ending the process with 0 before
+another test reports, or by skipping every test (DEF-0162). One step can meet the property_test entries of several
+articles, by type only: it does not show that a property concerns the invariant. A deterministic_rule or
+static_security_analysis record checks only what its own workflow text says. On a ref other than main the steps of all
+seven types conclude success in a run that has no task (ci_evidence refuses such a run); on a push to main they
+run. The CI class rests on the steps the caller gives; a type outside the seven is not made, so an entry of another CI
+type stays unmet; the record_id binds neither the outcome nor the intent versions; the governor counts a record in the
+log of the CI source class with that type under that dimension, this one or another, only under the conditions that the
+docstring of ci_evidence states (the commit, the intent versions and the derived-channel check of evaluation), and
+whoever writes the log is trusted; this module is on EVIDENCE_DEFINING_PATHS (evaluation_policy.py). A gate record
+satisfies no entry of a type, since it carries no evidence_type and no dimension.
 
 What the caller owes (the limits of this function): (1) the arguments are plain data, as loaded from JSON; an object of
 a subclass whose methods lie or change between two reads is outside the guarantee. (2) The plan entries are given
@@ -121,6 +128,15 @@ DEFAULT_CHECK_MAP = {
         'OPS-003 pattern rules',
         'static_security_analysis (bandit, every package pinned by version and hash)',
     ],
+}
+
+# The workflow step that runs each evidence type that rule (E) adds to build and lint (specification 2 revision 38).
+_TYPE_STEPS = {
+    'unit_test': 'unit_test',
+    'integration_test': 'integration_test',
+    'property_test': 'property_test',
+    'deterministic_rule': 'deterministic_rule (INV-001, INV-002, INV-004)',
+    'static_security_analysis': 'static_security_analysis (bandit, every package pinned by version and hash)',
 }
 
 _NO_STEP_FOR_CHECK = 'no CI step is evidence of this check'
@@ -236,8 +252,16 @@ def _entry(check, check_map, seen):
     return 'covered', 'fail' if 'failure' in conclusions else 'pass'
 
 
-_TYPES = ('build', 'lint')
+_TYPES = ('build', 'lint') + tuple(_TYPE_STEPS)
 _WANTED_KEYS = frozenset({'dimension', 'evidence_type'})
+
+
+def _type_map():
+    """{type: step names} of the seven types: build and lint from DEFAULT_CHECK_MAP as it is at the call, the other five
+    from _TYPE_STEPS."""
+    found = {kind: DEFAULT_CHECK_MAP[kind] for kind in ('build', 'lint')}
+    found.update({kind: [name] for kind, name in _TYPE_STEPS.items()})
+    return found
 
 
 def _wanted_error(wanted):
@@ -254,12 +278,12 @@ def _wanted_error(wanted):
         except UnicodeEncodeError:
             return 'a wanted entry has a dimension that UTF-8 cannot encode'
         if not isinstance(item['evidence_type'], str) or item['evidence_type'] not in _TYPES:
-            return 'a wanted entry has an evidence_type that is not build or lint'
+            return 'a wanted entry has an evidence_type that is not one of ' + ', '.join(_TYPES)
     return None
 
 
 def type_records(task_id, commit, intent_versions, wanted, steps, recorder, run_id=None):
-    """The build and lint evidence records of one CI run for the wanted (dimension, evidence type) pairs."""
+    """The evidence records of one CI run for the wanted (dimension, evidence type) pairs, of the seven types of _TYPES."""
     try:
         error = _argument_error(task_id, commit, intent_versions, [{'gate': 'G0', 'check': 'scope'}], steps,
                                 DEFAULT_CHECK_MAP, recorder, run_id)
@@ -271,13 +295,14 @@ def type_records(task_id, commit, intent_versions, wanted, steps, recorder, run_
         for step in steps:
             seen.setdefault(step['name'], []).append(step['conclusion'])
         where = _located(steps)
+        names = _type_map()
         records, done = [], set()
         for item in wanted:
             kind, dimension = item['evidence_type'], item['dimension']
             if (kind, dimension) in done:
                 continue
             done.add((kind, dimension))
-            state, outcome = _entry(kind, DEFAULT_CHECK_MAP, seen)
+            state, outcome = _entry(kind, names, seen)
             if state != 'covered':
                 continue
             ident = hashlib.sha256('\n'.join(('ci-type', task_id, commit, kind, dimension)).encode('utf-8')).hexdigest()
@@ -286,7 +311,7 @@ def type_records(task_id, commit, intent_versions, wanted, steps, recorder, run_
                 'recorder': recorder, 'subject': task_id, 'commit': commit,
                 'intent_versions': dict(intent_versions), 'evidence_type': kind, 'dimension': dimension,
                 'outcome': outcome})
-            ci_run = _ci_run(run_id, DEFAULT_CHECK_MAP[kind], where, seen, 'success' if outcome == 'pass' else 'failure')
+            ci_run = _ci_run(run_id, names[kind], where, seen, 'success' if outcome == 'pass' else 'failure')
             if ci_run is not None:
                 records[-1]['ci_run'] = ci_run
         return {'records': records, 'error': None}

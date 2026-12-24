@@ -627,7 +627,7 @@ WRONG_TYPED = [
     {}, 'build', (), 7, ['build'], [[]], [{'dimension': 'functional'}], [{'evidence_type': 'build'}],
     [{'dimension': 'functional', 'evidence_type': 'build', 'gate': 'G1'}], [{'dimension': '', 'evidence_type': 'build'}],
     [{'dimension': 7, 'evidence_type': 'build'}], [{'dimension': '\ud800', 'evidence_type': 'build'}],
-    [{'dimension': 'functional', 'evidence_type': 'unit_test'}], [{'dimension': 'functional', 'evidence_type': ''}],
+    [{'dimension': 'functional', 'evidence_type': 'tests'}], [{'dimension': 'functional', 'evidence_type': ''}],
     [{'dimension': 'functional', 'evidence_type': ['build']}]]
 
 
@@ -689,6 +689,31 @@ class TASK165TheTypedPairs(unittest.TestCase):
             self.assertEqual(refusal(call_typed(copy.deepcopy(BOTH))), ('maker', 'an error text of the maker'))
         with mock.patch.object(ci_evidence.gate_records, 'type_records', mock.Mock(side_effect=RuntimeError('x'))):
             self.assertEqual(refusal(call_typed(copy.deepcopy(BOTH))), ('maker', 'the maker raised RuntimeError'))
+
+
+class TASK342TheWantedSteps(unittest.TestCase):
+    """TASK-342 AC4: the step of a type joins the rerun agreement only when that type is wanted."""
+    UNIT = [{'dimension': 'functional', 'evidence_type': 'unit_test'}]
+
+    def runs(self):
+        first = all_steps() + [step('unit_test', 'failure')]
+        second = all_steps() + [step('unit_test', 'success')]
+        return [run(conclusion='failure', steps=first), run(attempt=2, steps=second)]
+
+    def test_a_task_that_wants_no_test_type_is_not_affected_by_a_changed_test_step(self):
+        for given in (None, [], copy.deepcopy(BOTH)):
+            self.assertIsNone(call_typed(given, self.runs())['refusal'], given)
+
+    def test_a_wanted_type_whose_step_changed_refuses(self):
+        out = call_typed(copy.deepcopy(self.UNIT), self.runs())
+        self.assertEqual(refusal(out), ('rerun', 'the attempts disagree on the step unit_test'))
+        self.assertEqual(out['records'], [])
+
+    def test_a_wanted_type_gives_its_record(self):
+        out = call_typed(copy.deepcopy(self.UNIT), [run(steps=all_steps() + [step('unit_test')])])
+        self.assertIsNone(out['refusal'])
+        self.assertEqual([(r['evidence_type'], r['outcome']) for r in out['records'] if 'evidence_type' in r],
+                         [('unit_test', 'pass')])
 
 
 class TASK195CiRun(unittest.TestCase):

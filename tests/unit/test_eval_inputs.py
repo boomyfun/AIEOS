@@ -11,6 +11,7 @@ from unittest import mock
 
 from aieos_bootstrap import ci_evidence
 from aieos_bootstrap import eval_inputs
+from aieos_bootstrap import gate_records
 from aieos_bootstrap import governor
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -95,6 +96,13 @@ def good_sources(**changes):
     }
     s.update(changes)
     return s
+
+
+def untyped_sources(**changes):
+    """good_sources whose profiles want no type that the CI records have, so eval_inputs passes no typed argument."""
+    profile = [{'dimension': 'functional', 'evidence_types': ['human_review']}]
+    return good_sources(default_profiles={'medium': profile, 'critical': copy.deepcopy(profile)},
+                        requirement_profiles=[], **changes)
 
 
 def kw(**changes):
@@ -494,7 +502,7 @@ class AC5TheCiRecords(unittest.TestCase):
             seen.append((intent_versions, plan, changed_paths))
             return {'records': [], 'uncovered': [], 'evidence': {'head_sha': commit}, 'refusal': None}
 
-        s = good_sources()
+        s = untyped_sources()
         with mock.patch.object(eval_inputs.ci_evidence, 'ci_evidence', capture):
             out = call(sources=s)
         self.assertIsNone(out['refusal'])
@@ -521,7 +529,7 @@ class AC5TheCiRecords(unittest.TestCase):
             return {'records': [], 'uncovered': given, 'evidence': {'head_sha': commit}, 'refusal': None}
 
         with mock.patch.object(eval_inputs.ci_evidence, 'ci_evidence', capture):
-            out = call()
+            out = call(sources=untyped_sources())
         self.assertEqual(out['evidence']['uncovered'], given)
         self.assertIsNot(out['evidence']['uncovered'], given)
         self.assertIsNot(out['evidence']['uncovered'][0], given[0])
@@ -740,7 +748,7 @@ class TASK165TheTypedRecords(unittest.TestCase):
             return {'records': [], 'uncovered': [], 'evidence': {'head_sha': commit}, 'refusal': None}
 
         with mock.patch.object(eval_inputs.ci_evidence, 'ci_evidence', eight):
-            self.assertIsNone(call()['refusal'])
+            self.assertIsNone(call(sources=untyped_sources())['refusal'])
         self.assertEqual(seen, ['external CI'])
 
     def test_with_pairs_the_call_names_them(self):
@@ -754,7 +762,8 @@ class TASK165TheTypedRecords(unittest.TestCase):
         with mock.patch.object(eval_inputs.ci_evidence, 'ci_evidence', with_typed):
             self.assertIsNone(call(sources=typed_sources())['refusal'])
         self.assertEqual(seen, [[{'dimension': 'functional', 'evidence_type': 'build'},
-                                 {'dimension': 'functional', 'evidence_type': 'lint'}]])
+                                 {'dimension': 'functional', 'evidence_type': 'lint'},
+                                 {'dimension': 'security', 'evidence_type': 'static_security_analysis'}]])
 
     def test_a_run_made_low_plan_misses_only_the_article_reviews(self):
         out = low_call()
@@ -775,6 +784,24 @@ class TASK165TheTypedRecords(unittest.TestCase):
         self.assertIn((BUILD_ID, 'build', 'functional', 'fail'), type_part(out))
         decision = decide(out)
         self.assertEqual((decision['decision'], decision['table_row']), ('NEEDS_REWORK', 2))
+
+
+class TASK342TheTypesAndTheGates(unittest.TestCase):
+    """TASK-342 AC5: the types kept are those of the CI records; a plan check named as a type stays uncovered."""
+
+    def test_the_kept_types_are_build_lint_and_the_keys_of_the_map(self):
+        self.assertEqual(eval_inputs._TYPED, ('build', 'lint') + tuple(gate_records._TYPE_STEPS))
+
+    def test_a_plan_check_named_unit_test_stays_uncovered_and_the_type_record_is_made(self):
+        plan = copy.deepcopy(PLAN4)
+        plan[2]['check'] = 'unit_test'
+        out = call(contract=good_contract(verification_plan=plan),
+                   runs=[run(steps=[step(n) for n in MAPPED + ['unit_test']])])
+        self.assertIsNone(out['refusal'])
+        self.assertIn({'gate': 'G2', 'check': 'unit_test', 'detail': 'no CI step is evidence of this check'},
+                      out['evidence']['uncovered'])
+        self.assertEqual([(r['evidence_type'], r['dimension']) for r in out['ci_records'] if 'evidence_type' in r],
+                         [('unit_test', 'functional')])
 
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
 """The derived-channel check (task TASK-193; the FIRST of the two tasks of DEF-0051; specification 2 section 10 point 11, rules
-(A) to (F), settled as a design by revision 15 and (E) extended by revision 16; decisions D-8330, D-8341, D-8429): a pure function that says, for each record, whether
+(A) to (F), settled as a design by revision 15 and (E) extended by revisions 16 and 38; decisions D-8330, D-8341, D-8429): a pure function that says, for each record, whether
 the record keeps the class it states or counts as ``agent_declared``. It starts no process, opens no file, reads no clock, no
 environment and no network; it imports the standard library only (re). Since task TASK-201 (DEF-0051) the evaluation applies it
 between the records it keeps and the governor (the module evaluation, its function _channel): a lowered record reaches the
@@ -45,7 +45,8 @@ whose envelope is not among the events is lowered. (D) a
 ``models.implementer`` is compared with the model that commit_models names for the record's commit, and only then; with no such
 fact the record is lowered; a different model lowers it; the trailer AIEOS-Implementer is never read. (E) a record of class
 ``deterministic_tool_external_ci`` keeps its class only if it carries ``ci_run`` {run_id, job_id, step} and is bound by its
-gate (a text G and digits) or, with no gate key, by the evidence_type ``build`` or ``lint``; an entry of ci_runs of the same
+gate (a text G and digits) or, with no gate key, by the evidence_type ``build``, ``lint``, ``unit_test``, ``integration_test``,
+``property_test``, ``deterministic_rule`` or ``static_security_analysis`` (the last five from revision 38); an entry of ci_runs of the same
 run_id, job_id and step holds that binding in its ``gate`` and the record's subject and commit, and its conclusion is
 ``success`` (the record's outcome ``pass``) or ``failure`` (``fail``); any other case lowers it, also entries of one run, job
 and step that differ in the task, the commit or the conclusion (only the ``gate`` value may differ). The record's
@@ -61,7 +62,10 @@ record carries the key they read (commit, models, derived_from), and by (C) alwa
 Limits (the caller's duties and open points): the module never learns who held a lease: the local store
 drops leases and the log carries the token and not the session, and no caller supplies leases today, so a record whose event
 carries a fencing token is lowered; a CI record without a ``ci_run`` is lowered by rule (E); ``derived_from`` is this module's
-reading of rule (F), not a key of specification 2 section 6.2; a bound exception never keeps a class by itself. The arguments are plain
+reading of rule (F), not a key of specification 2 section 6.2; a bound exception never keeps a class by itself. A record of a test
+type says only that the step that ran the head's own tests ended with that result: it does not show that a test covers the change,
+and code of the head can make the step succeed (DEF-0162). One step can meet the property_test entries of several articles, by type
+only: it does not show that a property concerns the invariant. The arguments are plain
 data as loaded from JSON; a crafted subclass of dict, list or str whose methods answer differently on each call is outside
 the reading.
 """
@@ -88,7 +92,7 @@ _HELD_CLASSES = frozenset({'decision_agent', 'same_lineage_review'})
 _OUTCOME_FOR = (('pass', 'success'), ('fail', 'failure'))
 _HASH = re.compile(r'[0-9a-f]{64}')
 _GATE = re.compile(r'G[0-9]+')
-_TYPES = ('build', 'lint')
+_TYPES = ('build', 'lint', 'unit_test', 'integration_test', 'property_test', 'deterministic_rule', 'static_security_analysis')
 
 
 def _answer(results, findings):
@@ -188,7 +192,7 @@ def _authority_reasons(record, facts):
 
 def _ci_binding(record):
     """What a record of the external CI class is bound by: its gate when it is a text G and digits; with no gate key,
-    its evidence_type when it is exactly build or lint; otherwise None (specification 2 section 10 point 11 (E))."""
+    its evidence_type when it is exactly one of _TYPES; otherwise None (specification 2 section 10 point 11 (E))."""
     if 'gate' in record:
         gate = record['gate']
         return gate if isinstance(gate, str) and _GATE.fullmatch(gate) else None
@@ -203,7 +207,8 @@ def _ci_reasons(record, facts):
         return ['(E) the record carries no ci_run {run_id, job_id, step}']
     binding = _ci_binding(record)
     if binding is None:
-        return ['(E) the record has neither a gate G and digits nor, without a gate key, the evidence_type build or lint']
+        return ['(E) the record has neither a gate G and digits nor, without a gate key, an evidence_type that is one of '
+                + ', '.join(_TYPES)]
     same = [e for e in facts['ci_runs'] if (e['run_id'], e['job_id'], e['step']) == (run['run_id'], run['job_id'], run['step'])]
     if not same:
         return ['(E) no re-fetched step of that run, job and step is among the facts']

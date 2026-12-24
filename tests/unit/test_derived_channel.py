@@ -10,6 +10,7 @@ import sys
 import unittest
 
 from aieos_bootstrap import derived_channel
+from aieos_bootstrap import gate_records
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / 'src' / 'aieos_bootstrap' / 'derived_channel.py'
 C = derived_channel
@@ -381,8 +382,16 @@ class RuleE(unittest.TestCase):
         self.assertEqual(self.standing(self.typed('lint'), self.entry(gate='build')), 'agent_declared')
         self.assertEqual(self.standing(self.record(), self.entry(gate='build')), 'agent_declared')
 
-    def test_only_a_gate_of_the_form_or_a_type_of_build_or_lint_binds(self):
-        for kind in ('unit_test', 'Build', ['build'], None, 5):
+    def test_each_of_the_seven_types_binds_to_the_entry_of_its_type(self):
+        types = ('build', 'lint') + tuple(gate_records._TYPE_STEPS)
+        self.assertEqual(C._TYPES, types)
+        for kind in types:
+            self.assertEqual(self.standing(self.typed(kind), self.entry(gate=kind)), 'deterministic_tool_external_ci', kind)
+            self.assertEqual(self.standing(self.typed(kind), self.entry(gate='G2')), 'agent_declared', kind)
+            self.assertEqual(self.standing(self.typed(kind), self.entry(gate=kind, conclusion='failure')), 'agent_declared', kind)
+
+    def test_only_a_gate_of_the_form_or_a_type_of_the_seven_binds(self):
+        for kind in ('tests', 'Build', ['build'], None, 5):
             self.assertEqual(self.standing(self.typed(kind), self.entry(gate='build')), 'agent_declared', kind)
         for gate in ('build', 'lint', 'g1', 'G', 'G1x', None, ['G1'], 5):
             record = self.record(gate=gate, evidence_type='build')
@@ -396,9 +405,10 @@ class RuleE(unittest.TestCase):
             self.assertEqual(self.standing(self.typed('lint'), entry), 'agent_declared', conclusion)
 
     def test_the_reasons_of_a_lowered_binding_are_rule_e_reasons(self):
-        r = one(self.typed('unit_test'), self.fact(self.entry(gate='build')))
-        self.assertEqual(r['reasons'], ['(E) the record has neither a gate G and digits nor, without a gate key, the '
-                                        'evidence_type build or lint'])
+        r = one(self.typed('tests'), self.fact(self.entry(gate='build')))
+        self.assertEqual(r['reasons'], ['(E) the record has neither a gate G and digits nor, without a gate key, an '
+                                        'evidence_type that is one of build, lint, unit_test, integration_test, property_test, '
+                                        'deterministic_rule, static_security_analysis'])
         r = one(self.typed('build'), self.fact(self.entry(gate='G1')))
         self.assertEqual(r['reasons'], ['(E) the step is not bound to the record\'s task, commit and gate or type'])
 

@@ -29,11 +29,13 @@ What is taken, each only from envelopes whose task_id is the task:
 - The facts of the counted answers are taken per (run_id, job id), over the union of their steps by step number. A job gives
   nothing at all when its answers differ in the head commit or the job name, when its name is not checks, or when one step
   number has two names or two different non-null conclusions. Then the bindings are judged WHOLE: each
-  gate of the plan with every check of its entries, and build and lint. A binding whose check has no
-  step names (gate_records.DEFAULT_CHECK_MAP), or one of whose step names is not exactly once in the job, or has no success or
-  failure conclusion, gives nothing. Otherwise its result is failure when any of its steps failed, else success, and an entry
-  is given ONLY for each of its steps whose conclusion equals that result: {task, commit (the head commit), gate (the gate
-  id, or build, or lint), run_id, job_id, step, conclusion}, the ids and the number as canonical decimal text. So a pass record
+  gate of the plan with every check of its entries, and each of the seven types: build, lint and the keys of
+  gate_records._TYPE_STEPS (specification 2 revision 38). A binding whose check has no step names (of a gate or of build or
+  lint: gate_records.DEFAULT_CHECK_MAP; of each other type: the one step of _TYPE_STEPS), or one of whose step names is not
+  exactly once in the job, or has no success or failure conclusion, gives nothing. Otherwise its result is failure when any
+  of its steps failed, else success, and an entry is given ONLY for each of its steps whose conclusion equals that result:
+  {task, commit (the head commit), gate (the gate id, or the type), run_id, job_id, step, conclusion}, the ids and the number
+  as canonical decimal text. So a pass record
   that names a succeeded step of a failed gate finds no entry and is lowered. This is stricter than specification 2 section 10
   point 11 (E), which speaks of the step.
 - held_decisions (task TASK-203; specification 2 revision 20, section 10 point 11): {task, decision_id} for every record.added
@@ -61,7 +63,10 @@ answer of the reader is the service's statement, and whoever writes the log can 
 10 point 11, rule (E)); the record checker does not check the form of the head commit, and the run's status and attempt are not
 used (a run run again keeps its run id and gives new job ids, taken as given as specification 7 section 3 takes it). A binding
 with an incomplete step gives no entry even for a failed step, so a fail record of such a gate is lowered by the check; the
-evaluation keeps the stated class of a fail record (specification 2 revision 18), and the builder does not. The check keeps a
+evaluation keeps the stated class of a fail record (specification 2 revision 18), and the builder does not. A fact of a test type
+says only that the step that ran the head's own tests ended with that result: code of the head can make it succeed (DEF-0162), and
+one step is the fact of the type alone, for every article that names it: it does not show that a property concerns an invariant.
+The check keeps a
 record of a core record id by id alone, so the caller must pass it every record of the task. A record
 that makes the builder raise blanks every fact of the task (fail closed). The arguments are plain data as records.check_log
 gives them; a subclass whose methods answer differently on each call is outside the reading.
@@ -130,8 +135,8 @@ def _all_or_none(mine, kind, key, pattern, findings):
 
 
 def _bindings(plan):
-    """[(binding, step names or None)]: each gate of the plan with every step of every check of its entries, then build and
-    lint; None when a check of the gate has no step names."""
+    """[(binding, step names or None)]: each gate of the plan with every step of every check of its entries, then the seven
+    types; None when a check of the gate has no step names."""
     order, checks = [], {}
     for entry in plan:
         if entry['gate'] not in checks:
@@ -148,7 +153,8 @@ def _bindings(plan):
                 break
             names += [n for n in found if n not in names]
         out.append((gate, names))
-    return out + [(kind, list(gate_records.DEFAULT_CHECK_MAP[kind])) for kind in _TYPES]
+    out += [(kind, list(gate_records.DEFAULT_CHECK_MAP[kind])) for kind in _TYPES]
+    return out + [(kind, [name]) for kind, name in gate_records._TYPE_STEPS.items()]
 
 
 def _collect(jobs, value, task_id):

@@ -280,5 +280,44 @@ class HeldDecisions(unittest.TestCase):
             self.assertEqual(facts['held_decisions'], [], event_)
 
 
+class TASK342TheTypeSteps(unittest.TestCase):
+    """TASK-342 AC3: the facts of the type steps, and one property_test step from a ci_fetch record through to two records."""
+
+    def run_of(self, conclusion):
+        steps = STEPS + [{'number': 8, 'name': 'property_test', 'conclusion': conclusion}]
+        return fetched(answer(steps=steps))
+
+    def claim(self, rid, dimension):
+        return {'record_id': rid, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_external_ci',
+                'recorder': 'external CI', 'subject': TASK, 'commit': COMMIT, 'intent_versions': {'SPEC-001': 'v2'},
+                'evidence_type': 'property_test', 'dimension': dimension, 'outcome': 'pass',
+                'ci_run': {'run_id': '47', 'job_id': '91', 'step': '8'}}
+
+    def checked(self, conclusion):
+        claims = [self.claim('R1', 'INV-005'), self.claim('R2', 'INV-006')]
+        facts, findings = build(base() + [added(self.run_of(conclusion))] + [added(c) for c in claims])
+        self.assertEqual(findings, [])
+        out = derived_channel.check_records(claims, facts)
+        self.assertEqual(out['findings'], [])
+        return facts, [r['standing'] for r in out['results']]
+
+    def test_two_records_of_one_step_keep_their_class(self):
+        facts, standings = self.checked('success')
+        self.assertEqual([e for e in facts['ci_runs'] if e['gate'] == 'property_test'], [entry('property_test', 8)])
+        self.assertEqual(standings, ['deterministic_tool_external_ci'] * 2)
+
+    def test_two_pass_records_of_a_failed_step_are_lowered(self):
+        facts, standings = self.checked('failure')
+        self.assertEqual([e for e in facts['ci_runs'] if e['gate'] == 'property_test'],
+                         [entry('property_test', 8, 'failure')])
+        self.assertEqual(standings, ['agent_declared'] * 2)
+
+    def test_each_type_step_gives_the_entry_of_its_type(self):
+        for number, (kind, name) in enumerate(derived_facts.gate_records._TYPE_STEPS.items(), 8):
+            steps = STEPS + [{'number': number, 'name': name, 'conclusion': 'success'}]
+            facts, _ = build(base() + [added(fetched(answer(steps=steps)))])
+            self.assertIn(entry(kind, number), facts['ci_runs'], kind)
+
+
 if __name__ == '__main__':
     unittest.main()
