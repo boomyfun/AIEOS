@@ -1,0 +1,217 @@
+# Task contract TASK-339 (DEF-0257 and DEF-0258: `aieos run` and `aieos import` refuse an unusable store before they write, and a launch refuses when it measures the Work Order in another tree than the session's server loads; three text points and the count line of DEF-0030; session a8e50aac, 2026-12-24; TASK-339 is the next free id after TASK-338).
+# Authority: DEF-0257, DEF-0258, DEF-0030; D-11452 ruling (8) and DRAFT A; corrected and approved by D-11453, which changes the method of AC1 and AC2. No refusal is loosened.
+# The base commit, the intent_versions values, the forbidden list, the search note and the batch lines are filled by machine at write time (rule 17).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES, outside tests: launcher.py, mcp_server.py, cli.py, reconcile_values.py, reverify.py (all src/aieos_bootstrap) and src/aieos_runtime/claude_starter.py: 6 files, about 70 changed lines, docstrings included (limits 8 and 500).
+# CHANGES TO APPROVED CRITERIA: TASK-098 and TASK-097 gain one refusal each before the write step, under their reason "log" (RUN_REASONS and IMPORT_REASONS unchanged). TASK-329's entry line passes another work_order callee (AC3). TASK-315's count line shows the decision-record kinds without their ids and names how many kinds it leaves out (AC4).
+# OUT OF SCOPE: writer.py, the import template's read set (DEF-0105 point (1)), the call site of specification 4 :83, rule results at the core, the torn last line, specifications 2, 4 and 7, the workflow, the runtime's MCP and settings files.
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, status open, resumed or waiting-owner, naming a file of the write set or a function this task changes; command and output: fill339.py, r23_339.txt, 245 lines, sha256 49df6c13648cec00d7ab9c03c47293f8845ed394f5694c9a4d55f7b9edb40af2): DEF-0257: taken (AC1, AC2). DEF-0258: taken (AC3). DEF-0030: taken in part: (u4), (u7), the reverify.py half of (u8) (AC5) and the count line (AC4); not taken, (3): the call site of specification 4 :83, rule results at the core, the torn last line. DEF-0092: not taken, (5): no point of it is in what this task changes and the item stays open. DEF-0095: not taken, (5). DEF-0101: not taken, (3): what remains of the launcher's open requirements needs designs of its own. DEF-0105: not taken, (5): point (1) needs a design of the import template's read set, (3), and point (2) alone closes nothing. DEF-0131: not taken, (4): no REPLAN or ESCALATE has shown how one arises. DEF-0139: not taken, (5): item 8 is concept-governed, so the item stays open. DEF-0152: not taken, (3). DEF-0157: not taken, (3): a lock across two appends is a design. DEF-0178: not taken, (3): what a launched session is given is a runtime design. DEF-0185: not taken, (4): the evaluate command of cli.py is not changed. DEF-0187: not taken, (3). DEF-0233: not taken, (3). DEF-0236: not taken, (3). DEF-0237: not taken, (3), as ruled at D-11090; this task's write set holds tests/integration/test_writer_files.py. DEF-0248: not taken, (5): its points are in done.py, writer.py and the done path of cli.py. DEF-0256: not taken, (3).
+# BATCH (master plan section 6 point (6) (c)): a clean-up task if its acceptance closes DEF-0257 or DEF-0258 as done; git read of each opening commit: DEF-0257 added 3d84e0c5e8a7444215d4f83bbaa7bb24d4bdcedd 2026-12-22; DEF-0258 added e46dcfbea7d0b0251991f5772d77585b4e7d81b3 2026-12-23.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**, src/aieos_runtime/**, tests/**). owner_kept_act is false (ruled by D-11453): the task adds refusals and texts; it changes no runtime setting, MCP file, permission, hook or measurement procedure. CR-002 part 4 limit 8: no evidence entry, review kind or risk level changes.
+# BASE TESTS: expected to fail on the new code at least, tests/unit/test_cli.py test_entry_line. launcher.py still names no os and no open_store (tests/unit/test_launcher.py, test_what_the_new_module_names, unchanged). Rewritten, not dropped. The exact list is computed by a local run at the code commit; any other failing base test is a stop.
+# KNOWN LIMITS: (1) the store check is writer.read_sessions, which only reads: a store that passes it and cannot be written, or is locked at the append, still fails after the contract file is written; a store reached through a link, one with a hot journal that only a writer can roll back and one locked for more than 5 seconds are refused, where the append could have gone on; a root the check does not take ("root") is left to the write step. (2) the store can change between the check and the append. (3) only the entry line of cli.py passes the tree check; another caller of cli.main or of launch_outside that passes work_order_text measures as before. (4) MCP_TREE is a copy of the PYTHONPATH of the pinned MCP file, kept in step by hand; no test reads that file. (5) the server is started with "-m" in the project root, so a folder aieos_bootstrap at the top of that root would be loaded before PYTHONPATH; not checked. (6) a launch with the real entry line from a clone or a worktree is now refused after the session is opened; the handoff is written and the lease released as for every work order finding. (7) the two trees are compared by path, not by content. (8) reverify.py's sentence names the function; specification 4 :84 still cites lines.
+task: TASK-339
+contract_version: v1
+task_type: implementation
+objective: >-
+  aieos run and aieos import spend no task id on a store that cannot take the append, and a launch starts no session
+  whose Work Order was measured in another source tree than the one its server loads.
+traces_to:
+  - docs/Deferred/DEF-0257-aieos-run-writes-the-contract-before-it-finds-the-store-unusable.md
+  - docs/Deferred/DEF-0258-the-launch-measures-the-work-order-with-its-own-source-tree.md
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: 510bbec045e3390192c87052c50dae2dc17dc556
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0257-aieos-run-writes-the-contract-before-it-finds-the-store-unusable.md: 1c23a068b3bea51f5c810c325721f514a10ac35658f2567470d7730663d30831
+    docs/Deferred/DEF-0258-the-launch-measures-the-work-order-with-its-own-source-tree.md: 3c6fdc68c3afb259ac06740acf77df34042542d343c38a415ecc726e089ba1d8
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: 651eba4716da7eb41b1173d80b3c6fb882c39665d7eeaf7b208a11c081a75c5c
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/mcp_server.py
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/reconcile_values.py
+    - src/aieos_bootstrap/reverify.py
+    - src/aieos_runtime/claude_starter.py
+    - tests/unit/test_cli.py
+    - tests/unit/test_claude_starter.py
+    - tests/unit/test_mcp_server_work_order.py
+    - tests/unit/test_launcher_stale.py
+    - tests/integration/test_writer_files.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0257-aieos-run-writes-the-contract-before-it-finds-the-store-unusable.md
+    - docs/Deferred/DEF-0258-the-launch-measures-the-work-order-with-its-own-source-tree.md
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - src/aieos_bootstrap/writer.py
+    - src/aieos_bootstrap/reconcile.py
+    - src/aieos_bootstrap/stale_trigger.py
+    - tests/unit/test_cli_run.py
+    - tests/unit/test_cli_import.py
+    - tests/unit/test_cli_launch.py
+    - tests/unit/test_launcher.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_runtime/__init__.py
+  - src/aieos_runtime/task_capture.py
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      DEF-0257, run. After every check that refuses today and before write_contract is called, run_task calls
+      writer.read_sessions(root, task_id) once, looked up at the call, with the step "log". An answer that is not a
+      writer.StoreResult, or one refused with a reason other than "no_store" and "root", refuses with reason "log" and
+      a finding that names the local store and the answer's reason: no contract file, no append. "done", "no_store" and
+      "root" go on as before, and no store is created. Tests with a real root: a store without the table log_watermark
+      (the first fails on the old code), a store with a table too many, a path that is no database, a folder at the
+      store's path; no store; a good store goes through to "done" and its counter is unchanged by the check. Mutants:
+      no check; the check after the write; a refused answer taken as good; "no_store" refused; "root" refused.
+  - AC2: >-
+      The same for import_task (`aieos import`), with reason "log". Tests: the store without log_watermark refuses
+      with no contract file (fails on the old code); no store and a good store as before. Mutants as AC1.
+  - AC3: >-
+      DEF-0258. mcp_server.work_order_for_tree(tree) gives a callee of work_order's form. When the folder two levels
+      above mcp_server.py and tree differ (compared after os.path.realpath and os.path.normcase) it gives
+      (a text that names both folders, True) and does not compile; else what work_order_text gives.
+      claude_starter.MCP_TREE is the string constant 'E:\\AIEOS\\src', beside MCP_SHA256, and the entry line of cli.py
+      passes work_order=mcp_server.work_order_for_tree(claude_starter.MCP_TREE). Tests: another tree gives the error
+      and launch_outside starts no session and keeps the finding "work order: an error: server tree: ..."; the same
+      tree, also written with other separators or case where the system ignores them, gives the Work Order's text; the
+      entry line (fails on the old code). Mutants: no comparison; the comparison inverted; the entry line passing
+      work_order_text; the error flag false.
+  - AC4: >-
+      The count line. In the line of step 3b4 the four decision-record details of reconcile.py count under one kind
+      each, without the record id, whatever characters the id holds; with more than 20 kinds the line ends
+      ", and <n> more kinds". Tests through launcher.start: 20 distinct ambiguous ids beside one "stale event not
+      appended" entry still show the latter (fails on the old code); a record id that holds a comma and a colon; 21
+      kinds; 20 kinds with no tail. Mutants: each rewrite dropped; the tail dropped; the tail shown at 20.
+  - AC5: >-
+      Texts. launcher.py paragraph 4a: the sentence on the check of the log before due no longer says that only
+      start's default trigger checks it, since the default recover checks it too. reconcile_values.py: the sentence on
+      a task id that is not TASK- and three digits no longer says that an error of stale.stale refuses reconcile's
+      whole run. reverify.py: the sentence on DONE names reconcile's function and no line numbers. The docstrings of
+      run_task, import_task, launch_outside, mcp_server and cli.py say what AC1 to AC4 do. Words that base tests
+      require are kept.
+  - AC6: >-
+      Each base test whose expected answer changes is rewritten under a name that says the new answer, not dropped; no
+      other test loses an assertion. A new or rewritten test names "task TASK-339" and its criterion. It keeps the
+      words the module's own naming test requires.
+  - AC7: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line
+      holds CR, tab or a non-ASCII character; the whole suite, one module per run, in a clone; the failing base tests.
+  - AC8: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the expected shape is written before the push.
+  - AC9: >-
+      Reviews: a Haiku 5.5 reviewer and a decision_agent_review bound to the evaluated commit, each finding B, U or W:
+      whether run or import can still write a contract on a store that takes no task event; whether the check writes
+      or creates anything; whether a session can start on a Work Order measured elsewhere through the entry line;
+      whether a launch that should pass is now refused; whether each test checks what its name says.
+  - AC10: >-
+      At acceptance DEF-0257 and DEF-0258 get their closing Log lines and Status done only after main's CI run at the
+      landed commit; DEF-0030 gets an entry and stays open.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 900k, wall_time: 6h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7]}
+  - {gate: G3, check: constitution, args: [AC8, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
