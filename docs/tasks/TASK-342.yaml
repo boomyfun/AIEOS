@@ -1,0 +1,217 @@
+# Task contract TASK-342 (DEF-0267: the CI evidence records of the types other than build and lint; session a8e50aac; the next free id after TASK-341).
+# Authority: DEF-0267; D-11487 (design D-b with six additions, choice c1); specification 2 revision 38 (D-11489) and the decision that approves this text.
+# The base commit, the intent_versions value, the forbidden module list, the search figures and the batch line are filled by machine at write time (rule 17).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: src/aieos_bootstrap/gate_records.py, derived_channel.py, derived_facts.py, ci_evidence.py and eval_inputs.py (about 60 to 100 lines
+# outside tests; limits 8 files and 500 lines) and their five unit test files.
+# CHANGES TO APPROVED CRITERIA: none. No evidence requirement, scope or risk level changes.
+# OUT OF SCOPE: governor.py and its pin; .github/**; the gate entries of the check maps; a count of tests read from a log; binding a property test to an invariant.
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, status open, resumed or waiting-owner, naming a file of the write set or type_records; command and
+# output: fill342.py, r23_342.txt, 22 lines, sha256 1eca8dcf5a5245b5fc16e7874a5cce595a954c2cea388aad2c0198f11bd20367): DEF-0267: taken (AC1 to AC7, closed by AC11). DEF-0030: not taken, (5): its points
+# lie outside the write set, and the one citation of gate_records.py is a text of specification 4. DEF-0100: not taken, (5): the difference it names between
+# the two readers of the retries limit is one point of many and fails closed. DEF-0115: not taken, (3): what remains is a change of what the fetch in src
+# carries. DEF-0137: not taken, (4) and (5): its loader for older records comes just before the first task that changes the governor or its pin, and this task closes none of its points. DEF-0168: not taken, (3): whether the report of an evaluator
+# change should block is a question of its own and a change under .github/. DEF-0181: not taken, (4) and (5): it waits on an observation of the model that ran, and its text points alone would not close it. DEF-0242: not taken, (5): none of its points is in a function
+# changed here. Named beside the search: DEF-0162: not taken, (3): its design comes directly after this task lands (D-11489). DEF-0173: not taken, (4): the
+# texts of its findings are not in the repository. DEF-0190 (its Resume when names a change of the derived-channel check): not taken, (3): what counts as a
+# record that a requirement uses needs its own design.
+# BATCH (master plan section 6 point (6) (c)): a clean-up task if its acceptance closes DEF-0267 as done; git read of the opening commit: DEF-0267 added c38848385339c31160556c231f0883d1e225a698 2026-12-25.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**). owner_kept_act is false. The five source files are on EVIDENCE_DEFINING_PATHS, so the CI reports a GOV-003
+# evaluator change.
+# BASE TESTS, from reading, not from a run (the code-commit request shows the list that a run gives, and a failing base test not explained there is a stop):
+# tests/unit/test_derived_channel.py :385 (a record of type unit_test is lowered) and :399-:401 (the reason text names build or lint);
+# tests/unit/test_gate_records.py :469 and tests/unit/test_ci_evidence.py :630 (unit_test in wanted is refused).
+# KNOWN LIMITS: (1) the result of a test step is the exit of a run of the head's own tests; code of the head can make it succeed (DEF-0162, which blocks
+# v0.1). (2) one step may meet the property_test entries of several articles, by type only; meeting by type does not show that a property concerns the
+# invariant. (3) rule (E) does not bind a record's dimension. (4) a run with no test fails only on Python 3.12 or later, and a run whose tests are all
+# skipped ends in success. (5) the two rule steps run after the test steps in the same job, so code run by a test step can affect them. (6) no run of a
+# medium or high task has been observed to reach NEEDS_REVIEW.
+task: TASK-342
+contract_version: v1
+task_type: implementation
+objective: >-
+  A CI run yields evidence records of the types unit_test, integration_test, property_test, deterministic_rule and
+  static_security_analysis, and rule (E) binds each to its step, so that DEF-0267 can close.
+traces_to:
+  - docs/Deferred/DEF-0267-no-code-makes-the-ci-records-of-types-other-than-build-and-lint.md
+  - docs/specs/spec-02-aieos-file-format.md
+input_state:
+  base_commit: f244ac4772f744120e7121e34b9bc23f153c452c
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0267-no-code-makes-the-ci-records-of-types-other-than-build-and-lint.md: 3bab0da770ea6cc5255a04bbea47b3f6b8e09dae941a62021ad0316e41797493
+    docs/specs/spec-02-aieos-file-format.md: c5a008b2d4cc32ed37cb7a2dcb5e7842a936bf85e73d736beab1dcfc485bdcc8
+write_set:
+  paths:
+    - src/aieos_bootstrap/gate_records.py
+    - src/aieos_bootstrap/derived_channel.py
+    - src/aieos_bootstrap/derived_facts.py
+    - src/aieos_bootstrap/ci_evidence.py
+    - src/aieos_bootstrap/eval_inputs.py
+    - tests/unit/test_gate_records.py
+    - tests/unit/test_derived_channel.py
+    - tests/unit/test_derived_facts.py
+    - tests/unit/test_ci_evidence.py
+    - tests/unit/test_eval_inputs.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0267-no-code-makes-the-ci-records-of-types-other-than-build-and-lint.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/governor.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      gate_records.py. A private map, _TYPE_STEPS, names for unit_test, integration_test, property_test,
+      deterministic_rule and static_security_analysis the workflow step that runs each; derived_facts.py and
+      ci_evidence.py read it through that module. build and lint are read from DEFAULT_CHECK_MAP at call time and are not
+      copied into the map. The public names stay the three of tests/unit/test_gate_records.py. type_records makes a
+      record of each of the seven types when its step is present once and concluded success or failure; a step that is
+      absent, named twice, skipped or cancelled gives no record; any other type is refused.
+  - AC2: >-
+      A test checks that each step the new map names is a "- name:" line of the workflow exactly once, as the test of
+      the old map does.
+  - AC3: >-
+      derived_facts.py and derived_channel.py. A record without a gate of one of the seven types keeps its class only
+      when the fact of the step of its own type agrees with its outcome; a record of any other type is lowered as today.
+      A test holds the types that derived_channel.py accepts equal to build, lint and the keys of the map. One test
+      takes a property_test step from one ci_fetch record through to two records under two articles, and both keep
+      their class; with a failed step, two pass records are lowered.
+  - AC4: >-
+      ci_evidence.py. The steps of a wanted type join the rerun agreement only when that type is wanted. One test shows
+      that a low task is not affected by a test step that changed between attempts; another shows that a wanted type's
+      step that changed refuses the evaluation.
+  - AC5: >-
+      eval_inputs.py keeps the wanted pairs of all seven types from its own list (its imports do not change), which a test holds equal to build, lint and the keys of the map; any other kind is left out of typed, as today. A plan
+      entry whose check is named unit_test stays uncovered, and a test says so.
+  - AC6: >-
+      The refusal texts and docstrings say what the code does, and the docstrings state limits (1) and (2) above and
+      name DEF-0162.
+  - AC7: >-
+      No change to governor.py, its pin or .github/. The four saved decision.acceptance records replay as before.
+  - AC8: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line
+      holds CR, tab or a non-ASCII character; the whole suite, one module per run, in a clone.
+  - AC9: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the expected shape is written before the push.
+  - AC10: >-
+      Reviews: a Haiku 5.5 reviewer and a decision_agent_review bound to the evaluated commit, each finding B, U or W,
+      asking also whether a record can keep its class on a step that did not run its check; and, on specification 2
+      revision 38 against the new code: whether each of its sentences is true of the code and the workflow or marked as
+      not yet built, whether an evidence requirement, scope or risk level is relaxed beyond what it says, and whether a
+      sentence still naming only build and lint is now untrue.
+  - AC11: >-
+      At acceptance, the acceptance text says which of INV-005 to INV-008 the property tests cover and which they do
+      not; says, for each record of a test type it rests on, that DEF-0162 is open and how many tests the log counts as
+      run and skipped; and says the count of blocking items. After the landing, specification 2 revision 39 says that
+      this is built. DEF-0267 gets Status done only after the task has landed and main's CI run has passed.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7]}
+  - {gate: G3, check: constitution, args: [AC8, AC9, AC10, AC11, INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
