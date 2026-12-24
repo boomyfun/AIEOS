@@ -29,8 +29,8 @@ it due in its turn.
 An event whose event_id repeats an earlier one is left out whatever its content: the first one counts, and the
 repeat is not compared with it. reconcile's log check (records.check_log, records.py :832-:838) ignores only an
 identical repeat and refuses a log that holds a repeat with other content. launcher.start calls due after the
-stale-evidence trigger (step 4a of launcher.py), and that check holds only with start's default trigger, whose
-reconcile has passed it, and covers the bytes the trigger read, not lines appended after that read, since step 4
+stale-evidence trigger (step 4a of launcher.py); that check is made by start's default trigger, through reconcile,
+and by start's default recover, and each covers only the bytes it read, not lines appended after that read. Step 4
 reads the log again. A caller that calls due on its own gets the first event. An event whose task_id is not a text
 is left out too. It raises ValueError for a log that is not bytes or holds a line that is not a JSON event, and
 for values that is not a mapping with a mapping "tasks"; its one caller (launcher.start) keeps one line and goes

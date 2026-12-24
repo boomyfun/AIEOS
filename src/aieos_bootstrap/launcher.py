@@ -2063,7 +2063,7 @@ def _import_contract(task_id, head):
 
 def _store_check(root, task_id):
     """Before the contract is written (task TASK-339; DEF-0257): the local store is read once by
-    writer.read_sessions, which only reads. "done", "no_store" and "root" go on; any other answer stops with
+    writer.read_sessions, which opens it read-only. "done", "no_store" and "root" go on; any other answer stops with
     reason "log"."""
     got = writer.read_sessions(root, task_id)
     if not isinstance(got, writer.StoreResult):

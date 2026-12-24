@@ -1013,6 +1013,20 @@ class TASK339StoreCheck(unittest.TestCase):
                     self.assertEqual(os.listdir(os.path.join(root, writer.STATE_DIR, 'tasks')), [])
                     self.assertEqual(writer.read_log(root), b'')
 
+    def test_an_answer_that_is_no_store_result_refuses(self):
+        """task TASK-339 AC1 and AC2: an answer of read_sessions that is not a StoreResult refuses "log", with no
+        contract file and no line in the log."""
+        for argv in (self.RUN, self.IMPORT):
+            with self.subTest(command=argv[0]), tempfile.TemporaryDirectory() as root:
+                self.assertEqual(self.call(root, ['init'])[0], 0)
+                with mock.patch.object(writer, 'read_sessions', return_value=None) as check:
+                    rc, out = self.call(root, argv)
+                self.assertEqual((rc, check.call_count), (1, 1), out)
+                self.assertIn('refused log', out)
+                self.assertIn('read_sessions gave an answer that is not a StoreResult', out)
+                self.assertEqual(os.listdir(os.path.join(root, writer.STATE_DIR, 'tasks')), [])
+                self.assertEqual(writer.read_log(root), b'')
+
     def test_a_good_store_and_no_store_go_through(self):
         """task TASK-339 AC1 and AC2: over a good store run and import are done and the store's row is unchanged;
         over no store they are done and no store is made."""
