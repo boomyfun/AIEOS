@@ -31,8 +31,9 @@ every entry of it is covered and passed, otherwise none. A "fail" therefore come
 are all present exactly once and concluded, never from a missing, duplicated or skipped step.
 
 The record of a gate has exactly the keys record_id, fact_kind, source_class, recorder, subject, commit,
-intent_versions, gate and outcome. Its record_id is the SHA-256 of the four texts "ci-gate", the task, the commit and
-the gate joined by LF (a form different from reconcile's "ci-rule" id, so the two cannot collide).
+intent_versions, gate and outcome, and the key ci_run when the next paragraph says so. Its record_id is the SHA-256 of
+the four texts "ci-gate", the task, the commit and the gate joined by LF (a form different from reconcile's "ci-rule" id,
+so the two cannot collide).
 
 The ci_run key (task TASK-195; specification 2 section 6.2 :151): ``gate_records`` and ``type_records`` take an optional
 last argument run_id (None or a positive integer), and each step may carry the optional keys job_id and number (each a
@@ -42,10 +43,11 @@ check map names for the covered entries of the gate; for a build or lint record 
 a number. The step it names is the one with the LOWEST number, then the lowest job id, among those rested-on steps whose
 conclusion is the one the outcome names (success for pass, failure for fail); the three values are the decimal text of
 the positive integer. With no run_id, or with a step that lacks either key, the record is byte for byte the record
-of before; the record_id formulas do not change. The key is the writer's statement, recorded and not checked (spec-02
-:151, :283) by this module; the derived-channel check of evaluation judges it. A record made again for a commit whose
-records are already in a log differs from the logged one only by this key under the same record_id (the caller's
-conflict, as for any differing record).
+of before; the record_id formulas do not change. The key is the writer's statement, recorded and not checked by this
+module (spec-02 section 6.2, the key ci_run); the derived-channel check of evaluation judges it. A record made again with
+nothing changed but the run id or the optional keys of the steps has the same record_id and differs from the first one at
+most by this key: when the first one is in the log, the guard of the evaluation (in eval_inputs) lists an equal record in
+already_in_log, and a different one is the caller's conflict, as for any differing record.
 
 DEFAULT_CHECK_MAP names the CI steps of the workflow at the base for the checks scope, build, lint and constitution. The
 entry constitution holds seven steps of the constitution gate (spec-04 section 2), in the workflow's order (decision-matrix

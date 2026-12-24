@@ -5,8 +5,9 @@ The module imports hashlib, math and evaluation_policy only. None of the four fu
 
 ruleset_version(governor_bytes, pinned_sha256) gives {value, findings}: value is the text "governor-sha256:" followed by
 the sha256 hex of governor_bytes (the bytes of src/aieos_bootstrap/governor.py that the CALLER read at the pinned
-policy_ref), or None with one finding when that hex differs from pinned_sha256 (the value of the CI's AIEOS_PINNED_GOVERNOR
-printed by the same run; the caller takes both) or an argument has a wrong form.
+policy_ref), or None with one finding when that hex differs from pinned_sha256 (the pin that the CALLER gives: the value
+of AIEOS_PINNED_GOVERNOR that the CI printed, or another pin, as the replay of decision records gives) or an argument has
+a wrong form.
 
 level_version(policy_version) gives {value, findings}: value is the text "L1:" followed by policy_version, a non-empty
 text that the caller took from the risk-rules file; L1 is the level in force for every class of the self-build.
