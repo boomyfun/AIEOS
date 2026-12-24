@@ -1,6 +1,6 @@
 # DEF-0267: no code makes the evidence records of the CI types other than build and lint, so a task whose profile asks for one cannot pass
 
-- Status: open
+- Status: done
 - Opened: 2026-12-25 (session a8e50aac; at the acceptance of TASK-341, D-11484)
 - Deferred by: decision agent (A41, A51), D-11484, on AC10 of docs/tasks/TASK-341.yaml
 - Decision group: A (code in src; any change of .github is its own A66 decision)
@@ -30,3 +30,4 @@ Grep over docs/Deferred, pattern `unit_test|integration_test|property_test|type_
 
 ## Log
 - 2026-12-25: opened (D-11484).
+- 2026-12-25 (session a8e50aac; TASK-342, docs/runs/TASK-342-acceptance.md; decided by: decision agent (A41, A51), D-11500): closed as done. The gate maker makes records of the five types, rule (E) binds each to its step, eval_inputs wants them. Specification 2 revision 39 is to say this is built. No run of a medium or high task has been observed to reach NEEDS_REVIEW (known limit (6) of the contract).
