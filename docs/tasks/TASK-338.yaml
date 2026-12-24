@@ -1,0 +1,219 @@
+# Task contract TASK-338 (DEF-0058: the reconciliation caller no longer refuses a whole run for one task's error or for one late record; three smaller limits of TASK-031 closed; session a8e50aac, 2026-12-24; TASK-338 is the next free id after TASK-337).
+# Authority: DEF-0058; D-11441 rulings (3) to (9); corrected and approved by D-11442, which narrows ruling (5) by the reason. Two changes LOOSEN a refusal (AC1, AC2); see CHANGE CLASS.
+# The base commit, the intent_versions values, the forbidden list, the search note and the batch line are filled by machine at write time (rule 17).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES, outside tests: src/aieos_bootstrap/reconcile.py: 1 file, about 50 changed lines, the docstring included (limits 8 and 500).
+# CHANGES TO APPROVED CRITERIA: TASK-031 AC2 gains a fourth gap (a decision record that is ambiguous, AC3 here); AC4's "its error, if any, gives refused, reason stale" becomes a per-task uncovered entry (AC1); AC7 gains an entry for a mapped step that is absent (AC4); AC8's "every event is appended" gets one exception (AC2), its order and ids unchanged. TASK-321 AC11 tested and stated that a late record refuses every later start at that head; after AC2 it does not. TASK-315's accepted limits (b) and (c) (P2 and P3 at start) end with this task.
+# OUT OF SCOPE: stale.py (the event id and the three-digit task id form stay), launcher.py and its (u4) sentence, reverify.py, reconcile_values.py, stale_trigger.py, specifications 4 and 7, the workflow.
+# SPECIFICATION 4: no revision here. Section 7 item 3 (:82) allows at most one evidence.stale event per task, reason and base commit, and AC2 keeps that. The last sentence of :84 is behind the code from this task on (KNOWN LIMITS (6)).
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, status open, resumed or waiting-owner, naming reconcile.py or a function this task changes; command and output: fill338.py, r23_338.txt, 45 lines, sha256 0f7f000ccc83a1b1c7772f2b814748cf7691b901654f1646d4a926dbd12ed6c4): DEF-0058: taken: P2 (AC1), P3 (AC2), P10 (AC3), P11 (AC4), P15 (AC5); P13 asks nothing of the repository (the code, the docstring and TASK-031 AC5 are right; a reviewers' input file outside the repository was wrong, and the item records it). DEF-0030: not taken: (u4) is launcher.py's text and closes nothing alone, (5); the call site of specification 4 :83, rule results at the core and the torn last line each need a design of their own, (3). DEF-0115: not taken, (3): what remains needs a fact the CI fetch does not carry. DEF-0247: not taken, (3): a check of the recorder or the source class changes accepts() for every caller and needs its own design (D-10953); this contract meets its Resume-when, so the acceptance gives it a dated line. DEF-0168 was read: it names scope_reconcile.py, not reconcile.py: not related.
+# BATCH (master plan section 6 point (6) (c)): a clean-up task if its acceptance closes DEF-0058 as done; git read of the item's opening commit: DEF-0058 added c5b1b2ecb3a4729d2946287f9f0bef4f61374d33 2026-10-14.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**, tests/**). owner_kept_act is false (ruled by D-11442): the task answers no permission prompt, changes no measurement procedure and no other act that A51 item (4) keeps. CR-002 part 4 limit 8 (docs/pre-genesis/CR-002-concept-errata.md :64, rendered in English; the Vietnamese text governs): the decision agent does not itself approve a change that weakens an evidence requirement, for example dropping an evidence entry or narrowing the clause that requires it, turning an entry into a kind its review meets, letting a kind of review count where it did not, or lowering the risk level of a kind of change. AC1 and AC2 loosen a refusal of the reconciliation caller: a run, and so a start, now goes on where it was refused. They are not such a change (ruled by D-11442): no entry of any evidence profile is removed or narrowed, no review or record counts anew, no risk level moves, and nothing that was stale evidence is called fresh: what is not checked or not listed is named as uncovered.
+# BASE TESTS: expected to fail on the new code at least, in tests/unit/test_reconcile.py, test_stales_uncovered_entries_are_passed_on_and_its_error_refuses, test_a_four_digit_done_task_refuses_the_whole_run, test_repeated_record_ids_refuse_the_whole_run, test_a_record_added_after_a_run_makes_the_rerun_conflict and test_an_unmapped_step_and_another_conclusion_are_uncovered; in tests/unit/test_launcher_stale.py, test_a_stale_answer_after_a_run_refuses_every_later_start_at_that_head. Each is rewritten, not dropped. The exact list is computed by a local run at the code commit; any other failing base test is a stop.
+# KNOWN LIMITS: (1) a DONE task whose id has four or more digits, or whose record.added payloads repeat a record_id, gets no stale computation in any run: it is named as uncovered at every run and at every start (in the count line), and no start is refused for it. (2) after AC2 the late record ids are not listed at that trigger, so the re-verify list does not show them until a later base commit lists them; if the head does not move they are not listed. (3) a hand-written evidence.stale line under the same id, task and reason now suppresses that event at that trigger, named as uncovered, where it refused before; a log writer could already suppress it by listing the record in an event of its own. (4) the task records given to drift are still those of the tasks whose LAST decision.acceptance evaluated the trigger; AC3 does not change that. (5) AC3 counts an absent evaluated_commit among the matches as another value. (6) until later revisions, each its own decision, the last sentence of specification 4 :84, its words "not built at revision 7" and the sentence of specification 7 :79 that cites DEF-0058 are behind the code. (7) reconcile_values.py :12 to :14 still says that an error of stale.stale refuses reconcile's whole run; it is outside the write set. (8) reverify.py :9 cites reconcile.py :216 to :237 and specification 4 :84 cites :71 to :74; the lines move; the acceptance records both on DEF-0030. (9) stale.stale raising an exception, or a failure inside the source-class filter, still refuses the whole run.
+task: TASK-338
+contract_version: v1
+task_type: implementation
+objective: >-
+  one DONE task's stale error or one record added after a run no longer refuses the whole reconciliation and every
+  later start; what is not checked is named; an ambiguous decision record and an absent mapped step are named.
+traces_to:
+  - docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md
+input_state:
+  base_commit: 85b17e093f8cf9843372beff0e26f69aba084b3f
+  depends_on: []
+  intent_versions:
+    docs/specs/spec-04-verification-and-evidence.md: a2f23dac2b216221707cc63329b0574c5e4cb233bd7bb5ccde0852a5e5455f41
+    docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md: 225a58829d44db80807ec2caae4dd526476052eaa3f0eef7c4e357c5da32b02c
+write_set:
+  paths:
+    - src/aieos_bootstrap/reconcile.py
+    - tests/unit/test_reconcile.py
+    - tests/unit/test_launcher_stale.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0058-the-review-findings-and-limits-carried-from-task-031.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - src/aieos_bootstrap/stale.py
+    - src/aieos_bootstrap/stale_trigger.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/reverify.py
+    - src/aieos_bootstrap/eventlog.py
+    - tests/integration/test_reconcile_log.py
+    - tests/property/test_reconcile_properties.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      P2. When stale.stale returns an error that is not None for one task, that task gets one uncovered entry
+      {ref the task id, detail "stale evidence not checked: <the error>"}, no event of it is appended, and the run goes
+      on: the other tasks are computed and drift is called and appended in the same run, with result "reconciled". Tests:
+      a four-digit task and a task with a repeated record_id, each beside an ordinary DONE task whose events and drift's
+      are appended. Still refused, one test each: stale.stale raising ("stale"), a raise inside the source-class filter
+      ("stale"), a log finding ("log"), a drift error ("drift"). Mutants: the refusal restored; the loop left at the
+      first error; the entry dropped; an exception caught per task.
+  - AC2: >-
+      P3. Where the appends are planned, a stale event is left out only when the log as read holds an evidence.stale
+      event with the same event_id, the same task_id and the same reason and a payload that is not equal to the planned
+      one. It gives one
+      uncovered entry {ref the task id, detail "stale event not appended: reason <reason>, records not listed <ids,
+      sorted, joined by comma and space>"}, the ids being those of the planned payload that the stored one does not
+      hold. The other events, drift's included, are appended in the unchanged order under unchanged ids. A malformed
+      planned event still refuses with reason "append". Tests: a record added after a run at the same trigger, the rerun
+      "reconciled" with nothing appended and the id named, and a run at a later trigger listing it; an equal stored
+      payload still comes back "duplicate"; a stored line under the planned id with another event type, or of another
+      task, or with another reason, still refuses with "append". Mutants: nothing left out; the task not compared; the
+      reason not compared; the type not compared; the
+      payload not compared; the entry dropped.
+  - AC3: >-
+      P10. When the log holds, for a DONE task, decision.acceptance events with the record_id of its task.done whose
+      evaluated_commit values differ, and the last of them is accepting and has an evaluated_commit, the task gets one
+      uncovered entry {ref the task id, detail "decision record <id> is ambiguous: its matches differ on
+      evaluated_commit"} and no stale computation. The three older gaps keep their details and come first; matches that
+      differ only in the decision keep the last one's answer. Tests in both orders of two commits and with an earlier
+      match that does not accept. Mutants: no check; only accepting matches compared; only the last two compared.
+  - AC4: >-
+      P11. After its per-step entries, rule_results_from_steps gives one uncovered entry {ref the step name, detail
+      "mapped step not in the steps"} for each name of step_articles that no step carries, in sorted order; a step that
+      is present with another conclusion is not absent. Records and errors are unchanged. Tests of one absent name, of
+      two, of none. Mutants: no entry; a present step with another conclusion counted as absent; the order not sorted.
+  - AC5: >-
+      P15. A test in which two uncovered entries are equal and the result holds one. A test whose DONE task's accepted
+      commit is itself a merge: the task is computed with the commits after it only and is not named for a merge.
+      Mutants: the entries not made unique; the accepted commit counted among the newer ones.
+  - AC6: >-
+      The module docstring of reconcile.py says what AC1 to AC4 do; its limits on one task's error, on the rerun
+      conflict, on a repeated record_id and on an absent mapped step are replaced by what remains true; its words that
+      every returned event is appended and that the last matching decision record counts get their exception. It keeps
+      the words the tests of TASK-031 and TASK-131 require of it.
+  - AC7: >-
+      Each base test whose expected answer changes is rewritten under a name that says the new answer, not dropped; no
+      other test loses an assertion. A new or rewritten test names "TASK-031 ACn (task TASK-338)" or the criterion it
+      already names. tests/unit/test_launcher_stale.py shows, through launcher.start with the real trigger, that after
+      a late record the later starts at that head are not refused at "stale_trigger", append nothing, count the entry
+      in the trigger's line, and that a moved head appends one event that lists the record.
+  - AC8: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line
+      holds CR, tab or a non-ASCII character; the whole suite, one module per run, in a clone; the failing base tests.
+  - AC9: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the expected shape is written before the push.
+  - AC10: >-
+      Reviews: a Haiku 5.5 reviewer and a decision_agent_review bound to the evaluated commit, each finding B, U or W:
+      whether a stale record can now be missed with no uncovered entry naming it; whether a clash of ids that should
+      refuse now passes; whether an error or exception that should refuse is now swallowed; whether a task can be
+      computed from the wrong commit; whether each test checks what its name says.
+  - AC11: >-
+      At acceptance DEF-0058 gets its closing Log line, with P13 as "nothing in the repository to change", and Status
+      done only after main's CI run at the landed commit; DEF-0030 gets an entry (KNOWN LIMITS (6) to (8)) and stays
+      open; DEF-0247 gets a dated line and stays open.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 900k, wall_time: 6h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8]}
+  - {gate: G3, check: constitution, args: [AC9, AC10, AC11, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
