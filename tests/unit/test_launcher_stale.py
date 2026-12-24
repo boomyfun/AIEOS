@@ -533,14 +533,15 @@ class TASK321Reverify(Base):
 
 
 class TASK321StaleAnswerAtTheSameHead(Base):
-    """TASK-321 AC11 (DEF-0058 P3; reconcile.py :71-:74), through launcher.start with the real trigger: a stale
-    record added to a DONE task after a start whose trigger appended the task's evidence.stale event at the head
-    makes the rerun's event differ from the stored one under the same event id. The writer refuses it as a
-    conflict, so every later start at that head is refused at the step "stale_trigger" and appends nothing, until
-    the head moves. The writer stand-in decides each append by eventlog.append on the same log held in memory."""
+    """TASK-321 AC11 (task TASK-338; DEF-0058 P3), through launcher.start with the real trigger: a stale record added
+    to a DONE task after a start whose trigger appended the task's evidence.stale event at the head is not listed at
+    that head. The later starts leave the event out, count it as uncovered and are not refused at the step
+    "stale_trigger"; a moved head appends an event that lists it. The writer stand-in decides each append by
+    eventlog.append on the same log held in memory."""
 
-    def test_a_stale_answer_after_a_run_refuses_every_later_start_at_that_head(self):
-        """A start appends; a stale answer follows; two later starts are refused; a moved head appends again."""
+    def test_a_stale_answer_after_a_run_is_counted_and_later_starts_at_that_head_go_on(self):
+        """TASK-321 AC11 (task TASK-338): a start appends; a stale answer follows; two later starts are not refused at
+        the trigger and append nothing; a moved head appends one event that lists the record."""
         repo = world(WITH)
         commit = repo.parents[repo.head][0]
         log = Log()
@@ -577,18 +578,15 @@ class TASK321StaleAnswerAtTheSameHead(Base):
         self.assertEqual(got.result, 'appended', got.findings)
         log.data += got.line
         kept = log.data
-        refused = ["stale_trigger: result 'refused', step 'reconcile'",
-                   "stale_trigger: append: the writer gave 'refused' for %s" % stale_id,
-                   'stale_trigger: event_id %r is on the line with seq 5 with another event' % stale_id]
         for run in (1, 2):
             with self.subTest(run=run):
                 c = calls_for(repo, log, append=append)
                 r = launch(c, stub=('start', 'end'), trigger=None)
-                self.closed(r)
-                self.assertEqual(r['reason'], 'stale_trigger')
-                self.assertEqual(r['findings'], refused)
-                self.assertEqual([call[1][1] for call in c.of('append')], ['evidence.stale'])
-                self.assertEqual(c.of('start_session'), [])
+                self.assertEqual((r['result'], r['reason']), ('refused', 'view'))
+                self.assertEqual(r['findings'][0], 'stale_trigger: reconciled, 0 appended; uncovered by kind: '
+                                                   'intent_current 1, no rule result 1, rule 3 1, '
+                                                   'stale event not appended 1')
+                self.assertEqual(c.of('append'), [])
                 self.assertEqual(log.data, kept)
         moved = repo.commit(dict(repo.files[repo.head], **{'docs/n.md': 'n\n'}), [repo.head], 'moved')
         out = stale_trigger.run_trigger(ROOT, REPO, moved, REC, NOW, read=repo, read_log=lambda root: log.data,
@@ -596,3 +594,4 @@ class TASK321StaleAnswerAtTheSameHead(Base):
         self.assertEqual((out['result'], out['step']), ('reconciled', None), out['findings'])
         self.assertEqual(out['reconcile']['appended'], [stale._event_id(TASK, moved, 'intent_version')])
         self.assertEqual(log.data.count(b'"type":"evidence.stale"'), 2)
+        self.assertIn(b'"records":["a-1"]', log.data.splitlines()[-1])

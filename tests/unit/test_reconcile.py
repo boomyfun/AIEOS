@@ -380,17 +380,20 @@ class R4Stale(unittest.TestCase):
         spy.assert_not_called()
         self.assertIn((TASK, 'no facts given'), unc(res))
 
-    def test_stales_uncovered_entries_are_passed_on_and_its_error_refuses(self):
-        """TASK-031 AC4: stale's uncovered entries are passed on with the task id; its error gives "refused", reason
-        "stale"."""
+    def test_stales_uncovered_entries_are_passed_on_and_its_error_names_the_task(self):
+        """TASK-031 AC4 (task TASK-338): stale's uncovered entries are passed on with the task id; its error names the
+        task and the run goes on, while its raising still gives "refused", reason "stale"."""
         log = done_task(Log())
         vals = values(tasks={TASK: dict(facts(), read_set_estimate=True)})
         res = run(log, vals=vals)
         self.assertIn((TASK, 'rule 3, read_set: the read-set is an estimate'), unc(res))
+        log = done_task(Log())
         with mock.patch.object(stale, 'stale', return_value={'stale': {}, 'events': [], 'uncovered': [],
                                                                 'error': 'bad'}):
-            res = run(done_task(Log()))
-        self.assertEqual((res['result'], res['reason']), ('refused', 'stale'))
+            res = run(log)
+        self.assertEqual(res['result'], 'reconciled', res)
+        self.assertIn((TASK, 'stale evidence not checked: bad'), unc(res))
+        self.assertEqual([a[0] for a in log.appends], ['violation.detected'])
         with mock.patch.object(stale, 'stale', side_effect=ValueError('x')):
             res = run(done_task(Log()))
         self.assertEqual((res['result'], res['reason']), ('refused', 'stale'))
@@ -503,15 +506,39 @@ class R7Mapping(unittest.TestCase):
         run(log, vals=values(tasks={}), results=out['records'])
         self.assertEqual([a[1] for a in log.appends], [digest('violation.detected', cid(3), 'SEC-001')])
 
-    def test_an_unmapped_step_and_another_conclusion_are_uncovered(self):
-        """TASK-031 AC7: a step the mapping does not name, or a conclusion other than success or failure, gives no
-        record and one uncovered entry."""
+    def test_an_unmapped_step_another_conclusion_and_an_absent_step_are_uncovered(self):
+        """TASK-031 AC7 (task TASK-338): a step the mapping does not name, or a conclusion other than success or
+        failure, gives no record and one uncovered entry; a mapped step that is absent from the steps is named after
+        them."""
         steps = [{'name': 'other', 'conclusion': 'success'}, {'name': 'SEC-001', 'conclusion': 'skipped'},
                  {'name': 'SEC-001', 'conclusion': None}]
         out = reconcile.rule_results_from_steps(steps, self.MAP, cid(3), 'ci')
         self.assertEqual(out['records'], [])
-        self.assertEqual(len(out['uncovered']), 3)
+        self.assertEqual(len(out['uncovered']), 4)
         self.assertEqual(out['uncovered'][0]['ref'], 'other')
+        self.assertEqual(out['uncovered'][3], {'ref': 'deterministic_rule (INV-001, INV-002, INV-004)',
+                                               'detail': 'mapped step not in the steps'})
+
+    def test_each_absent_mapped_step_is_named_in_sorted_order(self):
+        """TASK-031 AC7 (task TASK-338): one entry for each mapped step that no step carries, sorted by name, after
+        the entries of the steps given; a present step with another conclusion is not absent; records and error are as
+        before."""
+        mapping = {'b-step': ['SEC-001'], 'c-step': ['SEC-001'], 'a-step': ['SEC-001']}
+        absent = 'mapped step not in the steps'
+        cases = (([{'name': 'c-step', 'conclusion': 'success'}, {'name': 'a-step', 'conclusion': 'success'}],
+                  [('b-step', absent)], 2),
+                 ([{'name': 'c-step', 'conclusion': 'success'}], [('a-step', absent), ('b-step', absent)], 1),
+                 ([], [('a-step', absent), ('b-step', absent), ('c-step', absent)], 0),
+                 ([{'name': 'c-step', 'conclusion': 'success'}, {'name': 'b-step', 'conclusion': 'failure'},
+                   {'name': 'a-step', 'conclusion': 'success'}], [], 3),
+                 ([{'name': 'z', 'conclusion': 'success'}, {'name': 'c-step', 'conclusion': 'skipped'},
+                   {'name': 'b-step', 'conclusion': 'success'}, {'name': 'a-step', 'conclusion': 'success'}],
+                  [('z', 'step not named by the mapping'),
+                   ('c-step', "conclusion 'skipped' is neither success nor failure")], 2))
+        for steps, want, made in cases:
+            out = reconcile.rule_results_from_steps(steps, mapping, cid(3), 'ci')
+            self.assertEqual([(u['ref'], u['detail']) for u in out['uncovered']], want, steps)
+            self.assertEqual((len(out['records']), out['error']), (made, None), steps)
 
     def test_a_malformed_argument_gives_an_error_and_no_record(self):
         """TASK-031 AC7: a malformed argument gives an error and no record."""
@@ -642,23 +669,43 @@ class R9Result(unittest.TestCase):
 
 class R11EdgePoints(unittest.TestCase):
 
-    def test_a_four_digit_done_task_refuses_the_whole_run(self):
-        """TASK-031 AC4, AC12 (a stated limit): a DONE task whose id stale.stale does not take refuses the whole run
-        with "stale", and nothing is appended, not even drift's events."""
+    def check_one_task_not_checked(self, log, bad, good):
+        """Run over the log of the DONE tasks bad and good: bad is named with stale.stale's own error and gets no
+        event, good's events and drift's are appended."""
+        errors = {}
+        real = stale.stale
+
+        def keep(inputs):
+            out = real(inputs)
+            errors[inputs['task_id']] = out['error']
+            return out
+
+        with mock.patch.object(stale, 'stale', side_effect=keep):
+            res = run(log, vals=values(tasks={bad: facts(), good: facts()}))
+        self.assertEqual(res['result'], 'reconciled', res)
+        self.assertTrue(errors[bad])
+        self.assertIsNone(errors[good])
+        self.assertIn((bad, 'stale evidence not checked: %s' % errors[bad]), unc(res))
+        self.assertNotIn(good, {u['ref'] for u in res['uncovered']})
+        self.assertEqual([(a[0], a[2]) for a in log.appends],
+                         [('evidence.stale', good), ('evidence.stale', good), ('violation.detected', None)])
+
+    def test_a_four_digit_done_task_is_named_and_the_run_goes_on(self):
+        """TASK-031 AC4, AC12 (task TASK-338): a DONE task whose id stale.stale does not take is named and gets no
+        event; an ordinary DONE task sorted after it and drift are computed and appended."""
         task = 'TASK-1001'
         log = done_task(Log(), task)
-        res = run(log, vals=values(tasks={task: facts()}))
-        self.assertEqual((res['result'], res['reason']), ('refused', 'stale'))
-        self.assertEqual(log.appends, [])
+        done_task(log, TASK)
+        self.assertLess(task, TASK)
+        self.check_one_task_not_checked(log, task, TASK)
 
-    def test_repeated_record_ids_refuse_the_whole_run(self):
-        """TASK-031 AC4, AC12 (a stated limit): a DONE task whose record.added payloads repeat a record_id makes
-        stale.stale give an error, so the run is refused with "stale"."""
+    def test_repeated_record_ids_are_named_and_the_run_goes_on(self):
+        """TASK-031 AC4, AC12 (task TASK-338): a DONE task whose record.added payloads repeat a record_id is named and
+        gets no event; an ordinary DONE task sorted after it and drift are computed and appended."""
         log = done_task(Log())
         log.add('record.added', record('r-' + TASK, cid(2)), 'rec-again')
-        res = run(log)
-        self.assertEqual((res['result'], res['reason']), ('refused', 'stale'))
-        self.assertEqual(log.appends, [])
+        done_task(log, TASK2)
+        self.check_one_task_not_checked(log, TASK, TASK2)
 
     def test_any_zero_offset_tzinfo_and_the_largest_values_are_accepted(self):
         """TASK-031 AC1 (a stated reading): "now" with a tzinfo other than datetime.timezone.utc but offset zero is
@@ -726,18 +773,129 @@ class R11EdgePoints(unittest.TestCase):
         self.assertEqual(res['result'], 'reconciled', res)
         self.assertEqual(spy.call_args[0][0]['base_commits'], [])
 
-    def test_a_record_added_after_a_run_makes_the_rerun_conflict(self):
-        """TASK-031 AC8, AC12 (a stated limit): a record added to a DONE task after a run at the same trigger makes
-        the rerun's evidence.stale event differ from the stored one under the same id; the writer refuses it, and the
-        rerun stops there with "refused", reason "append"."""
+    def test_a_record_added_after_a_run_is_named_and_listed_at_a_later_trigger(self):
+        """TASK-031 AC8, AC12 (task TASK-338): a record added to a DONE task after a run at the same trigger leaves the
+        rerun "reconciled": the stored stale events are not appended again, each names the record it does not list, the
+        other events are appended in the unchanged order, and a run at a later trigger lists the records."""
         log = done_task(Log())
-        first = run(log)
-        self.assertEqual(first['result'], 'reconciled', first)
-        log.add('record.added', record('r-late', cid(2)), 'rec-late')
-        second = run(log)
-        self.assertEqual((second['result'], second['reason']), ('refused', 'append'))
-        self.assertEqual(second['appended'], [])
-        self.assertTrue(any('with another event' in f for f in second['findings']), second['findings'])
+        first = run(log, results=[rule('INV-001', 'pass')])
+        self.assertEqual((first['result'], len(first['appended'])), ('reconciled', 2), first)
+        log.add('record.added', record('r-late2', cid(2)), 'rec-late2')
+        log.add('record.added', record('r-late1', cid(2)), 'rec-late1')
+        done_task(log, TASK2)
+        vals = values(tasks={TASK: facts(), TASK2: facts()})
+        before = len(log.appends)
+        second = run(log, vals=vals)
+        self.assertEqual((second['result'], second['duplicate']), ('reconciled', []), second)
+        ids = [digest('evidence.stale', TASK2, cid(3), 'commit'),
+               digest('evidence.stale', TASK2, cid(3), 'intent_version'),
+               digest('violation.detected', cid(3), 'SEC-001')]
+        self.assertEqual(second['appended'], ids)
+        self.assertEqual([a[1] for a in log.appends[before:]], ids)
+        left = 'stale event not appended: reason %s, records not listed r-late1, r-late2'
+        self.assertIn((TASK, left % 'commit'), unc(second))
+        self.assertIn((TASK, left % 'intent_version'), unc(second))
+        kept = log.log
+        third = run(log, vals=vals)
+        self.assertEqual((third['result'], third['appended'], third['duplicate']), ('reconciled', [], [ids[2]]))
+        self.assertIn((TASK, left % 'commit'), unc(third))
+        self.assertEqual(log.log, kept)
+        table = dict(chain())
+        table[cid(4)] = ([cid(3)], ['src/y.py'])
+        later = run(log, repo=Repo(table), trigger=cid(4), vals=vals, results=[])
+        self.assertEqual(later['appended'], [digest('evidence.stale', TASK, cid(4), 'commit'),
+                                             digest('evidence.stale', TASK, cid(4), 'intent_version')], later)
+        listed = [e['payload']['records'] for e in events_of(log) if e['type'] == 'evidence.stale'
+                  and e['event_id'] in later['appended']]
+        self.assertEqual(listed, [['r-late1', 'r-late2'], ['r-late1', 'r-late2']])
+        self.assertNotIn(TASK, {u['ref'] for u in later['uncovered']})
+
+    def test_an_equal_stored_payload_is_still_a_duplicate(self):
+        """TASK-031 AC8 (task TASK-338): a planned stale event whose stored line has the same payload goes to the
+        writer and comes back "duplicate". The real stale.stale gives no listed id again, so a stand-in gives the
+        stored event."""
+        eid = digest('evidence.stale', TASK, cid(3), 'commit')
+        payload = {'records': ['r-' + TASK], 'reason': 'commit'}
+        log = done_task(Log())
+        log.add('evidence.stale', payload, eid)
+        given = {'stale': {}, 'events': [{'event_id': eid, 'event_type': 'evidence.stale', 'task_id': TASK,
+                                          'payload': dict(payload)}], 'uncovered': [], 'error': None}
+        with mock.patch.object(stale, 'stale', return_value=given):
+            res = run(log, results=[])
+        self.assertEqual((res['result'], res['duplicate'], res['appended']), ('reconciled', [eid], []), res)
+        self.assertNotIn(TASK, {u['ref'] for u in res['uncovered']})
+
+    def test_another_stored_line_under_the_planned_id_still_refuses(self):
+        """TASK-031 AC8 (task TASK-338): a stored line under the planned id with another event type, of another task or
+        with another reason still gives "refused", reason "append"."""
+        eid = digest('evidence.stale', TASK, cid(3), 'commit')
+        cases = (('task.unblocked', {'reason': 'commit'}, TASK),
+                 ('evidence.stale', {'records': ['x'], 'reason': 'commit'}, TASK2),
+                 ('evidence.stale', {'records': ['x'], 'reason': 'intent_version'}, TASK))
+        for event_type, payload, task_id in cases:
+            log = done_task(Log())
+            log.add(event_type, payload, eid, task_id=task_id)
+            res = run(log)
+            self.assertEqual((res['result'], res['reason']), ('refused', 'append'), (event_type, payload, task_id))
+            self.assertEqual(res['appended'], [])
+            self.assertTrue(any('with another event' in f for f in res['findings']), res['findings'])
+            self.assertFalse(any(d.startswith('stale event not appended') for _, d in unc(res)), res['uncovered'])
+
+    def test_matches_that_differ_on_the_commit_leave_the_task_uncovered(self):
+        """TASK-031 AC2 (task TASK-338): when the decision.acceptance events with the record_id of task.done differ on
+        evaluated_commit, the task is named ambiguous and stale.stale is not called for it, in either order of the two
+        commits, with an earlier match that does not accept or has no commit, and with the difference before the last
+        two matches."""
+        def build(before=(), after=()):
+            log = Log()
+            for n, payload in enumerate(before):
+                log.add('decision.acceptance', payload, 'acc-before-%d' % n)
+            done_task(log, rid='dec-x')
+            for n, payload in enumerate(after):
+                log.add('decision.acceptance', payload, 'acc-after-%d' % n)
+            return log
+
+        none = decision('dec-x', cid(3))
+        del none['evaluated_commit']
+        logs = (build(after=[decision('dec-x', cid(3))]),
+                build(before=[decision('dec-x', cid(3))]),
+                build(before=[decision('dec-x', cid(3), TASK, 'NEEDS_REWORK')]),
+                build(before=[none]),
+                build(before=[decision('dec-x', cid(3))], after=[decision('dec-x', cid(2))]))
+        ambiguous = (TASK, 'decision record dec-x is ambiguous: its matches differ on evaluated_commit')
+        for n, log in enumerate(logs):
+            with mock.patch.object(stale, 'stale', side_effect=AssertionError('called')) as spy:
+                res = run(log)
+            self.assertEqual(res['result'], 'reconciled', (n, res))
+            self.assertIn(ambiguous, unc(res), n)
+            spy.assert_not_called()
+        res = run(build(after=[none]))
+        self.assertIn((TASK, 'decision record dec-x has no evaluated_commit'), unc(res))
+        self.assertNotIn(ambiguous, unc(res))
+        res = run(build(after=[decision('dec-x', cid(3), TASK, 'NEEDS_REWORK')]))
+        self.assertIn((TASK, 'decision record dec-x is not an ACCEPT decision'), unc(res))
+        self.assertNotIn(ambiguous, unc(res))
+
+    def test_two_equal_uncovered_entries_are_given_once(self):
+        """TASK-031 AC10 (task TASK-338): two left-out rule results with one record_id give one entry."""
+        results = [rule('INV-001', 'pass', source='agent_declared', rid='p1'),
+                   rule('SEC-001', 'pass', source='agent_declared', rid='p1')]
+        res = run(done_task(Log()), results=results)
+        self.assertEqual([u for u in res['uncovered'] if u['ref'] == 'p1'],
+                         [{'ref': 'p1', 'detail': 'source class not counted'}])
+
+    def test_an_accepted_commit_that_is_a_merge_is_not_among_the_newer_ones(self):
+        """TASK-031 AC3 (task TASK-338): a DONE task whose accepted commit is itself a merge is computed with the
+        commits after it only and is not named for a merge."""
+        table = dict(chain())
+        table[cid(2)] = ([cid(1), cid(7)], [])
+        log = done_task(Log())
+        with mock.patch.object(stale, 'stale', wraps=stale.stale) as spy:
+            res = run(log, repo=Repo(table))
+        self.assertEqual(res['result'], 'reconciled', res)
+        self.assertEqual([b['commit'] for b in spy.call_args[0][0]['base_commits']], [cid(3)])
+        self.assertNotIn((TASK, 'merge commit on the walk'), unc(res))
+        self.assertNotIn(TASK, {u['ref'] for u in res['uncovered']})
 
 
 FORBIDDEN_NAMES = ('open', 'exec', 'eval', 'compile', '__import__', 'subprocess', 'os', 'governor', 'time')

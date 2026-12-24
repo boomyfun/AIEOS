@@ -10,7 +10,8 @@ and drift.violations (TASK-030).
    record_id is that task.done's decision_record. A decision record that is absent, not an accepting decision
    (accepts(): ACCEPT, or NEEDS_REVIEW with next_task_state ACCEPTED and an approval_record, which is what the governor
    writes at L1 after an approval record counts; TASK-131, DEF-0119) or without an evaluated_commit leaves the task
-   uncovered (fail closed). The task's records are its record.added payloads, its
+   uncovered (fail closed). So does an ambiguous one (TASK-338): the matches under its record_id differ on
+   evaluated_commit, an absent one counting as another value. The task's records are its record.added payloads, its
    earlier events its evidence.stale payloads, its submitted commits those of its task.submitted events.
 3. The walk (AC3): from the trigger back along first parents, each commit read once with "cat-file -p" through
    gitread.run and parsed by gitread.parse_commit, its changed paths read with the pinned diff-tree form
@@ -18,16 +19,20 @@ and drift.violations (TASK-030).
    accepted commit is reached, at a root, or at max_commits commits read. A task whose accepted commit is not reached
    is uncovered, never fresh. A merge is followed by its first parent and its paths are not read: a task whose base
    commits hold a merge is uncovered, and a merge trigger is not given to drift.
-4. Stale evidence (AC4): stale.stale once per DONE task with the facts the caller gives in values["tasks"].
+4. Stale evidence (AC4): stale.stale once per DONE task with the facts the caller gives in values["tasks"]. An error
+   it returns for one task (TASK-338) gives that task the uncovered entry "stale evidence not checked: <the error>" and
+   no event, and the run goes on with the other tasks and drift.
 5. The source-class filter (AC5) and constitution drift (AC6): only deterministic_tool_external_ci and
    deterministic_tool_local rule results and task records reach drift.violations, which is called once for the
    trigger with the records of every task whose last decision.acceptance evaluated the trigger.
 6. The appends (AC8): every returned event through writer.append_event, with no fencing token, in a fixed order (the
-   evidence.stale events by task id, then the violation.detected events), under the ids those functions derive. A
-   rerun at the same trigger appends nothing new: a violation.detected event comes back as "duplicate", and the stale
-   records already listed by an earlier evidence.stale event are not given again (stale.stale's own rule), so no
-   evidence.stale event is made for them. The first other result stops the appends; the log is append-only, so
-   nothing is undone.
+   evidence.stale events by task id, then the violation.detected events), under the ids those functions derive. One
+   exception (TASK-338): a stale event is left out when the log as read holds an evidence.stale event with the same
+   event_id, task id and reason and another payload, and gives the task the uncovered entry "stale event not appended:
+   reason <reason>, records not listed <ids>". A rerun at the same trigger over an unchanged log appends nothing new: a
+   violation.detected event comes back as "duplicate", and the stale records already listed by an earlier
+   evidence.stale event are not given again (stale.stale's own rule), so no evidence.stale event is made for them. The
+   first other result stops the appends; the log is append-only, so nothing is undone.
 
 The result (AC10) is a mapping with exactly the keys result ("reconciled" or "refused"), reason, findings, appended,
 duplicate, already and uncovered. An exception raised by a called function is caught and becomes a result; none
@@ -43,7 +48,8 @@ tests pass stand-ins.
 
 Readings (the implementer's, not the contract's own words):
 - A task's decision record is looked up among the log's decision.acceptance events of that task; when several carry
-  the same record_id, the last one counts. When a task has several task.done events, the last one counts.
+  the same record_id, the last one counts, unless their evaluated_commit values differ (step 2: ambiguous). When a
+  task has several task.done events, the last one counts.
 - stale.stale's own uncovered entries are passed on as {ref the task id, detail "<rule>, <its ref>: <its detail>"}.
 - A left-out task record is named by its record_id, or by "task_records[i]", its index in the list given to drift.
 - An append's result counts by its ``result`` text, as evaluation and submit read the writer's result: an object
@@ -64,17 +70,19 @@ Limits (AC12):
 - One run at a time: the writer reads the log and appends with no check that it is unchanged since this module's read.
 - The walk has a bound. A merge's changed paths are not read (gitread's one pinned form gives none for a merge), so
   the tasks whose range holds one, and a merge trigger, are uncovered.
-- An error of stale.stale for one task refuses the whole run with reason "stale" (AC4), so drift and every other task
-  go unchecked in that run: for example a DONE task whose id has four or more digits (stale.stale takes exactly
-  three) or whose record.added payloads repeat a record_id. A failure inside the source-class filter is also
-  reported under "stale", the step it runs in.
+- A DONE task for which stale.stale gives an error gets no stale computation in that run, and is named: for example a
+  task whose id has four or more digits (stale.stale takes exactly three) or whose record.added payloads repeat a
+  record_id. stale.stale raising, or a failure inside the source-class filter, still refuses the whole run with reason
+  "stale".
 - An evidence.stale event's id is derived from the task, the trigger and the reason only (TASK-023): a record added to
-  a DONE task after a run at the same trigger makes the rerun's event differ from the stored one under the same id,
-  which the writer refuses as a conflict, so that rerun stops at that append and the events after it are not
-  appended.
+  a DONE task after a run at the same trigger is not listed at that trigger (its event is left out and the record is
+  named), until a run at a later trigger lists it. A line written by hand under that id, task and reason with another
+  payload leaves the event out the same way.
 - A decision record whose record_id is repeated among the task's decision.acceptance events counts by its last
-  match, whatever the earlier ones say (record ids are not checked for uniqueness by the record checker).
-- The mapping helper names a step that the mapping does not name, but not a mapped step that is absent from the steps
+  match when the matches agree on evaluated_commit, whatever the earlier ones decided (record ids are not checked for
+  uniqueness by the record checker). The task records given to drift are those of the tasks whose last
+  decision.acceptance evaluated the trigger, ambiguous or not.
+- The mapping helper names a step that the mapping does not name and a mapped step that is absent from the steps
   given; duplicate step names give duplicate record ids (a failure among them makes the article fail at drift), and
   a step's keys other than name and conclusion are not read.
 - The PATH git is found by is the caller's precondition (DEF-0052 G1).
@@ -221,17 +229,19 @@ def _done_tasks(events, uncovered):
             done[e['task_id']] = e['payload']['decision_record']
     accepted = {}
     for task_id in sorted(done):
-        record = None
-        for e in events:
-            if (e['type'] == 'decision.acceptance' and e.get('task_id') == task_id
-                    and e['payload'].get('record_id') == done[task_id]):
-                record = e['payload']
+        matches = [e['payload'] for e in events
+                   if (e['type'] == 'decision.acceptance' and e.get('task_id') == task_id
+                       and e['payload'].get('record_id') == done[task_id])]
+        record = matches[-1] if matches else None
         if record is None:
             uncovered.append({'ref': task_id, 'detail': 'decision record %s not in the log' % done[task_id]})
         elif not accepts(record):
             uncovered.append({'ref': task_id, 'detail': 'decision record %s is not an ACCEPT decision' % done[task_id]})
         elif not _commit(record.get('evaluated_commit')):
             uncovered.append({'ref': task_id, 'detail': 'decision record %s has no evaluated_commit' % done[task_id]})
+        elif any(m.get('evaluated_commit') != record['evaluated_commit'] for m in matches):
+            uncovered.append({'ref': task_id, 'detail': 'decision record %s is ambiguous: its matches differ on '
+                                                        'evaluated_commit' % done[task_id]})
         else:
             accepted[task_id] = record['evaluated_commit']
     return accepted
@@ -365,6 +375,10 @@ def rule_results_from_steps(steps, step_articles, commit, recorder):
             out.append({'record_id': rule_result_id(commit, name, art), 'fact_kind': 'observation',
                         'source_class': 'deterministic_tool_external_ci', 'recorder': recorder, 'subject': commit,
                         'commit': commit, 'gate': 'G3', 'outcome': outcome, 'refers_to': art})
+    present = {s['name'] for s in steps}
+    for name in sorted(step_articles):
+        if name not in present:
+            uncovered.append({'ref': name, 'detail': 'mapped step not in the steps'})
     return {'records': out, 'uncovered': uncovered, 'error': None}
 
 
@@ -396,7 +410,8 @@ def _compute(events, walked, trigger, accepted, values, rule_results, recorder, 
                   'earlier_events': earlier}
         out = stale.stale(inputs)
         if out['error'] is not None:
-            raise _Stop('stale', ['stale: %s: %s' % (task_id, out['error'])])
+            uncovered.append({'ref': task_id, 'detail': 'stale evidence not checked: %s' % out['error']})
+            continue
         for u in out['uncovered']:
             uncovered.append({'ref': task_id, 'detail': '%s, %s: %s' % (u['rule'], u['ref'], u['detail'])})
         stale_events.extend(out['events'])
@@ -449,8 +464,18 @@ def reconcile(root, repo, trigger_commit, values, rule_results, recorder, now, m
             already = list(out['already'])
             drift_events = out['events']
         step = 'append'
-        plan = ([(e['event_type'], e['payload'], e['event_id'], e['task_id']) for e in stale_events]
-                + [(e['event_type'], e['payload'], e['event_id'], None) for e in drift_events])
+        held = {e['event_id']: e for e in events if e['type'] == 'evidence.stale'}
+        plan = []
+        for e in stale_events:
+            old = held.get(e['event_id'])
+            if (old is not None and old.get('task_id') == e['task_id']
+                    and old['payload'].get('reason') == e['payload']['reason'] and old['payload'] != e['payload']):
+                left = sorted(set(e['payload']['records']) - set(old['payload']['records']))
+                uncovered.append({'ref': e['task_id'], 'detail': 'stale event not appended: reason %s, records not '
+                                                                 'listed %s' % (e['payload']['reason'], ', '.join(left))})
+                continue
+            plan.append((e['event_type'], e['payload'], e['event_id'], e['task_id']))
+        plan += [(e['event_type'], e['payload'], e['event_id'], None) for e in drift_events]
     except _Stop as stop:
         return _result('refused', stop.reason, stop.findings, uncovered=uncovered)
     except Exception as exc:  # AC10: no exception escapes
