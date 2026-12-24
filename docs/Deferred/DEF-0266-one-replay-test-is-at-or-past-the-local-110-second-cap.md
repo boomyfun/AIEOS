@@ -30,3 +30,4 @@ Grep over docs/Deferred, pattern `test_decision_replay_real_record|test_the_entr
 
 ## Log
 - 2026-12-24: opened (D-11431, D-11438 (6), recorded under D-11439).
+- 2026-12-24 (session a8e50aac; decided by: decision agent (A41, A51), D-11456, recorded under D-11463): the same condition in a second module. While TASK-339 was built, one local whole run of the suite ended tests/integration/test_decision_replay_historical_record.py with exit 124 and ran none; run alone on the same clone it passed, 2 tests in 59.769 s, while another suite was running beside it. No new item. Status, Blocks and Resume when are unchanged.

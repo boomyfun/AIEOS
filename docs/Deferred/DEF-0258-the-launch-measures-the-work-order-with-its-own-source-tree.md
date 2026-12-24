@@ -1,6 +1,6 @@
 # DEF-0258: the launch measures the Work Order with its own source tree, and the session's server may load another
 
-- Status: open
+- Status: done
 - Opened: 2026-12-23 (docs/runs/TASK-329-acceptance.md; review finding R2 U2 of push 2b of TASK-329; D-11327 (4))
 - Deferred by: decision agent (A41, A51), D-11327
 - Decision group: A (a check of the product)
@@ -29,3 +29,4 @@ Grep pattern "PYTHONPATH|E:/AIEOS/src|source tree|claude-mcp|ran_from" in docs/D
 
 ## Log
 - 2026-12-23: opened (docs/runs/TASK-329-acceptance.md, D-11327).
+- 2026-12-24 (session a8e50aac; docs/runs/TASK-339-acceptance.md; decided by: decision agent (A41, A51), D-11459, landed by D-11460, recorded under D-11463): done (AC3). The entry line refuses a launch that would measure the Work Order in another source tree than the one the session's server loads. TASK-339 is on main at a2567e4aa668c94fa5fcb19f7419dd66e7926d51, and main's CI read of that commit ended mismatches 0 (aieos-checks run 51567001654, aieos-native run 51567001460). No launch has used the new code. What the check cannot see is in the contract's KNOWN LIMITS (3) to (7).

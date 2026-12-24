@@ -1,6 +1,6 @@
 # DEF-0257: aieos run writes the contract and the claim before it finds the store unusable
 
-- Status: open
+- Status: done
 - Opened: 2026-12-22 (session a8e50aac; the first rehearsal stop of the fifth real run; D-11274)
 - Deferred by: decision agent (A41, A51), D-11307
 - Decision group: A (src/aieos_bootstrap/launcher.py, class high)
@@ -35,3 +35,4 @@ search only the file names were read again today.
 
 ## Log
 - 2026-12-22: opened (D-11307).
+- 2026-12-24 (session a8e50aac; docs/runs/TASK-339-acceptance.md; decided by: decision agent (A41, A51), D-11459, landed by D-11460, recorded under D-11463): done (AC1, AC2). `aieos run` and `aieos import` read the local store before they write the contract and refuse "log" on a store that takes no task event. TASK-339 is on main at a2567e4aa668c94fa5fcb19f7419dd66e7926d51, and main's CI read of that commit ended mismatches 0 (aieos-checks run 51567001654, aieos-native run 51567001460). No run has used the new code. What the check cannot see is in the contract's KNOWN LIMITS (1) and (2).
