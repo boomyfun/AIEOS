@@ -53,10 +53,13 @@ caller's duty; a change of the detect step's output wording or of the log form m
 The type records have the limits that gate_records states for type_records: build and lint cover src and tests only,
 compileall -q and the default pyflakes checks and nothing more; attempts that disagree on one of the two steps refuse the
 whole call, so the whole evaluation is refused (the rerun rule of (4)); the record_id binds neither the outcome nor the
-intent versions. The guard of the evaluation selects log records by record_id only: a record under the same record_id
-must equal the new record or the evaluation refuses with conflict, and an equal one is listed in already_in_log; a
-CI-class record under any other id is not checked by the guard and is counted by the governor, so whoever writes the log
-is trusted.
+intent versions. The guard of the evaluation (in eval_inputs) selects log records by record_id only: a record under the
+same record_id must equal the new record or the evaluation refuses with conflict, and an equal one is listed in
+already_in_log; a CI-class record under any other id is not checked by the guard and is counted by the governor, as
+evidence of its gate or type, only when it is bound to the evaluated commit and to no stale intent version and when its
+outcome is fail or the derived-channel check (in evaluation) keeps its class; a blocking record of the task blocks
+whatever its class or commit. That check rests on ci_fetch records of the same log, so whoever writes the log is
+trusted.
 
 The caller's duties: pass EVERY attempt of every run of the task branch (the module cannot know how many attempts there
 are, so an omitted earlier attempt is invisible and the highest attempt given decides); pass EVERY path the commit changes,
@@ -66,7 +69,8 @@ verified: the records carry no log hash (the evidence mapping does), and gate_re
 (task TASK-195): a step mapping of a run may carry the optional keys job_id and number (each an integer above zero; any
 other key is refused as before); the chosen run's run id and its steps with those keys go to the two makers, which put
 ci_run {run_id, job_id, step} on a record only when every step it rests on carries both (see gate_records); the evidence
-mapping and every refusal are unchanged, and the key is the writer's statement, recorded and not checked.
+mapping and every refusal are unchanged, and the key is the writer's statement, recorded and not checked by this module;
+the derived-channel check of evaluation judges it.
 The arguments are plain data as loaded from JSON; a crafted subclass of dict, list or str whose methods answer differently
 on each call is outside the guarantee (the same reading as gate_records).
 """

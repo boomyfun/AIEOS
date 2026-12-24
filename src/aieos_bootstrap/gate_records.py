@@ -43,8 +43,9 @@ a number. The step it names is the one with the LOWEST number, then the lowest j
 conclusion is the one the outcome names (success for pass, failure for fail); the three values are the decimal text of
 the positive integer. With no run_id, or with a step that lacks either key, the record is byte for byte the record
 of before; the record_id formulas do not change. The key is the writer's statement, recorded and not checked (spec-02
-:151, :283); no check is wired to it here, and a record made again for a commit whose records are already in a log differs
-from the logged one only by this key under the same record_id (the caller's conflict, as for any differing record).
+:151, :283) by this module; the derived-channel check of evaluation judges it. A record made again for a commit whose
+records are already in a log differs from the logged one only by this key under the same record_id (the caller's
+conflict, as for any differing record).
 
 DEFAULT_CHECK_MAP names the CI steps of the workflow at the base for the checks scope, build, lint and constitution. The
 entry constitution holds seven steps of the constitution gate (spec-04 section 2), in the workflow's order (decision-matrix
@@ -76,21 +77,23 @@ because it alone may hold a LF. Limits: a build record is the conclusion of the 
 and tests: the files compile, and nothing more) and a lint record that of the lint step (pyflakes with its default checks
 over src and tests), so neither checks a change outside src and tests, such as a docs change; on a ref other than main
 both steps conclude success in a run that has no task, and on a push to main they run; the CI class rests on the steps
-the caller gives; only build and lint are made, so an entry of
-another CI type stays unmet; the record_id binds neither the outcome nor the intent versions; the governor counts every
-record in the log of the CI source class with that type under that dimension, so whoever writes the log is trusted; this
-module is on EVIDENCE_DEFINING_PATHS (evaluation_policy.py). A gate record satisfies no
-build or lint entry, since it carries no evidence_type and no dimension.
+the caller gives; only build and lint are made, so an entry of another CI type stays unmet; the record_id binds neither
+the outcome nor the intent versions; the governor counts a record in the log of the CI source class with that type under
+that dimension, this one or another, only under the conditions that the docstring of ci_evidence states (the commit, the
+intent versions and the derived-channel check of evaluation), and whoever writes the log is trusted; this module is on
+EVIDENCE_DEFINING_PATHS (evaluation_policy.py). A gate record satisfies no build or lint entry, since it carries no
+evidence_type and no dimension.
 
 What the caller owes (the limits of this function): (1) the arguments are plain data, as loaded from JSON; an object of
 a subclass whose methods lie or change between two reads is outside the guarantee. (2) The plan entries are given
 without their optional args key: an entry with any key other than gate and check makes the whole call an error. (3) The
 steps are those of the CI run on the given commit; the function cannot check that, and it stamps the CI source class on
-what it is given. (4) The task detection and scope steps also conclude as success in a run that has NO task, on any
-ref, where each prints a note and exits 0. The build step, the lint step and three constitution steps
-(deterministic_rule, OPS-003 pattern rules, static_security_analysis) do so on a ref other than main; on a push to main
-they run, deterministic_rule checking no changed path there. The other four constitution steps run their checks on
-every push (ci_evidence refuses a run whose detect step says no task).
+what it is given. (4) Of the steps that the default map names, the task detection and scope steps also conclude as
+success in a run that has NO task, on any ref, where each prints a note and exits 0. The build step, the lint step and
+three constitution steps (deterministic_rule, OPS-003 pattern rules, static_security_analysis) do so on a ref other than
+main; on a push to main they run, deterministic_rule checking no changed path there (except in the case that revision 50
+of the workflow names: main was moved back before the run fetched it). The other four constitution steps run their
+checks on every push (ci_evidence refuses a run whose detect step says no task).
 The caller must give steps only of a run whose detect step names this task. (5) The record_id binds the task, the commit and the gate,
 not the outcome or the intent versions: a rerun gives the same id, which the governor refuses within one request.
 (6) DEFAULT_CHECK_MAP is one shared module dict, not copied by the function; callers do not change it.
