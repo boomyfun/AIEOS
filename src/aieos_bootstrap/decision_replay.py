@@ -8,7 +8,7 @@ build_inputs=None, historical=None)`` returns (True, []) or (False, findings), f
 ``engine`` given it refuses and imports nothing (erratum E1.7). ``historical`` maps a code_sha256 to a module that replays its records
 (the historical engines, below); a mapping given in process is trusted, as ``engine`` is. ``record_index`` is the 0-based position of the record among the lines of the log
 (``log_bytes`` is the whole log). ``main(argv, read=None, out=print, engine=None, watch=False)``
-is the command-line entry (run as ``PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [--governor-pin <sha256>] [--historical-engine <sha256>] ... [<accepted engine sha256> ...]``, erratum E1.7)
+is the command-line entry (run as ``PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [--governor-pin <sha256>] [--historical-engine <sha256>] ... [--historical-governor <sha256>] ... [<accepted engine sha256> ...]``, erratum E1.7)
 and returns the exit code, 0 only when every decision record of the checked tree was replayed and passed, a recognised record of the violation path excepted (task TASK-141).
 
 What a replay does, in order (each step a failure with its finding when it does not hold):
@@ -75,7 +75,7 @@ of a log must be in the form") the engine gate comes first: when the engine is n
 decision.execution line fails, and every decision.acceptance line fails too when --governor-pin is given, a recognised
 record included. After that gate, the historical gate loads each copy that --historical-engine names (the historical
 engines, above), and its findings, joined, fail those lines in the same way.
-When either gate fails, its findings are printed on each record line that the gate fails and, when no
+When a gate fails (that of the older governors, next paragraph, too), its findings are printed on each record line that the gate fails and, when no
 record line printed them (no decision record was counted, a tree with no event log too, or each counted record
 stopped earlier: at a line that is unparsable or no object, at the form check or at "NOT REPLAYED"), once as one
 line "FAIL: " and the findings, cut and
@@ -90,7 +90,17 @@ unless the engine gate passes (the reader of contracts imports the Resume Check)
 would load is the
 repository's own src/aieos_bootstrap/governor.py, the governor at the checked commit has the pin's SHA-256 and the record's
 ruleset_version is "governor-sha256:" and the pin; the fourth equal value, the governor at the record's policy_ref, is
-checked by evaluation_sources.load_sources with the pin. This holds for the acceptance replay only: the replay of a
+checked by evaluation_sources.load_sources with the pin. Older governors (task TASK-345; DEF-0137): --historical-governor
+<sha256> may follow, each value once, each a key of the static table HISTORICAL_GOVERNORS (one plain import of the
+byte-identical copy src/aieos_bootstrap/engines/g_<value>.py), and only with --governor-pin. After the engine gate and
+before any record, each copy must be the repository's own file, its text at the checked commit must hash to the value and,
+under the watch, its load is watched and seen once; a failure fails every decision.acceptance line with a finding that
+names the governor, told once after the records when no line printed it. The governor gate above takes the value of
+--governor-pin in every case. A record whose ruleset_version names another value that passed that gate takes that value
+for the ruleset check, the sources and the manifest check, and derive_inputs and evaluate of its copy; every other module
+is the checked tree's. The module decision_replay_texts takes no copy and refuses such a record; a checkout of a commit that
+holds that governor is the way. The CI gives no --historical-governor, so a change of the governor pin without the flag in
+the same commit fails the older records. This holds for the acceptance replay only: the replay of a
 decision.execution line imports the governor with no governor gate, through resume_log_inputs, scope_reconcile and
 scope_drift, as before this task; so when an execution line that reached its inputs was replayed before an acceptance
 line, the governor is already imported when that line's governor gate runs, and the gate still checks the governor file
@@ -99,7 +109,7 @@ LF, when the line or any line before it is an ignored duplicate of an earlier on
 or when the line holds fencing_token or corrects (the evaluation writes neither). The log of the recomputation is the
 lines before the record (the record holds no log position). The evaluated commit and the approved contract hash come from those lines; the contract, its bytes and
 policy_ref from the commit (the helpers of the command aieos evaluate); the sources and the changed paths from load_sources
-with the pin and no CI log; the argument checks of eval_inputs are made over them by eval_inputs._argument_error, with
+with the record's governor hash (the pin, or that of an older governor) and no CI log; the argument checks of eval_inputs are made over them by eval_inputs._argument_error, with
 the CI runs and the log payloads passed as empty lists; the values come from eval_inputs._assemble and are then derived and
 refused as eval_inputs does by its own function, so a governor error record that aieos evaluate would not write fails.
 Before the evaluation, the manifest (task TASK-168): among the task's record.added payloads on the earlier lines at
@@ -121,16 +131,15 @@ Accepted limits: the CI and review records in the log are trusted as logged and 
 again; a manifest record is trusted as logged beyond what is compared above (the runs and their log hashes, the contract
 commit and base of the detect line, files, reviews_sha256 and its recorder), so whoever writes the log can write a matching manifest,
 as the command trusts whoever writes the log;
-appended_at is taken from the line and not otherwise checked; the readers, the evaluation modules and the governor run
-from the tree under check (GOV-003 is not met by them; DEF-0110); a line appended between an evaluation's read and its own append can
-make its replay differ (when it changes the recomputed record); no logged acceptance record of the self-build exists, so
-no real record has been replayed. Accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the
+appended_at is taken from the line and not otherwise checked; the readers, the evaluation modules and the governor (or the
+copy of an older one) run from the tree under check (GOV-003 is not met by them; DEF-0110); a line appended between an
+evaluation's read and its own append can make its replay differ (when it changes the recomputed record). Accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the
 saved CI data or the reviews text are not repeated here (read_ci_data, ci_evidence, the record-id guard over the CI records,
 the reviews maker and its guard), because those texts are not in git (the log holds only their SHA-256); the module
 decision_replay_texts repeats the checks that its own docstring lists outside CI, where the texts are kept (it does not repeat the
 re-fetch of CI runs, and its pass says nothing about what it does not list; task TASK-261). Open item, not an accepted limit (DEF-0137): after a
-change of the governor or of the governor pin, or of a reader in a way that changes a result, older records fail closed, with
-no loader of the old code. A record whose evaluated commit the checkout
+change of a reader in a way that changes a result, older records fail closed, with no loader of the old readers; after a
+change of the governor or of the governor pin they fail closed unless --historical-governor gives their governor. A record whose evaluated commit the checkout
 does not hold fails. The workflow's INV-010 step gives the governor pin when AIEOS_PINNED_GOVERNOR is not empty (revision
 31); this module does not decide how a commit that the checkout lacks is fetched.
 
@@ -178,11 +187,13 @@ Limits, stated (erratum E1; D-6314 C2 and C3; D-6313 C5):
   the engine are imported at the same point. Python may write bytecode before the status read when it imports the package; -B prevents it.
 - git's refs/replace is not disabled by gitread, so a replaced tree could change the readers' inputs; blobs (the engine) are hashed.
 - The command line is the only path that the CI step is to call: replay_execution and replay_detail are for tests and refuse with no engine.
-- head_commit is any commit of the repository that the record names; it need not be HEAD or an ancestor of it. The record cannot choose the
-  engine (the engine is the plain import, tied to the record by the four equal values), but it chooses the commit at which the inputs are read.
+- head_commit is any commit of the repository that the record names; it need not be HEAD or an ancestor of it. On the present path the record
+  cannot choose the engine (the engine is the plain import, tied to the record by the four equal values); on a historical path its
+  code_sha256 chooses among the engine copies, and its ruleset_version among the governor copies, that the command line gave. It also
+  chooses the commit at which the inputs are read.
 - ``replay_execution`` runs none of the tree, configuration or engine-file checks (only ``main`` does) and accepts injected engine,
   engine_text and build_inputs, which the tests use; ``main`` calls it with the engine that it imported after its gates.
-- With no tracked file named events.jsonl the entry replays nothing and exits 0 when both gates pass (a failed gate
+- With no tracked file named events.jsonl the entry replays nothing and exits 0 when every gate passes (a failed gate
   prints one "FAIL: " line and exits 1), as the CI step that it is to replace did; every tracked
   events.jsonl is checked with records.check_log, and a finding fails the entry.
 - Values are compared by their canonical JSON text, so 1, 1.0 and true differ; engine_identity is compared without its python value only.
@@ -223,6 +234,7 @@ HISTORICAL_FLAG = '--historical-engine'
 NO_CACHE = '__no_cached_engine__'  # joined under the engine file: nothing can be there, so no cached bytecode is read
 GOVERNOR_PATH = 'src/aieos_bootstrap/governor.py'
 GOVERNOR_FLAG = '--governor-pin'
+HISTORICAL_GOVERNOR_FLAG = '--historical-governor'
 RULESET_PREFIX = 'governor-sha256:'
 ACCEPTANCE = 'decision.acceptance'
 EVENTS_NAME = 'events.jsonl'
@@ -260,9 +272,14 @@ LIMITS = (
     'after a pinned engine upgrade, records written under an older engine fail closed unless its copy is given with --historical-engine (the historical-engine loader, DEF-0210; erratum E1)',
     'runtime.max_risk is taken from the record; the held lease is None and the clock is a fixed constant',
     'a decision.acceptance record is replayed only with --governor-pin and fails without it; the python value of engine_identity is reported, not compared',
-    'a decision.acceptance replay trusts the CI and review records as logged and reads nothing from GitHub or a reviews file; it uses the readers, the evaluation modules and the governor of the tree under check (GOV-003 is not met by them; DEF-0110); a record whose evaluated commit this checkout does not hold fails (the fetch of a commit that the checkout lacks is not decided here)',
-    'a decision.acceptance replay trusts a manifest record as logged beyond what it compares (its runs and log hashes, the contract commit and base of its detect line, files, reviews_sha256 and its recorder), so whoever writes the log can write a matching manifest, as the command trusts whoever writes the log; appended_at is not otherwise checked; no logged acceptance record of the self-build exists, so no real record has been replayed',
-    'accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated here; the module decision_replay_texts repeats the checks that its own docstring lists outside CI (not the re-fetch of CI runs). The violation.detected payload point of D-7613 C2 is repeated since task TASK-259. Open (DEF-0137), not an accepted limit: after a change of the governor or of its pin older acceptance records fail closed',
+    'a decision.acceptance replay trusts the CI and review records as logged and reads nothing from GitHub or a reviews file; it uses the readers, the evaluation modules and the governor of the tree under check, or, for a record of an older governor, its copy read from that tree (GOV-003 is not met by them; DEF-0110); a record whose evaluated commit this checkout does not hold fails (the fetch of a commit that the checkout lacks is not decided here)',
+    'a decision.acceptance replay trusts a manifest record as logged beyond what it compares (its runs and log hashes, the contract commit and base of its detect line, files, reviews_sha256 and its recorder), so whoever writes the log can write a matching manifest, as the command trusts whoever writes the log; appended_at is not otherwise checked',
+    'accepted limit (D-9734; task TASK-260): the refusals of aieos evaluate that need the saved CI data or the reviews text are not repeated here; the module decision_replay_texts repeats the checks that its own docstring lists outside CI (not the re-fetch of CI runs). The violation.detected payload point of D-7613 C2 is repeated since task TASK-259. Open (DEF-0137), not an accepted limit: after a change of a reader that changes a result older acceptance records fail closed, with no loader of the old readers',
+    'after a change of the governor or of its pin an older acceptance record fails unless --historical-governor names its hash: the copy '
+    'src/aieos_bootstrap/engines/g_<hash>.py, read from the tree under check and bound by hash to the flag, gives derive_inputs and '
+    'evaluate only and every other module is the tree\'s own (a change of one of them that the copy cannot follow fails the record); '
+    'decision_replay_texts refuses such a record (a checkout of a commit that holds that governor is the way); the CI gives no '
+    '--historical-governor, so a change of the pin without the flag in the same commit fails the older records (TASK-345)',
     'a record of the violation path is recognised by its form and by the violation.detected line that it names, and nothing recomputes it (task TASK-141): a forged pair of such lines is reported NOT REPLAYED: violation-path record and does not fail this entry; the module violation, read from the tree under check, decides what is recognised',
     'the status read does not see assume-unchanged or skip-worktree flags and counts untracked files that are not ignored: run in a clean checkout where no file shadows a library module',
     'this entry and its reader modules run from the tree under check, not from a base or a pinned ref: GOV-003 is not met by them, and a change to them can change what passes; only the engine is pinned (decision D-6332)',
@@ -370,15 +387,28 @@ HISTORICAL = {
 }
 
 
-def _load_watched_copy(copy_file, expected, module_name, load):
+def _historical_copy_of_governor_e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e():
+    """The byte-identical copy of a governor.py, reached by one plain import (task TASK-345; DEF-0137)."""
+    from aieos_bootstrap.engines import g_e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e
+    return g_e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e
+
+
+# the static table of the older governors: the value of --historical-governor, to the function that imports its copy
+HISTORICAL_GOVERNORS = {
+    'e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e': _historical_copy_of_governor_e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e,
+}
+
+
+def _load_watched_copy(copy_file, expected, module_name, load, what='historical engine'):
     """(the copy's module, None), or (None, a finding): the copy is loaded as the engine is (_load_watched), its compiled bytes
-    watched, and seen exactly once; a copy imported before is refused (task TASK-291, R4 (vi))."""
+    watched, and seen exactly once; a copy imported before is refused (task TASK-291, R4 (vi)). what names the copy in
+    a finding."""
     package_name, leaf = module_name.rsplit('.', 1)
     parent = sys.modules.get(package_name)
     if module_name in sys.modules or (parent is not None and hasattr(parent, leaf)):
-        return None, 'historical engine: the copy was imported before its bytes could be checked'
+        return None, what + ': the copy was imported before its bytes could be checked'
     if not os.path.isfile(copy_file):
-        return None, 'historical engine: the copy path is not a file, so cached bytecode cannot be set aside'
+        return None, what + ': the copy path is not a file, so cached bytecode cannot be set aside'
     cache = os.path.join(os.path.abspath(copy_file), NO_CACHE)
     state = {'armed': True, 'seen': 0}
     prefix, writing = sys.pycache_prefix, sys.dont_write_bytecode
@@ -387,28 +417,31 @@ def _load_watched_copy(copy_file, expected, module_name, load):
         sys.pycache_prefix, sys.dont_write_bytecode = cache, True
         mod = load()
     except Exception as exc:  # a refused compile, or any failure of the load
-        return None, 'historical engine: the copy was not loaded: %s' % type(exc).__name__
+        return None, '%s: the copy was not loaded: %s' % (what, type(exc).__name__)
     finally:
         state['armed'] = False
         sys.pycache_prefix, sys.dont_write_bytecode = prefix, writing
     if state['seen'] != 1:
-        return None, 'historical engine: the copy was loaded without its bytes being compiled and checked'
+        return None, what + ': the copy was loaded without its bytes being compiled and checked'
     return mod, None
 
 
-def _historical_gate(repo, head, flags, read, watch):
+def _historical_gate(repo, head, flags, read, watch, table=None, prefix='e_', what='historical engine'):
     """(modules, findings) for the values of --historical-engine, in the order given (task TASK-291, R4): each value's copy file
     must be the repository's own src/aieos_bootstrap/engines/e_<value>.py (computed from the package's own file), its text at
     head must hash to the value (R4 (iii)), and, when watch, its load must be watched with seen == 1 (R4 (vi)). A value whose
-    gate fails is left out of modules, and its finding fails every decision record (fail closed)."""
+    gate fails is left out of modules, and its finding fails every decision record (fail closed). With table, prefix and what
+    given, the same gate over the values of --historical-governor and their copies g_<value>.py, whose finding fails every
+    decision.acceptance record (task TASK-345)."""
+    table = HISTORICAL if table is None else table
     modules, findings = {}, []
     package_dir = os.path.dirname(os.path.abspath(aieos_bootstrap.__file__))
     for h in flags:
-        tag = 'historical engine %s' % h[:12]
-        rel = ENGINES_DIR + '/e_' + h + '.py'
-        copy_file = os.path.join(package_dir, 'engines', 'e_' + h + '.py')
-        if h not in HISTORICAL:
-            findings.append('%s: not in the historical engine table' % tag)
+        tag = '%s %s' % (what, h[:12])
+        rel = ENGINES_DIR + '/' + prefix + h + '.py'
+        copy_file = os.path.join(package_dir, 'engines', prefix + h + '.py')
+        if h not in table:
+            findings.append('%s: not in the %s table' % (tag, what))
             continue
         if not _own_file(copy_file, repo, rel):
             findings.append('%s: the copy file is not the repository\'s %s' % (tag, rel))
@@ -421,12 +454,12 @@ def _historical_gate(repo, head, flags, read, watch):
             findings.append('%s: the copy at the checked commit does not hash to the value' % tag)
             continue
         if watch:
-            mod, why = _load_watched_copy(copy_file, h, ENGINES_PACKAGE + '.e_' + h, HISTORICAL[h])
+            mod, why = _load_watched_copy(copy_file, h, ENGINES_PACKAGE + '.' + prefix + h, table[h], what if table is HISTORICAL else tag)
             if why is not None:
                 findings.append(why)
                 continue
         else:
-            mod = HISTORICAL[h]()
+            mod = table[h]()
         modules[h] = mod
     return modules, findings
 
@@ -799,14 +832,29 @@ def _ci_matches(ci, task_id, commit, sha, ci_module):
     return all(a < b for a, b in zip(order, order[1:]))
 
 
-def _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read):
+def _older_governor(log_bytes, index, governor_pin, governors):
+    """The key of governors, other than the pin, that the ruleset_version of the line names, else None; never raises (task
+    TASK-345). A line that it cannot read takes the present path, whose checks give the finding."""
+    try:
+        named = json.loads(log_bytes.split(b'\n')[index].decode('utf-8'))['payload']['ruleset_version']
+    except Exception:
+        return None
+    return next((h for h in governors if h != governor_pin and named == RULESET_PREFIX + h), None)
+
+
+def _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read, record_pin=None, gov=None):
     """The first half of the replay of one decision.acceptance line, from the log checks to the manifest check (task
     TASK-260; the helper of _replay_acceptance and of decision_replay_texts, so that both have one definition of it):
     a list of findings (non-empty) when a check fails, else a mapping of the prepared values (git, lines, event,
     task_id, payload, cut_log, commit, contract, contract_bytes, sha, policy_ref, loaded, declared, values, derived).
-    The caller has passed the engine gate, because the reader of contracts imports the Resume Check."""
+    The caller has passed the engine gate, because the reader of contracts imports the Resume Check.
+    record_pin and gov are given only for a record of an older governor (task TASK-345): record_pin is its hash, taken by the
+    ruleset check, the sources and the manifest check, and gov its copy, whose derive_inputs is used here. The governor gate
+    takes governor_pin in either case."""
     def git(where, args, timeout=TIMEOUT):
         return read(where, args, timeout)
+
+    pin = governor_pin if record_pin is None else record_pin
 
     try:
         report = records.check_log(log_bytes)
@@ -832,7 +880,7 @@ def _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, re
         if earlier:
             return earlier
         task_id, payload = event['task_id'], event['payload']
-        if payload.get('ruleset_version') != RULESET_PREFIX + governor_pin:
+        if payload.get('ruleset_version') != RULESET_PREFIX + pin:
             return ['record: ruleset_version is not "%s" and the governor pin' % RULESET_PREFIX]
         finding = _governor_gate(repo, checked_commit, governor_pin, read)
         if finding is not None:
@@ -848,7 +896,7 @@ def _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, re
             return ['record: the evaluated commit %s cannot be read in this checkout' % commit]
         contract, sha, contract_bytes = evaluate_command._contract(repo, commit, task_id, approved_hash, git)
         policy_ref = evaluate_command._policy_ref(contract, commit)
-        loaded = evaluation_sources.load_sources(repo, policy_ref, commit, task_id, None, git, pin=governor_pin)
+        loaded = evaluation_sources.load_sources(repo, policy_ref, commit, task_id, None, git, pin=pin)
         if loaded['result'] != 'present':
             return ['sources: %s: %s' % (f['reason'], f['detail']) for f in loaded['findings']]
         if not evaluate_command._same_contract(loaded.get('provenance'), sha, commit):
@@ -863,13 +911,13 @@ def _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, re
             return ['inputs: %s: %s' % refusal]
         derived, held = None, None
         try:
-            derived = governor.derive_inputs(eval_inputs._copy(values))
+            derived = (governor if gov is None else gov).derive_inputs(eval_inputs._copy(values))
         except Exception as exc:
             held = exc
         detail = eval_inputs._incomplete(derived, held)
         if detail is not None:
             return ['inputs: incomplete: %s' % detail]
-        finding = _manifest_finding(lines, index, task_id, commit, policy_ref, sha, loaded['provenance'], governor_pin,
+        finding = _manifest_finding(lines, index, task_id, commit, policy_ref, sha, loaded['provenance'], pin,
                                     evaluation_sources.parse_json, evaluation_intake.manifest, ci_evidence,
                                     evaluate_command._event_id, evaluation.RECORD_EVENTS)
         if finding is not None:
@@ -883,10 +931,13 @@ def _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, re
         return told or ['acceptance: the replay raised %s' % type(exc).__name__]
 
 
-def _replay_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read):
+def _replay_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read, governors=None):
     """The findings of the replay of one decision.acceptance line; an empty list is a pass. The caller has passed the
-    engine gate, because the reader of contracts imports the Resume Check."""
-    prepared = _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read)
+    engine gate, because the reader of contracts imports the Resume Check. governors maps the hash of an older governor to
+    its copy, which passed the start gate; a record that names one of them is replayed with it (task TASK-345)."""
+    older = _older_governor(log_bytes, index, governor_pin, governors) if governors else None
+    first = {} if older is None else {'record_pin': older, 'gov': governors[older]}
+    prepared = _prepare_acceptance(repo, log_bytes, index, governor_pin, checked_commit, read, **first)
     if isinstance(prepared, list):
         return prepared
     try:
@@ -901,8 +952,9 @@ def _replay_acceptance(repo, log_bytes, index, governor_pin, checked_commit, rea
             return _Captured()
 
         now = datetime.datetime.strptime(event['appended_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
+        more = {} if older is None else {'gov': governors[older]}
         out = evaluation.evaluate_task(repo, repo, task_id, contract_bytes, declared, values, [], payload.get('recorder'),
-                                       now, read=git, read_log=lambda _root: cut_log, append=capture)
+                                       now, read=git, read_log=lambda _root: cut_log, append=capture, **more)
         if out['result'] != 'evaluated' or len(calls) != 1:
             return ['evaluate: the evaluation gave %s (%s) with %d appends: %s'
                     % (out['result'], out['reason'], len(calls), '; '.join(out['findings']))]
@@ -978,13 +1030,32 @@ def _tree_findings(repo, read):
     return head, []
 
 
+def _flag_values(pins, flag, table, what):
+    """(the values that follow each flag in pins, the other arguments, None), or (None, None, the text of a FAIL line): each
+    value is 64 lowercase hex characters, given once, and a key of table."""
+    values = []
+    while flag in pins:
+        at = pins.index(flag)
+        if at + 1 >= len(pins) or _HEX64.fullmatch(pins[at + 1]) is None:
+            return None, None, '%s is followed by 64 lowercase hex characters' % flag
+        values.append(pins[at + 1])
+        pins = pins[:at] + pins[at + 2:]
+    if len(set(values)) != len(values):
+        return None, None, '%s is given twice for one value' % flag
+    unknown = [h for h in values if h not in table]
+    if unknown:
+        return None, None, '%s %s is not in the %s table' % (flag, unknown[0], what)
+    return values, pins, None
+
+
 def _main(argv, read, out, engine, watch=False):
     """The body of the command-line entry (see main)."""
     read = read if read is not None else gitread.run
     eng = engine
     args = list(argv)
     if not args:
-        out('usage: decision_replay <repo> [%s <sha256>] [%s <sha256>] ... [<accepted engine sha256> ...]' % (GOVERNOR_FLAG, HISTORICAL_FLAG))
+        out('usage: decision_replay <repo> [%s <sha256>] [%s <sha256>] ... [%s <sha256>] ... [<accepted engine sha256> ...]'
+            % (GOVERNOR_FLAG, HISTORICAL_FLAG, HISTORICAL_GOVERNOR_FLAG))
         return 1
     repo, pins = args[0], args[1:]
     governor_pin = None
@@ -995,20 +1066,13 @@ def _main(argv, read, out, engine, watch=False):
             return 1
         governor_pin = pins[at + 1]
         pins = pins[:at] + pins[at + 2:]
-    historical = []
-    while HISTORICAL_FLAG in pins:
-        at = pins.index(HISTORICAL_FLAG)
-        if at + 1 >= len(pins) or _HEX64.fullmatch(pins[at + 1]) is None:
-            out('FAIL: %s is followed by 64 lowercase hex characters' % HISTORICAL_FLAG)
-            return 1
-        historical.append(pins[at + 1])
-        pins = pins[:at] + pins[at + 2:]
-    if len(set(historical)) != len(historical):
-        out('FAIL: %s is given twice for one value' % HISTORICAL_FLAG)
-        return 1
-    unknown = [h for h in historical if h not in HISTORICAL]
-    if unknown:
-        out('FAIL: %s %s is not in the historical engine table' % (HISTORICAL_FLAG, unknown[0]))
+    historical, pins, why = _flag_values(pins, HISTORICAL_FLAG, HISTORICAL, 'historical engine')
+    if why is None:
+        older, pins, why = _flag_values(pins, HISTORICAL_GOVERNOR_FLAG, HISTORICAL_GOVERNORS, 'historical governor')
+    if why is None and older and governor_pin is None:
+        why = '%s is given only with %s' % (HISTORICAL_GOVERNOR_FLAG, GOVERNOR_FLAG)
+    if why is not None:
+        out('FAIL: %s' % why)
         return 1
     bad = [p for p in pins if _HEX64.fullmatch(p) is None]
     if bad:
@@ -1051,6 +1115,13 @@ def _main(argv, read, out, engine, watch=False):
         historical_modules, gate_findings = _historical_gate(repo, head, historical, read, watch)
         if gate_findings:
             engine_gate = '; '.join(gate_findings)
+    # task TASK-345: the gate of the older governors, after the engine gate and before any record; it fails acceptance lines only
+    older_modules, older_gate, older_printed = {}, None, False
+    if engine_gate is None and older:
+        older_modules, gate_findings = _historical_gate(repo, head, older, read, watch, HISTORICAL_GOVERNORS, 'g_',
+                                                        'historical governor')
+        if gate_findings:
+            older_gate = '; '.join(gate_findings)
     total = replayed = failed = skipped = 0
     gate_printed = False
     for path in files:
@@ -1105,12 +1176,17 @@ def _main(argv, read, out, engine, watch=False):
                 gate_printed = True
                 out('FAIL %s: %s' % (where, _safe(_cut(engine_gate))))
                 continue
+            if kind == ACCEPTANCE and older_gate is not None:
+                failed += 1
+                older_printed = True
+                out('FAIL %s: %s' % (where, _safe(_cut(older_gate))))
+                continue
             if kind != ACCEPTANCE and violation_path_record(lines, index):
                 skipped += 1
                 out('NOT REPLAYED: violation-path record (no Resume Check ran) %s' % where)
                 continue
             if kind == ACCEPTANCE:
-                findings, notes = _replay_acceptance(repo, log_bytes, index, governor_pin, head, read), []
+                findings, notes = _replay_acceptance(repo, log_bytes, index, governor_pin, head, read, older_modules), []
             else:
                 if eng is None:
                     eng = _engine_module()
@@ -1127,6 +1203,9 @@ def _main(argv, read, out, engine, watch=False):
         if total == 0:
             failed += 1
         out('FAIL: %s' % _safe(_cut(engine_gate)))
+    if older_gate is not None and not older_printed:
+        failed = max(failed, 1)
+        out('FAIL: %s' % _safe(_cut(older_gate)))
     if not files:
         out('NOTE: no tracked file is named %s' % EVENTS_NAME)
     for limit in LIMITS:

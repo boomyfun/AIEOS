@@ -186,6 +186,10 @@ Limits (AC13):
   violation, never that any hook observes anything (C6 unmeasured); no conformance set or fixture is changed
   (ADV-02's fixture is a later task); no observed read-set call is made; a run against the real writer's files is not
   tested.
+
+The older governor (task TASK-345; DEF-0137): evaluate_task takes the optional keyword gov, a module whose derive_inputs
+and evaluate are used in place of the governor's; every other use of the governor here is the checked tree's. Only
+decision_replay.py passes it, to replay a record of an older governor; with no gov the function is as before.
 """
 
 import datetime
@@ -896,8 +900,11 @@ def _bind_owner_kept(vals, contract_bytes):
 
 
 def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_records, recorder, now,
-                  max_commits=1000, read=None, read_log=None, append=None):
-    """Evaluate one task (TASK-027 AC1 to AC11); returns a mapping with RESULT_KEYS."""
+                  max_commits=1000, read=None, read_log=None, append=None, gov=None):
+    """Evaluate one task (TASK-027 AC1 to AC11); returns a mapping with RESULT_KEYS. gov (task TASK-345; DEF-0137), when
+    given, is a module whose derive_inputs and evaluate are used in place of the governor's; only decision_replay.py passes
+    it, to replay a record of an older governor."""
+    gov = governor if gov is None else gov
     read = gitread.run if read is None else read
     read_log = writer.read_log if read_log is None else read_log
     append = writer.append_event if append is None else append
@@ -930,7 +937,7 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
             raise _Stop('values', ['values: changed_paths differ from the task\'s change: computed %r, given %r'
                                    % (paths, given)])
         try:
-            inputs = governor.derive_inputs(_bind_owner_kept(dict(values, changed_paths=list(paths)), contract_bytes))
+            inputs = gov.derive_inputs(_bind_owner_kept(dict(values, changed_paths=list(paths)), contract_bytes))
         except Exception as exc:  # AC6
             raise _Stop('values', ['values: derive_inputs raised %s: %s' % (type(exc).__name__, exc)])
         request = {'task_id': task_id, 'task_content_hash': content_hash, 'evaluated_commit': commit,
@@ -943,7 +950,7 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
         judged, notes = _channel(events, task_id, contract_bytes, payloads, kept)
         left_out = left_out + notes
         try:
-            record = governor.evaluate(request, inputs, judged)
+            record = gov.evaluate(request, inputs, judged)
         except Exception as exc:  # AC7
             raise _Stop('governor', left_out + ['governor: evaluate raised %s' % type(exc).__name__])
         event_id = event_id_of(task_id, setter, [r['record_id'] for r in kept])

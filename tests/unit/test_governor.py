@@ -18,6 +18,15 @@ COMMIT = 'a' * 40
 HASH = 'c' * 64
 IV = {'SPEC-001': 'v2'}
 CI = 'deterministic_tool_external_ci'
+# TASK-345: the closed list of the older governors whose copy may name what governor.py names; a later copy is a visible change here
+GOVERNOR_COPIES = ('e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e',)
+
+
+def listed_governor_copy(path, data):
+    """True only for engines/g_<value>.py of a listed value whose bytes, with LF line ends, hash to that value (TASK-345)."""
+    return path.parent.name == 'engines' and any(
+        path.name == 'g_%s.py' % value and hashlib.sha256(data.replace(b'\r\n', b'\n')).hexdigest() == value
+        for value in GOVERNOR_COPIES)
 
 
 def request(**changes):
@@ -772,10 +781,22 @@ class R10AutonomyRow4(unittest.TestCase):
     def test_no_other_source_names_the_autonomy_input(self):
         """TASK-190, DEF-0132 step 2: the literal autonomy_allowed is in no file of src but
         governor.py, so a new caller that gives the input shows in review and touches (every path outside the open list)
-        (src/aieos_bootstrap)."""
+        (src/aieos_bootstrap). TASK-345: the byte-identical copy engines/g_<value>.py of a listed older governor is excepted too,
+        only when its text hashes to the listed value; every other source is scanned."""
         for path in sorted((ROOT / 'src').rglob('*.py')):
-            if path.name != 'governor.py':
+            if path.name != 'governor.py' and not listed_governor_copy(path, path.read_bytes()):
                 self.assertNotIn('autonomy_allowed', path.read_text(encoding='utf-8'), path.name)
+
+    def test_only_a_listed_copy_with_the_listed_bytes_is_excepted(self):
+        """TASK-345 AC6: the listed name with other bytes, and another g_ name whose bytes match it, are not excepted; no file
+        is written."""
+        engines = ROOT / 'src' / 'aieos_bootstrap' / 'engines'
+        value = GOVERNOR_COPIES[0]
+        text = (engines / ('g_%s.py' % value)).read_bytes()
+        self.assertTrue(listed_governor_copy(engines / ('g_%s.py' % value), text))
+        self.assertFalse(listed_governor_copy(engines / ('g_%s.py' % value), text + b'#\n'))
+        other = text + b'#\n'
+        self.assertFalse(listed_governor_copy(engines / ('g_%s.py' % hashlib.sha256(other).hexdigest()), other))
 
     def test_a_change_touching_the_governor_never_reaches_row_4(self):
         """TASK-190, DEF-0132 step 2 (governor-spec.md section 8 point 4): a change that touches
