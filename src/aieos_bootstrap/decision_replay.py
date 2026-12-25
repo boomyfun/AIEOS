@@ -77,7 +77,8 @@ record included. After that gate, the historical gate loads each copy that --his
 engines, above), and its findings, joined, fail those lines in the same way.
 When a gate fails (that of the older governors, next paragraph, too), its findings are printed on each record line that the gate fails and, when no
 record line printed them (no decision record was counted, a tree with no event log too, or each counted record
-stopped earlier: at a line that is unparsable or no object, at the form check or at "NOT REPLAYED"), once as one
+stopped earlier: at a line that is unparsable or no object, at the form check or at "NOT REPLAYED"; or, for the gate of the
+older governors, which fails acceptance lines only, no acceptance line reached it), once as one
 line "FAIL: " and the findings, cut and
 escaped, after the records; the exit code is 1 (tasks TASK-306 and TASK-313; DEF-0223, DEF-0241).
 
@@ -96,11 +97,12 @@ byte-identical copy src/aieos_bootstrap/engines/g_<value>.py), and only with --g
 before any record, each copy must be the repository's own file, its text at the checked commit must hash to the value and,
 under the watch, its load is watched and seen once; a failure fails every decision.acceptance line with a finding that
 names the governor, told once after the records when no line printed it. The governor gate above takes the value of
---governor-pin in every case. A record whose ruleset_version names another value that passed that gate takes that value
+--governor-pin in every case. A record whose ruleset_version names a flag value other than the pin, whose copy passed, takes that value
 for the ruleset check, the sources and the manifest check, and derive_inputs and evaluate of its copy; every other module
 is the checked tree's. The module decision_replay_texts takes no copy and refuses such a record; a checkout of a commit that
 holds that governor is the way. The CI gives no --historical-governor, so a change of the governor pin without the flag in
-the same commit fails the older records. This holds for the acceptance replay only: the replay of a
+the same commit fails the older records. What is said above of when the governor may be imported holds for the acceptance
+replay only: the replay of a
 decision.execution line imports the governor with no governor gate, through resume_log_inputs, scope_reconcile and
 scope_drift, as before this task; so when an execution line that reached its inputs was replayed before an acceptance
 line, the governor is already imported when that line's governor gate runs, and the gate still checks the governor file
@@ -189,8 +191,8 @@ Limits, stated (erratum E1; D-6314 C2 and C3; D-6313 C5):
 - The command line is the only path that the CI step is to call: replay_execution and replay_detail are for tests and refuse with no engine.
 - head_commit is any commit of the repository that the record names; it need not be HEAD or an ancestor of it. On the present path the record
   cannot choose the engine (the engine is the plain import, tied to the record by the four equal values); on a historical path its
-  code_sha256 chooses among the engine copies, and its ruleset_version among the governor copies, that the command line gave. It also
-  chooses the commit at which the inputs are read.
+  code_sha256 chooses among the engine copies, and its ruleset_version among the governor copies, that the command line gave. An
+  execution record also chooses the commit at which its inputs are read.
 - ``replay_execution`` runs none of the tree, configuration or engine-file checks (only ``main`` does) and accepts injected engine,
   engine_text and build_inputs, which the tests use; ``main`` calls it with the engine that it imported after its gates.
 - With no tracked file named events.jsonl the entry replays nothing and exits 0 when every gate passes (a failed gate
@@ -285,7 +287,7 @@ LIMITS = (
     'this entry and its reader modules run from the tree under check, not from a base or a pinned ref: GOV-003 is not met by them, and a change to them can change what passes; only the engine is pinned (decision D-6332)',
     'the guard against a run without -P only detects a missing -P: a module that shadows a library module and is imported before the guard is not caught; the defence is the invocation with -P and -B (erratum E1.7)',
     'the limits of the configuration and status reads apply (two separate reads; keys matched by text; ignore, attributes, core.checkStat-type keys not refused; a git before 2.44 on a partial clone may lazy-fetch): see the module docstring',
-    'the copies of --historical-engine are read from the tree under check, not from a base: each is bound by its hash '
+    'the copies of --historical-engine and --historical-governor are read from the tree under check, not from a base: each is bound by its hash '
     'to its flag value; the loaded module is tied to those bytes only under the watch, on the command line and in an '
     'in-process main(..., watch=True) (task TASK-291; DEF-0210)',
     'the package src/aieos_bootstrap/engines/__init__.py runs unwatched and is not itself checked '

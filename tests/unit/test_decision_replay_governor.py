@@ -200,6 +200,27 @@ class TheFlag(unittest.TestCase):
         self.assertEqual(code, 1, lines)
         gate.assert_not_called()
 
+    def test_a_flag_value_equal_to_the_pin_is_gated_and_loaded(self):
+        """TASK-345 AC3: a flag value equal to --governor-pin is not dropped: its copy must pass the gate, and is loaded."""
+        words = [ROOT, '--governor-pin', KEY, '--historical-governor', KEY, ENGINE_SHA]
+        code, lines, accepted = entry(words)
+        self.assertEqual(code, 0, lines)
+        self.assertEqual({k: v.__name__ for k, v in accepted.call_args.args[6].items()}, {KEY: COPY_NAME})
+        code, lines, accepted = entry(words, copy_text=COPY_TEXT + '#\n')
+        self.assertEqual(code, 1, lines)
+        self.assertTrue(any(l.startswith('FAIL a x/events.jsonl:1: historical governor ') for l in lines), lines)
+        accepted.assert_not_called()
+
+    def test_the_watched_load_of_an_engine_copy_is_named_as_before(self):
+        """TASK-345 AC2: for --historical-engine the watched load still names the copy with the fixed words of its findings."""
+        value = next(iter(decision_replay.HISTORICAL))
+        with mock.patch.object(decision_replay.base_files, 'read_file', return_value=({'text': 'x'}, None)), \
+                mock.patch.object(decision_replay, '_sha', return_value=value), \
+                mock.patch.object(decision_replay, '_load_watched_copy', return_value=(None, 'MARK')) as load:
+            found = decision_replay._historical_gate(ROOT, 'a' * 40, [value], None, True)
+        self.assertEqual(found, ({}, ['MARK']))
+        self.assertEqual(load.call_args.args[4], 'historical engine')
+
 
 class TheSources(unittest.TestCase):
 
