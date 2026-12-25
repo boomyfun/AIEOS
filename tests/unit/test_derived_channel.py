@@ -394,7 +394,7 @@ class RuleE(unittest.TestCase):
         for kind in ('tests', 'Build', ['build'], None, 5):
             self.assertEqual(self.standing(self.typed(kind), self.entry(gate='build')), 'agent_declared', kind)
         for gate in ('build', 'lint', 'g1', 'G', 'G1x', None, ['G1'], 5):
-            record = self.record(gate=gate, evidence_type='build')
+            record = self.record(gate=gate)
             self.assertEqual(self.standing(record, self.entry(gate='build')), 'agent_declared', gate)
             if isinstance(gate, str):
                 self.assertEqual(self.standing(record, self.entry(gate=gate)), 'agent_declared', gate)
@@ -431,10 +431,17 @@ class RuleE(unittest.TestCase):
             self.assertEqual(self.standing(self.record(), *entries), 'agent_declared', kw)
             self.assertEqual(self.standing(self.typed('build'), *entries), 'agent_declared', kw)
 
-    def test_a_record_with_a_gate_and_a_type_binds_by_the_gate(self):
+    def test_a_record_with_a_gate_and_a_type_is_lowered(self):
+        both = ['(E) the record has both the key gate and the key evidence_type: it is bound by neither']
+        entries = (self.entry(),) + tuple(self.entry(gate=kind) for kind in C._TYPES)
+        for gate in ('G1', None):
+            for kind in C._TYPES + ('tests', None):
+                r = one(self.record(gate=gate, evidence_type=kind), self.fact(*entries))
+                self.assertEqual((r['standing'], r['reasons']), ('agent_declared', both), (gate, kind))
         record = self.record(evidence_type='build')
-        self.assertEqual(self.standing(record, self.entry()), 'deterministic_tool_external_ci')
-        self.assertEqual(self.standing(record, self.entry(gate='build')), 'agent_declared')
+        del record['ci_run']
+        self.assertEqual(one(record, self.fact(*entries))['reasons'],
+                         ['(E) the record carries no ci_run {run_id, job_id, step}'])
 
     def test_two_entries_of_one_binding_that_differ_in_task_or_commit_lower(self):
         for kw in ({'task': 'TASK-2'}, {'commit': 'd' * 40}):

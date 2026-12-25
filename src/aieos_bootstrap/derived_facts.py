@@ -66,8 +66,8 @@ with an incomplete step gives no entry even for a failed step, so a fail record 
 evaluation keeps the stated class of a fail record (specification 2 revision 18), and the builder does not. A fact of a test type
 says only that the step of that type ended with that result: code of the head can make it succeed (DEF-0162), and
 one step is the fact of the type alone, for every article that names it: it does not show that a property concerns an invariant.
-No fact shows that its step ran its check: the step of each of the seven types also ends in success in a run of the task branch
-whose detect step found no task, and the fetched answer holds no detect line, so such a run gives facts too (DEF-0115);
+No fact of one of the seven types shows that its step ran its check: the step of each of them also ends in success in a run of
+the task branch whose detect step found no task, and the fetched answer holds no detect line, so such a run gives facts too (DEF-0115);
 ci_evidence refuses such a run by its log, this module cannot. The check keeps a
 record of a core record id by id alone, so the caller must pass it every record of the task. A record
 that makes the builder raise blanks every fact of the task (fail closed). The arguments are plain data as records.check_log

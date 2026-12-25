@@ -6,6 +6,7 @@ from unittest import mock
 from aieos_bootstrap import ci_read
 from aieos_bootstrap import derived_channel
 from aieos_bootstrap import evaluation
+from aieos_bootstrap import governor
 from aieos_bootstrap import records
 
 TASK = 'TASK-900'
@@ -37,6 +38,56 @@ def fetched(head):
 def local(rid, **more):
     return dict({'record_id': rid, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
                  'recorder': 'made up', 'subject': TASK, 'evidence_type': 'unit_test'}, **more)
+
+
+REQUEST = {'task_id': TASK, 'task_content_hash': 'c' * 64, 'evaluated_commit': COMMIT, 'intent_versions': {'SPEC-001': 'v1'},
+           'task_state': 'VERIFYING', 'changed_paths': ['src/x.py'], 'retry_count': {'used': 0, 'limit': 2}}
+INPUTS = {'traces_to': ['SPEC-001'], 'risk': 'low', 'owner_kept_act': False, 'weakens_evidence': False,
+          'delegation_in_force': True, 'auto_accept': False, 'verification_plan': ['G0', 'G1'],
+          'evidence_profile': [{'dimension': 'functional', 'evidence_types': ['build', 'lint', 'unit_test']}],
+          'applicable_articles': [], 'policy_version': 'v2', 'level_version': 'v1', 'ruleset_version': 'v1'}
+
+
+def judged_and_decided(records_of):
+    """The records go through _channel with the log's answer for the build step, then to the governor."""
+    payloads = records_of + [fetched(COMMIT)]
+    events = [event('task.submitted', {'commit': COMMIT})] + [event('record.added', r) for r in payloads]
+    judged, notes = evaluation._channel(events, TASK, CONTRACT, payloads, list(payloads))
+    return judged, notes, governor.evaluate(REQUEST, INPUTS, judged)
+
+
+class AGateAndATypeInOneRecord(unittest.TestCase):
+    """TASK-343 (DEF-0268), rule (E): such a record counts for no gate and no type."""
+
+    def record(self, rid, **more):
+        return dict(gate_record(), record_id=rid, dimension='functional', **more)
+
+    def test_the_step_and_the_facts_serve_the_same_record_with_one_of_the_keys(self):
+        judged, notes, out = judged_and_decided([self.record('r-gate')])
+        self.assertEqual(judged[0]['source_class'], 'deterministic_tool_external_ci', notes)
+        self.assertEqual(out['missing_gates'], ['G0'], out)
+        typed = self.record('r-type', evidence_type='build')
+        del typed['gate']
+        judged, notes, out = judged_and_decided([typed])
+        self.assertEqual(judged[0]['source_class'], 'deterministic_tool_external_ci', notes)
+        self.assertEqual(out['profile_used'][0]['missing_types'], ['lint', 'unit_test'], out)
+
+    def test_a_pass_record_with_both_keys_meets_no_entry_and_passes_no_gate(self):
+        both = [self.record('r-' + kind, evidence_type=kind) for kind in ('build', 'unit_test', 'lint')]
+        for record in both:
+            self.assertEqual(records.check_record(record), [])
+        for given in [[one] for one in both] + [both]:
+            judged, notes, out = judged_and_decided(given)
+            self.assertEqual([r['source_class'] for r in judged[:-1]], ['agent_declared'] * len(given), notes)
+            self.assertEqual(out['missing_gates'], ['G0', 'G1'], out)
+            self.assertEqual(out['profile_used'][0]['missing_types'], ['build', 'lint', 'unit_test'], out)
+            self.assertEqual(sum('both the key gate and the key evidence_type' in n for n in notes), len(given), notes)
+        self.assertFalse(governor._candidate(judged_and_decided(both[:1])[0][0], 'build', INPUTS))
+
+    def test_a_fail_record_with_both_keys_keeps_its_class(self):
+        judged, notes, out = judged_and_decided([self.record('r-fail', evidence_type='build', outcome='fail')])
+        self.assertEqual(judged[0]['source_class'], 'deterministic_tool_external_ci', notes)
+        self.assertEqual(out['failed_gates'], ['G1'], out)
 
 
 class TheExtraRecords(unittest.TestCase):
