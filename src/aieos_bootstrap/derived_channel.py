@@ -1,5 +1,5 @@
 """The derived-channel check (task TASK-193; the FIRST of the two tasks of DEF-0051; specification 2 section 10 point 11, rules
-(A) to (F), settled as a design by revision 15 and (E) extended by revisions 16 and 38; decisions D-8330, D-8341, D-8429): a pure function that says, for each record, whether
+(A) to (F), settled as a design by revision 15 and (E) changed by revisions 16, 38 and 39; decisions D-8330, D-8341, D-8429): a pure function that says, for each record, whether
 the record keeps the class it states or counts as ``agent_declared``. It starts no process, opens no file, reads no clock, no
 environment and no network; it imports the standard library only (re). Since task TASK-201 (DEF-0051) the evaluation applies it
 between the records it keeps and the governor (the module evaluation, its function _channel): a lowered record reaches the
@@ -63,12 +63,12 @@ record carries the key they read (commit, models, derived_from), and by (C) alwa
 Limits (the caller's duties and open points): the module never learns who held a lease: the local store
 drops leases and the log carries the token and not the session, and no caller supplies leases today, so a record whose event
 carries a fencing token is lowered; a CI record without a ``ci_run`` is lowered by rule (E); ``derived_from`` is this module's
-reading of rule (F), not a key of specification 2 section 6.2; a bound exception never keeps a class by itself. A record of a test
-type that keeps its class says only that the step of that type ended with that result: it does not show that a test covers the
-change, and code of the head can make the step succeed (DEF-0162). One step can meet the property_test entries of several
-articles, by type only: it does not show that a property concerns the invariant. No fact shows that the step of a record bound by
-its type ran its check: the step of each of the seven types also ends in success in a run of the task branch whose detect step
-found no task, so a pass record that names such a step keeps its class when the facts hold the step (DEF-0115); ci_evidence
+reading of rule (F), not a key of specification 2 section 6.2; a bound exception never keeps a class by itself. A record of the
+external CI class and of a test type that this check does not lower says only that the step of that type ended with that result:
+it does not show that a test covers the change, and code of the head can make the step succeed (DEF-0162). One step can meet the
+property_test entries of several articles, by type only: it does not show that a property concerns the invariant. No fact shows
+that the step that a record of the external CI class names ran its check: in a run of the task branch whose detect step found no
+task the step of each of the seven types also ends in success, and rule (E) lowers no record for that (DEF-0115); ci_evidence
 refuses such a run by its log. The arguments are plain
 data as loaded from JSON; a crafted subclass of dict, list or str whose methods answer differently on each call is outside
 the reading.

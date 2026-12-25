@@ -57,7 +57,7 @@ def judged_and_decided(records_of):
 
 
 class AGateAndATypeInOneRecord(unittest.TestCase):
-    """TASK-343 (DEF-0268), rule (E): such a record counts for no gate and no type."""
+    """TASK-343 (DEF-0268), rule (E): a pass record with both keys counts for no gate and no type; a fail record keeps its class."""
 
     def record(self, rid, **more):
         return dict(gate_record(), record_id=rid, dimension='functional', **more)

@@ -434,7 +434,7 @@ class RuleE(unittest.TestCase):
     def test_a_record_with_a_gate_and_a_type_is_lowered(self):
         both = ['(E) the record has both the key gate and the key evidence_type: it is bound by neither']
         entries = (self.entry(),) + tuple(self.entry(gate=kind) for kind in C._TYPES)
-        for gate in ('G1', None):
+        for gate in ('G1', 'build', None):
             for kind in C._TYPES + ('tests', None):
                 r = one(self.record(gate=gate, evidence_type=kind), self.fact(*entries))
                 self.assertEqual((r['standing'], r['reasons']), ('agent_declared', both), (gate, kind))
