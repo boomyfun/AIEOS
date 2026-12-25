@@ -230,7 +230,8 @@ class TASK094AC1Composition(unittest.TestCase):
     def test_the_callees_default_at_call_time(self):
         """TASK-094 AC1 (amended by TASK-127 AC1): with no callee given, the mock.patch.object stand-ins of
         launcher.start, launcher.end, launcher.end_outside, base_inputs.contract_at, handoff_file.write and
-        gitread.run made after import are the ones called (the read stand-in twice, in its own list)."""
+        gitread.run made after import are the ones called (the read stand-in twice, in its own list); the default
+        base_inputs.unfiled_handoffs is not reached: writer.read_log raises first, because this root does not exist."""
         world = World()
         with mock.patch.object(launcher, 'start', world.begin), mock.patch.object(launcher, 'end', world.finish), \
                 mock.patch.object(launcher, 'end_outside', world.finish_outside), \
@@ -1627,7 +1628,7 @@ class TASK348HandoffGaps(unittest.TestCase):
             out = launch(world, handoff_gaps=lambda *a: seen.append(a) or ['handoff: x'])
             raised = launch(World(), handoff_gaps=lambda *a: 1 / 0)
         self.assertEqual(len(seen), 1)
-        self.assertEqual((seen[0][0], seen[0][2], seen[0][3]), (ROOT, TASK, b'log'))
+        self.assertEqual(seen[0], (ROOT, HEAD, TASK, b'log'))
         self.assertIn('handoff: x', out['findings'])
         self.assertEqual((out['result'], out['reason']), (base['result'], base['reason']))
         self.assertIn('handoff: the check of the handoffs raised ZeroDivisionError', raised['findings'])
@@ -1644,7 +1645,7 @@ class TASK348HandoffGaps(unittest.TestCase):
                 mock.patch.object(launcher.base_inputs, 'unfiled_handoffs', lambda *a: seen.append(a) or ['handoff: y']), \
                 mock.patch.object(launcher.writer, 'read_log', lambda root: b'log'):
             out = launcher.launch_outside(ROOT, TASK, world.clock, world.starter, **kw)
-        self.assertEqual(len(seen), 1)
+        self.assertEqual((len(seen), len(world.args('contract_at'))), (1, 1))
         self.assertIn('handoff: y', out['findings'])
 
 

@@ -21,7 +21,8 @@ task in VERIFYING (after its task.submitted) or in IN_REVIEW (re-evaluation):
    or this task's AIEOS-Task line in a message with no body, refuses; a merge among the task's commits refuses; the
    walk ends at the first
    commit whose trailers give no finding and name no task or another task, or after a commit with no parent.
-5. The changed paths (AC5): the union of the paths each task commit changes against its first parent, read with the
+5. The changed paths (AC5): a path under the project-state directory refuses with reason "git" (task TASK-348). They
+   are the union of the paths each task commit changes against its first parent, read with the
    pinned diff-tree form and parsed by gitread.parse_paths. Since task TASK-192 (DEF-0164) each path is also checked
    against the trees of the commit and of its first parent, read through the same ``read``: a commit with "cat-file -p
    <id>" and, since DEF-0166, a tree with the raw form "cat-file tree <id>", so no name is quoted; because that form

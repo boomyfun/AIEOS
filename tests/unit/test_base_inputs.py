@@ -883,10 +883,16 @@ class TASK348UnfiledHandoffs(Base):
         got = self.found(FILES, log)
         self.assertEqual(len(got), 21)
         self.assertEqual(got[-1], 'handoff: 3 more sessions have no handoff file at the base')
+        self.assertEqual(got[:20], ['handoff: session s%02d has a handoff in the log and no file at the base' % k
+                                    for k in range(20)])
         got = base_inputs.unfiled_handoffs(ROOT, Git(FILES).head, TASK, b'not a log\n', Git(FILES))
         self.assertTrue(got and all(f.startswith('handoff: the handoffs of the log cannot be checked: ') for f in got), got)
         got = base_inputs.unfiled_handoffs(ROOT, Git(FILES).head, TASK, b'not a log\n' * 30, Git(FILES))
         self.assertEqual(len(got), 20)
+        unread = {'exit': 1, 'out': b'', 'err': b'no', 'error': None}
+        for read in (lambda *a, **k: unread, lambda *a, **k: 1 / 0):
+            got = base_inputs.unfiled_handoffs(ROOT, Git(FILES).head, TASK, good_log().data, read)
+            self.assertTrue(got and all(f.startswith('handoff: the handoffs of the log cannot be checked: ') for f in got), got)
 
 if __name__ == '__main__':
     unittest.main()

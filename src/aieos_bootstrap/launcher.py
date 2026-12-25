@@ -208,7 +208,7 @@ The rulings, each this task's choice (decisions D-2673, D-2675, D-2681):
 Stated limits: the observed read-set record is written at four call places: end writes it at the normal end and for the
 gone session at the end after a violation or an expiry, with the reads' removal (TASK-089), start's step 1a writes it at
 the next start, before the expiry, for a session gone with no end (TASK-090), and end_outside for `aieos end`; the declared
-tier and the root (DEF-0101, which no longer blocks v0.1, D-11573): the declared tier (the root is checked before the grant by step 3b and, since task TASK-127, once more after the session by launch_outside; the tier is read at the
+tier and the root (DEF-0101, which no longer blocks v0.1, D-11573; the root is checked before the grant by step 3b and, since task TASK-127, once more after the session by launch_outside; the tier is read at the
 base, unmeasured and advisory: a statement, not a lock; check 0 is made by the Resume Check at every start and the base-tip check by step 3a). The base's limits
 (TASK-106): the hook still makes no check 0 (specification 5 :121; specification 7 revision 5 :49); the base-name rule
 of gitread.is_base_name is stricter than git's own, so a base that git accepts but the rule refuses is refused in step 1
@@ -300,7 +300,8 @@ launch_outside (task TASK-094; `aieos launch`, specification 7 :34-35, sections 
 outside the runtime and returns a mapping with exactly LAUNCH_KEYS; it never raises an Exception. It calls start with
 no tier argument (TASK-117): the tier is the declaration read at the base, so it grants nothing while the base holds
 no declaration for its adapter, and a declaration reads low at most; on a grant it reads the contract's write
-set by base_inputs.contract_at at the grant's head, checks the session's Work Order when work_order is given (task
+set by base_inputs.contract_at at the grant's head, adds the findings of the check of unfiled handoffs (task
+TASK-348), checks the session's Work Order when work_order is given (task
 TASK-329; a refusal calls no starter), calls the caller's starter with a copy of the environment, ends the
 session in every case after a grant (end, or end_outside where end cannot take the session: launch_outside is a second
 caller of end_outside beside `aieos end`), and writes the handoff file by handoff_file.write after an end that gave
@@ -1624,7 +1625,9 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
 
     The keyword handoff_gaps (task TASK-348; DEF-0095; None or callable; with both it and contract_at None it is
     base_inputs.unfiled_handoffs) is called once after a grant in form with the root, the grant's head, the task and
-    the log's bytes; its texts are added to the findings and change neither the result nor the reason."""
+    the log's bytes; its texts are added to the findings and change neither the result nor the reason. With
+    contract_at given and handoff_gaps None nothing is checked; a value that is neither None nor callable is refused
+    with reason "argument"."""
     callees = (begin, contract_at, finish, finish_outside, write_handoff, read, work_order, handoff_gaps, capture,
                restore)
     try:

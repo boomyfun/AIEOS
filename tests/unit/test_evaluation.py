@@ -1317,6 +1317,13 @@ class R4cStatePaths(unittest.TestCase):
             self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []), path)
             self.assertEqual(r['findings'], ['git: the task changes a path under the project-state directory: %r' % path])
 
+    def test_the_findings_are_bounded(self):
+        """TASK-348 AC1: 25 such paths give 20 findings."""
+        table = chain()
+        table[cid(3)] = ([cid(2)], MINE, ['src/x.py'] + ['%s/a%02d.md' % (writer.STATE_DIR, k) for k in range(25)])
+        r, _, _ = run_with(wcontract(cid(1), '["**"]'), table)
+        self.assertEqual((r['reason'], len(r['findings'])), ('git', 20))
+
     def test_a_path_that_only_looks_like_it_is_not_refused(self):
         """TASK-348 AC2: a longer first segment, or the name below another folder, is evaluated."""
         for path in (writer.STATE_DIR + '-notes/a.md', 'docs/' + writer.STATE_DIR + '/a.md'):

@@ -55,7 +55,9 @@ session has no handoff claim in the log cannot be ordered and is refused; a hand
 file and is never the last handoff; the core does not commit the state files: the user, or on the self-build the owner or an
 approved executor script, commits them, and they stay out of an agent's commit because the work tree is cut after the state commit
 and CI refuses any changed path under the state folder; since TASK-348 evaluate_task refuses such a path too, and
-unfiled_handoffs, called at a launch, names each session with a handoff in the log and no file at the base. The write of a handoff file after a submission, the launcher's wiring, DEF-0113 and DEF-0101's
+unfiled_handoffs, called at a launch, names the first 20 sessions
+with a handoff in the log and no file at the base, then gives a count of the rest. The write of a handoff file after
+a submission, the launcher's wiring, DEF-0113 and DEF-0101's
 untouched-root check are not done by TASK-108.
 
 TASK-085 adds four public wrappers over these helpers, by added lines only, for its module resume_inputs: contract_at
@@ -724,8 +726,9 @@ def _handoff(state, task_id, events):
 def unfiled_handoffs(repo, commit, task_id, log, read=None):
     """TASK-348 (DEF-0095): one finding per session whose handoff claim for task_id is in the log and whose handoff
     file is in neither handoff folder at commit; the first 20 by session id, then a count of the rest. A list; [] when
-    there is none. A log or a listing that cannot be read gives between one and 20 findings that say so. Nothing is refused: a
-    session that ended abnormally has claims and no file."""
+    there is none. A log or a listing that cannot be read, a file in both folders or a session part out of form gives
+    between one and 20 findings that say the handoffs cannot be checked, and then no missing file is named. Nothing is
+    refused: a session that ended abnormally may have claims and no file."""
     try:
         events = _log_events(log, task_id)
         state = _plain_state(repo, commit, read)
