@@ -1,0 +1,255 @@
+# Task contract TASK-346 (clean-up: DEF-0266 and DEF-0236; session a8e50aac; the next free id after TASK-345).
+# Authority: DEF-0266; DEF-0236; D-11529 (10); D-11542 ruling (5); D-11544 (the choice and the shape); D-11545 ruling (7).
+# The base commit, the intent_versions values, the listed forbidden files and the search figures are filled by machine at write time (rule 17).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: the two replay test modules that DEF-0266 names, and docstring lines of src/aieos_bootstrap/startup.py.
+# HOW THE MODULES CHANGE: by anchored edits of the landed files; no draft file is copied over them.
+# SIZE (rule 15): outside tests 1 file, about 6 lines. Limits 8 files and 500 lines.
+# NOT IN THIS TASK: any specification (specification 1 revision 10 is its own commit, before this contract; the base holds it); the launcher's order; the replay entry's own reads in the CI; the third replay module (test_decision_replay_historical_governor.py).
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, status open, resumed or waiting-owner; command and output: fill346.py, r23_346.txt, 21 lines, sha256 95f6fe57db0a4f5ba291f3ccd5f4e1c21b7735aef01b75ebeb120c3eaa1008a7). Found by the search:
+# DEF-0030: not taken, (3): what remains of it needs designs and specification revisions of its own.
+# DEF-0137: not taken, (5): it stays open for the test gaps of decision_replay_texts.
+# DEF-0213: not taken, (3): it needs a design for a log that cannot be edited unseen.
+# DEF-0233: not taken, (3): the bounded walk is a design of its own, and this task changes no walk.
+# DEF-0235: not taken, (3): its open point needs a new command of the product. Its Resume when (a write set that holds startup.py) is met; the stale sentence of writer.py :131 that its log names lies outside the write set.
+# DEF-0265: point (ii) taken (AC3); the other points not taken, (5): they lie in other files and the item stays open.
+# DEF-0266: taken (AC1 to AC3).
+# Named by hand, not found by the search:
+# DEF-0236: taken (AC4).
+# DEF-0011: not taken, (5): concept questions; this task closes none of them.
+# BATCH (master plan section 6 point (6) (c) and revision 22): a clean-up task; the items closed and the rise each counts toward are stated by the count script at acceptance.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**, tests/**). owner_kept_act is false. Every path of the write set is on the GOV-003 evaluator list, so the CI reports an evaluator change.
+# KNOWN LIMITS: (1) within one module an identical Git read of a replay is made once; a repository that changes while the module runs is not seen by a later equal read. (2) The CI's replay step is not faster. (3) Times are of this machine.
+task: TASK-346
+contract_version: v1
+task_type: implementation
+objective: >-
+  A local run gives a result for both replay test modules that DEF-0266 names inside the 110 second cap with the same tests
+  and the same assertions, and the docstring of startup.py states the order that specification 1 revision 10 states.
+traces_to:
+  - docs/Deferred/DEF-0266-one-replay-test-is-at-or-past-the-local-110-second-cap.md
+  - docs/Deferred/DEF-0236-gone-records-are-appended-before-recovery.md
+input_state:
+  base_commit: cdfae6b8eb3dd8015c5bbeddf1e1e37adb34a1d4
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0266-one-replay-test-is-at-or-past-the-local-110-second-cap.md: 70786ac3b629ecca173f0d164db177e4c7800f5b4f6dc884b94f517d0f3d651d
+    docs/Deferred/DEF-0236-gone-records-are-appended-before-recovery.md: f8e4c8307ff4b3e5e3bf834e266ff07488eb19574e6c1b8d8652612c63af0c71
+    docs/specs/spec-01-state-and-event-model.md: b40e284353dbac0bcb4783dc9e7f96dcd70c99db70dc6726b073b01c60dda0e0
+write_set:
+  paths:
+    - tests/integration/test_decision_replay_real_record.py
+    - tests/integration/test_decision_replay_historical_record.py
+    - src/aieos_bootstrap/startup.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0266-one-replay-test-is-at-or-past-the-local-110-second-cap.md
+    - docs/Deferred/DEF-0236-gone-records-are-appended-before-recovery.md
+    - docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_startup.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - src/aieos_runtime/**
+  - tests/unit/**
+  - tests/property/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/engines/__init__.py
+  - src/aieos_bootstrap/engines/e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py
+  - src/aieos_bootstrap/engines/g_e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - tests/integration/test_ac_coverage_contracts.py
+  - tests/integration/test_ac_tests_tree.py
+  - tests/integration/test_acceptance_flow.py
+  - tests/integration/test_base_files_repo.py
+  - tests/integration/test_base_inputs_repo.py
+  - tests/integration/test_ci_governor_pin_logic.py
+  - tests/integration/test_ci_lint_step.py
+  - tests/integration/test_ci_main_steps.py
+  - tests/integration/test_ci_real_git_step.py
+  - tests/integration/test_ci_resume_pin_logic.py
+  - tests/integration/test_ci_set_hash_step.py
+  - tests/integration/test_ci_step_forms.py
+  - tests/integration/test_claude_code_channel_flow.py
+  - tests/integration/test_claude_code_hook_inputs.py
+  - tests/integration/test_claude_code_inputs.py
+  - tests/integration/test_claude_code_reads_inputs.py
+  - tests/integration/test_conformance_cb_set.py
+  - tests/integration/test_conformance_rc_set.py
+  - tests/integration/test_conformance_risk_set.py
+  - tests/integration/test_conformance_set.py
+  - tests/integration/test_contract_readers.py
+  - tests/integration/test_decision_replay_historical_governor.py
+  - tests/integration/test_drift_log.py
+  - tests/integration/test_evaluation_repo.py
+  - tests/integration/test_eventlog_log.py
+  - tests/integration/test_execution_store.py
+  - tests/integration/test_g0_detect_copies.py
+  - tests/integration/test_gitread_repo.py
+  - tests/integration/test_governor_conformance.py
+  - tests/integration/test_held_decision_flow.py
+  - tests/integration/test_launcher_repo.py
+  - tests/integration/test_mcp_server_work_order_repo.py
+  - tests/integration/test_read_set_record_store.py
+  - tests/integration/test_reconcile_log.py
+  - tests/integration/test_records_log.py
+  - tests/integration/test_recovery_log.py
+  - tests/integration/test_resume_check_fixtures.py
+  - tests/integration/test_resume_inputs_repo.py
+  - tests/integration/test_resume_log_inputs_repo.py
+  - tests/integration/test_runner_cb_run.py
+  - tests/integration/test_runner_rc_run.py
+  - tests/integration/test_runner_risk_run.py
+  - tests/integration/test_runner_run.py
+  - tests/integration/test_scope_drift_log.py
+  - tests/integration/test_scope_reconcile_log.py
+  - tests/integration/test_stale_records.py
+  - tests/integration/test_startup_repo.py
+  - tests/integration/test_submit_repo.py
+  - tests/integration/test_t0_session.py
+  - tests/integration/test_task_contract_repo.py
+  - tests/integration/test_writer_files.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      Each of the two modules holds its own function kept_read that answers an equal (repository, arguments) read from the
+      first answer whose error is None, gives a copy of that answer, and passes every other read to gitread.run. The status
+      stand-in of the entry tests stays. The entry tests, the replay_execution calls and the historical getter use it, except
+      test_line_13_fails_without_the_copy, which keeps calling replay_execution with no read argument, so the default read is
+      still used. head_of_repo and real_log keep their own direct reads. No module imports another test module, writes a
+      file or starts a process.
+  - AC2: >-
+      The test names and every assertion of both modules are those of the base: shown by machine (the lines that hold
+      "def test_" or "self.assert" are equal).
+  - AC3: >-
+      At the code commit, in a clean clone, one module per process, nothing else running: each of the two modules ends
+      with exit 0 and all its tests in at most 90 seconds, by the printed times; a time-out is not a pass, and the run of the
+      whole suite gives a result for both. The real_record docstring says that line 13 is replayed through the historical
+      copy (DEF-0265 point (ii)), and its last sentence no longer says that a decision.acceptance record of another governor
+      than the pinned one fails by design: it says that such a record is replayed when its copy is given by
+      --historical-governor, and that this module does not give that flag.
+  - AC4: >-
+      The docstring of startup.py no longer says that recovery runs before any new event: it says that a start of the
+      launcher appends the observed read-set records of gone sessions before recovery (specification 1 revision 10), and its
+      limit about other writers is reworded to agree. In startup.py only docstring lines change, shown by machine (equal
+      syntax trees without docstrings), and the file keeps its number of lines, so that the line citations into it stay.
+  - AC5: >-
+      The acceptance gives each item of the search one state, the two times of AC3 beside the base's observation, and the
+      batch count with the rise each closed item counts toward. DEF-0236 closes only if the base holds specification 1
+      revision 10 with its matrix row and the docstrings agree with it.
+  - AC6: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds CR,
+      tab or a non-ASCII character; the rule steps and lint of rule 27; the whole suite, one module per run, in a clone; CI of
+      the task branch with aieos-checks and aieos-native succeeding and the expected shape written before the push; a Haiku
+      5.5 reviewer and a decision_agent_review bound to the evaluated commit, each finding B, U or W.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
