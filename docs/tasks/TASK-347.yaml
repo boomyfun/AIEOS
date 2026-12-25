@@ -1,0 +1,335 @@
+# Task contract TASK-347 (DEF-0117, the second gap; session a8e50aac; the next free id after TASK-346).
+# Authority: DEF-0117; D-11554 (the choice and ruling (2), the design); the decision that sends this commit.
+# The base commit, the intent_versions value, the listed forbidden files and the search figures are filled by machine at write time (rule 17).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: src/aieos_bootstrap/launcher.py, tests/unit/test_cli_run.py and tests/unit/test_cli_launch.py.
+# THE DESIGN (D-11554 ruling (2)): (a) the statement is judged on the contract the run makes, by its fixed template, which allows no shell, network, secret, outside effect, push or tag; so the one act such a contract holds is the change of its write set's files. (b) owner_kept_act false stands in two cases only: a single task, whose write set is classed low, with no file that carries a kept act; or a drafting task, which writes only its three proposal files. (c) these join the list of files: the concept errata docs/pre-genesis/CR-*.md and, as Claude Code settings and standing instructions (D-11555 ruling (1); DEF-0263), a path with a part .claude at any depth and a file named CLAUDE.local.md, AGENTS.md or .mcp.json at any depth. (d) a test reads this repository's risk rules and shows that no file of the list is classed low, except the files added as settings and instructions, which the rules can class low, so that for them the list is the only guard.
+# NOTHING IS LOOSENED: every statement refused at the base is refused, and no run-made contract ends false that ended true at the base.
+# SIZE (rule 15): outside tests 1 file, about 65 changed lines. Limits 8 files and 500 lines.
+# NOT IN THIS TASK: any specification (specification 7 states no sentence on the refused paths that this change makes untrue; its open point on the option --owner-kept-act stays); cli.py; launcher.run_task and launcher.import_task (unchanged, so DEF-0105's Resume when is not met); the evaluation and the governor; the risk rules (whether they should class the files that (d) excepts higher is named at the acceptance as a follow-up).
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, status open, resumed or waiting-owner; command and output: fill347.py, r23_347.txt, 37 lines, sha256 39d8978f03ee0e92c9d7fb6397e141f99c435dae9890efdae06b6be12a83fbd1). A second search, test_cli_launch, finds DEF-0110 and DEF-0123 only, and neither is open. Found by the search:
+# DEF-0030: not taken, (3): what remains of it needs designs and specification revisions of its own.
+# DEF-0101: not taken, (3): its open point needs a design of its own and no part of it lies in the functions changed.
+# DEF-0117: taken (AC1 to AC5); the decision that accepts the task says whether the item closes.
+# DEF-0131: not taken, (3): the operation of replan and escalate needs a design of its own.
+# DEF-0233: not taken, (3): the bounded walk is a design of its own, and this task changes no walk.
+# DEF-0237: not taken, (5): its test points lie in other test files.
+# DEF-0256: not taken, (5): the four readers it names lie in other files.
+# Named by hand, not found by the search:
+# DEF-0105: not taken, (4): its points are due with a change of launcher.run_task or launcher.import_task, and neither changes.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**, tests/**). owner_kept_act is false: the change only adds refusals. Every path of the write set is on the GOV-003 evaluator list, so the CI reports an evaluator change.
+# KNOWN LIMITS: (1) the list of files is told by path; a write path written with a leading ./, a backslash or a trailing slash is not normalised, as at the base. (2) What a file says is not read: a low file whose text speaks for the owner stays with the reviews (GOV-005). (3) A kept act that is no file has no code here; the templates allow none of them. (4) Line numbers of launcher.py after the changed functions move. (5) CR-002 part 4 limit 8 (a change that weakens an evidence requirement) has no file of its own in the list beyond the constitution: the assurance model and the risk rules are classed above low, so a run makes only a drafting task for them. (6) A CLAUDE.md below the root is not in the list; the risk rules class it critical at any depth, so a run makes only a drafting task for it.
+task: TASK-347
+contract_version: v1
+task_type: implementation
+objective: >-
+  aieos run writes owner_kept_act false only where the contract it makes can carry out no act the owner keeps: the list of
+  files that carry such an act holds the concept errata too, stands in one function, and the template obeys it.
+traces_to:
+  - docs/Deferred/DEF-0117-the-conversion-gap-of-the-owner-kept-act-field-for-run-made-contracts.md
+input_state:
+  base_commit: 7949dfcc8d0eb864e3c9e03d0a5993d12127b798
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0117-the-conversion-gap-of-the-owner-kept-act-field-for-run-made-contracts.md: be492fd30338912b2ce8eceebd109d465b10c4e8eac9b010b0013084c1420400
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_cli_run.py
+    - tests/unit/test_cli_launch.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0117-the-conversion-gap-of-the-owner-kept-act-field-for-run-made-contracts.md
+    - docs/pre-genesis/CR-002-concept-errata.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/scope_drift.py
+    - src/aieos_bootstrap/scope_reconcile.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - src/aieos_runtime/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/engines/__init__.py
+  - src/aieos_bootstrap/engines/e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py
+  - src/aieos_bootstrap/engines/g_e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - tests/unit/test_ac_coverage.py
+  - tests/unit/test_ac_tests.py
+  - tests/unit/test_acceptance_supplier.py
+  - tests/unit/test_adapter.py
+  - tests/unit/test_adapter_declaration.py
+  - tests/unit/test_assertion_positions.py
+  - tests/unit/test_autonomy.py
+  - tests/unit/test_base_files.py
+  - tests/unit/test_base_inputs.py
+  - tests/unit/test_bench_isolation.py
+  - tests/unit/test_capture_submit.py
+  - tests/unit/test_ci_evidence.py
+  - tests/unit/test_ci_read.py
+  - tests/unit/test_claude_code.py
+  - tests/unit/test_claude_code_channel.py
+  - tests/unit/test_claude_code_hook.py
+  - tests/unit/test_claude_code_pretool_hook.py
+  - tests/unit/test_claude_code_read_hook.py
+  - tests/unit/test_claude_code_reads.py
+  - tests/unit/test_claude_code_shell_allow.py
+  - tests/unit/test_claude_code_store.py
+  - tests/unit/test_claude_starter.py
+  - tests/unit/test_cli.py
+  - tests/unit/test_cli_accept.py
+  - tests/unit/test_cli_approve.py
+  - tests/unit/test_cli_approve_flow.py
+  - tests/unit/test_cli_decision.py
+  - tests/unit/test_cli_defer.py
+  - tests/unit/test_cli_done.py
+  - tests/unit/test_cli_evaluate.py
+  - tests/unit/test_cli_import.py
+  - tests/unit/test_cli_init.py
+  - tests/unit/test_commit_models.py
+  - tests/unit/test_conformance_cb_files.py
+  - tests/unit/test_conformance_files.py
+  - tests/unit/test_conformance_rc_files.py
+  - tests/unit/test_conformance_risk_files.py
+  - tests/unit/test_context_compiler.py
+  - tests/unit/test_contract_path.py
+  - tests/unit/test_decision_replay.py
+  - tests/unit/test_decision_replay_acceptance.py
+  - tests/unit/test_decision_replay_governor.py
+  - tests/unit/test_decision_replay_historical.py
+  - tests/unit/test_decision_replay_texts.py
+  - tests/unit/test_decision_replay_watch.py
+  - tests/unit/test_defer_command.py
+  - tests/unit/test_deferred_flow.py
+  - tests/unit/test_deferred_item_record.py
+  - tests/unit/test_deferred_items.py
+  - tests/unit/test_deferred_touch.py
+  - tests/unit/test_derived_channel.py
+  - tests/unit/test_derived_facts.py
+  - tests/unit/test_done.py
+  - tests/unit/test_drift.py
+  - tests/unit/test_eval_inputs.py
+  - tests/unit/test_evaluate_command.py
+  - tests/unit/test_evaluation.py
+  - tests/unit/test_evaluation_channel.py
+  - tests/unit/test_evaluation_derive.py
+  - tests/unit/test_evaluation_failed.py
+  - tests/unit/test_evaluation_intake.py
+  - tests/unit/test_evaluation_modes.py
+  - tests/unit/test_evaluation_policy.py
+  - tests/unit/test_evaluation_policy_file.py
+  - tests/unit/test_evaluation_repeated.py
+  - tests/unit/test_evaluation_sources.py
+  - tests/unit/test_evaluation_violation.py
+  - tests/unit/test_evaluator_covers_evidence_paths.py
+  - tests/unit/test_eventlog.py
+  - tests/unit/test_execution.py
+  - tests/unit/test_execution_list_tasks.py
+  - tests/unit/test_execution_status.py
+  - tests/unit/test_export_fixtures.py
+  - tests/unit/test_export_governor.py
+  - tests/unit/test_export_reference.py
+  - tests/unit/test_export_resume.py
+  - tests/unit/test_export_round2.py
+  - tests/unit/test_flow_limit.py
+  - tests/unit/test_gate_records.py
+  - tests/unit/test_gitread.py
+  - tests/unit/test_governor.py
+  - tests/unit/test_handoff_file.py
+  - tests/unit/test_held_acceptance_record.py
+  - tests/unit/test_held_decision_record.py
+  - tests/unit/test_intent_layer.py
+  - tests/unit/test_intent_map.py
+  - tests/unit/test_launcher.py
+  - tests/unit/test_launcher_end.py
+  - tests/unit/test_launcher_gone.py
+  - tests/unit/test_launcher_outside.py
+  - tests/unit/test_launcher_stale.py
+  - tests/unit/test_listed_change_check.py
+  - tests/unit/test_mcp_server.py
+  - tests/unit/test_mcp_server_work_order.py
+  - tests/unit/test_metrics_report.py
+  - tests/unit/test_native_isolation.py
+  - tests/unit/test_read_set_gone.py
+  - tests/unit/test_read_set_record.py
+  - tests/unit/test_reconcile.py
+  - tests/unit/test_reconcile_values.py
+  - tests/unit/test_records.py
+  - tests/unit/test_records_audit_copies.py
+  - tests/unit/test_records_ci_fetch.py
+  - tests/unit/test_records_deferred_item.py
+  - tests/unit/test_records_execution.py
+  - tests/unit/test_records_held_acceptance.py
+  - tests/unit/test_records_held_decision.py
+  - tests/unit/test_records_read_set.py
+  - tests/unit/test_records_session_claims.py
+  - tests/unit/test_recovery.py
+  - tests/unit/test_replay.py
+  - tests/unit/test_resume_check.py
+  - tests/unit/test_resume_inputs.py
+  - tests/unit/test_resume_log_inputs.py
+  - tests/unit/test_reverify.py
+  - tests/unit/test_runner.py
+  - tests/unit/test_runner_cb.py
+  - tests/unit/test_runner_rc.py
+  - tests/unit/test_runner_risk.py
+  - tests/unit/test_runner_state_copies.py
+  - tests/unit/test_scope_drift.py
+  - tests/unit/test_scope_reconcile.py
+  - tests/unit/test_session_violation.py
+  - tests/unit/test_session_violation_hardening.py
+  - tests/unit/test_session_violation_once.py
+  - tests/unit/test_stale.py
+  - tests/unit/test_stale_trigger.py
+  - tests/unit/test_startup.py
+  - tests/unit/test_status_deferred.py
+  - tests/unit/test_status_flow.py
+  - tests/unit/test_submit.py
+  - tests/unit/test_t0.py
+  - tests/unit/test_task_capture.py
+  - tests/unit/test_task_contract.py
+  - tests/unit/test_verification_records.py
+  - tests/unit/test_violation.py
+  - tests/unit/test_writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      launcher.py has one function that gives, for a path, the finding that refuses the statement or none, and it is the
+      only list of the files that carry a kept act. The statement false is refused at step argument for a concept errata
+      (a file directly under docs/pre-genesis/ whose name begins CR- and ends .md, in any case); a file beside it or below
+      a folder of such a name is not refused by this. It is refused the same way, in any case, for a path with a part
+      .claude at any depth and for a file named CLAUDE.local.md, AGENTS.md or .mcp.json at any depth.
+  - AC2: >-
+      Without the statement every contract ends owner_kept_act: true, as at the base. With the statement false the
+      template ends true for a single task whose write set has a path the function refuses, and ends false for a single
+      task with no such path and for a drafting task, whose write set is its three proposal files.
+  - AC3: >-
+      A test shows that both kinds' contracts allow no shell, network, secret, outside effect, push or tag, and that git
+      allows the commit only. The docstring says that the statement is judged on these contracts, by act.
+  - AC4: >-
+      A test reads docs/specs/risk-rules-gov-aieos.md through scope_reconcile.rules_from_policy and shows that no file of
+      the test's list is classed low by scope_drift.path_class, and that an ordinary page is. The list has one file for
+      each entry of the function, except the entries the rules can class low (CLAUDE.local.md, AGENTS.md, .mcp.json and
+      a part .claude below the root); for these a test shows that the statement false is refused and that a run without
+      it makes a contract that ends true.
+  - AC5: >-
+      Every refusal of the base keeps its finding text for .github/, the measurement protocol and the measurements folder;
+      the other refusals of the base stay refusals; the base's tests of both test files pass unchanged, except that the
+      path x/.claude/settings.json of class TASK128StatementPaths moves from the paths not refused to those refused.
+      No test of the base is removed.
+  - AC6: >-
+      The acceptance gives each item of the search one state, says whether DEF-0117 closes, with the reason, and names the
+      kept acts that no file carries.
+  - AC7: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds CR,
+      tab or a non-ASCII character; the rule steps and lint of rule 27; the whole suite, one module per run, in a clone; CI of
+      the task branch with aieos-checks and aieos-native succeeding and the expected shape written before the push; a Haiku
+      5.5 reviewer and a decision_agent_review bound to the evaluated commit, each finding B, U or W.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
