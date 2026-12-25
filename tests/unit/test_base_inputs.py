@@ -863,5 +863,30 @@ class TASK082AC11Docstring(Base):
                 self.assertRegex(getattr(cls, name).__doc__ or '', r'^TASK-082 AC\d+', name)
 
 
+class TASK348UnfiledHandoffs(Base):
+    def found(self, files, log):
+        git = Git(files)
+        return base_inputs.unfiled_handoffs(ROOT, git.head, TASK, log.data, git)
+
+    def test_a_claim_with_no_file_at_the_base(self):
+        """TASK-082 AC7 (TASK-348 AC3): one finding per session whose handoff claim is in the log and whose file is in neither folder;
+        none for a session whose file is in either folder, for another task or for a log with no handoff claim."""
+        log = log_with(claim('sa'), claim('sa', n=2), claim('sb'), claim('sc'), claim('sd', ref_session='zz'))
+        files = dict(FILES, **{hand_path('sb', state=True): 'b\n', hand_path('sc'): 'c\n'})
+        self.assertEqual(self.found(files, log), ['handoff: session sa has a handoff in the log and no file at the base'])
+        self.assertEqual(self.found(FILES, good_log()), [])
+        self.assertEqual(self.found(FILES, log_with(claim('sa', task='TASK-999'), event_task='TASK-999')), [])
+
+    def test_the_bound_and_a_log_that_cannot_be_read(self):
+        """TASK-082 AC7 (TASK-348 AC4): the first 20 sessions and then a count; a log with findings gives a finding and no raise."""
+        log = log_with(*[claim('s%02d' % k) for k in range(23)])
+        got = self.found(FILES, log)
+        self.assertEqual(len(got), 21)
+        self.assertEqual(got[-1], 'handoff: 3 more sessions have no handoff file at the base')
+        got = base_inputs.unfiled_handoffs(ROOT, Git(FILES).head, TASK, b'not a log\n', Git(FILES))
+        self.assertTrue(got and all(f.startswith('handoff: the handoffs of the log cannot be checked: ') for f in got), got)
+        got = base_inputs.unfiled_handoffs(ROOT, Git(FILES).head, TASK, b'not a log\n' * 30, Git(FILES))
+        self.assertEqual(len(got), 20)
+
 if __name__ == '__main__':
     unittest.main()

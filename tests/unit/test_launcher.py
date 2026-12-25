@@ -1682,7 +1682,7 @@ class TASK086AC12Docstrings(Base):
         keeps "max_risk null never grants" and names the declaration read (adapter_declaration and TASK-117) and holds
         no "max_risk None or one of" (the argument is gone)."""
         text = doc('launcher.py')
-        for words in ('starts no runtime', 'never raises', 'not before DEF-0101\'s open points are closed',
+        for words in ('starts no runtime', 'never raises', 'DEF-0101, which no longer blocks v0.1',
                       'the store is the caller\'s',
                       'max_risk null never grants', 'AIEOS_BASE is the head_commit', 'the log is read twice',
                       'this task\'s choice', 'the record before the release', 'no fencing token', 'TASK-090'):

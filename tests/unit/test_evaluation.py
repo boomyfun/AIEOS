@@ -1303,5 +1303,28 @@ class AcceptanceHash(unittest.TestCase):
         self.assertEqual(request['task_state'], 'IN_REVIEW')
 
 
+class R4cStatePaths(unittest.TestCase):
+    """TASK-348: a task's change under the project-state directory is refused, whatever the write set says."""
+
+    def test_a_state_path_is_refused(self):
+        """TASK-348 AC1: a path whose first segment is the state directory, in any letter case, gives "refused", reason
+        git, one finding per such path and nothing appended, also when the write set is "**"."""
+        for path in (writer.STATE_DIR + '/tasks/TASK-9.yaml', writer.STATE_DIR.upper() + '/events.jsonl',
+                     writer.STATE_DIR, writer.STATE_DIR + './a.md', writer.STATE_DIR + ' /a.md'):
+            table = chain()
+            table[cid(3)] = ([cid(2)], MINE, ['src/x.py', path])
+            r, log, _ = run_with(wcontract(cid(1), '["**"]'), table)
+            self.assertEqual((r['result'], r['reason'], log.appends), ('refused', 'git', []), path)
+            self.assertEqual(r['findings'], ['git: the task changes a path under the project-state directory: %r' % path])
+
+    def test_a_path_that_only_looks_like_it_is_not_refused(self):
+        """TASK-348 AC2: a longer first segment, or the name below another folder, is evaluated."""
+        for path in (writer.STATE_DIR + '-notes/a.md', 'docs/' + writer.STATE_DIR + '/a.md'):
+            table = chain()
+            table[cid(3)] = ([cid(2)], MINE, ['src/x.py', path])
+            paths = sorted(['src/x.py', 'tests/unit/test_x.py', path])
+            r, _, _ = run(git=Repo(table), values=values(changed_paths=paths))
+            self.assertEqual(r['result'], 'evaluated', (path, r['findings']))
+
 if __name__ == '__main__':
     unittest.main()

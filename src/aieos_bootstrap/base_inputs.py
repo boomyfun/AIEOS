@@ -54,8 +54,8 @@ task and session in both folders refuses the task's handoff until an approved ac
 session has no handoff claim in the log cannot be ordered and is refused; a handoff made in a session that ended abnormally writes no
 file and is never the last handoff; the core does not commit the state files: the user, or on the self-build the owner or an
 approved executor script, commits them, and they stay out of an agent's commit because the work tree is cut after the state commit
-and CI refuses any changed path under the state folder; the rule that a contract's write set does not list the state directory is
-stated and read by no check. The write of a handoff file after a submission, the launcher's wiring, DEF-0113 and DEF-0101's
+and CI refuses any changed path under the state folder; since TASK-348 evaluate_task refuses such a path too, and
+unfiled_handoffs, called at a launch, names each session with a handoff in the log and no file at the base. The write of a handoff file after a submission, the launcher's wiring, DEF-0113 and DEF-0101's
 untouched-root check are not done by TASK-108.
 
 TASK-085 adds four public wrappers over these helpers, by added lines only, for its module resume_inputs: contract_at
@@ -719,6 +719,36 @@ def _handoff(state, task_id, events):
         raise _Stop(['last_handoff: two handoffs share a rank'])
     path = names[max(rank, key=rank.get)]
     return {'ref': path, 'text': _read(state, path)}
+
+
+def unfiled_handoffs(repo, commit, task_id, log, read=None):
+    """TASK-348 (DEF-0095): one finding per session whose handoff claim for task_id is in the log and whose handoff
+    file is in neither handoff folder at commit; the first 20 by session id, then a count of the rest. A list; [] when
+    there is none. A log or a listing that cannot be read gives between one and 20 findings that say so. Nothing is refused: a
+    session that ended abnormally has claims and no file."""
+    try:
+        events = _log_events(log, task_id)
+        state = _plain_state(repo, commit, read)
+        filed = _handoff_files(state, task_id)
+        claimed = set()
+        for event in events:
+            payload = event.get('payload')
+            if event.get('type') != 'record.added' or not isinstance(payload, dict):
+                continue
+            session, ref = payload.get('session'), payload.get('refers_to')
+            if payload.get('fact_kind') == 'claim' and payload.get('subject') == task_id and isinstance(session, str) \
+                    and _SESSION.fullmatch(session) is not None and isinstance(ref, str) \
+                    and ref.startswith('handoffs/%s-%s.md#' % (task_id, session)):
+                claimed.add(session)
+    except _Stop as s:
+        return ['handoff: the handoffs of the log cannot be checked: %s' % f for f in s.findings[:20]]
+    except Exception as e:
+        return ['handoff: the handoffs of the log cannot be checked: %s' % type(e).__name__]
+    lacking = sorted(claimed - set(filed))
+    found = ['handoff: session %s has a handoff in the log and no file at the base' % s for s in lacking[:20]]
+    if len(lacking) > 20:
+        found.append('handoff: %d more sessions have no handoff file at the base' % (len(lacking) - 20))
+    return found
 
 
 def _arguments(repo, commit, task_id, session_id, log, read):

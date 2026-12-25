@@ -841,14 +841,14 @@ def dirty_reads():
 
 class TASK127AfterRead(unittest.TestCase):
     def test_the_keyword_and_the_reasons(self):
-        """TASK-094 AC1 (amended by TASK-127 AC1, TASK-148 AC5, TASK-206 and TASK-329): launch_outside has the keywords
-        read, capture, restore, requested_model and work_order, default None, after base; LAUNCH_REASONS keeps its seven
+        """TASK-094 AC1 (amended by TASK-127 AC1, TASK-148 AC5, TASK-206, TASK-329 and TASK-348): launch_outside has the keywords
+        read, capture, restore, requested_model, work_order and handoff_gaps, default None, after base; LAUNCH_REASONS keeps its seven
         values, then "root after", "capture" and "work order"; a read neither None nor callable gives "refused" with
         reason "argument", a finding naming read, and no callee and no read called."""
         params = list(inspect.signature(launcher.launch_outside).parameters.values())
-        self.assertEqual([p.name for p in params][-6:],
-                         ['base', 'read', 'capture', 'restore', 'requested_model', 'work_order'])
-        self.assertEqual([p.default for p in params][-5:], [None, None, None, None, None])
+        self.assertEqual([p.name for p in params][-7:],
+                         ['base', 'read', 'capture', 'restore', 'requested_model', 'work_order', 'handoff_gaps'])
+        self.assertEqual([p.default for p in params][-6:], [None, None, None, None, None, None])
         self.assertEqual(launcher.LAUNCH_REASONS, ('argument', 'clock', 'start', 'contract', 'run', 'end', 'handoff',
                                                    'root after', 'capture', 'work order'))
         for bad in (3, 'x', [], {}):
@@ -1614,6 +1614,38 @@ class TASK329WorkOrder(unittest.TestCase):
             with mock.patch.object(launcher, 'launch_outside', stand):
                 rc = cli.main(cmd(), sink, {}, clock, starter=starter, **over)
             self.assertEqual((rc, stand.calls), (0, [((ROOT, TASK, clock, starter), want)]))
+
+
+class TASK348HandoffGaps(unittest.TestCase):
+    def test_the_gaps_are_findings_and_change_nothing_else(self):
+        """TASK-094 AC1 (TASK-348 AC5): after a grant the callee gets the root, the grant's head, the task and the log's bytes; its
+        texts are findings; the result and the reason are as without it; a raising callee gives one finding."""
+        base = launch(World())
+        seen = []
+        world = World()
+        with mock.patch.object(launcher.writer, 'read_log', lambda root: b'log'):
+            out = launch(world, handoff_gaps=lambda *a: seen.append(a) or ['handoff: x'])
+            raised = launch(World(), handoff_gaps=lambda *a: 1 / 0)
+        self.assertEqual(len(seen), 1)
+        self.assertEqual((seen[0][0], seen[0][2], seen[0][3]), (ROOT, TASK, b'log'))
+        self.assertIn('handoff: x', out['findings'])
+        self.assertEqual((out['result'], out['reason']), (base['result'], base['reason']))
+        self.assertIn('handoff: the check of the handoffs raised ZeroDivisionError', raised['findings'])
+        self.assertEqual((raised['result'], raised['reason']), (base['result'], base['reason']))
+
+    def test_with_no_callee_given_the_base_check_is_called(self):
+        """TASK-094 AC1 (TASK-348 AC5): with contract_at and handoff_gaps None, as the entry line leaves them,
+        base_inputs.contract_at and base_inputs.unfiled_handoffs are looked up at the call and both are called."""
+        world = World()
+        seen = []
+        kw = {'begin': world.begin, 'finish': world.finish, 'finish_outside': world.finish_outside,
+              'write_handoff': world.write_handoff, 'read': world.read}
+        with mock.patch.object(launcher.base_inputs, 'contract_at', world.contract_at), \
+                mock.patch.object(launcher.base_inputs, 'unfiled_handoffs', lambda *a: seen.append(a) or ['handoff: y']), \
+                mock.patch.object(launcher.writer, 'read_log', lambda root: b'log'):
+            out = launcher.launch_outside(ROOT, TASK, world.clock, world.starter, **kw)
+        self.assertEqual(len(seen), 1)
+        self.assertIn('handoff: y', out['findings'])
 
 
 if __name__ == '__main__':

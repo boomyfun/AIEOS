@@ -899,6 +899,17 @@ def _bind_owner_kept(vals, contract_bytes):
     return dict(vals, contract=plain)
 
 
+def _check_state_paths(paths):
+    """TASK-348: a task's change holds no path under the project-state directory (its first segment, without dots and
+    spaces at its end, in any letter case), whatever the contract's write set says (specification 7 section 7, the
+    state-file rule; DEF-0105 link 1)."""
+    state = writer.STATE_DIR.lower()
+    bad = [p for p in paths if p.split('/')[0].rstrip('. ').lower() == state]
+    if bad:
+        raise _Stop('git', ['git: the task changes a path under the project-state directory: %r' % p[:80]
+                            for p in bad[:20]])
+
+
 def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_records, recorder, now,
                   max_commits=1000, read=None, read_log=None, append=None, gov=None):
     """Evaluate one task (TASK-027 AC1 to AC11); returns a mapping with RESULT_KEYS. gov (task TASK-345; DEF-0137), when
@@ -931,6 +942,7 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
         commits = _task_commits(read, repo, task_id, commit, max_commits)
         _check_walk_end(read, repo, commits, contract_bytes, max_commits, task_id)
         paths = _changed_paths(read, repo, commits)
+        _check_state_paths(paths)
         step = 'values'
         given = values.get('changed_paths')
         if not (type(given) is list and given == paths):

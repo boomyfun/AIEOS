@@ -207,8 +207,8 @@ The rulings, each this task's choice (decisions D-2673, D-2675, D-2681):
 
 Stated limits: the observed read-set record is written at four call places: end writes it at the normal end and for the
 gone session at the end after a violation or an expiry, with the reads' removal (TASK-089), start's step 1a writes it at
-the next start, before the expiry, for a session gone with no end (TASK-090), and end_outside for `aieos end`; launching
-with a runtime is not before DEF-0101's open points are closed: the declared tier (the root is checked before the grant by step 3b and, since task TASK-127, once more after the session by launch_outside; the tier is read at the
+the next start, before the expiry, for a session gone with no end (TASK-090), and end_outside for `aieos end`; the declared
+tier and the root (DEF-0101, which no longer blocks v0.1, D-11573): the declared tier (the root is checked before the grant by step 3b and, since task TASK-127, once more after the session by launch_outside; the tier is read at the
 base, unmeasured and advisory: a statement, not a lock; check 0 is made by the Resume Check at every start and the base-tip check by step 3a). The base's limits
 (TASK-106): the hook still makes no check 0 (specification 5 :121; specification 7 revision 5 :49); the base-name rule
 of gitread.is_base_name is stricter than git's own, so a base that git accepts but the rule refuses is refused in step 1
@@ -233,7 +233,8 @@ limit); the expiry's result is not checked against the task; every limit of git_
 execute holds here. The root check's limits (TASK-109 and TASK-110), in plain words: (1) the configuration and then
 the status are read, each once and one after the other, not atomically, before the grant: a change between the two
 reads is acted on by the status read itself, a change after them is not seen (the log, the view and the inputs come
-after them), and that the session leaves the root untouched afterwards is not checked and stays open (DEF-0101); (2) the project-state
+after them), and the root after the session is read once more by launch_outside (task TASK-127), whose limits are
+stated there (DEF-0101); (2) the project-state
 directory is left out, so a change to a tracked file inside it is not counted (only the task's own contract there is
 covered, by check 0), and gitread's name rule accepts any name that begins with ".", and that this module passes
 writer.STATE_DIR is pinned by a test only; (3) the ignore set is the repository's own ignore files and the clone's own
@@ -1299,7 +1300,7 @@ _LAUNCH_PATH = re.compile(r'[A-Za-z0-9._*/-]+')
 _LAUNCH_FOR = ' for session '
 _LAUNCH_ENVIRONMENT = frozenset({'AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE'})
 _LAUNCH_CALLEES = ('begin', 'contract_at', 'finish', 'finish_outside', 'write_handoff', 'read', 'work_order',
-                   'capture', 'restore')
+                   'handoff_gaps', 'capture', 'restore')
 _LAUNCH_AFTER = ('argument', 'record')
 _LAUNCH_NOT_WRITTEN = "handoff: not written, the session's end was not done"
 _LAUNCH_BAD_CLOCK = 'clock: the clock gave no timezone-aware UTC time with whole seconds'
@@ -1564,7 +1565,7 @@ def _launch_finish(state, clock, finish, finish_outside, write_handoff):
 
 def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, finish=None, finish_outside=None,
                    write_handoff=None, base='main', read=None, capture=None, restore=None, requested_model=None,
-                   work_order=None):
+                   work_order=None, handoff_gaps=None):
     """Launch one session from outside the runtime (task TASK-094; `aieos launch`, specification 7 :34-35, sections 5
     and 7): start with no tier argument (the tier is the declaration read at the base, TASK-117), on a grant the
     contract's write set at the grant's head, the caller's starter, the
@@ -1619,8 +1620,13 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
     gives "refused" with reason "work order": the starter and the capture step are not called, and the end and the
     handoff are made as after any grant. A pass adds one finding with the number of characters. Limits: the bound is
     an observation of one runtime build; the text is measured at the launch, and an approval, a decision, an intent
-    claim or a deferred item recorded before the session's own call can change it; with None nothing is checked."""
-    callees = (begin, contract_at, finish, finish_outside, write_handoff, read, work_order, capture, restore)
+    claim or a deferred item recorded before the session's own call can change it; with None nothing is checked.
+
+    The keyword handoff_gaps (task TASK-348; DEF-0095; None or callable; with both it and contract_at None it is
+    base_inputs.unfiled_handoffs) is called once after a grant in form with the root, the grant's head, the task and
+    the log's bytes; its texts are added to the findings and change neither the result nor the reason."""
+    callees = (begin, contract_at, finish, finish_outside, write_handoff, read, work_order, handoff_gaps, capture,
+               restore)
     try:
         found = _launch_argument_findings(root, task_id, clock, starter, callees, base, requested_model)
     except Exception as exc:  # an argument whose own methods raise
@@ -1628,6 +1634,8 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
     if found:
         return _launch_result('refused', 'argument', found)
     begin = start if begin is None else begin
+    if handoff_gaps is None and contract_at is None:
+        handoff_gaps = base_inputs.unfiled_handoffs
     contract_at = base_inputs.contract_at if contract_at is None else contract_at
     finish = end if finish is None else finish
     finish_outside = end_outside if finish_outside is None else finish_outside
@@ -1677,6 +1685,11 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
         if state['write_set'] is None:
             findings.extend(found)
             state['reason'] = 'contract'
+        if handoff_gaps is not None:
+            try:
+                findings.extend(_launch_strs(handoff_gaps(root, head, task_id, writer.read_log(root))))
+            except Exception as exc:
+                findings.append('handoff: the check of the handoffs raised %s' % type(exc).__name__)
     state['recorder'] = LAUNCH_RECORDER + _LAUNCH_FOR + session_id
     if state['write_set'] is None:
         return _launch_finish(state, clock, finish, finish_outside, write_handoff)

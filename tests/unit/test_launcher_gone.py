@@ -540,7 +540,7 @@ class TASK090AC10Docstrings(unittest.TestCase):
         "TASK-090", and no longer leaves the next start's record to TASK-090."""
         text = ' '.join(ast.get_docstring(ast.parse(inspect.getsource(launcher))).split())
         for words in ('gone_records', 'before the expiry', 'at the next start', 'TASK-090',
-                      "not before DEF-0101's open points are closed"):
+                      "DEF-0101, which no longer blocks v0.1"):
             self.assertIn(words, text)
         self.assertNotIn('not before TASK-090 lands', text)
         self.assertNotIn("the third, the next start's record of a session gone without an end, is TASK-090's", text)
