@@ -1036,8 +1036,8 @@ class TASK128StatementPaths(unittest.TestCase):
     def test_the_forms_that_are_not_normalised(self):
         """TASK-094 AC1 (amended by TASK-128 AC2): a write path written with a leading ./, with a backslash or with a
         trailing slash is not normalised by this function: the function gives today's answer for each, which the
-        test pins (./CLAUDE.md, CLAUDE.md/ and a backslash path are not refused by it; .claude/ is, by its first
-        segment)."""
+        test pins (./CLAUDE.md, CLAUDE.md/ and a backslash path are not refused by it; .claude/ is, by its part
+        .claude)."""
         for path in ['./CLAUDE.md', './claude.md', 'CLAUDE.md/', '.claude\\settings.json', '.\\claude.md']:
             self.assertEqual(launcher._run_statement_findings('decision_agent', [path], 'false'), [], path)
         found = launcher._run_statement_findings('decision_agent', ['.claude/'], 'false')

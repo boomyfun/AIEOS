@@ -356,7 +356,7 @@ lowercased form against the rules with their patterns lowercased, failing closed
 single task from a fixed template, anything else a drafting task from another fixed template, both ending owner_kept_act: true, or owner_kept_act: false
 when the caller states the text false (task TASK-115: accepted only with source_class decision_agent, and refused when
 a write path is under .github/, is the measurement protocol or is under docs/pre-genesis/measurements/, or, task
-TASK-347, is a file that carries another act the owner keeps). Each file of
+TASK-347, is one that _run_kept_path refuses). Each file of
 the keyword trace (task TASK-163; specification 7 section 3) is written into the contract's traces_to, and into its
 input_state.intent_versions with the SHA-256 of the UTF-8 text that base_files.read_file gives at the head read: step
 "trace", after the intent's checks and before the contract is made; a file not read there refuses with reason "trace"
@@ -2339,16 +2339,14 @@ def _run_kept_path(path):
     carries the workflows and the CI; the measurement protocol and the measurements folder carry the measurements;
     AIEOS-concept.md and docs/pre-genesis/CR-*.md the concept and its errata; the decision matrix and the constitution
     the delegation and the base rules; CLAUDE.md, a part .claude at any depth and a file named CLAUDE.local.md,
-    AGENTS.md or .mcp.json at any depth the settings, hooks and standing instructions (a CLAUDE.md below the root is
-    not listed: the risk rules class it critical). A part .claude-plugin (plugin manifests), a file named .env or
-    .env.* (keys) and a file named CODEOWNERS, at any depth, are refused too. A path without a folder that ends .md is
-    refused: a write set entry without a folder covers that file name in every folder, so it would cover any of the
-    files above, and by this repository's rules the pattern *.md classes it low. Under another project's rules a bare
-    name that does not end .md could be classed low and is not refused. A path is judged by its text, not by what a
-    link on disk points at. Limit 8, a change that weakens an evidence requirement, has no file here beyond the
-    constitution: the class of the assurance model and the risk rules holds it. Money, accounts, passwords and a
-    permission prompt have no file here. The list is stricter than rows A66 and A73, which gave the decision agent the
-    workflows and the settings of the self-build."""
+    AGENTS.md or .mcp.json at any depth the settings, hooks and standing instructions. Refused too, as a precaution:
+    a part .claude-plugin, a file named .env or .env.* and a file named CODEOWNERS, at any depth; and a path without a
+    folder that ends .md, since a write set entry without a folder covers that file name in every folder. Rows A66 and
+    A73 give some of these acts to the decision agent for the self-build; the list refuses them all the same. The list
+    is not complete, and a path is judged by its text, not by what a link on disk points at. Not refused are, among
+    others, a CLAUDE.md below the root, a file that an instruction file imports, the files of a plugin beside its
+    manifest, key files of other names, a bare name that does not end .md, the assurance model and the risk rules: for
+    these only the class that the project's risk rules give decides whether a run makes a single task."""
     low = path.lower()
     parts = low.split('/')
     if (parts[0] == '.github' or low == 'docs/pre-genesis/measurement-protocol.md'
@@ -2488,7 +2486,7 @@ def _run_contract(kind, task_id, head, intent_id, write, owner_kept_act=None, ve
     its bound (DEF-0142). The contract ends owner_kept_act: true, or false when the statement is the text false and
     one of two things holds (task TASK-347, DEF-0117): a single task, which run_task makes only for a write set classed
     low, whose write set has no path that _run_kept_path refuses; or a drafting task, which writes only its three
-    proposal files and so changes no file of the write set it was asked about."""
+    proposal files."""
     form = _RUN_SINGLE if kind == 'single' else _RUN_DRAFTING
     paths = list(write) if kind == 'single' else ['docs/proposals/%s-%s.md' % (intent_id, p) for p in _RUN_PROPOSALS]
     values = {'task': task_id, 'head': head, 'intent': intent_id, 'state': writer.STATE_DIR}
