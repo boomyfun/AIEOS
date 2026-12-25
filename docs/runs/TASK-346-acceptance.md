@@ -65,3 +65,35 @@ None changed anything of the repository or of GitHub beyond the released steps. 
 
 ## Running totals
 Open items 73; with 'Blocks v0.1: yes' 9. Running totals: first batch 10; second batch 0; older series 2; batch 13 0; batch 14 2; batches 15 to 19 20; batch 22 0; batch 23 0; batch 24 1; batch 25 0; batch 26 18; batch 27 24; batch 28 13; batch 29 16; batch 30 12; together 118. The count of batch 31 follows in its own section.
+
+## The count of batch 31 (master plan section 6 point (6) (c); decided by: decision agent (A41, A51), D-11552)
+Appended by the commit after the records commit, before any push, as at TASK-302: the count script reads the records commit itself.
+Command: `timeout 110 python C:/Users/Admin/AIEOS-REG0-lite/records-route/count_batches.py` (self-build working folder; its SHA-256 checked against docs/runs/batches-15-to-19-count.md :25), run read-only at the records commit 79540da9639b03cb1f520750c0c07a69cd7fd62f. Its lines 343 to 364:
+
+```
+batch 31 (ended): tasks TASK-342 TASK-343 TASK-344 TASK-345 TASK-346
+  start c38848385339 end 79540da9639b
+  count at start 76; count at end 90 (open 73 + entries 17 + dropped 0); rise 14; rise without entries -3
+    new: DEF-0268-a-c (done)
+    entry: DEF-0024-ci-: - 2026-12-25 (session a8e50aac; TASK-345, docs/runs/TASK-345-acceptance.md; decided by: decision age
+    entry: DEF-0055-the: - 2026-12-25 (session a8e50aac; TASK-345, docs/runs/TASK-345-acceptance.md; decided by: decision age
+    entry: DEF-0071-the: - 2026-12-25 (session a8e50aac; TASK-345, docs/runs/TASK-345-acceptance.md; decided by: decision age
+    entry: DEF-0115-a-t: - 2026-12-25 (session a8e50aac; TASK-342, docs/runs/TASK-342-acceptance.md; decided by: decision age
+    entry: DEF-0132-aut: - 2026-12-25 (session a8e50aac; TASK-345, docs/runs/TASK-345-acceptance.md; decided by: decision age
+    entry: DEF-0137-the: - 2026-12-25 (session a8e50aac; TASK-345, docs/runs/TASK-345-acceptance.md; decided by: decision age
+    entry: DEF-0162-the: - 2026-12-25 (session a8e50aac; decided by: decision agent (A41, A51), D-11487 and D-11490): the sam
+    entry: DEF-0162-the: - 2026-12-25 (session a8e50aac; TASK-342, docs/runs/TASK-342-acceptance.md; decided by: decision age
+    entry: DEF-0162-the: - 2026-12-25 (session a8e50aac; decided by: decision agent (A41, A51), D-11510, D-11512 and D-11513)
+    entry: DEF-0162-the: - 2026-12-25 (session a8e50aac; TASK-344, docs/runs/TASK-344-acceptance.md; decided by: decision age
+    entry: DEF-0173-the: - 2026-12-25 (session a8e50aac; decided by: decision agent (A41, A51), D-11489): revision 38 of spec
+    entry: DEF-0235-a-r: - 2026-12-25 (session a8e50aac; TASK-346, docs/runs/TASK-346-acceptance.md; decided by: decision age
+    entry: DEF-0236-gon: - 2026-12-25 (session a8e50aac; TASK-346, docs/runs/TASK-346-acceptance.md; decided by: decision age
+    entry: DEF-0265-fiv: - 2026-12-25 (session a8e50aac; TASK-345, docs/runs/TASK-345-acceptance.md; decided by: decision age
+    entry: DEF-0265-fiv: - 2026-12-25 (session a8e50aac; TASK-346, docs/runs/TASK-346-acceptance.md; decided by: decision age
+    entry: DEF-0266-one: - 2026-12-25 (session a8e50aac; TASK-346, docs/runs/TASK-346-acceptance.md; decided by: decision age
+    entry: DEF-0267-no-: - 2026-12-25 (session a8e50aac; TASK-342, docs/runs/TASK-342-acceptance.md; decided by: decision age
+DONE count
+```
+
+At its start 76 items; at its end 90 (open 73 + entries 17 + dropped 0); rise 14, without entries -3. All 17 listed entries count, closing and status lines among them (the method of D-11226 (2) (b), used since batch 26); the rise is 14 and is due in full, its deferral not used: a clean-up of at least 14 items closed as done is owed. Owed in all: 118 + 14 = 132.
+Read by hand: DEF-0268 is the only item opened in the batch; its two dated lines are its opening and its closing, which count nothing more.
