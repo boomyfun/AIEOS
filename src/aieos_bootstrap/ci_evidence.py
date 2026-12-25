@@ -23,10 +23,23 @@ rule of the eligible runs. (3) The log of each eligible run, in the pinned form 
 after its single ##[endgroup] must hold exactly one line "G0 detect: task <task_id> contract commit <sha> base <sha>"
 and exactly one line "G0 contract sha256 <sha>" equal to the expected contract sha256; the lines before the endgroup
 echo the script's source: every line of the log must still be in the pinned form, but the message text of those lines is
-never read. A log that is not UTF-8 text (a lone surrogate) is refused with log_format. (4) The rerun agreement: ALL eligible runs and attempts must agree on the
+never read by this check; check (4a) reads it. A log that is not UTF-8 text (a lone surrogate) is refused with log_format. (4) The rerun agreement: ALL eligible runs and attempts must agree on the
 detect line and, for every step name of DEFAULT_CHECK_MAP and for the step of each type that typed wants
 (gate_records._TYPE_STEPS), on the list of the conclusions of the steps of that name; a flaky failure followed by a pass
-is therefore refused and the remedy is a new commit (the cost of this rule). (5) The
+is therefore refused and the remedy is a new commit (the cost of this rule).
+
+After the rerun agreement and before the maker, every eligible run and attempt gets two more checks (task TASK-344;
+DEF-0162 in part). (4a) No task: a line of the job checks, whatever its step column, whose message is exactly one of
+"G0 scope: no task", "G1 build: no task", "lint: no task", "unit_test: no task", "integration_test: no task",
+"property_test: no task", "deterministic_rule: no task", "OPS-003: no task" and "static_security_analysis: no task" is
+refusal detect, whether or not a type is wanted; the same text inside a longer message, such as an echoed script line,
+does not refuse. (4b) Test runs: for the step of each wanted test type (unit_test, integration_test, property_test) that
+the metadata concludes success, the lines of the job checks under that step name, after the first ##[endgroup], must
+hold exactly one message "Ran N tests in Xs" (or "Ran 1 test in Xs") with N above 0, and the next non-empty message
+must be "OK" or "OK (...)" with a "skipped=k", where it has one, below N; anything else, no line of the step included,
+is refusal log_format. A step that failed or is absent, and a test step whose type is not wanted, get no such check.
+
+(5) The
 maker: gate_records.gate_records is called once with the steps of the run with the highest (run_id, attempt) and that
 run's id as its run_id argument, the plan entries rebuilt with exactly gate and check (the optional args key of a
 contract's entry is dropped), a fresh copy of the intent versions and a fresh copy of DEFAULT_CHECK_MAP (the constant is
@@ -43,7 +56,7 @@ runs (a list of run_id, attempt and the SHA-256 of the UTF-8 bytes of that attem
 
 Limits: the log is trusted as the executor's unedited fetch, which this function cannot check (the evidence mapping
 names it); the step conclusions that become records come from the run metadata (the steps lists), which is trusted in the
-same way and is not tied to the log, so the caller keeps the hash of the metadata as well; the default map covers scope,
+same way and is tied to the log only by (4b), so the caller keeps the hash of the metadata as well; the default map covers scope,
 build, lint and constitution, and a plan entry with the check review or tests stays uncovered; the CI steps of the
 constitution gate do not check the run-made contract's AC1 (the change does what the intent states), nor the path part of
 its AC2 (G0 scope checks that), each of its seven steps checks only what its own workflow text says, with the limits that
@@ -53,7 +66,11 @@ cannot see the mapping that evaluation.evaluate_task declares, so passing the sa
 caller's duty; a change of the detect step's output wording or of the log form makes the answer a refusal (fail closed).
 The type records have the limits that gate_records states for type_records: build and lint cover src and tests only,
 compileall -q and the default pyflakes checks and nothing more; a record of a test type does not show that a test covers
-the change, and code of the head can make its step succeed (DEF-0162); one step can meet the property_test entries of
+the change, and code of the head can make its step succeed (DEF-0162): code that prints a "Ran N tests in" line and an
+"OK" line of its own and ends the process with 0 before the runner's own lines, or that replaces the runner, still
+passes (4b). The other way round, a test that prints a line of the Ran form inside a step that (4b) checks, or a line equal to one of
+the nine texts of (4a) anywhere in the job checks, makes the whole evaluation refuse. Apart from the detect step and (4b), a step
+with no log line at all does not refuse. One step can meet the property_test entries of
 several articles, by type only, which does not show that a property concerns the invariant; attempts that disagree on
 the step of a wanted type refuse the whole call, so the whole evaluation is refused (the rerun rule of (4)); the
 record_id binds neither the outcome nor the intent versions. The guard of the evaluation (in eval_inputs) selects log records by record_id only: a record under the
@@ -90,6 +107,13 @@ _VERSION = re.compile(r'v[0-9]+')
 _TEXT = re.compile('\ufeff?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]+)?Z(?: (.*))?', re.S)
 _DETECT = re.compile(r'G0 detect: task (TASK-[0-9]+) contract commit ([0-9a-f]{40}) base ([0-9a-f]{40})')
 _CONTRACT = re.compile(r'G0 contract sha256 ([0-9a-f]{64})')
+_NO_TASK = frozenset(name + ': no task' for name in (
+    'G0 scope', 'G1 build', 'lint', 'unit_test', 'integration_test', 'property_test', 'deterministic_rule', 'OPS-003',
+    'static_security_analysis'))
+_TEST_TYPES = ('unit_test', 'integration_test', 'property_test')
+_RAN = re.compile(r'Ran ([0-9]+) tests? in [0-9]+[.][0-9]+s')
+_OK = re.compile(r'OK(?: [(](.*)[)])?')
+_SKIPPED = re.compile(r'skipped=([0-9]+)')
 
 _WORKFLOW = '.github/workflows/aieos-checks.yml'
 _JOB = 'checks'
@@ -230,6 +254,46 @@ def _detect_line(log, task_id, contract_sha256):
     return found[0], None
 
 
+def _tests_ran(messages):
+    """Whether the messages of one test step, after its first endgroup, show one run of at least one test that passed."""
+    if _ENDGROUP not in messages:
+        return False
+    output = [message for message in messages[messages.index(_ENDGROUP) + 1:] if message]
+    ran = [(i, match) for i, match in enumerate(map(_RAN.fullmatch, output)) if match is not None]
+    if len(ran) != 1:
+        return False
+    at, match = ran[0]
+    count = int(match.group(1))
+    if count == 0 or at + 1 == len(output):
+        return False
+    end = _OK.fullmatch(output[at + 1])
+    if end is None:
+        return False
+    return all(int(skipped) < count for skipped in _SKIPPED.findall(end.group(1) or ''))
+
+
+def _run_problem(run, wanted):
+    """(reason, detail) when the log of a run shows a step that did not do its work, else None. The log is one that
+    _detect_line accepted, so every line is in the pinned form; wanted holds the step names of the wanted test types."""
+    tested = [name for name in wanted
+              if any(s['name'] == name and s['conclusion'] == 'success' for s in run['steps'])]
+    messages = {name: [] for name in tested}
+    for raw in run['log'].split('\n'):
+        parts = (raw[:-1] if raw.endswith('\r') else raw).split('\t', 2)
+        if len(parts) != 3 or parts[0] != _JOB:
+            continue
+        message = _TEXT.fullmatch(parts[2]).group(1) or ''
+        if message in _NO_TASK:
+            return 'detect', 'run %d attempt %d: a step says "%s"' % (run['run_id'], run['attempt'], message)
+        if parts[1] in messages:
+            messages[parts[1]].append(message)
+    for name in tested:
+        if not _tests_ran(messages[name]):
+            return 'log_format', 'run %d attempt %d: the log of the step %s does not show that tests ran' % (
+                run['run_id'], run['attempt'], name)
+    return None
+
+
 def _mapped_names():
     names = []
     for steps in gate_records.DEFAULT_CHECK_MAP.values():
@@ -290,6 +354,12 @@ def ci_evidence(task_id, commit, contract_sha256, intent_versions, plan, changed
             seen_lists = [tuple(s['conclusion'] for s in run['steps'] if s['name'] == name) for run in eligible]
             if any(item != seen_lists[0] for item in seen_lists):
                 return _refuse('rerun', 'the attempts disagree on the step ' + name)
+        wanted = [gate_records._TYPE_STEPS[item['evidence_type']] for item in typed or ()
+                  if item['evidence_type'] in _TEST_TYPES]
+        for run in eligible:
+            problem = _run_problem(run, sorted(set(wanted)))
+            if problem is not None:
+                return _refuse(*problem)
         chosen = eligible[-1]
         steps = [dict(s) for s in chosen['steps']]
         entries = [{'gate': e['gate'], 'check': e['check']} for e in plan]

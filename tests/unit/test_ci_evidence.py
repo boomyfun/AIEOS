@@ -710,10 +710,97 @@ class TASK342TheWantedSteps(unittest.TestCase):
         self.assertEqual(out['records'], [])
 
     def test_a_wanted_type_gives_its_record(self):
-        out = call_typed(copy.deepcopy(self.UNIT), [run(steps=all_steps() + [step('unit_test')])])
+        log = BRANCH_LOG + step_log('unit_test', 'Ran 4 tests in 0.001s', '', 'OK')
+        out = call_typed(copy.deepcopy(self.UNIT), [run(steps=all_steps() + [step('unit_test')], log=log)])
         self.assertIsNone(out['refusal'])
         self.assertEqual([(r['evidence_type'], r['outcome']) for r in out['records'] if 'evidence_type' in r],
                          [('unit_test', 'pass')])
+
+
+def line(step_name, message):
+    return 'checks\t%s\t2026-11-20T17:12:04.0000000Z %s\n' % (step_name, message)
+
+
+def step_log(step_name, *messages):
+    """The lines of one step: the echoed script, the endgroup, then the output."""
+    return ''.join(line(step_name, m) for m in ('##[group]Run x', 'Ran 9 tests in 1.000s', '##[endgroup]') + messages)
+
+
+class TASK344NoTask(unittest.TestCase):
+    """TASK-344 AC1."""
+    TEXTS = tuple(name + ': no task' for name in (
+        'G0 scope', 'G1 build', 'lint', 'unit_test', 'integration_test', 'property_test', 'deterministic_rule',
+        'OPS-003', 'static_security_analysis'))
+
+    def test_each_of_the_nine_texts_refuses_under_any_step_with_or_without_a_type(self):
+        for text in self.TEXTS:
+            log = BRANCH_LOG + line('some other step', text)
+            for typed in (None, copy.deepcopy(BOTH)):
+                out = call_typed(typed, [run(log=log)])
+                self.assertEqual(refusal(out), ('detect', 'run 100 attempt 1: a step says "%s"' % text))
+                self.assertEqual(out['records'], [])
+
+    def test_every_attempt_is_read(self):
+        bad = BRANCH_LOG + line('G1 build', 'G1 build: no task')
+        for first, second in ((bad, BRANCH_LOG), (BRANCH_LOG, bad)):
+            out = call(runs=[run(log=first), run(attempt=2, log=second)])
+            self.assertEqual(out['refusal']['reason'], 'detect')
+
+    def test_a_longer_message_and_another_job_do_not_refuse(self):
+        echoed = line('G1 build', '\x1b[36;1mecho "G1 build: no task"; exit 0\x1b[0m')
+        other = line('G1 build', 'G1 build: no task').replace('checks\t', 'other\t', 1)
+        for extra in (echoed, other, line('lint', 'lint: no task.'), line('lint', ' lint: no task')):
+            self.assertIsNone(call(runs=[run(log=BRANCH_LOG + extra)])['refusal'], extra)
+
+
+class TASK344TestRuns(unittest.TestCase):
+    """TASK-344 AC2 and AC3."""
+    NAMES = ('unit_test', 'integration_test', 'property_test')
+
+    def answer(self, name, log, conclusion='success'):
+        typed = [{'dimension': 'functional', 'evidence_type': name}]
+        steps = all_steps() + [step(name, conclusion)]
+        return call_typed(typed, [run(steps=steps, log=log)])
+
+    def test_the_passing_forms_are_accepted(self):
+        for output in (('Ran 4733 tests in 116.388s', '', 'OK (skipped=1)'), ('Ran 1 test in 0.001s', 'OK'),
+                       ('Ran 320 tests in 55.313s', '', 'OK'),
+                       ('Ran 3 tests in 0.5s', '', 'OK (skipped=2, expected failures=1)')):
+            for name in self.NAMES:
+                out = self.answer(name, BRANCH_LOG + step_log(name, *output))
+                self.assertIsNone(out['refusal'], (name, output))
+
+    def test_a_log_that_does_not_show_a_run_is_refused(self):
+        want = ('log_format', 'run 100 attempt 1: the log of the step unit_test does not show that tests ran')
+        cases = [BRANCH_LOG, BRANCH_LOG + line('unit_test', 'Ran 4 tests in 0.001s') + line('unit_test', 'OK')]
+        for output in ((), ('OK',), ('Ran 0 tests in 0.000s', '', 'OK'), ('Ran 4 tests in 0.001s', '', 'OK (skipped=4)'),
+                       ('Ran 4 tests in 0.001s', 'OK', 'Ran 4 tests in 0.001s', 'OK'), ('Ran 4 tests in 0.001s',),
+                       ('Ran 4 tests in 0.001s', '', 'FAILED (failures=1)'), ('Ran 4 tests in 0.001s', 'x', 'OK'),
+                       ('OK', 'Ran 4 tests in 0.001s')):
+            cases.append(BRANCH_LOG + step_log('unit_test', *output))
+        cases.append(BRANCH_LOG + step_log('integration_test', 'Ran 4 tests in 0.001s', 'OK'))
+        for log in cases:
+            out = self.answer('unit_test', log)
+            self.assertEqual(refusal(out), want, log[len(BRANCH_LOG):])
+            self.assertEqual(out['records'], [])
+
+    def test_every_attempt_is_checked(self):
+        good = BRANCH_LOG + step_log('unit_test', 'Ran 4 tests in 0.001s', 'OK')
+        steps = all_steps() + [step('unit_test')]
+        typed = [{'dimension': 'functional', 'evidence_type': 'unit_test'}]
+        for first, second in ((good, BRANCH_LOG), (BRANCH_LOG, good)):
+            out = call_typed(typed, [run(steps=steps, log=first), run(attempt=2, steps=steps, log=second)])
+            self.assertEqual(out['refusal']['reason'], 'log_format')
+
+    def test_a_failed_or_absent_step_and_an_unwanted_type_get_no_check(self):
+        out = self.answer('unit_test', BRANCH_LOG, 'failure')
+        self.assertIsNone(out['refusal'])
+        self.assertEqual([r['outcome'] for r in out['records'] if 'evidence_type' in r], ['fail'])
+        typed = [{'dimension': 'functional', 'evidence_type': 'unit_test'}]
+        self.assertIsNone(call_typed(typed, [run()])['refusal'])
+        for given in (None, copy.deepcopy(BOTH)):
+            steps = all_steps() + [step(name) for name in self.NAMES]
+            self.assertIsNone(call_typed(given, [run(steps=steps)])['refusal'])
 
 
 class TASK195CiRun(unittest.TestCase):

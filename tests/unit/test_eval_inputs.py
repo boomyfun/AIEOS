@@ -795,8 +795,10 @@ class TASK342TheTypesAndTheGates(unittest.TestCase):
     def test_a_plan_check_named_unit_test_stays_uncovered_and_the_type_record_is_made(self):
         plan = copy.deepcopy(PLAN4)
         plan[2]['check'] = 'unit_test'
+        stamp = 'checks\tunit_test\t2026-11-20T17:12:04.0000000Z '
+        log = BRANCH_LOG + ''.join(stamp + m + '\n' for m in ('##[endgroup]', 'Ran 4 tests in 0.001s', '', 'OK'))
         out = call(contract=good_contract(verification_plan=plan),
-                   runs=[run(steps=[step(n) for n in MAPPED + ['unit_test']])])
+                   runs=[run(steps=[step(n) for n in MAPPED + ['unit_test']], log=log)])
         self.assertIsNone(out['refusal'])
         self.assertIn({'gate': 'G2', 'check': 'unit_test', 'detail': 'no CI step is evidence of this check'},
                       out['evidence']['uncovered'])
