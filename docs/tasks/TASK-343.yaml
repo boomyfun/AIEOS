@@ -1,0 +1,205 @@
+# Task contract TASK-343 (DEF-0268: a CI record with both a gate and a type; session a8e50aac; the next free id after TASK-342).
+# Authority: DEF-0268; D-11500 (design (a)); specification 2 revision 39 (D-11501) and D-11505, the decision that approves this text.
+# The base commit, the two intent_versions values, the forbidden module list, the search figures and the batch line are filled by machine at write time (rule 17).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: src/aieos_bootstrap/derived_channel.py (the binding of a record with both keys, and its reason),
+# derived_facts.py (a docstring sentence) and two unit test files (about 15 lines outside tests; limits 8 files and 500 lines).
+# CHANGES TO APPROVED CRITERIA: none. No evidence requirement, scope or risk level is relaxed: a record is only lowered.
+# OUT OF SCOPE: governor.py and its pin; records.py; .github/**; drift.py; refusing such a record by form; the older records under docs/records.
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, status open, resumed or waiting-owner, naming derived_channel, derived_facts, _ci_binding,
+# _ci_reasons, rule (E) or test_evaluation_channel; command and output: fill343.py, r23_343.txt, 12 lines, sha256 7f203a23cbd16b7af58b44e4b0726e9f14afea4ffe6590f649fc26f767529408):
+# DEF-0268: taken (AC1 to AC5, closed by AC8). DEF-0115: not taken, (3): what remains is a change of what the fetch in src carries.
+# DEF-0162: not taken, (3): its design comes after this task. DEF-0173: not taken, (4): the texts of its findings are not in the repository.
+# DEF-0181: not taken, (4): it waits on an observation of the model that ran. Named beside the search: DEF-0190 (its Resume when names a
+# change of the derived-channel check): not taken, (3): what counts as a record that a requirement uses needs its own design.
+# BATCH (master plan section 6 point (6) (c)): a clean-up task if its acceptance closes DEF-0268 as done; git read of the opening commit: DEF-0268 added 4d80bf1e6e2fa11af00265b4b491776b8de460ca 2026-12-25.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**). owner_kept_act is false. The two source files are on EVIDENCE_DEFINING_PATHS,
+# so the CI reports a GOV-003 evaluator change.
+# BASE TESTS, from reading, not from a run (the code-commit request shows the list that a run gives, and a failing base test not
+# explained there is a stop). Records with both keys that reach the changed check: tests/unit/test_derived_channel.py :434-:437
+# (a record with a gate and a type binds by the gate) fails at the new code; :396-:400 keeps passing and no longer tests the
+# form of a gate, since each of its records has both keys; the seeded property test of the same file makes such records at
+# random and asserts only that a class is kept or lowered, so it keeps passing. Records with both keys in
+# tests/integration/test_acceptance_flow.py :41 and test_t0_session.py :190 go to the governor without the changed check.
+# KNOWN LIMITS: (1) drift.py reads the stored records and not the lowered ones; a record with both keys has there the effect
+# that the same record without evidence_type has. (2) a fail or blocking record keeps its class. (3) DEF-0162 and DEF-0115 are
+# not accepted as limits of this task: both stay open, and DEF-0162 blocks v0.1.
+task: TASK-343
+contract_version: v1
+task_type: implementation
+objective: >-
+  A record of the external CI class that has both a gate key and an evidence_type key is lowered by rule (E), so that one
+  step cannot meet the entry of another type and DEF-0268 can close.
+traces_to:
+  - docs/Deferred/DEF-0268-a-ci-record-with-a-gate-is-bound-by-the-gate-and-counted-by-its-type.md
+  - docs/specs/spec-02-aieos-file-format.md
+input_state:
+  base_commit: a08cbd10f37ef71ae0d1689b52e1a3b1776b8762
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0268-a-ci-record-with-a-gate-is-bound-by-the-gate-and-counted-by-its-type.md: 35b807821436e4992f0e04f179e84d745ec2a0f53f8f525a394b89fd12f20a6c
+    docs/specs/spec-02-aieos-file-format.md: de6b0193fd1f883f514e4b3dd81fe7e2823443183046477c2e164df34d2aba54
+write_set:
+  paths:
+    - src/aieos_bootstrap/derived_channel.py
+    - src/aieos_bootstrap/derived_facts.py
+    - tests/unit/test_derived_channel.py
+    - tests/unit/test_evaluation_channel.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0268-a-ci-record-with-a-gate-is-bound-by-the-gate-and-counted-by-its-type.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/drift.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      derived_channel.py. A record of the external CI class that has both the key gate and the key evidence_type is lowered,
+      whatever the two values, a null among them, with a reason of its own that names both keys. The reason takes the place
+      where the missing binding is reported today, after the ci_run test, so a record with no ci_run keeps the reason it gets
+      now. A record with a gate and no evidence_type, and a record with a type and no gate, behave as before; the existing
+      tests of those forms pass unchanged.
+  - AC2: >-
+      tests/unit/test_derived_channel.py. The test of a record with a gate and a type says the new behaviour, for a gate of
+      the form and for a type of the seven, a type outside them, and null values of each key.
+  - AC3: >-
+      In the same file, the loop over gate values that are not of the form G and digits uses records with no evidence_type,
+      so that it still tests the form of a gate.
+  - AC4: >-
+      tests/unit/test_evaluation_channel.py. The records go through evaluation._channel, and the test then calls
+      governor.evaluate on the judged records and reads its missing_gates and the missing_types of its profile_used, and may
+      call governor._candidate for one entry; it does not repeat the governor's logic. A pass record with both keys whose
+      step and facts agree is agent_declared, meets no type entry and passes no gate; the two cases of D-11496's probe (gate
+      G1 with unit_test, and with lint, on the build step) meet nothing; a fail record with both keys keeps its class.
+  - AC5: >-
+      The docstrings of derived_channel.py and derived_facts.py say what the code does: the binding sentence names the
+      both-keys case, the sentence "A record of a test type says only" is true of the code, and "No fact shows that its step
+      ran its check" names the record it speaks of.
+  - AC6: >-
+      governor.py, its pin, records.py, drift.py and .github/ do not change. The replay counts of main's CI after the landing
+      are unchanged from main's last run before the landing.
+  - AC7: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds CR,
+      tab or a non-ASCII character; the whole suite, one module per run, in a clone; CI of the task branch with aieos-checks
+      and aieos-native succeeding and the expected shape written before the push; a Haiku 5.5 reviewer and a
+      decision_agent_review bound to the evaluated commit, each finding B, U or W, both asking also whether each sentence of
+      specification 2 revision 39 is true of the new code, whether any code in src makes a record of the external CI class
+      with both keys, and whether the new reason is true of every record that gets it.
+  - AC8: >-
+      After the landing, specification 2 revision 40 removes the clause "until the task of DEF-0268 lands". The acceptance
+      text says which of INV-005 to INV-008 the property tests cover and which they do not; says, for each record of a test
+      type it rests on, that DEF-0162 is open and how many tests the log counts as run and skipped; and says the count of
+      blocking items. DEF-0268 gets Status done only after the task has landed and main's CI run has passed.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
