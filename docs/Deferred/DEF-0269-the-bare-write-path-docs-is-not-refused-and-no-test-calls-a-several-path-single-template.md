@@ -1,0 +1,28 @@
+# DEF-0269: the write path `docs`, without a folder, is not refused, and no test calls the single template with several paths
+
+- Status: open
+- Opened: 2026-12-26 (session a8e50aac; docs/runs/TASK-347-acceptance.md)
+- Deferred by: decision agent (A41, A51), D-11568 and D-11569
+- Decision group: A (code in src and a test)
+- Blocks v0.1: no (the entry covers only files named exactly docs; the repository has none; main behaved the same before TASK-347)
+- Scheduled in: the next task that changes _run_kept_path or _run_contract in src/aieos_bootstrap/launcher.py
+
+## What
+Under this repository's own risk rules the write path `docs`, without a folder, is classed low and _run_kept_path does not refuse it, so `aieos run` can write a single task for it that ends owner_kept_act: false. The entry covers files named exactly docs in any folder, also under .github/, .claude/ and the measurements folder. The root of the case: governor.matches lets a trailing "**" take no name, the matcher of the write set (conformance.path_matches) does not.
+
+Also: no test calls the template for a single task with a write set of several paths, so a change from "all" to "any" there would pass the tests.
+
+## Why deferred
+The case needs a file that does not exist; a mend would have cost another suite and two more reviews of TASK-347.
+
+## Resume when
+A task changes _run_kept_path or _run_contract.
+
+## Depends on
+Related: DEF-0117 (done at TASK-347, its source).
+
+## Search before opening (rule 19 B5c)
+Grep over docs/Deferred, pattern `_run_kept_path|_run_contract|path_matches|governor\.matches`: 2 files, DEF-0057 (its point is the recursion of governor.matches, not this case) and DEF-0072 (another matter). No open item names this condition.
+
+## Log
+- 2026-12-26: opened (D-11569).
