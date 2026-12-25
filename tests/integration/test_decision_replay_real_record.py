@@ -1,17 +1,17 @@
 """Integration test of aieos_bootstrap.decision_replay over the real record (task TASK-139 AC7; erratum E1.5, decision D-6325): line 13 of
 the tracked event log, a decision.execution record of the first launch of TASK-136, is read from the repository's own history through
-base_files and gitread (the repository root is taken from this file's path), and replayed with the checked tree's engine, whose
-SHA-256 must be the pinned one. The command-line entry is run over the same repository with the real reads, except the status read,
+base_files and gitread (the repository root is taken from this file's path), and replayed through the historical copy of the engine
+that wrote it; the engine given is the checked tree's, whose SHA-256 must be the pinned one. The command-line entry is run over the same repository with the real reads, except the status read,
 which is a stand-in that prints nothing: a CI checkout may hold untracked files that earlier steps made, which the entry's own tree
 check would count, and that check has its own unit tests. No test writes a file or starts a process of its own; Git runs only through
-gitread. The record needs the repository's history: a shallow clone fails this test, as it should. The whole-repository assertion of the
+gitread. Within this module an equal Git read of a replay is made once (kept_read; DEF-0266), except in the test that gives no read. The record needs the repository's history: a shallow clone fails this test, as it should. The whole-repository assertion of the
 entry (exit 0) holds only while every decision record of the tree can be replayed. Task TASK-236 (DEF-0191): the entry is given the
 governor pin, as the CI's replay step gives it, so a decision.acceptance record is replayed too (line 113, of TASK-233); its evaluated
 commit is on the branch task/TASK-233, which the checkout must hold. A decision.execution record of an older engine replays through its byte-identical copy when the copy is given (task TASK-291; DEF-0210);
 a change of the pin here needs that copy only for a record of the engine that PIN replaced: since task TASK-294 (DEF-0100 point A4; DEF-0221 (ii)) the real records
 are those of the engine HISTORICAL_PIN, replayed with its copy given as historical= and as --historical-engine, and without the copy they fail with the finding
 of the missing loader; the engine that PIN replaced at task TASK-326 wrote no record (TASK-326 contract, D7), so that change needed no new copy;
-a decision.acceptance record of another governor than the pinned one still fails by design (DEF-0137), and changing the pin here does not end that."""
+a decision.acceptance record of another governor than the pinned one is replayed when its copy is given by --historical-governor, which this module does not give."""
 
 import hashlib
 import pathlib
@@ -26,6 +26,19 @@ GOVERNOR_PIN = 'e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e
 LOG_PATH = '.aieos/events.jsonl'
 RECORD_LINE = 13
 ACCEPTANCE_LINE = 113
+
+KEPT = {}  # (repository, arguments) to the first answer of that Git read whose error was None (DEF-0266)
+
+
+def kept_read(repo, args, timeout=30):
+    """gitread.run, with an equal read answered from the first answer whose error is None; a copy of the answer is given."""
+    key = (repo, tuple(args))
+    if key not in KEPT:
+        got = gitread.run(repo, args, timeout)
+        if got['error'] is not None:
+            return got
+        KEPT[key] = got
+    return dict(KEPT[key])
 
 
 def head_of_repo():
@@ -57,7 +70,7 @@ class RealRecordTests(unittest.TestCase):
     def test_line_13_is_replayed_through_the_copy_of_the_engine_that_wrote_it(self):
         """TASK-294 (DEF-0221 (ii)): the record of line 13 was written by the older engine (HISTORICAL_PIN); the checked tree's engine is the pinned one, so the record replays through the copy that decision_replay.HISTORICAL gives for that value."""
         copy = decision_replay.HISTORICAL[HISTORICAL_PIN]()
-        ok, found = decision_replay.replay_execution(ROOT, real_log(), RECORD_LINE - 1, [PIN], engine=resume_check,
+        ok, found = decision_replay.replay_execution(ROOT, real_log(), RECORD_LINE - 1, [PIN], read=kept_read, engine=resume_check,
                                                      historical={HISTORICAL_PIN: copy})
         self.assertEqual((ok, found), (True, []))
 
@@ -68,11 +81,11 @@ class RealRecordTests(unittest.TestCase):
         self.assertTrue(any('no historical-engine loader' in f for f in found), found)
 
     def test_the_replay_refuses_without_the_pin(self):
-        ok, found = decision_replay.replay_execution(ROOT, real_log(), RECORD_LINE - 1, [], engine=resume_check)
+        ok, found = decision_replay.replay_execution(ROOT, real_log(), RECORD_LINE - 1, [], read=kept_read, engine=resume_check)
         self.assertFalse(ok)
 
     def test_the_replay_refuses_a_wrong_pin(self):
-        ok, found = decision_replay.replay_execution(ROOT, real_log(), RECORD_LINE - 1, ['0' * 64], engine=resume_check)
+        ok, found = decision_replay.replay_execution(ROOT, real_log(), RECORD_LINE - 1, ['0' * 64], read=kept_read, engine=resume_check)
         self.assertFalse(ok)
 
     def test_the_entry_prints_replayed_for_the_record(self):
@@ -80,7 +93,7 @@ class RealRecordTests(unittest.TestCase):
         def read(repo, args, timeout=30):
             if args[0] == 'status':
                 return {'exit': 0, 'out': b'', 'err': b'', 'error': None}
-            return gitread.run(repo, args, timeout)
+            return kept_read(repo, args, timeout)
         lines = []
         rc = decision_replay.main([ROOT, '--governor-pin', GOVERNOR_PIN, '--historical-engine', HISTORICAL_PIN, PIN], read=read,
                                   out=lines.append)
@@ -93,7 +106,7 @@ class RealRecordTests(unittest.TestCase):
         def read(repo, args, timeout=30):
             if args[0] == 'status':
                 return {'exit': 0, 'out': b'', 'err': b'', 'error': None}
-            return gitread.run(repo, args, timeout)
+            return kept_read(repo, args, timeout)
         lines = []
         rc = decision_replay.main([ROOT], read=read, out=lines.append)
         self.assertEqual(rc, 1, lines)

@@ -2,7 +2,7 @@
 (task TASK-291; DEF-0210; decision D-10443, D4); their drafts were in test_decision_replay_real_record.py until D-10455 gave
 them this module, so that each module runs within the local 110-second cap (test_decision_replay_real_record.py keeps its own tests); the repository root is taken from this file's path; Git runs only through gitread
 and base_files; no test writes a file or starts a process of its own; the records need the repository's history, so a shallow
-clone fails these tests, as it should."""
+clone fails these tests, as it should. Within this module an equal Git read of a replay is made once (kept_read; DEF-0266)."""
 
 import json
 import pathlib
@@ -16,6 +16,19 @@ PIN = 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
 HISTORICAL_PIN = 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'  # the value of the byte-identical copy of an older Resume Check; it stays when PIN changes at A4 (TASK-291)
 LOG_PATH = '.aieos/events.jsonl'
 RECORD_LINE = 13
+
+KEPT = {}  # (repository, arguments) to the first answer of that Git read whose error was None (DEF-0266)
+
+
+def kept_read(repo, args, timeout=30):
+    """gitread.run, with an equal read answered from the first answer whose error is None; a copy of the answer is given."""
+    key = (repo, tuple(args))
+    if key not in KEPT:
+        got = gitread.run(repo, args, timeout)
+        if got['error'] is not None:
+            return got
+        KEPT[key] = got
+    return dict(KEPT[key])
 
 
 def head_of_repo():
@@ -80,7 +93,7 @@ class HistoricalRecordTests(unittest.TestCase):
         spy = Spy()
         getter = self.historical_getter(head)
         for index in indexes:
-            ok, found = decision_replay.replay_execution(ROOT, log, index, [PIN], checked_commit=head, engine=resume_check,
+            ok, found = decision_replay.replay_execution(ROOT, log, index, [PIN], checked_commit=head, read=kept_read, engine=resume_check,
                                                          engine_text=getter, historical={HISTORICAL_PIN: spy})
             self.assertEqual((ok, found), (True, []), index)
         self.assertEqual(spy.calls, len(indexes))
@@ -91,7 +104,7 @@ class HistoricalRecordTests(unittest.TestCase):
         head = head_of_repo()
         getter = self.historical_getter(head)
         ok, found = decision_replay.replay_execution(ROOT, real_log(), RECORD_LINE - 1, [PIN], checked_commit=head,
-                                                     engine=resume_check, engine_text=getter)
+                                                     read=kept_read, engine=resume_check, engine_text=getter)
         self.assertFalse(ok)
         self.assertTrue(any('no historical-engine loader' in f for f in found), found)
 

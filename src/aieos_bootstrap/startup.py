@@ -1,7 +1,7 @@
 """Recovery at start of gov-AIEOS (task TASK-026; specification 1 sections 5.1, 7 and 8; specification 2 sections 6.1,
 6.3 and 6.6; DEF-0030): the third piece of the core's caller, after the Git reader and the submission path.
 
-``recover(root, repo, recorder, now)`` runs specification 1 section 7 at start, before any new event:
+``recover(root, repo, recorder, now)`` runs specification 1 section 7 at start:
 
 1. Arguments (AC1): every argument is checked before anything is read; a wrong one gives a refusal result.
 2. The walk (AC2): HEAD is resolved through gitread.run ("rev-parse"), and every commit reachable from it, every
@@ -62,8 +62,8 @@ Limits (AC13):
   which closes that route on POSIX only, and an absolute entry is trusted as given.
 - The unit tests use stand-ins for the writer except read_log's own test; recover runs end to end over a real store
   only in the watermark's integration test, so the rest of the real store's path is covered by the writer's tests.
-- v0.1 runs one task at a time and recovery runs at start, before any new event, so nothing else writes the log or
-  the store while it runs.
+- v0.1 runs one task at a time. A start of the launcher appends the observed read-set records of gone sessions before
+  recovery (specification 1 revision 10); nothing else writes the log or the store while recovery runs.
 - The walk reads every reachable commit each time: its cost grows with the history, and the bound refuses past it.
 - A commit left out by the body rule stands in Git with no observation.
 - The release and the expiry are separate calls after the appends, so a stop between them is completed by the next
