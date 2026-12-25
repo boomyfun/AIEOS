@@ -1361,6 +1361,77 @@ class GitStore:
 
 MATRIX = 'docs/pre-genesis/decision-matrix.md'
 
+KEPT_FILES = ('.github/workflows/x.yml', 'docs/pre-genesis/measurement-protocol.md',
+              'docs/pre-genesis/measurements/p.md', 'AIEOS-concept.md', 'docs/pre-genesis/CR-002-concept-errata.md',
+              'docs/pre-genesis/CR-009-a-new-one.md', 'docs/pre-genesis/decision-matrix.md',
+              'docs/pre-genesis/constitution.md', 'CLAUDE.md', '.claude/settings.json')
+
+
+class TASK347KeptActs(unittest.TestCase):
+    def test_a_concept_errata_is_refused(self):
+        """TASK-098 AC1 as TASK-347 AC1 adds to it: the text false is refused at "argument" for a write path that is a
+        concept errata, in any case; a file beside the errata or below a folder of that name is not refused."""
+        for path in ('docs/pre-genesis/CR-002-concept-errata.md', 'DOCS/PRE-GENESIS/cr-004.MD'):
+            w, clock = World(), Clock()
+            out = go(w, write=('docs/a.md', path), clock=clock, owner_kept_act='false')
+            got = (out['result'], out['reason'], w.calls, clock.calls)
+            self.assertEqual(got, ('refused', 'argument', [], 0), path)
+            self.assertIn('a concept errata', out['findings'][0])
+        for path in ('docs/pre-genesis/notes-on-CR-002.md', 'docs/pre-genesis/CR-002/a.md', 'docs/CR-002.md'):
+            out = go(World(), write=(path,), owner_kept_act='false')
+            self.assertEqual(out['result'], 'done', (path, out['findings']))
+
+    def test_the_contract_never_ends_false_for_a_single_task_with_a_kept_file(self):
+        """TASK-098 AC1 as TASK-347 AC2 adds to it: the template ends owner_kept_act: false for a single task only when
+        no path of its write set carries a kept act, and for a drafting task, whose write set is its proposals."""
+        def last(kind, path):
+            return launcher._run_contract(kind, TASK, HEAD, 'INT-001', (path,), 'false').splitlines()[-1]
+        for path in KEPT_FILES:
+            self.assertEqual(last('single', path), 'owner_kept_act: true', path)
+            self.assertEqual(last('drafting', path), 'owner_kept_act: false', path)
+        self.assertEqual(last('single', 'docs/a.md'), 'owner_kept_act: false')
+        drafted = launcher._run_contract('drafting', TASK, HEAD, 'INT-001', KEPT_FILES, 'false')
+        for path in KEPT_FILES:
+            self.assertNotIn('    - %s\n' % path, drafted)
+
+    def test_no_template_allows_an_act_beyond_its_files(self):
+        """TASK-098 AC1 as TASK-347 AC3 adds to it: both kinds' contracts allow no shell, network, secret, outside
+        effect, push or tag; git allows the commit only."""
+        for kind in launcher.RUN_KINDS:
+            text = launcher._run_contract(kind, TASK, HEAD, 'INT-001', ('docs/a.md',), 'false')
+            self.assertIn('\n'.join(TAIL) + '\n', text, kind)
+
+    def test_no_kept_file_is_classed_low_by_this_repository_rules(self):
+        """TASK-098 AC1 as TASK-347 AC4 adds to it: by the risk rules of this repository no file of the list is classed
+        low, so a run makes no single task of one; an ordinary page is low."""
+        text = (HERE.parents[2] / 'docs' / 'specs' / 'risk-rules-gov-aieos.md').read_bytes().decode('utf-8')
+        rules = scope_reconcile.rules_from_policy(text)
+        self.assertEqual(scope_drift.path_class(rules, 'docs/a.md'), 'low')
+        for path in KEPT_FILES:
+            self.assertIsNotNone(launcher._run_kept_path(path), path)
+            self.assertNotEqual(scope_drift.path_class(rules, path), 'low', path)
+
+    def test_settings_and_standing_instructions_are_refused_at_any_depth(self):
+        """TASK-098 AC1 as TASK-347 AC1 and AC4 add to it: a path with a part .claude and a file named CLAUDE.local.md,
+        AGENTS.md or .mcp.json, at any depth and in any case, refuses the statement; a run without it makes a contract
+        that ends true."""
+        for path in ('docs/.claude/notes.md', 'docs/CLAUDE.local.md', 'docs/a/claude.LOCAL.md', 'docs/AGENTS.md',
+                     'docs/x/Agents.md', 'docs/.mcp.json'):
+            w, clock = World(), Clock()
+            out = go(w, write=(path,), clock=clock, owner_kept_act='false')
+            got = (out['result'], out['reason'], w.calls, clock.calls)
+            self.assertEqual(got, ('refused', 'argument', [], 0), path)
+            w = World()
+            out = go(w, write=(path,))
+            self.assertEqual(out['result'], 'done', (path, out['findings']))
+            self.assertEqual(written(w)[0][3].splitlines()[-1], 'owner_kept_act: true', path)
+        for path in ('CLAUDE.local.md', 'AGENTS.md', '.mcp.json', 'x/y/.claude/a.json'):
+            self.assertEqual(launcher._run_statement_findings('decision_agent', [path], 'false'),
+                             [launcher._run_kept_path(path)], path)
+            self.assertIsNotNone(launcher._run_kept_path(path), path)
+        for path in ('docs/agents.md.bak', 'docs/my-AGENTS.md', 'docs/CLAUDE.local.md.txt', 'docs/mcp.json'):
+            self.assertIsNone(launcher._run_kept_path(path), path)
+
 
 def row(path, data, revision=1):
     """A decision-matrix row that binds the SHA-256 of data to path in the mapper's form (a)."""

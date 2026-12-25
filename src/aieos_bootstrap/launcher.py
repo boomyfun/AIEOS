@@ -355,7 +355,8 @@ scope_reconcile.read_base, rules_from_policy and scope_drift.path_class, each pa
 lowercased form against the rules with their patterns lowercased, failing closed to no class; a low class gives a
 single task from a fixed template, anything else a drafting task from another fixed template, both ending owner_kept_act: true, or owner_kept_act: false
 when the caller states the text false (task TASK-115: accepted only with source_class decision_agent, and refused when
-a write path is under .github/, is the measurement protocol or is under docs/pre-genesis/measurements/). Each file of
+a write path is under .github/, is the measurement protocol or is under docs/pre-genesis/measurements/, or, task
+TASK-347, is a file that carries another act the owner keeps). Each file of
 the keyword trace (task TASK-163; specification 7 section 3) is written into the contract's traces_to, and into its
 input_state.intent_versions with the SHA-256 of the UTF-8 text that base_files.read_file gives at the head read: step
 "trace", after the intent's checks and before the contract is made; a file not read there refuses with reason "trace"
@@ -2332,16 +2333,44 @@ def _run_trace_versions(read, root, head, trace):
     return tuple(versions)
 
 
+def _run_kept_path(path):
+    """The one list of the files that carry an act the owner keeps (DM A51 item (4); CR-002 part 4 limits 5 and 8;
+    task TASK-347, DEF-0117): None, or the finding that refuses the path, compared without regard to case. .github/
+    carries the workflows and the CI; the measurement protocol and the measurements folder carry the measurements;
+    AIEOS-concept.md and docs/pre-genesis/CR-*.md the concept and its errata; the decision matrix and the constitution
+    the delegation and the base rules; CLAUDE.md, a part .claude at any depth and a file named CLAUDE.local.md,
+    AGENTS.md or .mcp.json at any depth the settings, hooks and standing instructions (a CLAUDE.md below the root is
+    not listed: the risk rules class it critical). Limit 8, a change that weakens an evidence requirement, has no file
+    here beyond the constitution: the class of the assurance model and the risk rules holds it. The other kept acts
+    (money, accounts, tokens, a permission prompt, visibility and security settings, publishing, sending messages,
+    history rewrite, force-push, deleting on GitHub) have no file."""
+    low = path.lower()
+    first = low.split('/')
+    if (first[0] == '.github' or low == 'docs/pre-genesis/measurement-protocol.md'
+            or low == 'docs/pre-genesis/measurements' or low.startswith('docs/pre-genesis/measurements/')):
+        return ('argument: owner_kept_act false is refused for a write path under .github/, the measurement protocol '
+                'or the measurements folder')
+    errata = len(first) == 3 and first[:2] == ['docs', 'pre-genesis'] and first[2].startswith('cr-') \
+        and first[2].endswith('.md')
+    if (errata or '.claude' in first or first[-1] in ('claude.local.md', 'agents.md', '.mcp.json')
+            or low in ('aieos-concept.md', 'docs/pre-genesis/decision-matrix.md', 'docs/pre-genesis/constitution.md',
+                       'claude.md')):
+        return ('argument: owner_kept_act false is refused for a write path that is AIEOS-concept.md, a concept '
+                'errata, the decision matrix, the constitution, CLAUDE.md, CLAUDE.local.md, AGENTS.md, .mcp.json or '
+                'under a .claude folder')
+    return None
+
+
 def _run_statement_findings(source_class, write, owner_kept_act):
     """Step 1, the caller's statement (task TASK-115): none, or exactly the text false with decision_agent and no
-    write path under .github/, equal to the measurement protocol, or equal to or under docs/pre-genesis/measurements
-    (the folder the CI routes to the owner), each compared without regard to case (task TASK-128, DEF-0116): the
-    statement is also refused for a write path equal to AIEOS-concept.md, docs/pre-genesis/decision-matrix.md,
-    docs/pre-genesis/constitution.md or CLAUDE.md, or whose first segment is .claude, compared the same way, under a
-    finding of its own. The refusal is by path only, not by act: an act that stays the owner's outside these paths
-    rests on the approver, and the second gap of DEF-0117 is not closed here. A write path written with a leading ./,
-    with a backslash or with a trailing slash is not normalised by this function (the launch reader and _run_path_ok,
-    whose behaviour is not changed, refuse such a form or do not), so for example ./CLAUDE.md is not refused here."""
+    write path that _run_kept_path refuses (tasks TASK-128 and TASK-347). The statement is judged on the contract the
+    run makes, by act: both templates allow no shell, network, secret, outside effect, push or tag, so the one act a
+    run-made contract holds is the change of the files of its write set, and an act the owner keeps that is no file
+    change cannot be done under it. Which files carry a kept act is told by path. What a file says is not read here:
+    a text of a low file that speaks for the owner stays with the reviews (GOV-005). A write path written with a
+    leading ./, with a backslash or with a trailing slash is not normalised by this function (the launch reader and
+    _run_path_ok, whose behaviour is not changed, refuse such a form or do not), so for example ./CLAUDE.md is not
+    refused here."""
     if owner_kept_act is None:
         return []
     if not (type(owner_kept_act) is str and owner_kept_act == 'false'):
@@ -2350,17 +2379,9 @@ def _run_statement_findings(source_class, write, owner_kept_act):
         return ['argument: owner_kept_act false is accepted only with source_class decision_agent']
     if isinstance(write, (list, tuple)):
         for path in write:
-            if isinstance(path, str) and (path.lower().split('/')[0] == '.github'
-                                          or path.lower() == 'docs/pre-genesis/measurement-protocol.md'
-                                          or path.lower() == 'docs/pre-genesis/measurements'
-                                          or path.lower().startswith('docs/pre-genesis/measurements/')):
-                return ['argument: owner_kept_act false is refused for a write path under .github/, the '
-                        'measurement protocol or the measurements folder']
-            if isinstance(path, str) and (path.lower() in ('aieos-concept.md', 'docs/pre-genesis/decision-matrix.md',
-                                                          'docs/pre-genesis/constitution.md', 'claude.md')
-                                          or path.lower().split('/')[0] == '.claude'):
-                return ['argument: owner_kept_act false is refused for a write path that is AIEOS-concept.md, the '
-                        'decision matrix, the constitution, CLAUDE.md or under .claude/']
+            finding = _run_kept_path(path) if isinstance(path, str) else None
+            if finding is not None:
+                return [finding]
     return []
 
 
@@ -2454,7 +2475,10 @@ def _run_contract(kind, task_id, head, intent_id, write, owner_kept_act=None, ve
     traced files with their versions (traces_to [] and intent_versions {} when there are none, task TASK-163); the
     read set's paths are the traced files, in the order given ([] when there are none), for both kinds: the Work
     Order's compiler adds the write set's files itself, and a read set of every file of a large repository is past
-    its bound (DEF-0142). The contract ends owner_kept_act: true unless the statement is the text false."""
+    its bound (DEF-0142). The contract ends owner_kept_act: true, or false when the statement is the text false and
+    one of two things holds (task TASK-347, DEF-0117): a single task, which run_task makes only for a write set classed
+    low, whose write set has no path that _run_kept_path refuses; or a drafting task, which writes only its three
+    proposal files and so proposes and performs nothing."""
     form = _RUN_SINGLE if kind == 'single' else _RUN_DRAFTING
     paths = list(write) if kind == 'single' else ['docs/proposals/%s-%s.md' % (intent_id, p) for p in _RUN_PROPOSALS]
     values = {'task': task_id, 'head': head, 'intent': intent_id, 'state': writer.STATE_DIR}
@@ -2465,8 +2489,11 @@ def _run_contract(kind, task_id, head, intent_id, write, owner_kept_act=None, ve
     text = _RUN_HEAD % dict(values, kind=filled['kind'], objective=filled['objective'], criteria=filled['criteria'],
                             paths=''.join('    - %s\n' % p for p in paths), traces=traces, versions=entries,
                             reads=reads)
+    kept = 'true'
+    if owner_kept_act == 'false' and (kind != 'single' or all(_run_kept_path(p) is None for p in paths)):
+        kept = 'false'
     return text + _RUN_TAIL % {'risk': filled['risk'], 'gates': filled['gates'], 'success': filled['success'],
-                               'kept': 'false' if owner_kept_act == 'false' else 'true'}
+                               'kept': kept}
 
 
 def _run_append(append, root, event_type, payload, event_id, now, recorder, task_id, stuck):

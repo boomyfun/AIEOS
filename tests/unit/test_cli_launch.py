@@ -989,7 +989,8 @@ class TASK128StatementPaths(unittest.TestCase):
                    'docs/pre-genesis/decision-matrix.md', 'DOCS/PRE-GENESIS/Decision-Matrix.md',
                    'docs/pre-genesis/constitution.md', 'Docs/Pre-Genesis/CONSTITUTION.md',
                    'CLAUDE.md', 'claude.md', 'Claude.Md',
-                   '.claude', '.CLAUDE', '.claude/settings.json', '.Claude/settings.local.json', '.claude/hooks/x.py']
+                   '.claude', '.CLAUDE', '.claude/settings.json', '.Claude/settings.local.json', '.claude/hooks/x.py',
+                   'x/.claude/settings.json']
     OLD_REFUSED = ['.github/workflows/x.yml', '.GITHUB/x', 'docs/pre-genesis/measurement-protocol.md',
                    'docs/pre-genesis/measurements', 'docs/pre-genesis/measurements/m1.md']
     OLD_TEXT = ('argument: owner_kept_act false is refused for a write path under .github/, the measurement protocol '
@@ -1018,7 +1019,7 @@ class TASK128StatementPaths(unittest.TestCase):
         starts like one, is not refused by the new rule."""
         for path in ['docs/notes/claude.md.txt', 'notes/.claude-notes.md', 'src/claude.md', 'docs/aieos-concept.md',
                      'docs/pre-genesis/decision-matrix.md.bak', 'docs/pre-genesis/constitution.md.old',
-                     'x/.claude/settings.json', '.claudex', '.claude-notes/a.md', 'claude.mdx', 'aieos-concept.md.txt']:
+                     '.claudex', '.claude-notes/a.md', 'claude.mdx', 'aieos-concept.md.txt']:
             self.assertEqual(launcher._run_statement_findings('decision_agent', [path], 'false'), [], path)
 
     def test_no_statement_and_other_sources_are_unchanged(self):
