@@ -1,0 +1,220 @@
+# Task contract TASK-344 (DEF-0162: ci_evidence refuses a step that said "no task" and a test step that the log does not show as run; session a8e50aac; the next free id after TASK-343).
+# Authority: DEF-0162 (Log of 2026-12-25); D-11489 (the design must refuse a test step that ends early or whose tests are all skipped); D-11514 (the eight rulings on the first draft) and D-11515, the decision that approves this text.
+# The base commit, the two intent_versions values, the forbidden module list, the search figures and the batch line are filled by machine at write time (rule 17).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: src/aieos_bootstrap/ci_evidence.py and two unit test files (about 45 lines outside tests; limits 8 files and 500 lines).
+# THE RULE. Both checks run after the rerun agreement and before the maker, on every eligible run and attempt.
+#  (1) "no task": any line of the job checks, whatever its step column, whose message is exactly one of these nine texts refuses the
+#      call with the reason detect, whether or not a type is wanted: "G0 scope: no task", "G1 build: no task", "lint: no task",
+#      "unit_test: no task", "integration_test: no task", "property_test: no task", "deterministic_rule: no task", "OPS-003: no task",
+#      "static_security_analysis: no task". The echoed script lines carry colour codes and more text, so equality does not match them.
+#  (2) test runs: for every step whose name is that of a wanted test type (unit_test, integration_test, property_test) and whose
+#      metadata concludes success: among the lines of the job checks under that step name, after the first ##[endgroup], exactly one
+#      message of the form "Ran N tests in Xs" (or "Ran 1 test in Xs") with N above 0; the next non-empty message is "OK" or
+#      "OK (...)"; a "skipped=k" in it has k below N. Otherwise, a step with no such lines among them, the reason log_format.
+# Forms as in the saved log of main's run 51710277180: "Ran 4733 tests in 116.388s" then "OK (skipped=1)"; integration_test 320 and
+# property_test 253, each then "OK".
+# WHAT THIS DOES NOT STOP: code of the head that prints a "Ran N tests in" line and an "OK" line of its own and ends the process with 0
+# before the runner's own lines, or that replaces the runner, still passes.
+# DEF-0162 does NOT close with this task. Its point (c) (counts from logs the code under test can write, in the GOV-003 base tests step)
+# and deliberate code of the head stay in the item and are not an accepted limit (master plan section 6 point (6) (a)). Whether what
+# remains blocks v0.1 is ruled at the acceptance.
+# CHANGES TO APPROVED CRITERIA: none. Nothing is relaxed: the change only refuses more.
+# OUT OF SCOPE: .github/** (its own decision, DM A66); gate_records.py; eval_inputs.py; evaluation.py; governor.py; decision_replay*.py;
+# a new refusal reason.
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, status open, resumed or waiting-owner, naming ci_evidence, _detect_line or
+# test_eval_inputs; command and output: fill344.py, r23_344.txt, 10 lines, sha256 1c284afc68ed84cec5a09af92f07a0e248e1bf60a9b1413ec8cc72411759007c):
+# DEF-0162: taken in part (AC1 to AC5), stays open. DEF-0115: not taken, (5): it stays open for hand-written CI records and ci_fetch
+# answers, which this function does not see. DEF-0137: not taken, (3): where the saved CI texts are kept needs its own design.
+# BATCH (master plan section 6 point (6) (c)): a product task, not a clean-up task, since its acceptance closes no item; git read of the opening commit: DEF-0162 added f8ba35df973c570c6bc5783c38d9c077a7e29a3d 2026-12-01.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**). owner_kept_act is false. ci_evidence.py is on EVIDENCE_DEFINING_PATHS,
+# so the CI reports a GOV-003 evaluator change.
+# BASE TESTS, from reading, not from a run (the code-commit request shows the list that a run gives, and a failing base test not
+# explained there is a stop). Two tests give a successful unit_test step with a log that holds no line of it, so both fail at the new
+# code and get log lines: tests/unit/test_ci_evidence.py test_a_wanted_type_gives_its_record, and tests/unit/test_eval_inputs.py
+# test_a_plan_check_named_unit_test_stays_uncovered_and_the_type_record_is_made. Read and not affected:
+# tests/unit/test_evaluation_intake.py (its ci_evidence call wants no type), test_evaluation_sources.py (its eval_inputs calls pass no
+# run), test_decision_replay_texts.py (a profile with unit_test, and no unit_test step in the metadata), test_evaluate_command.py
+# (eval_inputs is a stand-in), tests/integration/test_evaluation_repo.py and tests/property/test_evaluation_properties.py (neither
+# calls eval_inputs or ci_evidence).
+# KNOWN LIMITS: (1) the deliberate case above. (2) for the other mapped steps a step with no log lines at all does not refuse.
+# (3) a test that prints a line of the Ran form inside its step refuses the whole evaluation.
+task: TASK-344
+contract_version: v1
+task_type: implementation
+objective: >-
+  ci_evidence refuses the CI data of a task commit when a step said "no task", or when a successful test step's log does not show
+  that tests ran, so that the accidental cases of DEF-0162 give no evidence.
+traces_to:
+  - docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md
+  - docs/specs/spec-02-aieos-file-format.md
+input_state:
+  base_commit: ee2d41d0e723561d034f132ca3e9f82e2a14f3f1
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md: 10284c46b0a0e44775db4ba5aa8ee8e1d1e8d8289d4a7556dd4ceb8c7909f6da
+    docs/specs/spec-02-aieos-file-format.md: c798628fef3329e7ad2d429b811436b9f74e2adf55f48ef87c19583b5152fbc5
+write_set:
+  paths:
+    - src/aieos_bootstrap/ci_evidence.py
+    - tests/unit/test_ci_evidence.py
+    - tests/unit/test_eval_inputs.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md
+    - src/aieos_bootstrap/gate_records.py
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/decision_replay_texts.py
+    - .github/workflows/aieos-checks.yml
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      ci_evidence.py. A line of the job checks whose message is exactly one of the nine "no task" texts, in any eligible run or
+      attempt and under any step column, refuses with the reason detect and a detail that names the text; no record is returned.
+      It applies with and without wanted types. The same text inside a longer message, such as an echoed script line, does not
+      refuse.
+  - AC2: >-
+      A wanted test type whose step concluded success refuses, with the reason log_format, unless the step's lines after its first
+      endgroup hold exactly one "Ran N tests in" line with N above 0, followed by an OK line with fewer skipped than N. Cases: no
+      line of the step at all, no Ran line, N of 0, every test skipped, two Ran lines, a FAILED line, each refused; the passing
+      forms of the saved log, and "Ran 1 test", accepted. Every eligible run and attempt is checked.
+  - AC3: >-
+      A step that concluded failure, or is absent from the metadata, gets no test-run check; a test step whose type is not wanted
+      gets none either. Both new checks come after the rerun agreement and before the maker; the order of the refusals that exist
+      now does not change.
+  - AC4: >-
+      The reasons stay the closed set that the module docstring names.
+  - AC5: >-
+      The module docstring says what is checked, what is not (the limits (1) and (2) of this contract), and what deliberate code of
+      the head can still do.
+  - AC6: >-
+      Nothing outside the write set changes. CI's replay (decision_replay.py) does not call ci_evidence, and its counts on main
+      after the landing equal those before it. decision_replay_texts.py, a local check, does call it through eval_inputs; the saved
+      records it can reach are the decision.acceptance lines 113, 612, 628 and 631 of .aieos/events.jsonl, and where the saved
+      texts of a line are on this machine the check gives the same answer at the old and the new code. Where they are not, the
+      acceptance text says so.
+  - AC7: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds CR, tab
+      or a non-ASCII character; the whole suite, one module per run, in a clone; the old and the new ci_evidence, run on the saved
+      log and metadata of TASK-343's branch run, give the same answer; CI of the task branch with aieos-checks and aieos-native
+      succeeding and the expected shape written before the push; a Haiku 5.5 reviewer and a decision_agent_review bound to the
+      evaluated commit, each finding B, U or W, both asking also whether a sound run can now be refused and whether each sentence
+      of specification 2 section 10 point 11 on test steps is true of the new code.
+  - AC8: >-
+      After the landing, specification 2 revision 41 rewords the sentence on how code of the head can end a test step in success.
+      The acceptance text says which of INV-005 to INV-008 the property tests cover and which they do not; says, for each record
+      of a test type it rests on, that DEF-0162 is open and how many tests the log counts as run and skipped; says the count of
+      blocking items; and says what of DEF-0162 remains and whether it blocks v0.1.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
