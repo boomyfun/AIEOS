@@ -1,6 +1,6 @@
 # DEF-0268: a CI record with a gate key is bound by the gate's step and counted by its evidence type, so one step can meet the entry of another type
 
-- Status: open
+- Status: done
 - Opened: 2026-12-25 (session a8e50aac; at the acceptance of TASK-342, D-11497)
 - Deferred by: decision agent (A41, A51), D-11496 (3) and D-11497 (3), on AC10 of docs/tasks/TASK-342.yaml
 - Decision group: A (code in src; a change of specification 2 rule (E) is its own revision)
@@ -32,3 +32,4 @@ Grep over docs/Deferred, pattern `_ci_binding|gate key|rule \(E\)|binds by the g
 
 ## Log
 - 2026-12-25: opened (D-11497).
+- 2026-12-25 (session a8e50aac; TASK-343, docs/runs/TASK-343-acceptance.md; decided by: decision agent (A41, A51), D-11511, D-11512 and D-11513): done. Rule (E) lowers a record of the external CI class that has both a gate key and an evidence_type key (design (a) of D-11500). Landed at 65af8ff65b2917c9d23a5ae265484d77aa3e4d0d; main's CI run 51710277180 passed.
