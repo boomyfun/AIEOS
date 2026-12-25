@@ -111,7 +111,7 @@ _NO_TASK = frozenset(name + ': no task' for name in (
     'G0 scope', 'G1 build', 'lint', 'unit_test', 'integration_test', 'property_test', 'deterministic_rule', 'OPS-003',
     'static_security_analysis'))
 _TEST_TYPES = ('unit_test', 'integration_test', 'property_test')
-_RAN = re.compile(r'Ran ([0-9]+) tests? in [0-9]+[.][0-9]+s')
+_RAN = re.compile(r'Ran (?:1 test|([0-9]+) tests) in [0-9]+[.][0-9]+s')
 _OK = re.compile(r'OK(?: [(](.*)[)])?')
 _SKIPPED = re.compile(r'skipped=([0-9]+)')
 
@@ -255,7 +255,7 @@ def _detect_line(log, task_id, contract_sha256):
 
 
 def _tests_ran(messages):
-    """Whether the messages of one test step, after its first endgroup, show one run of at least one test that passed."""
+    """Whether the messages of one test step, after its first endgroup, show one OK run of more tests than it skipped."""
     if _ENDGROUP not in messages:
         return False
     output = [message for message in messages[messages.index(_ENDGROUP) + 1:] if message]
@@ -263,7 +263,7 @@ def _tests_ran(messages):
     if len(ran) != 1:
         return False
     at, match = ran[0]
-    count = int(match.group(1))
+    count = int(match.group(1) or 1)
     if count == 0 or at + 1 == len(output):
         return False
     end = _OK.fullmatch(output[at + 1])

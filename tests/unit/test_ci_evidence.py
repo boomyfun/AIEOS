@@ -746,6 +746,16 @@ class TASK344NoTask(unittest.TestCase):
             out = call(runs=[run(log=first), run(attempt=2, log=second)])
             self.assertEqual(out['refusal']['reason'], 'detect')
 
+    def test_the_rerun_agreement_comes_first(self):
+        failed = [step('G1 build', 'failure') if s['name'] == 'G1 build' else s for s in all_steps()]
+        bad = BRANCH_LOG + line('G1 build', 'G1 build: no task')
+        out = call(runs=[run(conclusion='failure', steps=failed, log=bad), run(attempt=2, log=bad)])
+        self.assertEqual(refusal(out), ('rerun', 'the attempts disagree on the step G1 build'))
+
+    def test_a_line_that_ends_with_crlf_is_read_too(self):
+        bad = (BRANCH_LOG + line('G1 build', 'G1 build: no task')).replace('\n', '\r\n')
+        self.assertEqual(refusal(call(runs=[run(log=bad)])), ('detect', 'run 100 attempt 1: a step says "G1 build: no task"'))
+
     def test_a_longer_message_and_another_job_do_not_refuse(self):
         echoed = line('G1 build', '\x1b[36;1mecho "G1 build: no task"; exit 0\x1b[0m')
         other = line('G1 build', 'G1 build: no task').replace('checks\t', 'other\t', 1)
@@ -776,7 +786,7 @@ class TASK344TestRuns(unittest.TestCase):
         for output in ((), ('OK',), ('Ran 0 tests in 0.000s', '', 'OK'), ('Ran 4 tests in 0.001s', '', 'OK (skipped=4)'),
                        ('Ran 4 tests in 0.001s', 'OK', 'Ran 4 tests in 0.001s', 'OK'), ('Ran 4 tests in 0.001s',),
                        ('Ran 4 tests in 0.001s', '', 'FAILED (failures=1)'), ('Ran 4 tests in 0.001s', 'x', 'OK'),
-                       ('OK', 'Ran 4 tests in 0.001s')):
+                       ('OK', 'Ran 4 tests in 0.001s'), ('Ran 4 test in 0.001s', 'OK'), ('Ran 11 test in 0.001s', 'OK')):
             cases.append(BRANCH_LOG + step_log('unit_test', *output))
         cases.append(BRANCH_LOG + step_log('integration_test', 'Ran 4 tests in 0.001s', 'OK'))
         for log in cases:
@@ -801,6 +811,13 @@ class TASK344TestRuns(unittest.TestCase):
         for given in (None, copy.deepcopy(BOTH)):
             steps = all_steps() + [step(name) for name in self.NAMES]
             self.assertIsNone(call_typed(given, [run(steps=steps)])['refusal'])
+
+    def test_a_wanted_type_that_is_no_test_type_gets_no_check(self):
+        for kind in ('deterministic_rule', 'static_security_analysis'):
+            steps = all_steps() + [step(gate_records._TYPE_STEPS[kind])]
+            out = call_typed([{'dimension': 'functional', 'evidence_type': kind}], [run(steps=steps)])
+            self.assertIsNone(out['refusal'], kind)
+            self.assertEqual([r['outcome'] for r in out['records'] if 'evidence_type' in r], ['pass'])
 
 
 class TASK195CiRun(unittest.TestCase):
