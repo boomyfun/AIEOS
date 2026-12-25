@@ -1,17 +1,296 @@
 """Unit tests of the replay of a decision.acceptance record of an older governor (task TASK-345; DEF-0137):
 --historical-governor, its start gate and the two paths of _replay_acceptance. Every Git answer is a stand-in; no test runs
-Git, starts a process or writes a file. The World of test_decision_replay_acceptance holds the record: its ruleset_version
-names OLD, the hash of the governor at its policy_ref, and the governor at the checked commit is another one, NEW."""
+Git, starts a process or writes a file. The World below holds the record: its ruleset_version names OLD, the hash of the
+governor at its policy_ref, and the governor at the checked commit is another one, NEW. The text from the line that binds
+ROOT to the last line of with_manifest is a byte-identical copy of the same text of test_decision_replay_acceptance, since
+the CI's import rule refuses a module shared between test files; TheCopiedFixture fails when the two texts differ, and a
+change of one is made in both."""
 
 import ast
+import copy
+import datetime
 import hashlib
 import json
 import pathlib
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import decision_replay
-from test_decision_replay_acceptance import OTHER_GOVERNOR, PIN, ROOT, World, with_manifest
+from aieos_bootstrap import decision_replay, eventlog
+
+ROOT = str(pathlib.Path(__file__).resolve().parents[2])
+TASK = 'TASK-900'
+NOW = datetime.datetime(2026, 11, 27, 12, 0, 0, tzinfo=datetime.timezone.utc)
+FENCE = {'epoch': 'e0', 'counter': 1}
+
+A_SHA = 'b6a98d9ce9a2d9149288fa3df42d377c3e42737afdcdaf714e33c0a100b51060'
+PIN = '94e9304305697f915bc3f98960ee965e0336553782241fb94446db5bc42c1a48'
+P = '1122ff902969e417bce3569c1568f0b02a02ab31'
+CONTRACT_SHA = 'f0d969d4fee48a4ff15eb407d4c18a099a338a0453f0ff188dd109bd803c6906'
+E = '7fd8ed7d0544f6387f2f8aa3a08724133879983f'
+CONTENT = '4c92dbd91d3b07f95676dcbf7f6ff1bd5dcda1cb31f042a00c2065e8452c3deb'
+RECORD_ID = 'decision-9c6f2b96a051418db9beb944443bde0918d83274a747918084e657175e102e18'
+EVENT_ID = '9412c94ca85ddcd95947a19d8e2f7d627b591f4691143210217c085860a5aa4a'
+RECORD_ID_NOTED = 'decision-553b8196a98b285ba39f3a49350e7d705cdfc1b6d14a3e9c3936b3bc51f2bc64'
+EVENT_ID_NOTED = '5ee2b77d5f4ad945996255db5ebf5db2622912c60d4ec148d7384c60aed7ab27'
+
+POLICY_PATH = 'docs/specs/evaluation-policy-gov-aieos.md'
+GOVERNOR_PATH = 'src/aieos_bootstrap/governor.py'
+RESUME_PATH = 'src/aieos_bootstrap/resume_check.py'
+CONTRACT_PATH = 'docs/tasks/TASK-900.yaml'
+LOG_PATH = 'state/events.jsonl'
+POLICY_TEXT = ('## 3. The sources\n\n```yaml\nowner_kept_rules: []\narticles: []\ndefault_profiles:\n  low:\n'
+               '    - {dimension: functional, evidence_types: [build]}\nrequirement_profiles: []\ndelegation: true\n'
+               'auto_accept:\n  low: false\n```\n')
+RISK_TEXT = ('## 3. The rules\n\n```yaml\npolicy_version: v7\nrisk_rules:\n'
+             '  - match: { paths: ["docs/**", "src/**"] }\n    risk: low\n```\n')
+GOVERNOR_TEXT = '# a stand-in governor file: the replay hashes it and imports the real module\n'
+OTHER_GOVERNOR = '# another stand-in governor file\n'
+RESUME_TEXT = '# a stand-in resume check file\n'
+RESUME_PIN = hashlib.sha256(RESUME_TEXT.encode('utf-8')).hexdigest()
+A_TEXT = 'alpha\n'
+DM_TEXT = '# DM\n\n| A1 | `docs/a.md` revision 3 (%s), a row |\n' % A_SHA
+CONTRACT_FORM = ('task: TASK-900\ncontract_version: v1\ntraces_to:\n  - docs/a.md\ninput_state:\n  base_commit: %s\n'
+                 '  intent_versions:\n    docs/a.md: %s\nwrite_set:\n  paths:\n    - docs/b.md\nread_set:\n  paths:\n'
+                 '    - docs/a.md\nacceptance_criteria:\n  - AC1: x\nrisk: low\nautonomy:\n  budgets: {retries: 1}\n'
+                 'verification_plan:\n  - {gate: G0, check: scope}\nowner_kept_act: false\n')
+
+PAYLOAD = {
+    'fact_kind': 'interpretation', 'source_class': 'deterministic_tool_local',
+    'recorder': 'src/aieos_bootstrap/governor.py', 'subject': 'TASK-900', 'governor_identity': None,
+    'scenario_set_hash': None, 'policy_version': 'v7', 'level_version': 'L1:v7',
+    'ruleset_version': 'governor-sha256:' + PIN, 'decision': 'INSUFFICIENT_EVIDENCE', 'next_task_state': 'REWORK',
+    'table_row': 3, 'task_content_hash': CONTENT, 'evaluated_commit': E, 'intent_versions': {'docs/a.md': 'v3'},
+    'profile_used': [{'dimension': 'functional', 'required': ['build'], 'satisfied_by': [],
+                      'missing_types': ['build']}],
+    'missing_gates': ['G0'], 'blocking': [], 'failed_gates': [], 'reverify': [], 'approval_record': None,
+    'uncovered': [
+        'advisory: decisions of this governor are advisory (governor-spec.md section 10)',
+        'inputs: the inputs of governor-spec.md section 3.2 are values given to evaluate, not read from the repository',
+        "identity: governor_identity and scenario_set_hash are for the caller; source_class and recorder are this "
+        "module's defaults, not the channel or the identity that specification 2 section 6.4 names",
+    ],
+    'rests_on_ai': {'entries': [], 'approval': False},
+    'record_id': RECORD_ID,
+}
+OTHER_RECORD = {'record_id': 'rec-x', 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+                'recorder': 'x', 'subject': 'TASK-900'}
+GATED = ('aieos_bootstrap.governor', 'aieos_bootstrap.evaluation_sources', 'aieos_bootstrap.evaluation',
+         'aieos_bootstrap.evaluation_intake')
+
+# TASK-168: the manifest record that aieos evaluate appends before its decision. The literal ids below are typed here from
+# a separate script that imports none of the code under test.
+MANIFEST_RECORDER = 'tests'
+MANIFEST_SHA = '3a8aac405695f65336c3a099fe17d3ed21177bee427ac4c7d4c83d139cd90ff6'
+MANIFEST_ID = '102dca4299bbe5bd1986bbf4ad686c5fbf9b2b8a9391c78b9b19eade8ae34ff5'
+MANIFEST_EVENT = 'dd87d82f496f74d68334e54305933fc3a8f4cf9abdaea4d1ec489d95eb6c1b57'
+RECORD_ID_M = 'decision-b3b1b9a86951ce5c593276d4390a005c047702a141f9c8aa0dffe09e5527efeb'
+EVENT_ID_M = 'a7e56a5e99fd1230bd75fc350f2801327efdf073a8047c473ba2dd03c5117535'
+RECORD_ID_NOTED_M = 'decision-260c04c8cf1e81dd5898105c2e11b867b9d55783683ec27bc0f6de9efefe5293'
+EVENT_ID_NOTED_M = '1fa86502877fd45bfd24dbd113aefa23691540173cedc14c68c2115c622c8979'
+NO_MANIFEST = 'manifest: no manifest record of the log before the line matches'
+
+
+def read_entry(path, commit, text):
+    data = text.encode('utf-8')
+    return {'path': path, 'commit': commit, 'blob': gid('blob', data), 'sha256': hashlib.sha256(data).hexdigest()}
+
+
+def held():
+    """The values of the manifest of the default world, as the command writes them with one saved CI run."""
+    return {
+        'task_id': TASK, 'evaluated_commit': E, 'policy_ref': P, 'contract_sha256': CONTRACT_SHA,
+        'provenance': [
+            read_entry(POLICY_PATH, P, POLICY_TEXT),
+            read_entry('docs/specs/risk-rules-gov-aieos.md', P, RISK_TEXT),
+            read_entry(GOVERNOR_PATH, P, GOVERNOR_TEXT),
+            {'pin': 'ci_log', 'value': PIN, 'logs': 1},
+            {'contract': CONTRACT_SHA, 'commit': E},
+            read_entry('docs/pre-genesis/decision-matrix.md', P, DM_TEXT),
+            read_entry('docs/a.md', P, A_TEXT),
+            {'source': 'intent_versions', 'state': 'mapped', 'versions': {'docs/a.md': 'v3'}}],
+        'ci': {'head_sha': E, 'workflow_path': '.github/workflows/aieos-checks.yml',
+               'detect_line': 'G0 detect: task TASK-900 contract commit %s base %s' % (P, P),
+               'contract_sha256': CONTRACT_SHA,
+               'runs': [{'run_id': 1, 'attempt': 1, 'log_sha256': 'a' * 64}]},
+        'files': [{'name': 'api-1-1.json', 'sha256': 'b' * 64}]}
+
+
+def manifest_of(values, event_id=None, **changes):
+    """(the record.added payload, its event id) of a manifest over values; changes replace keys of the payload."""
+    text = json.dumps(values, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
+    digest = hashlib.sha256(text.encode('utf-8')).hexdigest()
+    record_id = hashlib.sha256('\n'.join(('evaluation-manifest', values['task_id'], values['evaluated_commit'],
+                                          digest)).encode('utf-8')).hexdigest()
+    payload = {'record_id': record_id, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+               'recorder': MANIFEST_RECORDER, 'subject': TASK, 'evidence_type': 'evaluation_manifest',
+               'commit': values['evaluated_commit'], 'refers_to': digest, 'basis': [text]}
+    payload.update(changes)
+    if event_id is None:
+        event_id = hashlib.sha256('\n'.join(('evaluation-record', TASK, payload['record_id'])).encode('utf-8')).hexdigest()
+    return payload, event_id
+
+
+def violation_of(record_id):
+    """A violation.detected payload of the task under record_id (task TASK-259)."""
+    return {'record_id': record_id, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
+            'outcome': 'blocking', 'blocking_kind': 'violation', 'recorder': MANIFEST_RECORDER, 'subject': TASK,
+            'evidence_type': 'shell_not_allowed', 'refers_to': 'x'}
+
+
+def ok(out):
+    return {'exit': 0, 'out': out, 'err': b'', 'error': None}
+
+
+def failed():
+    return {'exit': 128, 'out': b'', 'err': b'fatal', 'error': None}
+
+
+def gid(kind, data):
+    return hashlib.sha1(b'%s %d\x00' % (kind.encode('ascii'), len(data)) + data, usedforsecurity=False).hexdigest()
+
+
+def _raw_tree(listing):
+    """The raw bytes of a tree, from the text listing that this module's stand-in holds (task TASK-250: evaluation reads
+    a tree with "cat-file -t" and "cat-file tree")."""
+    out = b''
+    for line in listing.split(b'\n'):
+        if line:
+            head, name = line.split(b'\t', 1)
+            mode, _, ident = head.split(b' ')
+            out += mode.lstrip(b'0') + b' ' + name + b'\0' + bytes.fromhex(ident.decode('ascii'))
+    return out
+
+
+class Git:
+    """A stand-in for gitread.run over objects held in memory: ids are Git's own hashes of the objects."""
+
+    def __init__(self):
+        self.objects = {}
+        self.diffs = {}
+        self.view = {}  # TASK-192: a tree id -> the id of the tree that a read of it shows (the changed paths made present)
+        self.calls = []
+        self.override = {}
+
+    def put(self, kind, data):
+        oid = gid(kind, data)
+        self.objects[oid] = (kind, data)
+        return oid
+
+    def tree_of(self, files):
+        top = {}
+        for path, text in files.items():
+            parts = path.split('/')
+            d = top
+            for part in parts[:-1]:
+                d = d.setdefault(part, {})
+            d[parts[-1]] = text
+
+        def make(d):
+            entries = []
+            for name, value in d.items():
+                if isinstance(value, dict):
+                    entries.append(('040000', 'tree', make(value), name))
+                else:
+                    entries.append(('100644', 'blob', self.put('blob', value.encode('utf-8')), name))
+            return self.put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('utf-8'))
+        return make(top)
+
+    def commit(self, tree, parents=(), message='m\n'):
+        head = 'tree %s\n' % tree + ''.join('parent %s\n' % p for p in parents)
+        text = head + 'author A B 1 +0000\ncommitter A B 1 +0000\n\n' + message
+        return self.put('commit', text.encode('utf-8'))
+
+    def __call__(self, repo, args, timeout=None):
+        self.calls.append(list(args))
+        key = tuple(args)
+        if key in self.override:
+            return self.override[key]
+        oid = args[-1]
+        if args[0] == 'rev-parse':
+            return ok((oid + '\n').encode('ascii')) if oid in self.objects else failed()
+        if args[:2] == ['cat-file', '-t'] and oid in self.objects:
+            return ok((self.objects[oid][0] + '\n').encode('ascii'))
+        if args[:2] == ['cat-file', '-p'] and oid in self.objects:
+            return ok(self.objects[self.view.get(oid, oid)][1])
+        if args[:2] == ['cat-file', 'tree'] and oid in self.objects:
+            return ok(_raw_tree(self.objects[self.view.get(oid, oid)][1]))
+        if args[0] == 'diff-tree' and oid in self.diffs:
+            return ok(self.diffs[oid])
+        return failed()
+
+
+def compact(event):
+    return json.dumps(event, sort_keys=True, separators=(',', ':')).encode('utf-8')
+
+
+class World:
+    """The policy commit, the task commit, the event log with one acceptance line and the checked commit that holds it."""
+
+    def __init__(self, policy_text=POLICY_TEXT, governor_at_policy=GOVERNOR_TEXT, governor_checked=GOVERNOR_TEXT,
+                 changed=('docs/b.md', 'docs/c.md'), records=(), payload=PAYLOAD, event_id=EVENT_ID,
+                 resume_text=RESUME_TEXT, contract_form=CONTRACT_FORM, manifest=(), mutate=None, detected=()):
+        g = self.git = Git()
+        base = {POLICY_PATH: policy_text, 'docs/specs/risk-rules-gov-aieos.md': RISK_TEXT,
+                GOVERNOR_PATH: governor_at_policy, 'docs/pre-genesis/decision-matrix.md': DM_TEXT, 'docs/a.md': A_TEXT,
+                RESUME_PATH: resume_text}
+        self.policy = g.commit(g.tree_of(base), message='policy\n')
+        self.contract = contract_form % (self.policy, A_SHA)
+        files = dict(base, **{CONTRACT_PATH: self.contract})
+        shown = g.tree_of(dict(dict.fromkeys(changed, 'x'), **files))
+        real = g.tree_of(files)
+        g.view[real] = shown
+        self.evaluated = g.commit(real, parents=(self.policy,),
+                                  message='work\n\nAIEOS-Task: TASK-900\n')
+        g.diffs[self.evaluated] = b''.join(name.encode('utf-8') + b'\x00' for name in changed)
+        log = self.append(b'', 'task.approved', {
+            'contract_version': 'v1', 'contract_hash': hashlib.sha256(self.contract.encode('utf-8')).hexdigest(),
+            'approval_record': 'rec-a'}, 'a1')
+        lease = {'task_id': TASK, 'fencing_token': FENCE, 'expires_at': NOW + datetime.timedelta(hours=1)}
+        log = self.append(log, 'task.submitted', {'commit': self.evaluated, 'compensating': False}, 's1',
+                          fencing_token=FENCE, lease=lease)
+        for n, record in enumerate(records, 1):
+            log = self.append(log, 'record.added', record, 'r%d' % n)
+        for record, record_event in manifest:
+            log = self.append(log, 'record.added', copy.deepcopy(record), record_event)
+        for n, record in enumerate(detected, 1):
+            log = self.append(log, 'violation.detected', copy.deepcopy(record), 'v%d' % n)
+        self.index = log.count(b'\n')
+        self.log = self.append(log, 'decision.acceptance', copy.deepcopy(payload), event_id)
+        if mutate is not None:
+            self.log = mutate(self.log)
+        checked = dict(base, **{GOVERNOR_PATH: governor_checked, LOG_PATH: self.log.decode('utf-8')})
+        self.checked = g.commit(g.tree_of(checked), parents=(self.evaluated,), message='state\n')
+
+    @staticmethod
+    def append(log, event_type, payload, event_id, fencing_token=None, lease=None):
+        r = eventlog.append(log, event_type, payload, event_id, NOW, task_id=TASK, fencing_token=fencing_token,
+                            lease=lease)
+        assert r.result == 'appended', (r.result, r.findings)
+        return log + r.line
+
+    def changed_line(self, change):
+        """The log with the acceptance line changed by change(event)."""
+        lines = self.log.split(b'\n')[:-1]
+        event = json.loads(lines[self.index].decode('utf-8'))
+        change(event)
+        lines[self.index] = compact(event)
+        return b'\n'.join(lines) + b'\n'
+
+    def replay(self, log=None, repo=ROOT, pin=PIN):
+        return decision_replay._replay_acceptance(repo, self.log if log is None else log, self.index, pin, self.checked,
+                                                  self.git)
+
+
+def with_manifest(noted=False):
+    """The keywords of a world whose log holds the manifest record and whose decision counts it."""
+    mid = MANIFEST_ID + ': not used: no commit binding'
+    payload = copy.deepcopy(PAYLOAD)
+    notes = (['rec-x: not used: no evidence type or gate'] if noted else []) + [mid]
+    payload['uncovered'] = payload['uncovered'] + notes
+    payload['record_id'] = RECORD_ID_NOTED_M if noted else RECORD_ID_M
+    return {'manifest': [manifest_of(held())], 'payload': payload,
+            'event_id': EVENT_ID_NOTED_M if noted else EVENT_ID_M}
+
 
 OLD = PIN
 NEW = hashlib.sha256(OTHER_GOVERNOR.encode('utf-8')).hexdigest()
@@ -250,6 +529,19 @@ class TheSources(unittest.TestCase):
             with self.subTest(words=words):
                 self.assertIn(words, doc)
         self.assertTrue(any('--historical-governor' in limit for limit in decision_replay.LIMITS))
+
+
+class TheCopiedFixture(unittest.TestCase):
+
+    def test_the_copied_fixture_is_the_text_of_the_acceptance_module(self):
+        """TASK-345 AC5: the World of these tests is, text for text, the one of test_decision_replay_acceptance."""
+        here = pathlib.Path(__file__).resolve()
+        mine, theirs = (path.read_bytes().decode('utf-8').replace('\r\n', '\n')
+                        for path in (here, here.with_name('test_decision_replay_acceptance.py')))
+        mine = mine.split('\nROOT = ', 1)[1].split('\n\n\nOLD = PIN\n', 1)[0]
+        theirs = theirs.split('\nROOT = ', 1)[1].split('\n\n\nclass TheFixture(', 1)[0]
+        self.assertIn('\nclass World:\n', mine)
+        self.assertEqual(mine, theirs)
 
 
 if __name__ == '__main__':
