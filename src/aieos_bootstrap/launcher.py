@@ -2340,24 +2340,34 @@ def _run_kept_path(path):
     AIEOS-concept.md and docs/pre-genesis/CR-*.md the concept and its errata; the decision matrix and the constitution
     the delegation and the base rules; CLAUDE.md, a part .claude at any depth and a file named CLAUDE.local.md,
     AGENTS.md or .mcp.json at any depth the settings, hooks and standing instructions (a CLAUDE.md below the root is
-    not listed: the risk rules class it critical). Limit 8, a change that weakens an evidence requirement, has no file
-    here beyond the constitution: the class of the assurance model and the risk rules holds it. The other kept acts
-    (money, accounts, tokens, a permission prompt, visibility and security settings, publishing, sending messages,
-    history rewrite, force-push, deleting on GitHub) have no file."""
+    not listed: the risk rules class it critical). A part .claude-plugin (plugin manifests), a file named .env or
+    .env.* (keys) and a file named CODEOWNERS, at any depth, are refused too. A path without a folder that ends .md is
+    refused: a write set entry without a folder covers that file name in every folder, so it would cover any of the
+    files above, and by this repository's rules the pattern *.md classes it low. Under another project's rules a bare
+    name that does not end .md could be classed low and is not refused. A path is judged by its text, not by what a
+    link on disk points at. Limit 8, a change that weakens an evidence requirement, has no file here beyond the
+    constitution: the class of the assurance model and the risk rules holds it. Money, accounts, passwords and a
+    permission prompt have no file here. The list is stricter than rows A66 and A73, which gave the decision agent the
+    workflows and the settings of the self-build."""
     low = path.lower()
-    first = low.split('/')
-    if (first[0] == '.github' or low == 'docs/pre-genesis/measurement-protocol.md'
+    parts = low.split('/')
+    if (parts[0] == '.github' or low == 'docs/pre-genesis/measurement-protocol.md'
             or low == 'docs/pre-genesis/measurements' or low.startswith('docs/pre-genesis/measurements/')):
         return ('argument: owner_kept_act false is refused for a write path under .github/, the measurement protocol '
                 'or the measurements folder')
-    errata = len(first) == 3 and first[:2] == ['docs', 'pre-genesis'] and first[2].startswith('cr-') \
-        and first[2].endswith('.md')
-    if (errata or '.claude' in first or first[-1] in ('claude.local.md', 'agents.md', '.mcp.json')
+    errata = len(parts) == 3 and parts[:2] == ['docs', 'pre-genesis'] and parts[2].startswith('cr-') \
+        and parts[2].endswith('.md')
+    name = parts[-1]
+    if (errata or '.claude' in parts or '.claude-plugin' in parts or name.startswith('.env.')
+            or name in ('claude.local.md', 'agents.md', '.mcp.json', 'codeowners', '.env')
             or low in ('aieos-concept.md', 'docs/pre-genesis/decision-matrix.md', 'docs/pre-genesis/constitution.md',
                        'claude.md')):
         return ('argument: owner_kept_act false is refused for a write path that is AIEOS-concept.md, a concept '
-                'errata, the decision matrix, the constitution, CLAUDE.md, CLAUDE.local.md, AGENTS.md, .mcp.json or '
-                'under a .claude folder')
+                'errata, the decision matrix, the constitution, CLAUDE.md, CLAUDE.local.md, AGENTS.md, .mcp.json, '
+                'CODEOWNERS, a .env file or under a .claude or .claude-plugin folder')
+    if '/' not in path and '\\' not in path and low.endswith('.md'):
+        return ('argument: owner_kept_act false is refused for a write path without a folder that ends .md, since it '
+                'covers that file name in every folder')
     return None
 
 
@@ -2366,11 +2376,11 @@ def _run_statement_findings(source_class, write, owner_kept_act):
     write path that _run_kept_path refuses (tasks TASK-128 and TASK-347). The statement is judged on the contract the
     run makes, by act: both templates allow no shell, network, secret, outside effect, push or tag, so the one act a
     run-made contract holds is the change of the files of its write set, and an act the owner keeps that is no file
-    change cannot be done under it. Which files carry a kept act is told by path. What a file says is not read here:
-    a text of a low file that speaks for the owner stays with the reviews (GOV-005). A write path written with a
-    leading ./, with a backslash or with a trailing slash is not normalised by this function (the launch reader and
-    _run_path_ok, whose behaviour is not changed, refuse such a form or do not), so for example ./CLAUDE.md is not
-    refused here."""
+    change cannot be done under it. Which files carry a kept act is told by path, and an entry without a folder covers
+    its name in every folder (see _run_kept_path). What a file says is not read here: a text of a low file that speaks
+    for the owner stays with the reviews (GOV-005). A write path written with a leading ./, with a backslash or with a
+    trailing slash is not normalised by this function, so for example ./CLAUDE.md is not refused here; a run refuses
+    these forms at the same step through _run_path_ok."""
     if owner_kept_act is None:
         return []
     if not (type(owner_kept_act) is str and owner_kept_act == 'false'):
@@ -2478,7 +2488,7 @@ def _run_contract(kind, task_id, head, intent_id, write, owner_kept_act=None, ve
     its bound (DEF-0142). The contract ends owner_kept_act: true, or false when the statement is the text false and
     one of two things holds (task TASK-347, DEF-0117): a single task, which run_task makes only for a write set classed
     low, whose write set has no path that _run_kept_path refuses; or a drafting task, which writes only its three
-    proposal files and so proposes and performs nothing."""
+    proposal files and so changes no file of the write set it was asked about."""
     form = _RUN_SINGLE if kind == 'single' else _RUN_DRAFTING
     paths = list(write) if kind == 'single' else ['docs/proposals/%s-%s.md' % (intent_id, p) for p in _RUN_PROPOSALS]
     values = {'task': task_id, 'head': head, 'intent': intent_id, 'state': writer.STATE_DIR}

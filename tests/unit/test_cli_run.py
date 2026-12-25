@@ -4,7 +4,7 @@ write_contract, append) are stand-ins given as keyword arguments, over event log
 eventlog.append, the append stand-in bound to writer.append_event's signature; the command is run by
 mock.patch.object of launcher.run_task, restored after each test. No test writes a file, runs Git or starts a
 process; the only files read are the package's own launcher.py and cli.py and this file, with pathlib's read_bytes,
-for the ast checks; the root is a literal Windows path that names no folder (L-0032), but for the trace tests of
+for the ast checks, and this repository's risk rules, read likewise by the tests of the kept files; the root is a literal Windows path that names no folder (L-0032), but for the trace tests of
 task TASK-163, whose root is this repository's folder, since base_files takes only an existing one (their Git
 objects are in memory). Stand-in defaults are
 sentinels, never a value a case passes (L-0033). Each test names its criteria in its own docstring."""
@@ -1431,6 +1431,45 @@ class TASK347KeptActs(unittest.TestCase):
             self.assertIsNotNone(launcher._run_kept_path(path), path)
         for path in ('docs/agents.md.bak', 'docs/my-AGENTS.md', 'docs/CLAUDE.local.md.txt', 'docs/mcp.json'):
             self.assertIsNone(launcher._run_kept_path(path), path)
+
+    def test_a_name_without_a_folder_that_ends_md_is_refused(self):
+        """TASK-098 AC1 as TASK-347 AC1 adds to it: a write set entry without a folder covers its name in every
+        folder, so the text false is refused at "argument" for such a name that ends .md, in any case."""
+        for path in ('decision-matrix.md', 'CR-002-concept-errata.md', 'constitution.md', 'SKILL.md', 'README.md',
+                     'REVIEW.md', 'Notes.MD'):
+            w, clock = World(), Clock()
+            out = go(w, write=(path,), clock=clock, owner_kept_act='false')
+            got = (out['result'], out['reason'], w.calls, clock.calls)
+            self.assertEqual(got, ('refused', 'argument', [], 0), path)
+            self.assertEqual(launcher._run_contract('single', TASK, HEAD, 'INT-001', (path,), 'false').splitlines()[-1],
+                             'owner_kept_act: true', path)
+        w = World()
+        out = go(w, write=('README.md',))
+        self.assertEqual(out['result'], 'done', out['findings'])
+        self.assertEqual(written(w)[0][3].splitlines()[-1], 'owner_kept_act: true')
+
+    def test_code_owners_plugin_manifests_and_env_files_are_refused(self):
+        """TASK-098 AC1 as TASK-347 AC1 adds to it: a file named CODEOWNERS, .env or .env.* and a path with a part
+        .claude-plugin, at any depth and in any case, refuse the statement."""
+        for path in ('docs/CODEOWNERS', 'docs/a/codeowners', 'docs/.env', 'docs/x/.ENV.local',
+                     'docs/.claude-plugin/plugin.json'):
+            w, clock = World(), Clock()
+            out = go(w, write=(path,), clock=clock, owner_kept_act='false')
+            got = (out['result'], out['reason'], w.calls, clock.calls)
+            self.assertEqual(got, ('refused', 'argument', [], 0), path)
+            self.assertEqual(go(World(), write=(path,))['result'], 'done', path)
+        for path in ('docs/CODEOWNERS.txt', 'docs/.envrc', 'docs/env.md', 'docs/claude-plugin/a.json'):
+            self.assertIsNone(launcher._run_kept_path(path), path)
+
+    def test_why_the_names_are_listed_under_this_repository_rules(self):
+        """TASK-098 AC1 as TASK-347 AC4 adds to it: by this repository's rules the listed names below are low, so the
+        list is their guard; a nested CLAUDE.md is not low; and a bare name that does not end .md is not low."""
+        text = (HERE.parents[2] / 'docs' / 'specs' / 'risk-rules-gov-aieos.md').read_bytes().decode('utf-8')
+        rules = scope_reconcile.rules_from_policy(text)
+        for path in ('README.md', 'docs/CODEOWNERS', 'docs/AGENTS.md', 'docs/.env'):
+            self.assertEqual(scope_drift.path_class(rules, path), 'low', path)
+        for path in ('docs/CLAUDE.md', 'settings.json', 'x.yml', 'CODEOWNERS', '.env'):
+            self.assertNotEqual(scope_drift.path_class(rules, path), 'low', path)
 
 
 def row(path, data, revision=1):

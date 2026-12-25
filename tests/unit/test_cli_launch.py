@@ -1046,7 +1046,7 @@ class TASK128StatementPaths(unittest.TestCase):
 
     def test_the_docstring_states_the_limit(self):
         """TASK-094 AC6 (amended by TASK-128 AC2): the docstring of _run_statement_findings names the forms that are
-        not normalised and that the refusal is by path only."""
+        not normalised and that the files of a kept act are told by path."""
         doc = launcher._run_statement_findings.__doc__
         for word in ('./', 'backslash', 'trailing slash', 'by path'):
             self.assertIn(word, doc, word)
