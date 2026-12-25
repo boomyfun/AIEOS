@@ -1,0 +1,232 @@
+# Task contract TASK-345 (DEF-0137: the loader of an older governor; roadmap T9 second part; session a8e50aac; the next free id after TASK-344).
+# Authority: DEF-0137; D-11252 and D-11253 (no contract that changes governor.py before the loader is accepted); D-11529 (the choice); D-11530 (the design and the changes T1 to T14).
+# The base commit, the intent_versions value, the governor's hash, the forbidden module list, the search figures and the batch line are filled by machine at write time (rule 17).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: src/aieos_bootstrap/decision_replay.py, src/aieos_bootstrap/evaluation.py (one optional parameter), one byte-identical copy of src/aieos_bootstrap/governor.py, and four test files.
+# SIZE (rule 15 with rule 20): outside tests 3 files, about 120 lines; the copy counts as one file and 0 lines. Limits 8 files and 500 lines.
+# THE COPY (rule 20): source src/aieos_bootstrap/governor.py at the base commit, whose LF text has the SHA-256 of the CI's AIEOS_PINNED_GOVERNOR.
+# NOT IN THIS TASK: the workflow flag (it comes with a later change of AIEOS_PINNED_GOVERNOR, its own decision, DM A66); decision_replay_texts.py (known limit (2)); the source that T10 needs for CI_CLASS_VERIFIED.
+# CHANGES TO APPROVED CRITERIA: two tests of earlier tasks change. (i) tests/unit/test_governor.py test_no_other_source_names_the_autonomy_input (TASK-190) is narrowed: a closed list with one typed value excepts one verified copy (AC6). (ii) tests/unit/test_decision_replay.py test_arguments: the expected usage line gains the new flag (AC2). Nothing else is relaxed.
+# RULE 23 AND RULE 19 B5b (search of docs/Deferred, status open, resumed or waiting-owner; command and output: fill345.py, r23_345.txt, 51 lines, sha256 a02e91c2ef395de1dd6349a3b742794f986654f0c902a637cc7ed0a1c3ebc7ee):
+# DEF-0030: not taken, (3): what remains of it (the call site of specification 4 :83, rule results at the core, the torn last line, specification sentences) needs designs and specification revisions of its own.
+# DEF-0055: not taken, (3): its Resume when (the next task that changes evaluation.py) is met; P4, P6 and P8 need a change of erratum E1, a state projection or another event id, each a design of its own.
+# DEF-0056: not taken, (4): it waits on a caller of record_evaluation and evaluate_task together, which this task does not write, and no event id changes.
+# DEF-0071: not taken, (5): its Resume when (any task that touches evaluation.py) is met; J4, H5 and the limits are statements of behaviour that stays, so the item stays open whatever this task does.
+# DEF-0100: not taken, (3): its points need a revision of specification 3 or a source that does not exist.
+# DEF-0115: not taken, (3): its follow-ups change the workflow's detect, the records maker or the governor, none in this design.
+# DEF-0117: not taken, (3): the second gap needs its own design of which statements a run may make for the caller.
+# DEF-0137: taken (AC1 to AC8); it stays open for the test gaps of decision_replay_texts.
+# DEF-0188: not taken, (4): it waits on a copy of a listed test helper bound in a dynamic form, or on a change of that guard; neither happens here.
+# DEF-0190: not taken, (4): it waits on a requirement that reads such a record, or on a change of the derived-channel check.
+# DEF-0213: not taken, (3): it needs a design for a log that cannot be edited unseen.
+# DEF-0265: point (i) taken (AC7); the other points not taken, (5): they lie in other files and the item stays open.
+# DEF-0266: not taken, (5): the new integration module is timed alone and the two old modules are not changed.
+# BATCH (master plan section 6 point (6) (c) and revision 22): a product task, not a clean-up task, since its acceptance closes no item; git read of the opening commit: DEF-0137 added da2cf491ffe27d784aa20cf1329bd9cac46aee5e 2026-11-15.
+# CHANGE CLASS: high (R3: src/aieos_bootstrap/**, tests/**). owner_kept_act is false. Every path of the write set under src/aieos_bootstrap is on the GOV-003 evaluator list, so the CI reports an evaluator change.
+# BASE TESTS. Two tests of the base fail against the new tree: test_governor.py test_no_other_source_names_the_autonomy_input (the copy holds the word; shown by a probe in a scratch clone with the copy alone, 13 modules run, 1 failure) and test_decision_replay.py test_arguments (the usage line; by reading). The code-commit request shows the list that a run gives, and a failing base test not explained there is a stop.
+# KNOWN LIMITS: (1) on the historical path only derive_inputs and evaluate are the older ones. Every other module is today's, governor.matches in the walk check, autonomy, records, derived_facts, derived_channel, eval_inputs, evaluate_command, evaluation_intake, evaluation_sources, ci_evidence and scope_reconcile included; an older copy that calls a changed function of them, or refuses a values key that today's assembler adds, gives another record or a refusal, and the line fails.
+# (2) decision_replay_texts refuses a record of an older governor; the way round is a checkout of a commit that holds that governor.
+# (3) the table's one value is the present governor's, so on today's tree the historical path runs only in tests and in the scratch run of AC5 (b). Real records cannot show that the copy was used, since it behaves as the present governor; unit tests with stand-ins show it (AC5).
+# (4) the copy is read from the tree under check and bound by its hash to the flag value, as the older engines are.
+# (5) the CI gives no --historical-governor, so a change of the pin without the flag in the same commit fails the four records, as today.
+task: TASK-345
+contract_version: v1
+task_type: implementation
+objective: >-
+  A change of governor.py or of its pin no longer makes the logged decision.acceptance records fail for want of the older code:
+  decision_replay replays such a record when it is given that governor's hash with --historical-governor and the repository holds
+  a byte-identical copy of it under src/aieos_bootstrap/engines.
+traces_to:
+  - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+input_state:
+  base_commit: 1e9284d2ec38276d83220549a5bfd9e71e81b186
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md: 94ac3d355a6104ea87b4e7a48d3d5018540d10102489b69b6340bba493f23a52
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/engines/g_e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e.py
+    - tests/unit/test_decision_replay.py
+    - tests/unit/test_decision_replay_governor.py
+    - tests/unit/test_governor.py
+    - tests/integration/test_decision_replay_historical_governor.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+    - docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/decision_replay_texts.py
+    - src/aieos_bootstrap/evaluation_sources.py
+    - tests/unit/test_decision_replay_historical.py
+    - tests/unit/test_decision_replay_acceptance.py
+    - tests/integration/test_decision_replay_historical_record.py
+    - .github/workflows/aieos-checks.yml
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/engines/__init__.py
+  - src/aieos_bootstrap/engines/e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The copy engines/g_e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e.py is byte-identical to governor.py at the base commit (equal blob ids before and after the
+      commit, one added path, rule 20), and it is reached by one plain import from the literal table HISTORICAL_GOVERNORS; no
+      importlib, exec, eval or compile.
+  - AC2: >-
+      --historical-governor takes 64 lowercase hex, each value once, only values of the table, and the usage line names it. Given
+      without --governor-pin it is a FAIL line and exit 1. Its gate runs after the engine gate and before any record: the copy
+      file is the repository's own, its text at HEAD hashes to the value, and on the command line its load is watched and seen
+      once. Any failure fails every decision.acceptance line with a finding that names the governor; no line is skipped, and a
+      failure that no acceptance line printed is told once as a "FAIL: " line with exit 1. The findings of the engine loader
+      are unchanged.
+  - AC3: >-
+      The present governor gate is always given the value of --governor-pin, never a record's hash. A record whose
+      ruleset_version hash equals --governor-pin is replayed as today: same calls, same arguments, same findings; a flag value
+      equal to --governor-pin is gated and loaded and its records take the present path. A record whose hash is another value is
+      replayed only when that value passed the gate; then the sources, the manifest check and the ruleset check take the
+      record's hash, and derive_inputs and evaluate are the copy's. Otherwise it fails with the present finding.
+  - AC4: >-
+      evaluate_task takes the optional keyword gov. Absent, it uses the module governor as today. No module attribute of
+      evaluation or governor is assigned. The docstring of evaluation.py names the parameter and says that only
+      decision_replay.py passes it, and a test over src shows that.
+  - AC5: >-
+      In the suite: the integration module gives a stand-in text for governor.py at the checked commit, as
+      test_decision_replay_historical_record.py does for the engine, and writes no file and starts no process. Unit tests with a
+      stand-in governor that answers differently or counts its calls kill the mutants: the gate removed; the record's hash not
+      passed to load_sources; gov not passed to evaluate_task; derive_inputs taken from today's module; a record of an unflagged
+      hash accepted; the present gate given the record's hash.
+      Outside the suite, by a script, in a scratch second clone whose governor.py differs by one comment line, never pushed: all
+      four logged decision.acceptance records pass with the flag and all four fail without it, with the copy loaded under the
+      watch; the command-line entry itself runs at least over the log cut directly after line 113; a time-out is not a pass, and
+      the acceptance text says which record had which run.
+      On the unchanged tree the counts of the INV-010 step in the task branch's CI equal those of main.
+  - AC6: >-
+      test_no_other_source_names_the_autonomy_input excepts governor.py, and the file engines/g_<value>.py of a closed list that
+      holds one value typed out, only when that file's LF text hashes to the value. Every other source is scanned. Two cases are
+      refused and shown: the listed name with other bytes, and another g_ name whose bytes match it. The test writes no file.
+  - AC7: >-
+      The docstring and LIMITS of decision_replay.py describe the loader, the usage line and known limits (1), (2) and (5); the
+      paragraph on --governor-pin and the sentences now untrue are corrected (no logged acceptance record exists; no loader of
+      the old code; the record cannot choose the engine, DEF-0265 (i)).
+  - AC8: >-
+      The acceptance text gives each item of the search one state, says that DEF-0137 stays open for the test gaps of
+      decision_replay_texts, and says the count of blocking items and whether DEF-0137 still blocks v0.1. With this task's
+      records: the workflow comment points of DEF-0137 go to DEF-0024; DEF-0055 and DEF-0071 get a dated line that says why they
+      were not taken; DEF-0132 gets the dated line that a decision which changes AIEOS_PINNED_GOVERNOR adds the old value as
+      historical in the same commit and shows the four records replayed.
+  - AC9: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line of a changed
+      (not copied) file holds CR, tab or a non-ASCII character; the whole suite, one module per run, in a clone, the new
+      integration module timed alone; CI of the task branch with aieos-checks and aieos-native succeeding and the expected shape
+      written before the push; a Haiku 5.5 reviewer and a decision_agent_review bound to the evaluated commit, each finding B, U
+      or W, both asking also whether any record that failed before can now pass wrongly.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
