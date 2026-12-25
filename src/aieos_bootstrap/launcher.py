@@ -2345,8 +2345,9 @@ def _run_kept_path(path):
     A73 give some of these acts to the decision agent for the self-build; the list refuses them all the same. The list
     is not complete, and a path is judged by its text, not by what a link on disk points at. Not refused are, among
     others, a CLAUDE.md below the root, a file that an instruction file imports, the files of a plugin beside its
-    manifest, key files of other names, a bare name that does not end .md, the assurance model and the risk rules: for
-    these only the class that the project's risk rules give decides whether a run makes a single task."""
+    manifest, key files of other names, a bare name of no listed kind that does not end .md, the assurance model and
+    the risk rules: for these only the class that the project's risk rules give decides whether a run makes a single
+    task."""
     low = path.lower()
     parts = low.split('/')
     if (parts[0] == '.github' or low == 'docs/pre-genesis/measurement-protocol.md'
@@ -2371,10 +2372,12 @@ def _run_kept_path(path):
 
 def _run_statement_findings(source_class, write, owner_kept_act):
     """Step 1, the caller's statement (task TASK-115): none, or exactly the text false with decision_agent and no
-    write path that _run_kept_path refuses (tasks TASK-128 and TASK-347). The statement is judged on the contract the
-    run makes, by act: both templates allow no shell, network, secret, outside effect, push or tag, so the one act a
-    run-made contract holds is the change of the files of its write set, and an act the owner keeps that is no file
-    change cannot be done under it. Which files carry a kept act is told by path, and an entry without a folder covers
+    write path that _run_kept_path refuses (tasks TASK-128 and TASK-347). The statement is judged on the contracts of
+    both kinds, by act, before either exists, so what is read here is the caller's write paths: both templates allow no
+    shell, network, secret, outside effect, push or tag, so the one act a run-made contract holds is the change of the
+    files of its write set, and an act the owner keeps that is no file change cannot be done under it. Of several
+    refused paths, the finding for .github/ and the measurements is given where such a path is among them, else that of
+    the first refused path. Which files carry a kept act is told by path, and an entry without a folder covers
     its name in every folder (see _run_kept_path). What a file says is not read here: a text of a low file that speaks
     for the owner stays with the reviews (GOV-005). A write path written with a leading ./, with a backslash or with a
     trailing slash is not normalised by this function, so for example ./CLAUDE.md is not refused here; a run refuses
@@ -2386,10 +2389,8 @@ def _run_statement_findings(source_class, write, owner_kept_act):
     if source_class != 'decision_agent':
         return ['argument: owner_kept_act false is accepted only with source_class decision_agent']
     if isinstance(write, (list, tuple)):
-        for path in write:
-            finding = _run_kept_path(path) if isinstance(path, str) else None
-            if finding is not None:
-                return [finding]
+        refused = [_run_kept_path(path) for path in write if isinstance(path, str)]
+        return sorted((text for text in refused if text is not None), key=lambda text: '.github/' not in text)[:1]
     return []
 
 

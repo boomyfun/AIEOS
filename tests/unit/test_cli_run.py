@@ -1402,8 +1402,8 @@ class TASK347KeptActs(unittest.TestCase):
             self.assertIn('\n'.join(TAIL) + '\n', text, kind)
 
     def test_no_kept_file_is_classed_low_by_this_repository_rules(self):
-        """TASK-098 AC1 as TASK-347 AC4 adds to it: by the risk rules of this repository no file of the list is classed
-        low, so a run makes no single task of one; an ordinary page is low."""
+        """TASK-098 AC1 as TASK-347 AC4 adds to it: by the risk rules of this repository no file of the test's list is
+        classed low, so a run makes no single task of one; an ordinary page is low."""
         text = (HERE.parents[2] / 'docs' / 'specs' / 'risk-rules-gov-aieos.md').read_bytes().decode('utf-8')
         rules = scope_reconcile.rules_from_policy(text)
         self.assertEqual(scope_drift.path_class(rules, 'docs/a.md'), 'low')
@@ -1412,9 +1412,14 @@ class TASK347KeptActs(unittest.TestCase):
             self.assertNotEqual(scope_drift.path_class(rules, path), 'low', path)
 
     def test_settings_and_standing_instructions_are_refused_at_any_depth(self):
-        """TASK-098 AC1 as TASK-347 AC1 and AC4 add to it: a path with a part .claude and a file named CLAUDE.local.md,
-        AGENTS.md or .mcp.json, at any depth and in any case, refuses the statement; a run without it makes a contract
-        that ends true."""
+        """TASK-098 AC1 as TASK-347 AC1, AC4 and AC5 add to it: a path with a part .claude and a file named
+        CLAUDE.local.md, AGENTS.md or .mcp.json, at any depth and in any case, refuses the statement; a run without it
+        makes a contract that ends true; among several refused paths the finding for .github/ and the measurements is
+        the one given."""
+        for first, ci in (('README.md', '.github/workflows/x.yml'),
+                          ('docs/AGENTS.md', 'docs/pre-genesis/measurement-protocol.md')):
+            self.assertEqual(launcher._run_statement_findings('decision_agent', [first, ci], 'false'),
+                             [launcher._run_kept_path(ci)], first)
         for path in ('docs/.claude/notes.md', 'docs/CLAUDE.local.md', 'docs/a/claude.LOCAL.md', 'docs/AGENTS.md',
                      'docs/x/Agents.md', 'docs/.mcp.json'):
             w, clock = World(), Clock()
