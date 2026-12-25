@@ -1,6 +1,6 @@
 # DEF-0236: the gone sessions' records are appended before recovery at start, against specification 1's "before any new event"
 
-- Status: open
+- Status: done
 - Opened: 2026-12-18 (docs/runs/TASK-302-acceptance.md; TASK-302's first decision-agent review, L2)
 - Deferred by: decision agent (A41, A51), D-10742 and D-10750
 - Decision group: A (a specification change-set, or a change of src/aieos_bootstrap/launcher.py, class high)
@@ -29,3 +29,4 @@ docs/Deferred/DEF-0103-specification-5-on-ending-a-session-with-a-live-lease-row
 
 ## Log
 - 2026-12-18: opened (D-10742, D-10750).
+- 2026-12-25 (session a8e50aac; TASK-346, docs/runs/TASK-346-acceptance.md; decided by: decision agent (A41, A51), D-11550 and D-11552): done. Specification 1 revision 10 (section 7, matrix row F188) states that a start of the launcher appends the gone sessions' records before recovery, and the docstring of startup.py says the same (TASK-346, AC4 and AC5).

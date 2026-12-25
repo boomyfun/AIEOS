@@ -1,6 +1,6 @@
 # DEF-0266: one replay test is at or past the local 110 second cap of a Python run
 
-- Status: open
+- Status: done
 - Opened: 2026-12-24 (session a8e50aac; docs/runs/TASK-337-acceptance.md)
 - Deferred by: decision agent (A41, A51), D-11431 and D-11438 (6), recorded under D-11439
 - Decision group: A (a test-time matter; nothing is placed or measured here)
@@ -31,3 +31,4 @@ Grep over docs/Deferred, pattern `test_decision_replay_real_record|test_the_entr
 ## Log
 - 2026-12-24: opened (D-11431, D-11438 (6), recorded under D-11439).
 - 2026-12-24 (session a8e50aac; decided by: decision agent (A41, A51), D-11456, recorded under D-11463): the same condition in a second module. While TASK-339 was built, one local whole run of the suite ended tests/integration/test_decision_replay_historical_record.py with exit 124 and ran none; run alone on the same clone it passed, 2 tests in 59.769 s, while another suite was running beside it. No new item. Status, Blocks and Resume when are unchanged.
+- 2026-12-25 (session a8e50aac; TASK-346, docs/runs/TASK-346-acceptance.md; decided by: decision agent (A41, A51), D-11550 and D-11552): done. Each of the two replay test modules makes an equal Git read once; alone, on this machine, they ended in 22 s (8 tests) and 15 s (2 tests), and the whole suite gave a result for both (TASK-346, AC1 to AC3).
