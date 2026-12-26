@@ -170,7 +170,7 @@
 # Revision 21 (TASK-139, accepted at decision D-6342; the decision agent's own decision under DM A66, its own decision on the exact diff) LOOSENS ONE CHECK, the step "INV-010 replay", and changes no other step. Before it the step
 # failed on every decision record in a tracked events.jsonl, because no replay existed (revision 4; DEF-0137). From it on the step runs the replay entry of TASK-139 (src/aieos_bootstrap/decision_replay.py) with the job's Resume Check pin(s), as
 # erratum E1.7 sets (PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [<pins>]): a decision.execution record that the entry recomputes equal now PASSES, which it never did; a record that differs, a decision.acceptance record
-# (not replayed: a separate task), a dirty or filter-configured tree or an unreadable log still FAILS; with no decision record it passes as before. The step also refuses a runner older than Python 3.11 and a top-level name under src that shadows a
+# (not replayed: a separate task), a dirty or filter-configured tree or an unreadable log still FAILS; with no decision record it passes, unless a pin is out of form, the engine gate fails or the historical gate fails. The step also refuses a runner older than Python 3.11 and a top-level name under src that shadows a
 # standard-library module (B3 of decision D-6335 C4). It grants no write access, uses no secret or token and changes no setting. Limits: GOV-003 does not hold for the entry and its reader modules (they run from the tree under check; decision D-6332);
 # the entry's engine file is checked by path and by hash, not hashed again as it runs (B2); a pass shows reproducibility by the checked tree's readers, not what head_commit's readers computed; the replay of decision.acceptance records is task B.
 # Revision 28 (the capture step of the launcher, D-6605, D-6609, D-6610; the decision agent's own decision under DM A66, its own decision on the exact diff) LOOSENS, for exactly one path, and ADDS. LOOSENS: (1) deterministic_rule: the one path
@@ -297,10 +297,11 @@
 # a task (revision 29), and that only a task applies deterministic_rule (revisions 40, 42 and 49). Limits: these eight
 # steps check only the last commit of a push; on main deterministic_rule checks no changed path, for G0 detect lists no
 # commit there, so its rules on package manifests, vendored folders and paths under .aieos/ are not applied (if main was
-# moved back before the run fetched it, that list can hold commits, and then their paths are checked); G0 scope and the
-# base tests still do not run there; and a red run on main reports only, for main already holds the commit. A change of
-# a rule that lands before the code it governs turns main red until that code lands, and a package index that cannot be
-# reached turns it red too.
+# moved back before the run fetched it, that list can hold commits, and then their paths are checked); on main G0
+# scope finds no task and the base tests do not run there, unless main was moved back before the run fetched it, when
+# both can run; and a red run on main reports only, for main already holds the commit. A change of a rule that lands
+# before the code it governs turns main red until that code lands, and a package index that cannot be reached turns it
+# red too.
 # Revision 51 (TASK-350; DEF-0030; the decisions D-11585, D-11596, D-11597 and those that approve its exact
 # diffs, decision agent's own decisions under DM A66) TIGHTENS: it adds a verdict step each for INV-001, INV-002 and
 # INV-004 and removes no rule. The collect step gets the id collect, writes each commit's diff to a file and cuts the
@@ -321,6 +322,26 @@
 # either; SEC-001 still runs, over the tip tree and what was collected, so it can pass while the run is red, as can the
 # other steps that read what was collected. On main no changed path is checked, except as revision 50 says, so a "pass"
 # there says nothing of the changed-path rules.
+# Revision 52 (TASK-351; DEF-0030; the decisions D-11610, D-11612, D-11613 and those that approve its exact diffs,
+# decision agent's own decisions under DM A66) TIGHTENS, and in two points LOOSENS, both for a name that is not ASCII,
+# which git quoted until now. LOOSENS: (1) G0 scope refused a changed path with such a name also inside a task's write
+# set; it is now accepted there. (2) deterministic_rule refused a tracked file with such a name under src/ or tests/
+# as no Python source file, and OPS-003 ended with an error on it; both now judge it as any other file. TIGHTENS: the
+# six git helper lines of the Python steps and the two name readings of the collect step use core.quotepath=false, so
+# the path rules see such a name. A name that git still quotes (it holds a double quote, a backslash or a control
+# character) is refused: the collect step fails at its end, G0 scope counts a failure, and deterministic_rule gives a
+# finding that names no article, so that no article passes; SEC-003, GOV-003 and OPS-002 still print their count
+# without it, and the run is red by those other steps. A name that is not UTF-8 ends G0 scope, GOV-003, OPS-002 and
+# deterministic_rule with an error. The collect step also fails when git merge-base ends with another code than 0 or
+# 1, makes the diff with --text, --no-ext-diff and --no-textconv, and cuts the added lines inside hunks only, so that
+# SEC-001 and SEC-002 also read binary files, files under a "-diff" attribute and added lines that begin with "++ ".
+# deterministic_rule writes "pass" for an article only when a file of its own scope was judged. No pattern or list of
+# a rule changes; it grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are
+# unchanged. It supersedes two sentences of revision 51: a failing command does not always stop the collect step at
+# once (one in a condition, one followed by "|| true" and one inside $(...) of an echo do not), and a finding under
+# tests/ whose name git quotes does block "pass". Limits: what the runner's awk and grep do with binary bytes, and
+# what its Python prints for a non-ASCII name, were not run before this text; a binary file can now turn SEC-001 or
+# SEC-002 red where the run passed.
 name: aieos-checks
 
 on:
@@ -377,7 +398,7 @@ jobs:
       # AIEOS_HISTORICAL_RESUME_CHECKS (task TASK-291; DEF-0210; decision D-10443, its own A66 decision): the SHA-256 values of
       # older Resume Checks whose byte-identical copies the replay may load, separated by spaces; the INV-010 step gives each one
       # to the entry as --historical-engine. Since task TASK-294 (DEF-0100 point A4; DEF-0221 (iii)) it is the version that
-      # wrote the real records, not the pinned one; no record carries a version TASK-320 or TASK-326 replaced, so it stays. The
+      # wrote the older real records, not the pinned one; no record carries a version TASK-320 or TASK-326 replaced, so it stays. The
       # copies are in src/aieos_bootstrap/engines and are bound by hash.
       AIEOS_HISTORICAL_RESUME_CHECKS: 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
     steps:
@@ -427,7 +448,7 @@ jobs:
 
 
           def git(*a):
-              r = subprocess.run(['git'] + list(a), capture_output=True)
+              r = subprocess.run(['git', '-c', 'core.quotepath=false'] + list(a), capture_output=True)
               if r.returncode != 0:
                   raise SystemExit('G0 FAIL: git ' + ' '.join(a) + ': ' + r.stderr.decode('utf-8', 'replace').strip())
               return r.stdout
@@ -565,7 +586,10 @@ jobs:
                   names = git('diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames', '--root', x).decode().split('\n')
                   touched.update(n for n in names if n)
               for p in sorted(touched):
-                  if matches(p, t['forbidden']):
+                  if p.startswith('"'):
+                      print('G0 FAIL: a path name that git quotes', p)
+                      bad += 1
+                  elif matches(p, t['forbidden']):
                       print('G0 FAIL: forbidden path', p)
                       bad += 1
                   elif not matches(p, t['write_set']):
@@ -588,10 +612,18 @@ jobs:
           BEFORE=$(cat ../before.txt)
           RB=$(cat ../range-base.txt 2>/dev/null || true)
           Z=0000000000000000000000000000000000000000
+          # 0: the previous tip is an ancestor of the pushed commit; 1: it is not, or there is none; any other end of
+          # git merge-base fails the step
+          A=1
+          if [ -z "$RB" ] && [ "$BEFORE" != "$Z" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            A=0
+            git merge-base --is-ancestor "$BEFORE" HEAD || A=$?
+            [ "$A" -le 1 ]
+          fi
           if [ -n "$RB" ]; then
             printf '%s\n' "$RB" > ../commits.txt
             WHY="range: the task's commits (the pushed commits that main does not hold)"
-          elif [ "$BEFORE" != "$Z" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null && git merge-base --is-ancestor "$BEFORE" HEAD; then
+          elif [ "$A" = 0 ]; then
             git rev-list --reverse "$BEFORE..HEAD" > ../commits.txt
             WHY="range: previous tip to pushed commit"
           else
@@ -606,10 +638,11 @@ jobs:
           while read -r C; do
             if git rev-parse -q --verify "${C}^1" >/dev/null; then P="${C}^1"; else P=$EMPTY; fi
             git log -1 --format=%B "$C" > "../c/$C.msg"
-            git diff --no-renames --name-only "$P" "$C" > "../c/$C.names"
-            git diff --no-renames -U0 "$P" "$C" > "../c/$C.diff" || LOST=1
-            LC_ALL=C awk '/^\+/ && !/^\+\+\+ /' "../c/$C.diff" > "../c/$C.added" || LOST=1
-            git diff --no-renames --name-status "$P" "$C" | sed "s/^/${C:0:12} /" >> ../changed-paths.txt
+            git -c core.quotepath=false diff --no-renames --name-only "$P" "$C" > "../c/$C.names"
+            if grep -q '^"' "../c/$C.names"; then LOST=1; fi
+            git diff --no-renames --text --no-ext-diff --no-textconv -U0 "$P" "$C" > "../c/$C.diff" || LOST=1
+            LC_ALL=C awk '/^diff /{h=0; next} /^@@/{h=1; next} h && /^\+/' "../c/$C.diff" > "../c/$C.added" || LOST=1
+            git -c core.quotepath=false diff --no-renames --name-status "$P" "$C" | sed "s/^/${C:0:12} /" >> ../changed-paths.txt
           done < ../commits.txt
           {
             echo "## AIEOS checks (advisory)"
@@ -942,7 +975,7 @@ jobs:
           # AIEOS CI: replay (INV-010) (D-181 P4; revision 21: TASK-139, accepted at decision D-6342, and its A66 step; revision 31). Standard library only. Run in the checkout of the pushed commit, on every push.
           # It runs the replay entry of the checked tree, src/aieos_bootstrap/decision_replay.py, as erratum E1.7 of TASK-139 sets: PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [--governor-pin <sha256>] [<accepted engine sha256> ...],
           # with the job's AIEOS_PINNED_RESUME_CHECK as the first accepted engine and AIEOS_PINNED_RESUME_CHECK_PREVIOUS as the second only when it is set. Each value of AIEOS_HISTORICAL_RESUME_CHECKS is given as --historical-engine (DEF-0210; decision D-10443; its own A66 decision): a byte-identical copy of an older Resume Check, checked by the entry. The entry recomputes every decision.execution record of the tree, a record of the violation path excepted (below), with the Resume
-          # Check pinned by those values and fails on any difference, on a dirty or filter-configured tree and on any log it cannot read. A decision.acceptance record is recomputed only when AIEOS_PINNED_GOVERNOR is not empty, which the step then gives as --governor-pin; without it each such record fails (revision 31, which loosens this check once more). With no decision record it passes.
+          # Check pinned by those values and fails on any difference, on a dirty or filter-configured tree and on any log it cannot read. A decision.acceptance record is recomputed only when AIEOS_PINNED_GOVERNOR is not empty, which the step then gives as --governor-pin; without it each such record fails (revision 31, which loosens this check once more). With no decision record it passes, unless a pin is out of form, the engine gate fails or the historical gate fails.
           # THE EXCEPTION (TASK-141): a decision.execution record that violation_path_record recognises (the form the violation path writes: the decision and recorder of violation.py, no head_commit, an event_id that is its refers_to followed by /decision, and an earlier violation.detected line whose event_id is that refers_to, for the same task) is reported "NOT REPLAYED: violation-path record", is counted apart and does not fail the step. With no accepted engine, or in a file that is not in the writer's form, it fails like any other. Limit: a forged pair of such lines is accepted by this exception, because nothing recomputes the record.
           # This step no longer fails on a decision record as such: it fails on a record that does not replay, a recognised record of the violation path excepted (revision 21 says so plainly: a loosening of this check). The entry and its reader modules run from the tree under check,
           # not from a base: GOV-003 does not hold for them (decision D-6332), and only the engine is tied to the record by its hash and to the pin, and, from revision 31, the governor of a decision.acceptance record is tied to the record by its ruleset_version and to AIEOS_PINNED_GOVERNOR by its hash. Before the entry runs, this step refuses a runner older than Python 3.11 (the -P flag)
@@ -1105,7 +1138,7 @@ jobs:
 
 
           def git(*a):
-              r = subprocess.run(['git'] + list(a), capture_output=True)
+              r = subprocess.run(['git', '-c', 'core.quotepath=false'] + list(a), capture_output=True)
               if r.returncode != 0:
                   raise SystemExit('G0 FAIL: git ' + ' '.join(a) + ': ' + r.stderr.decode('utf-8', 'replace').strip())
               return r.stdout
@@ -1243,7 +1276,10 @@ jobs:
                   names = git('diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames', '--root', x).decode().split('\n')
                   touched.update(n for n in names if n)
               for p in sorted(touched):
-                  if matches(p, t['forbidden']):
+                  if p.startswith('"'):
+                      print('G0 FAIL: a path name that git quotes', p)
+                      bad += 1
+                  elif matches(p, t['forbidden']):
                       print('G0 FAIL: forbidden path', p)
                       bad += 1
                   elif not matches(p, t['write_set']):
@@ -1352,7 +1388,7 @@ jobs:
 
 
           def git(*a):
-              return subprocess.run(['git'] + list(a), capture_output=True, check=True).stdout
+              return subprocess.run(['git', '-c', 'core.quotepath=false'] + list(a), capture_output=True, check=True).stdout
 
 
           def blob(commit, path):
@@ -1703,7 +1739,7 @@ jobs:
 
 
           def git(*a):
-              return subprocess.run(['git'] + list(a), capture_output=True, check=True).stdout
+              return subprocess.run(['git', '-c', 'core.quotepath=false'] + list(a), capture_output=True, check=True).stdout
 
 
           def blob(commit, path):
@@ -2071,7 +2107,7 @@ jobs:
 
 
           def git(*a):
-              return subprocess.run(['git'] + list(a), capture_output=True, check=True).stdout.decode('utf-8')
+              return subprocess.run(['git', '-c', 'core.quotepath=false'] + list(a), capture_output=True, check=True).stdout.decode('utf-8')
 
 
           # revision 20 (TASK-132): the starter's rules (constants, ALLOW entry, check_starter, check_runtime_imports)
@@ -2553,15 +2589,15 @@ jobs:
               return ()
 
 
-          def verdicts(findings):
+          def verdicts(findings, files):
               # "fail": a finding in the article's scope that the table gives to it; "pass": no finding at all outside
-              # tests/; no entry in every other case
+              # tests/, and a file of the article's scope was judged; no entry in every other case
               seen = [f for f in findings if not f.startswith('tests/')]
               out = {}
               for art, scope in (('INV-001', 'src/'), ('INV-002', 'src/aieos_bootstrap/'), ('INV-004', ('src/', '.aieos/'))):
                   if any(f.startswith(scope) and art in articles(f) for f in seen):
                       out[art] = 'fail'
-                  elif not seen:
+                  elif not seen and any(p.startswith(scope) for p in files):
                       out[art] = 'pass'
               return out
 
@@ -2573,7 +2609,7 @@ jobs:
                   print('deterministic_rule: no task')
                   return 0
               if on_main:
-                  print('deterministic_rule: changed paths are not checked on a push to main')
+                  print('deterministic_rule: a push to main names no changed path unless main was moved back')
               findings = []
               # the paths the task's own commits change (written by G0 detect), not main's later commits (D-182 C2 (1))
               changed = set()
@@ -2581,6 +2617,8 @@ jobs:
                   changed.update(p for p in git('diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames', '--root', x).split('\n') if p)
               changed = sorted(changed)
               for p in changed:
+                  if p.startswith('"'):
+                      findings.append('%s: a path name that git quotes' % p)
                   parts = p.split('/')
                   if p.startswith('.aieos/'):
                       findings.append('%s: a changed path under .aieos/ (INV-004)' % p)
@@ -2589,6 +2627,7 @@ jobs:
                   if VENDOR_DIRS.intersection(parts[:-1]):
                       findings.append('%s: a vendored package folder (INV-002)' % p)
               files = [p for p in git('ls-files', 'src', 'tests').split('\n') if p]
+              findings.extend('%s: a path name that git quotes' % p for p in files if p.startswith('"'))
               for p in files:
                   if p.startswith(RUNTIME_DIR) and p not in (STARTER, RUNTIME_INIT, CAPTURE):
                       findings.append('%s: a path under %s other than the starter, the capture module and the package file (revision 20, revision 28)' % (p, RUNTIME_DIR))
@@ -2602,7 +2641,7 @@ jobs:
               print('deterministic_rule: files %d, changed paths %d, findings %d' % (len(files), len(changed), len(findings)))
               if files and os.environ.get('GITHUB_OUTPUT'):
                   with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='ascii') as handle:
-                      for name, word in sorted(verdicts(findings).items()):
+                      for name, word in sorted(verdicts(findings, files).items()):
                           handle.write('%s=%s\n' % (name.lower().replace('-', ''), word))
               return 1 if findings or not files else 0
 
@@ -2658,7 +2697,7 @@ jobs:
 
 
           def git(*a):
-              return subprocess.run(['git'] + list(a), capture_output=True, check=True).stdout.decode('utf-8')
+              return subprocess.run(['git', '-c', 'core.quotepath=false'] + list(a), capture_output=True, check=True).stdout.decode('utf-8')
 
 
           def main():
