@@ -113,3 +113,35 @@ Items opened 0, closed as done 0, dropped 0; open items as after TASK-350 (74; n
 
 ## The landing
 By its own decision: one push of the three commits to main (24eee899501c4e552c52a8ce9621f7b4793045f6 to d8cb1a5e497e060f5ccae901f10a69d4f19a440e), no force (D-11625); the local main followed by fast-forward. The CI of main was read after it: the two runs named under AC6, mismatches 0; G0 detect named no task; deterministic_rule files 368, changed paths 0, findings 0; OPS-003 files 368, findings 0; "INV-001", "INV-002" and "INV-004" verdict pass; the conformance base run passed; tests 4802, 331 and 253.
+
+## The count of batch 32 (master plan section 6 point (6) (c) with revision 24; decided by: decision agent (A41, A51), D-11627)
+Appended by the commit after the records commit, before any push, as at TASK-346: the count script reads the records commit itself. TASK-351 is the fifth accepted task of batch 32, so the batch ends at this acceptance. The section "Running totals" above leaves that out, and the number owed; this section states both.
+Command: `timeout 110 python C:/Users/Admin/AIEOS-REG0-lite/records-route/count_batches.py` (self-build working folder; its SHA-256 checked against docs/runs/batches-15-to-19-count.md :25), run read-only, by the script that wrote this section, at the records commit cb68b691f4a6396f75b8d8c51128adaa2b334ad0. Its lines 364 to 382:
+
+```
+batch 32 (ended): tasks TASK-347 TASK-348 TASK-349 TASK-350 TASK-351
+  start 79540da9639b end cb68b691f4a6
+  count at start 73; count at end 87 (open 74 + entries 13 + dropped 0); rise 14; rise without entries 1
+    new: DEF-0269-the (open)
+    new: DEF-0270-the (open)
+    entry: DEF-0024-ci-: - 2026-12-26 (session a8e50aac; TASK-350, docs/runs/TASK-350-acceptance.md; decided by: decision age
+    entry: DEF-0024-ci-: - 2026-12-26 (session a8e50aac; docs/runs/TASK-351-acceptance.md; decided by: decision agent (A41, A
+    entry: DEF-0030-eve: - 2026-12-26 (session a8e50aac; docs/runs/TASK-349-acceptance.md; decided by: decision agent (A41, A
+    entry: DEF-0030-eve: - 2026-12-26 (session a8e50aac; docs/runs/TASK-350-acceptance.md; decided by: decision agent (A41, A
+    entry: DEF-0030-eve: - 2026-12-26 (session a8e50aac; docs/runs/TASK-351-acceptance.md; decided by: decision agent (A41, A
+    entry: DEF-0077-int: - 2026-12-26 (session a8e50aac; decisions D-11575 (4) and D-11577 (4)): a correction of the entry of
+    entry: DEF-0095-the: - 2026-12-26 (session a8e50aac; TASK-348, docs/runs/TASK-348-acceptance.md; decided by: decision age
+    entry: DEF-0101-the: - 2026-12-26 (session a8e50aac; decided by: decision agent (A41, A51), D-11573 (2)): the one open po
+    entry: DEF-0101-the: - 2026-12-26 (session a8e50aac; TASK-348, docs/runs/TASK-348-acceptance.md; decided by: decision age
+    entry: DEF-0105-the: - 2026-12-26 (session a8e50aac; TASK-348, docs/runs/TASK-348-acceptance.md; decided by: decision age
+    entry: DEF-0115-a-t: - 2026-12-26 (session a8e50aac; TASK-350, docs/runs/TASK-350-acceptance.md; decided by: decision age
+    entry: DEF-0117-the: - 2026-12-26 (session a8e50aac; TASK-347, docs/runs/TASK-347-acceptance.md; decided by: decision age
+    entry: DEF-0155-the: - 2026-12-26 (session a8e50aac; TASK-350, docs/runs/TASK-350-acceptance.md; decided by: decision age
+DONE count
+```
+
+The script is not changed by revision 24 and adds every entry: 73 items at the start, 87 at the end, rise 14. Under revision 24 only an entry that records a new finding counts.
+- Count (6): TASK-347's on DEF-0101, TASK-348's on DEF-0077, TASK-349's on DEF-0030, TASK-350's on DEF-0030 and DEF-0115, TASK-351's on DEF-0030.
+- Do not count (7): TASK-347's on DEF-0117; TASK-348's on DEF-0095, DEF-0101 and DEF-0105; TASK-350's on DEF-0024 and DEF-0155; TASK-351's on DEF-0024.
+So the count at the end is 80 (open 74 + entries 6 + dropped 0) and the rise is 7. It is due in full; its deferral is not used. TASK-348 to TASK-351 closed no item as done, so the totals of docs/runs/TASK-347-acceptance.md :81 stand and this rise is added: first batch 10; second batch 0; older series 2; batch 13 0; batch 14 2; batches 15 to 19 20; batch 22 0; batch 23 0; batch 24 0; batch 25 0; batch 26 18; batch 27 24; batch 28 13; batch 29 16; batch 30 12; batch 31 14; batch 32 7; together 138.
+Both numbers of revision 24: 138 owed against 74 open, so the roadmap orders the tasks.
