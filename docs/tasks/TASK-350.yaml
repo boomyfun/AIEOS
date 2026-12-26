@@ -1,0 +1,111 @@
+# Task contract TASK-350 (DEF-0030: a verdict step for each of INV-001, INV-002 and INV-004, and a collect step that stops when it cannot read; session a8e50aac; the next free id after TASK-349).
+# Authority: DEF-0030; D-11585; D-11596 rulings (6) to (11); D-11597, which approves this contract with the corrections of its script fix_597.py; D-11598, which corrects AC2 and known limit (1) before any push.
+# The base commit, the intent_versions value, the search result and its hash are filled by machine (make_c350.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit: the local main, which holds the records of TASK-349 and is not yet on GitHub.
+# WHAT CHANGES: 3 paths. .github/workflows/aieos-checks.yml: W1 a paragraph "# Revision 51" after the one of revision 50; W2 the collect step gets id collect and writes each commit's diff to a file before the added lines are cut from it, so that a failing git diff stops the step; W3 the SEC-002 step runs only when the collect step succeeded; W4 deterministic_rule gets id det, a table of which finding belongs to which article, and writes inv001, inv002, inv004 as "pass" or "fail" to GITHUB_OUTPUT, nothing when there is no result; W5 three steps "INV-001 verdict", "INV-002 verdict", "INV-004 verdict", each run only when its value is not empty, ending 0 only for "pass". tests/integration/test_ci_verdict_steps.py: new. tests/integration/test_ci_main_steps.py: only the expected key lines of deterministic_rule gain "id: det".
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree; exactly one base test is expected to fail, test_the_keys_of_each_step_are_fixed of tests/integration/test_ci_main_steps.py, because it requires the old key lines; any other failing base test is a stop.
+# THE TABLE (constitution section 3, the tool parts): "fail" for an article: at least one finding in its scope that the table gives to it; "pass": no finding at all outside tests/, and files were judged; no result in every other case (a file that does not parse, a kind the table does not name, no files, a crash). INV-001 (src/): imports of subprocess, multiprocessing, pty, shutil, tempfile; process and file-changing os names; file-changing calls; open; compile; an import of aieos_runtime outside the entry line; and, of the process rules of revisions 8, 20, 28, 42 and 49, only: from subprocess import; import subprocess as; the name subprocess or subprocess.run used in another way than the rule allows; a refused subprocess attribute that starts a process (Popen, call, check_call, check_output, getoutput, getstatusoutput); two or more subprocess.run calls; a shell; a list that does not begin with git; element 1 of the starter's list not the pinned EXE_PATH; EXE_PATH not in its pinned form. INV-002 (src/aieos_bootstrap/): importlib, __import__, a non-Python file, a package manifest, a vendored folder. Both: exec, eval, an import outside the standard library and the own packages. INV-004 (src/, .aieos/): a finding whose text says (INV-004). No article: every other finding text of the step, among them the other pinned literals and argument elements, the bindings of pinned names, keywords, timeouts, streams and environment of a call, a runtime module that imports aieos_bootstrap, a path of the runtime package that is not listed, runpy, network and serialization modules, kill, input, breakpoint and __builtins__. The reason: a violation goes into an append-only log, so it rests on a finding that the article's own text names.
+# COMMITS on the task branch: first the workflow commit, under its own A66 decision on its exact diff, bound by the file's SHA-256; then the test commit, whose one parent is the workflow commit. Both reach the task branch in one push.
+# OUT OF SCOPE: every src file; the rules' lists (what is refused does not change); G0, GOV-003, conformance; permissions, secrets, tokens and triggers of the workflow.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'aieos-checks[.]yml|deterministic_rule|SEC-00[12]|Collect the pushed commits|verdict step|main-run|GITHUB_OUTPUT'; 58 files, sha256 dd4f12d6fdb5e28439abd93f0aa9dd9d97f85b4173831af444dac0f3c7fbf33e; 18 of them open. DEF-0030: taken in part; it stays open. DEF-0020: not taken (2), its open points are follow-ups of CR-002. DEF-0024: not taken (3), its open points are other rules of the CI (the deterministic_rule lists, SEC-002 over messages, the evaluator list, OPS-003), each a design of its own. DEF-0031: not taken (2) and (4), a Genesis amendment and sentences that ride with later revisions. DEF-0042: not taken (3), open points of specification 4 and the RISK-01 route. DEF-0095: not taken (5), its open point is the handoff state commit. DEF-0101: not taken (3), its open points lie in the launcher. DEF-0115: not taken (3), its remaining point is a change of the fetch in src. DEF-0121: not taken (2), the owed change needs the owner's reversal of DM A82. DEF-0137: not taken (4) and (5), its loader for older records comes before the first governor change. DEF-0139: not taken (5), text of an older contract, stated limits and a concept-governed article. DEF-0148: not taken (3), none of its options is chosen. DEF-0155: not taken (3), a new pattern of the rule and a reading of INV-004; this task changes no pattern. DEF-0162: not taken (3), its open point has no design. DEF-0168: not taken (3), a control question with no design. DEF-0178: not taken (3), what a launched session is given. DEF-0211: not taken (5), its second point needs a design of its own. DEF-0213: not taken (3), waits on a read-only design decision.
+# BATCH (point (6) (c)): DEF-0030 blocks v0.1 and stays open; this task closes no item.
+# SIZE (rule 15): outside tests 1 file. Limits 8 files and 500 lines.
+# CHANGE CLASS: critical_cr, risk critical (docs/specs/risk-rules-gov-aieos.md rule R9: .github/**). owner_kept_act is false: no write access, secret, token or setting, and no pin value is added. The .github path has its own A66 decision.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical, as TASK-340: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review.
+# KNOWN LIMITS: (1) the step conditions and GITHUB_OUTPUT are not run before the task branch's CI; the new test compares the workflow's text only, and what the step's Python does is shown by scratch runs, not by the suite, so a later change of these lines needs a new scratch run; (2) a red run on main reports only; (3) the table is a list of message forms: a new form of finding gives no article until it is added; (4) SEC-002 is skipped when the collect step failed, and the run is red anyway; (5) a skipped step is "unjudged" for main-run and makes no record; (6) a finding only in tests/ gives "pass" for the three articles; (7) no real use of main-run is part of this task; (8) when the collect step failed, SEC-001 still runs for the tip tree and counts missing files of commits as 0, so its own step can pass while the run is red; (9) a finding names a form, not a proven effect: open, .open and a one-argument .replace count for INV-001 also where nothing is written; (10) on main the step checks no changed path, so a "pass" there does not speak for the changed-path rules of INV-002 and INV-004.
+task: TASK-350
+contract_version: v1
+task_type: implementation
+objective: >-
+  Each of INV-001, INV-002 and INV-004 has its own CI step on a commit, which fails only for a finding its article names,
+  and a failing read in the collect step stops that step and leaves SEC-002 unjudged.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: 46feba2581397f0d09c6fdfefa665b61b33d5bdd
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: 27393eb79a8909892bc2699a2086830c9a75308c9840424c6ea5d957d5f4e58a
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_verdict_steps.py
+    - tests/integration/test_ci_main_steps.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/pre-genesis/constitution.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/main_run.py
+    - tests/integration/test_ci_step_forms.py
+    - tests/integration/test_ci_main_steps.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - tests/conformance/**
+  - tests/property/**
+  - tests/unit/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of the workflow holds only W1 to W5 and is read whole by the decision agent. No rule's list, no pin,
+      permission, secret or trigger changes.
+  - AC2: >-
+      The table gives: a finding of one article fails that article alone; exec and eval fail INV-001 and INV-002; a file
+      that does not parse, a kind the table does not name, no judged file and a finding only in src/aieos_runtime/ that
+      is not INV-001 or INV-004 give no result for the article concerned; no finding outside tests/ gives "pass";
+      a finding outside src/, .aieos/ and tests/ alone (a package manifest at the root) gives no result. Every row of the
+      table line has a case, and so has every kind that its "No article" part names.
+      These cases run in scratch, with the step's Python taken by machine from the final workflow file, and the
+      code-commit request states their output, because deterministic_rule refuses exec, eval, compile, runpy and
+      importlib in a file under tests/. The new test compares text only and fixes the exact lines of W2 to W5, the
+      table among them.
+  - AC3: >-
+      The new test fails on the base workflow. Mutants that remove the verdict condition, the SEC-002 condition, the diff
+      file of the collect step or the scope of INV-002 are each killed; the unchanged workflow fails no test.
+  - AC4: >-
+      The script of deterministic_rule runs in a clone with and without GITHUB_OUTPUT; the step's exit code and findings
+      are as before. main_run maps a success to passed, a failure to a record and a skipped step to unjudged
+      (tests/unit/test_main_run.py).
+  - AC5: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds CR,
+      tab or a non-ASCII character; the whole suite, one module per run, in a clone, passes.
+  - AC6: >-
+      CI of the task branch at the test commit: aieos-checks and aieos-native succeed; the three verdict steps run and
+      print pass; the rule steps report 0 findings; the expected shape, with the new steps, is written before the push.
+      CI of main after the landing shows the same.
+  - AC7: >-
+      Reviews and limits, stated at acceptance: a way-2 review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. DEF-0030 gets a dated Log line.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_verdict_steps.py, tests/integration/test_ci_main_steps.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
