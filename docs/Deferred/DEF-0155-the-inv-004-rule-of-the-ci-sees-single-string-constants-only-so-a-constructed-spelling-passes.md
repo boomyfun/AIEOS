@@ -22,3 +22,4 @@ DEF-0154 (the evaluator inputs outside the lists); INV-004; the contract of TASK
 ## Log
 - 2026-11-21: opened (session 0be70981; D-7030 C4; D-7044 acceptance of TASK-157, Limits F3).
 - 2026-12-01 (session bd47a24b; decided by: decision agent (A41, A51), D-8078): left out of B2-3: a rule over string constants cannot see character codes or run-time constructions, and a point that bears on a check's result cannot be an accepted limit; the other reading (INV-004's review part covers them) was not taken, as the narrower reading. Status and schedule unchanged; not counted.
+- 2026-12-26 (session a8e50aac; TASK-350, docs/runs/TASK-350-acceptance.md; decided by: decision agent (A41, A51), D-11601 (4) and D-11610): TASK-350 changed no pattern of the INV-004 rule; not taken, reason (3). Its verdict step gives "pass" for INV-004 from the same pattern, so the constructed spelling passes there too. Status, Blocks v0.1 and Scheduled in are unchanged.
