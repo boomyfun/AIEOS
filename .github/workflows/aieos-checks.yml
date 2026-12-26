@@ -301,6 +301,18 @@
 # base tests still do not run there; and a red run on main reports only, for main already holds the commit. A change of
 # a rule that lands before the code it governs turns main red until that code lands, and a package index that cannot be
 # reached turns it red too.
+# Revision 51 (TASK-350; DEF-0030; the decisions D-11585, D-11596, D-11597 and the one that approves this exact
+# diff, decision agent's own decisions under DM A66) TIGHTENS and loosens nothing. The collect step gets the id
+# collect and writes each commit's diff to a file before the added lines are cut from it, so that a failing git diff
+# stops the step. The SEC-002 step runs only when the collect step succeeded. deterministic_rule gets the id det; it
+# says which article of the constitution a finding belongs to, only where the article's own words name the finding,
+# and writes "pass" or "fail" for INV-001, INV-002 and INV-004 to GITHUB_OUTPUT, nothing when it has no result. Three
+# steps, "INV-001 verdict", "INV-002 verdict" and "INV-004 verdict", run only when there is a value and fail unless it
+# is "pass". No list of the rule changes, so what is refused does not change. It grants no write access, uses no secret
+# or token and changes no setting; the EVALUATOR lists are unchanged. Limits: a kind of finding that the table does not
+# name fails and passes no article; a skipped verdict step is no result; when the collect step failed, SEC-001 still
+# runs for the tip tree and can pass while the run is red; on main no changed path is checked, so a "pass" there says
+# nothing of the changed-path rules.
 name: aieos-checks
 
 on:
@@ -560,6 +572,7 @@ jobs:
               sys.exit({'detect': detect, 'scope': scope}[args[0]]())
 
       - name: Collect the pushed commits and their changed paths
+        id: collect
         if: ${{ !cancelled() }}
         working-directory: work
         run: |
@@ -585,7 +598,8 @@ jobs:
             if git rev-parse -q --verify "${C}^1" >/dev/null; then P="${C}^1"; else P=$EMPTY; fi
             git log -1 --format=%B "$C" > "../c/$C.msg"
             git diff --no-renames --name-only "$P" "$C" > "../c/$C.names"
-            { git diff --no-renames -U0 "$P" "$C" | grep -E '^\+' | grep -vE '^\+\+\+ ' || true; } > "../c/$C.added"
+            git diff --no-renames -U0 "$P" "$C" > "../c/$C.diff"
+            { grep -E '^\+' "../c/$C.diff" | grep -vE '^\+\+\+ ' || true; } > "../c/$C.added"
             git diff --no-renames --name-status "$P" "$C" | sed "s/^/${C:0:12} /" >> ../changed-paths.txt
           done < ../commits.txt
           {
@@ -622,7 +636,7 @@ jobs:
           [ "$T" = 0 ] && [ "$H" = 0 ]
 
       - name: SEC-002 pattern rules (every commit's added lines)
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
         working-directory: work
         run: |
           set -uo pipefail
@@ -1970,6 +1984,7 @@ jobs:
           PYTHONPATH=src python3 -m unittest discover -s tests/property -p 'test_*.py' -v
 
       - name: deterministic_rule (INV-001, INV-002, INV-004)
+        id: det
         if: ${{ !cancelled() }}
         working-directory: work
         shell: python3 {0}
@@ -2484,6 +2499,63 @@ jobs:
                       findings.append('%s:%d: a string names .aieos (INV-004)' % (path, node.lineno))
 
 
+          # AIEOS CI: the verdict of one article from the findings, for the verdict steps (constitution section 3, the tool
+          # parts of INV-001, INV-002 and INV-004; D-11596 (6) to (8), D-11597 (2), (3)). A kind of finding that the table
+          # does not name gives no article: its article is then neither failed nor passed.
+          PROCESS_NAMES = ('spawn', 'exec', 'posix_spawn')
+          PROCESS_OS = ('system', 'popen', 'fork', 'forkpty')
+          FILE_OS = ('remove', 'unlink', 'rename', 'renames', 'replace', 'mkdir', 'makedirs', 'rmdir', 'removedirs', 'chmod',
+                     'chown', 'write', 'open', 'fdopen', 'truncate', 'link', 'symlink')
+          PROCESS_RULES = (': from subprocess import is refused (', ': import subprocess as is refused (',
+                           ': the name subprocess used other than ', ': subprocess.run used other than ',
+                           ': subprocess.run with a shell (', ': subprocess.run must take one list beginning with git (',
+                           ': element 1 of the argument list is not the pinned ', ': EXE_PATH is not in the pinned form ',
+                           ': import of aieos_runtime outside the entry line')
+          STARTS = re.compile(r': subprocess\.(Popen|call|check_call|check_output|getoutput|getstatusoutput) is refused \(')
+          TWICE = re.compile(r': exactly one subprocess\.run call is required, found ([2-9]|[1-9][0-9]+) \(')
+          MARKS = ((': refused name exec', ('INV-001', 'INV-002')), (': refused name eval', ('INV-001', 'INV-002')),
+                   (': refused name compile', ('INV-001',)), (': refused name __import__', ('INV-002',)),
+                   (': refused name open', ('INV-001',)), (': import outside the standard library', ('INV-001', 'INV-002')),
+                   (': refused file-changing call ', ('INV-001',)), (': refused one-argument call .replace', ('INV-001',)),
+                   ('(INV-002 file rule)', ('INV-002',)), ('(INV-002)', ('INV-002',)), ('(INV-004)', ('INV-004',)))
+
+
+          def articles(finding):
+              mark = ': import of a refused module '
+              if mark in finding:
+                  top = finding.split(mark, 1)[1].split('.')[0]
+                  if top == 'importlib':
+                      return ('INV-002',)
+                  if top in ('subprocess', 'multiprocessing', 'pty', 'shutil', 'tempfile'):
+                      return ('INV-001',)
+                  return ()
+              for mark in (': refused import from os: ', ': refused call os.'):
+                  if mark in finding:
+                      name = finding.split(mark, 1)[1]
+                      if name in PROCESS_OS or name in FILE_OS or name.startswith(PROCESS_NAMES):
+                          return ('INV-001',)
+                      return ()
+              if any(mark in finding for mark in PROCESS_RULES) or STARTS.search(finding) or TWICE.search(finding):
+                  return ('INV-001',)
+              for mark, found in MARKS:
+                  if mark in finding:
+                      return found
+              return ()
+
+
+          def verdicts(findings):
+              # "fail": a finding in the article's scope that the table gives to it; "pass": no finding at all outside
+              # tests/; no entry in every other case
+              seen = [f for f in findings if not f.startswith('tests/')]
+              out = {}
+              for art, scope in (('INV-001', 'src/'), ('INV-002', 'src/aieos_bootstrap/'), ('INV-004', ('src/', '.aieos/'))):
+                  if any(f.startswith(scope) and art in articles(f) for f in seen):
+                      out[art] = 'fail'
+                  elif not seen:
+                      out[art] = 'pass'
+              return out
+
+
           def main():
               t = json.load(open('../task.json'))
               on_main = os.environ.get('GITHUB_REF') == 'refs/heads/main'
@@ -2515,6 +2587,10 @@ jobs:
                       findings.append('%s: not a Python source file (INV-002 file rule)' % p)
                       continue
                   check_source(p, git('show', 'HEAD:' + p), findings)
+              if files and os.environ.get('GITHUB_OUTPUT'):
+                  with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='ascii') as handle:
+                      for name, word in sorted(verdicts(findings).items()):
+                          handle.write('%s=%s\n' % (name.lower().replace('-', ''), word))
               for f in findings:
                   print('deterministic_rule FAIL:', f)
               print('deterministic_rule: files %d, changed paths %d, findings %d' % (len(files), len(changed), len(findings)))
@@ -2523,6 +2599,30 @@ jobs:
 
           if __name__ == '__main__':
               sys.exit(main())
+
+      - name: INV-001 verdict
+        if: ${{ !cancelled() && steps.det.outputs.inv001 != '' }}
+        env:
+          VERDICT: ${{ steps.det.outputs.inv001 }}
+        run: |
+          echo "INV-001 verdict: $VERDICT"
+          [ "$VERDICT" = pass ]
+
+      - name: INV-002 verdict
+        if: ${{ !cancelled() && steps.det.outputs.inv002 != '' }}
+        env:
+          VERDICT: ${{ steps.det.outputs.inv002 }}
+        run: |
+          echo "INV-002 verdict: $VERDICT"
+          [ "$VERDICT" = pass ]
+
+      - name: INV-004 verdict
+        if: ${{ !cancelled() && steps.det.outputs.inv004 != '' }}
+        env:
+          VERDICT: ${{ steps.det.outputs.inv004 }}
+        run: |
+          echo "INV-004 verdict: $VERDICT"
+          [ "$VERDICT" = pass ]
 
       - name: OPS-003 pattern rules
         if: ${{ !cancelled() }}
