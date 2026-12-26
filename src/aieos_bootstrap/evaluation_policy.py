@@ -60,10 +60,11 @@ policy paths of eval_inputs), docs/specs/evaluation-policy-gov-aieos.md (this po
 (this governor's rules on which records satisfy an entry: governor-spec :44), docs/pre-genesis/governor-spec.md (the
 definitions of the inputs: :43-:44), src/aieos_bootstrap/evaluation_policy.py, src/aieos_bootstrap/
 eval_inputs.py, src/aieos_bootstrap/evaluation_derive.py and src/aieos_bootstrap/evaluation_sources.py (the modules that give the sources). Five other entries follow: src/aieos_bootstrap/scope_reconcile.py (the live producer of policy_version and risk_rules), src/aieos_bootstrap/base_inputs.py (contract_at, which gives the contract), src/aieos_bootstrap/base_files.py (the reader of every source at the pinned ref), src/aieos_bootstrap/evaluation.py (the computation of the task's change) and src/aieos_bootstrap/ci_evidence.py (the rule on which CI records count). A further entry, src/aieos_bootstrap/evaluation_intake.py, selects the saved CI data of an evaluation and records what it read; another, src/aieos_bootstrap/intent_map.py, gives the versions of the intent entities that a task contract names; and another, src/aieos_bootstrap/evaluate_command.py, chooses what is read and appended for an evaluation; another, src/aieos_bootstrap/ci_read.py, reads one CI run and its jobs from the service, for the re-fetch of specification 2 section 10 point 11 rule (E); another, src/aieos_bootstrap/derived_facts.py, builds the facts of the derived-channel check from the log; the last entry, src/aieos_bootstrap/derived_channel.py, is that check, which decides which records keep their class before the governor reads them; each is an input of the evaluation whose change may change which records satisfy an entry (governor-spec :44).
-Then follow the other modules of this package that those modules import, directly or through one another (a unit test computes them from the import lines), and the package's __init__.py, which every import runs; and then AIEOS-concept.md, the measurement protocol and the measurements folder, listed so that no reading leaves them outside (DEF-0154). An entry that ends in "/**" names every path strictly under that folder. The list is INCOMPLETE against governor-spec :44 ("an evidence entry
-of a requirement"): where a requirement's evidence entries live is not established, so BT3b-2 may not give
-evidence_comparison {weakens: false} for any task until the requirement entities' paths are added by a decided change, or a
-decision records, with a Grep over every requirement entity, that none holds an evidence entry (done at D-7015, outcome (a): none does at main; the standing condition of TASK-157 AC3 stays). Shrinking the list later is
+Then follow the other modules of this package that those modules import, directly or through one another (a unit test computes them from the import lines), and the package's __init__.py, which every import runs; and then AIEOS-concept.md, the measurement protocol and the measurements folder, listed so that no reading leaves them outside (DEF-0154). An entry that ends in "/**" names every path strictly under that folder. The entry writer.STATE_DIR + "/intent/**" holds the files intent_files reads, the
+requirements among them, whose evidence entries governor-spec :44 counts ("an evidence entry of a requirement"); it
+was added with that module, as D-7015 C2 orders. The evaluation does not yet apply a requirement's profile. A change
+that makes requirement_profiles come from a source other than the policy file and that folder adds the source's path
+to this list in the same change (D-7015 C2). Shrinking the list later is
 itself a weakens-evidence change. It names the derivations that BT3b-2 computes (coded in src/aieos_bootstrap/evaluation_derive.py; the loader of their inputs is src/aieos_bootstrap/evaluation_sources.py): ruleset_version, the text
 "governor-sha256:" and the sha256 of src/aieos_bootstrap/governor.py at the pinned policy_ref (refused if it differs from
 the CI's AIEOS_PINNED_GOVERNOR value printed by the same run); level_version, the text "L1:" and policy_version (L1 is the
@@ -78,6 +79,8 @@ its tests are evaluator paths, so a change to them is judged by the base version
 change to this evaluator: acceptance is by explicit decision of the decision agent.
 """
 import re
+
+from aieos_bootstrap import writer
 
 _HEADING = '## 3. The sources'
 _FENCE_OPEN = '```yaml'
@@ -120,11 +123,13 @@ EVIDENCE_DEFINING_PATHS = (
     'src/aieos_bootstrap/eventlog.py',
     'src/aieos_bootstrap/gate_records.py',
     'src/aieos_bootstrap/gitread.py',
+    'src/aieos_bootstrap/intent_files.py',
     'src/aieos_bootstrap/records.py',
     'src/aieos_bootstrap/recovery.py',
     'src/aieos_bootstrap/resume_check.py',
     'src/aieos_bootstrap/scope_drift.py',
     'src/aieos_bootstrap/writer.py',
+    writer.STATE_DIR + '/intent/**',
     'AIEOS-concept.md',
     'docs/pre-genesis/measurement-protocol.md',
     'docs/pre-genesis/measurements/**',

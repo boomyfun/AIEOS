@@ -73,9 +73,10 @@ class AC1TheModule(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom):
                 imports.add(node.module)
         self.assertEqual(public, {'read_evaluation_policy', 'EVIDENCE_DEFINING_PATHS'})
-        self.assertEqual(imports, {'re'})
+        self.assertEqual(imports, {'re', 'aieos_bootstrap'})
+        self.assertEqual([a.name for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) for a in n.names], ['writer'])
         attrs = {n for n in dir(evaluation_policy) if not n.startswith('_')}
-        self.assertEqual(attrs, {'read_evaluation_policy', 'EVIDENCE_DEFINING_PATHS', 're'})
+        self.assertEqual(attrs, {'read_evaluation_policy', 'EVIDENCE_DEFINING_PATHS', 're', 'writer'})
 
     def test_no_io_process_clock_or_environment_name_is_used(self):
         tree = ast.parse(self.source)
@@ -569,8 +570,8 @@ class AC6TheEvidenceDefiningPaths(unittest.TestCase):
                 'src/aieos_bootstrap/__init__.py', 'src/aieos_bootstrap/autonomy.py', 'src/aieos_bootstrap/contract_path.py',
                 'src/aieos_bootstrap/deferred_items.py', 'src/aieos_bootstrap/deferred_touch.py',
                 'src/aieos_bootstrap/eventlog.py', 'src/aieos_bootstrap/gate_records.py', 'src/aieos_bootstrap/gitread.py',
-                'src/aieos_bootstrap/records.py', 'src/aieos_bootstrap/recovery.py', 'src/aieos_bootstrap/resume_check.py',
-                'src/aieos_bootstrap/scope_drift.py', 'src/aieos_bootstrap/writer.py', 'AIEOS-concept.md',
+                'src/aieos_bootstrap/intent_files.py', 'src/aieos_bootstrap/records.py', 'src/aieos_bootstrap/recovery.py', 'src/aieos_bootstrap/resume_check.py',
+                'src/aieos_bootstrap/scope_drift.py', 'src/aieos_bootstrap/writer.py', '.aieos/intent/**', 'AIEOS-concept.md',
                 'docs/pre-genesis/measurement-protocol.md', 'docs/pre-genesis/measurements/**')
 
     def test_the_list_is_a_tuple_of_the_paths_of_the_contract(self):
@@ -592,6 +593,8 @@ class AC6TheEvidenceDefiningPaths(unittest.TestCase):
 
     def test_the_paths_that_exist_in_the_repository_exist(self):
         for p in self.EXPECTED:
+            if p == '.aieos/intent/**':
+                continue  # listed before this repository holds an intent file (D-7015 C2)
             if p.endswith('/**'):
                 self.assertTrue((ROOT / p[:-3]).is_dir(), p)
             elif p != 'docs/specs/evaluation-policy-gov-aieos.md':

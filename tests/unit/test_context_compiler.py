@@ -38,7 +38,8 @@ def inputs():
     an interface only, other is neither."""
     contract = {
         'task': 'TASK-900', 'contract_version': 'v1', 'objective': 'an objective',
-        'traces_to': ['docs/specs/x.md#1', 'ADR-001'],
+        'traces_to': ['docs/specs/x.md#1'],
+        'input_state': {'intent_versions': {'ADR-001': 'v1'}},
         'write_set': {'paths': ['src/pkg/mod.py']},
         'read_set': {'paths': ['docs/specs/x.md'], 'interfaces': ['pkg.api'], 'schemas': ['order']},
         'acceptance_criteria': [{'AC1': 'first'}, {'AC2': 'second'}],
@@ -161,6 +162,33 @@ class TASK080AC1Inputs(Base):
         inp['traced']['ADR-001'] = 'both'
         self.refused(inp)
 
+    def test_adrs_are_keyed_by_the_adr_keys_of_intent_versions(self):
+        """TASK-080 AC1 (TASK-356 AC2): adrs keyed other than by the ADR keys of input_state.intent_versions gives findings."""
+        for state in ({}, {'input_state': None}, {'input_state': {}}, {'input_state': {'intent_versions': {}}}):
+            inp = inputs()
+            del inp['contract']['input_state']
+            inp['contract'].update(state)
+            self.refused(inp)
+            inp['adrs'] = {}
+            self.assertEqual(refs(self.built(inp), 'traced'), ['AC1', 'AC2', 'docs/specs/x.md#1'])
+        inp = inputs()
+        inp['adrs'] = {}
+        self.refused(inp)
+        inp = inputs()
+        inp['contract']['input_state']['intent_versions'] = {'ADR-002': 'v1'}
+        self.refused(inp)
+        inp = inputs()
+        inp['contract']['input_state']['intent_versions']['docs/specs/x.md'] = 'h'
+        self.built(inp)
+
+    def test_an_intent_versions_that_is_no_map_gives_findings(self):
+        """TASK-080 AC1 (TASK-356 AC2): input_state or intent_versions that is no map gives findings, adrs empty or not."""
+        for state in ('x', [], {'intent_versions': []}, {'intent_versions': None}):
+            inp = inputs()
+            inp['contract']['input_state'] = state
+            inp['adrs'] = {}
+            self.refused(inp)
+
     def test_contract_task_differs(self):
         """TASK-080 AC1: a contract whose task differs gives findings."""
         inp = inputs()
@@ -199,7 +227,7 @@ class TASK080AC1Inputs(Base):
         inp['contract']['acceptance_criteria'] = [{'AC1': 'first'}, {'AC1': 'again'}]
         self.refused(inp)
         inp = inputs()
-        inp['contract']['traces_to'] = ['docs/specs/x.md#1', 'docs/specs/x.md#1', 'ADR-001']
+        inp['contract']['traces_to'] = ['docs/specs/x.md#1', 'docs/specs/x.md#1']
         self.refused(inp)
         inp = inputs()
         inp['contract']['acceptance_criteria'] = [{'docs/specs/x.md#1': 'an AC id equal to a traced entry'}]
@@ -452,7 +480,7 @@ class TASK080AC3Layers(Base):
         self.assertEqual(json.loads(items['component:core']['content']), {'component': CORE, 'interfaces': []})
 
     def test_layer_3(self):
-        """TASK-080 AC3: layer 3 holds the non-ADR traces_to entries, the ACs and the ADRs, each once."""
+        """TASK-080 AC3: layer 3 holds the traces_to entries, the ACs and the ADRs, each once."""
         wo = self.built(inputs())
         self.assertEqual(refs(wo, 'traced'), ['AC1', 'AC2', 'adr:ADR-001', 'docs/specs/x.md#1'])
         contents = {i['ref']: i['content'] for i in layer(wo, 'traced')['items']}

@@ -39,10 +39,11 @@ def random_inputs(rng):
     components = [{'id': 'c%d' % i, 'paths': rng.sample(COMPONENT_PATHS, rng.randint(1, 3)), 'tags': []}
                   for i in range(rng.randint(0, 4))]
     interfaces = [{'id': 'i%d' % i, 'component': c['id']} for i, c in enumerate(components) if rng.random() < 0.6]
-    traces = ['spec#%d' % i for i in range(rng.randint(0, 3))] + ['ADR-%03d' % i for i in range(rng.randint(0, 2))]
-    adrs = {t: text(rng) for t in traces if t.startswith('ADR-')}
+    traces = ['spec#%d' % i for i in range(rng.randint(0, 3))]
+    adrs = {'ADR-%03d' % i: text(rng) for i in range(rng.randint(0, 2))}
     applicable = rng.sample(ARTICLES, rng.randint(0, len(ARTICLES)))
     contract = {'task': 'TASK-900', 'contract_version': 'v3', 'traces_to': traces,
+                'input_state': {'intent_versions': {k: 'v1' for k in adrs}},
                 'write_set': {'paths': rng.sample(PATTERNS, rng.randint(0, 3))},
                 'read_set': {'paths': rng.sample(PATTERNS, rng.randint(0, 3)),
                              'interfaces': [i['id'] for i in interfaces if rng.random() < 0.5]},
@@ -56,7 +57,7 @@ def random_inputs(rng):
                           'constitution': {'applicable': applicable, 'violated': [], 'no_result': []}},
         'articles': {a: text(rng) for a in applicable},
         'components': components, 'interfaces': interfaces,
-        'adrs': adrs, 'traced': {t: text(rng) for t in traces if t not in adrs},
+        'adrs': adrs, 'traced': {t: text(rng) for t in traces},
         'files': {p: text(rng) for p in POOL if rng.random() < 0.7},
         'derived_read_set': rng.sample(POOL + ['missing/m.py'], rng.randint(0, 3)),
         'last_handoff': {'ref': 'handoffs/h.md', 'text': text(rng)} if rng.random() < 0.5 else None,

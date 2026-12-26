@@ -25,7 +25,8 @@ Its five layers, in the concept's order:
 (2) components: the components one of whose paths meets a write-set or read_set.paths pattern (a component path read
     as resume_check._folder reads it: itself and, with no wildcard, also "<it>/**"), and those a read_set.interfaces
     entry names, each with the interfaces that name it;
-(3) traced: the traces_to entries that are not ADRs, the acceptance criteria, the ADRs that traces_to names, and one
+(3) traced: the traces_to entries, the acceptance criteria, the ADRs (adrs, keyed exactly by the ADR ids among the
+    keys of input_state.intent_versions; with no such key, none), and one
     item "intent:<id>" per intent, its content the canonical form of {intent, source_class, recorder, text}, so that it
     reads as a recorded claim; an id named only outside the objective is not carried;
 (4) files: the files a write-set or read_set.paths pattern matches, the files under a component a read_set.interfaces
@@ -41,7 +42,7 @@ turning items into references; the item refs (an article's id, "component:<id>",
 id, "adr:<id>", "intent:<id>", a repository path, the handoff's own ref); the layer and item shapes; the findings form.
 The field deferred_items is no layer and has no budget (task TASK-282, DEF-0201): it is carried whole, never turned
 into references, so a Work Order that touches many open items can exceed the sum of the layer budgets; no bound is
-set, and the size of a whole Work Order stays with DEF-0142.
+set here; the launch refuses a Work Order over launcher.LAUNCH_WORK_ORDER_MAX characters (DEF-0142).
 
 Limits: the inputs' truth is the caller's; this module checks their form and their ties, not that they are what the
 base holds, and "the last" handoff is the caller's choice. Inputs nested more than MAX_DEPTH (200) deep, or holding
@@ -57,6 +58,7 @@ import re
 
 from aieos_bootstrap import resume_check
 
+_ADR_ID = re.compile(r'ADR-[0-9]+')
 INPUT_KEYS = frozenset({
     'task', 'session_id', 'base', 'contract', 'contract_hash', 'resume_record', 'articles', 'components',
     'interfaces', 'adrs', 'traced', 'files', 'derived_read_set', 'last_handoff', 'budgets'})
@@ -291,13 +293,14 @@ def _check_sources(inp, findings):
         for e in contract['read_set'].get('interfaces', []):
             _need(findings, e in ids, 'read_set.interfaces entry %s names no given interface' % e)
     traces = contract['traces_to']
+    named_adrs = _adr_keys(contract)
+    _need(findings, named_adrs is not None, 'contract: input_state.intent_versions is not a map')
     adrs = inp['adrs']
-    adrs_ok = _text_map(adrs) and set(adrs) <= set(traces)
-    _need(findings, adrs_ok, 'adrs is not {ADR id: text} of traces_to entries')
-    if adrs_ok:
-        traced = inp['traced']
-        _need(findings, _text_map(traced) and set(traced) == {t for t in traces if t not in adrs},
-              'traced is not {entry: text} keyed exactly by the traces_to entries that are not ADRs')
+    _need(findings, _text_map(adrs) and set(adrs) == (named_adrs or set()),
+          'adrs is not {ADR id: text} keyed exactly by the ADR ids of input_state.intent_versions')
+    traced = inp['traced']
+    _need(findings, _text_map(traced) and set(traced) == set(traces),
+          'traced is not {entry: text} keyed exactly by the traces_to entries')
     objective = contract.get('objective')
     named = set(_INTENT.findall(objective)) if isinstance(objective, str) else set()
     intents = inp['intents']
@@ -328,6 +331,18 @@ def _check_sources(inp, findings):
     b = inp['budgets']
     _need(findings, isinstance(b, dict) and set(b) == set(LAYERS) and all(_positive_int(v) for v in b.values()),
           'budgets is not {layer name: an int above 0} for the five layers')
+
+
+def _adr_keys(contract):
+    """The ADR ids among the keys of input_state.intent_versions; an empty set with no input_state or no
+    intent_versions; None when input_state or intent_versions is no map."""
+    state = contract.get('input_state')
+    if state is None or (isinstance(state, dict) and 'intent_versions' not in state):
+        return set()
+    versions = state.get('intent_versions') if isinstance(state, dict) else None
+    if not isinstance(versions, dict):
+        return None
+    return {k for k in versions if isinstance(k, str) and _ADR_ID.fullmatch(k)}
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -385,9 +400,9 @@ def _layers(inp, findings):
         [('component:' + x['id'], _dumps({'component': x, 'interfaces': sorted(i for i, c in owner.items()
                                                                               if c == x['id'])}))
          for x in selected],
-        [(t, traced[t]) for t in contract['traces_to'] if t not in adrs]
+        [(t, traced[t]) for t in contract['traces_to']]
         + [(k, text) for a in contract['acceptance_criteria'] for k, text in a.items()]
-        + [('adr:' + t, adrs[t]) for t in contract['traces_to'] if t in adrs]
+        + [('adr:' + t, adrs[t]) for t in sorted(adrs)]
         + [('intent:' + i, _dumps(dict(v, intent=i))) for i, v in inp['intents'].items()],
         [(p, files[p]) for p in chosen],
         [(handoff['ref'], handoff['text'])] if handoff is not None else [],

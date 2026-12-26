@@ -1,0 +1,151 @@
+"""TASK-356: intent_files reads a requirement, a specification and an ADR by their ids (specification 2 section 10a)."""
+import unittest
+
+from aieos_bootstrap import context_compiler, intent_files, writer
+
+BASE = writer.STATE_DIR + '/intent/'
+REQ = '---\nid: REQ-1\nversion: v2\ntitle: A rule\nevidence_profile:\n  security: [human_security_review]\n---\nText.\n'
+SPEC = '---\nid: SPEC-1.2\nversion: v1\ntitle: Detail\ntraces_to: [REQ-1]\n---\nAC.\n'
+ADR = '---\nid: ADR-3\nversion: v4\ntitle: A choice\n---\nBecause.\n'
+FILES = {BASE + 'requirements/REQ-1.md': REQ, BASE + 'specs/SPEC-1.2.md': SPEC, BASE + 'decisions/ADR-3.md': ADR}
+
+
+class Missing(Exception):
+    pass
+
+
+def reader(files, seen=None):
+    def read_text(path):
+        if seen is not None:
+            seen.append(path)
+        if path not in files:
+            raise Missing(path)
+        return files[path]
+    return read_text
+
+
+def contract(traces, versions=None):
+    out = {'traces_to': list(traces)}
+    if versions is not None:
+        out['input_state'] = {'intent_versions': versions}
+    return out
+
+
+class Forms(unittest.TestCase):
+    def test_the_three_forms_and_their_places(self):
+        self.assertEqual(intent_files.path_of('REQ-012'), BASE + 'requirements/REQ-012.md')
+        self.assertEqual(intent_files.path_of('SPEC-012'), BASE + 'specs/SPEC-012.md')
+        self.assertEqual(intent_files.path_of('SPEC-012.1'), BASE + 'specs/SPEC-012.1.md')
+        self.assertEqual(intent_files.path_of('ADR-031'), BASE + 'decisions/ADR-031.md')
+
+    def test_the_compilers_adr_pattern_is_the_readers(self):
+        self.assertEqual(context_compiler._ADR_ID.pattern, intent_files._FORMS[2][0].pattern)
+        self.assertEqual(intent_files._FORMS[2][1], 'adr')
+
+    def test_what_is_no_id(self):
+        for text in ('REQ-', 'req-1', 'REQ-1.md', 'SPEC-1.2.3', 'ARC-auth', 'docs/REQ-1', 'REQ-1#AC1', 'ADR-1\n', None):
+            self.assertIsNone(intent_files.kind_of(text), text)
+            self.assertIsNone(intent_files.path_of(text), text)
+
+
+class Read(unittest.TestCase):
+    def test_traced_and_adrs(self):
+        traced, adrs, found = intent_files.read(contract(['REQ-1', 'SPEC-1.2', 'docs/x.md'], {'ADR-3': 'v4'}),
+                                                reader(FILES))
+        self.assertEqual(found, [])
+        self.assertEqual(traced, {'REQ-1': REQ, 'SPEC-1.2': SPEC})
+        self.assertEqual(adrs, {'ADR-3': ADR})
+
+    def test_a_requirement_named_only_by_a_specification_is_read_and_is_no_item(self):
+        seen = []
+        traced, adrs, found = intent_files.read(contract(['SPEC-1.2']), reader(FILES, seen))
+        self.assertEqual((list(traced), adrs, found), (['SPEC-1.2'], {}, []))
+        self.assertIn(BASE + 'requirements/REQ-1.md', seen)
+        bad = dict(FILES, **{BASE + 'requirements/REQ-1.md': 'no block'})
+        traced, _, found = intent_files.read(contract(['SPEC-1.2']), reader(bad))
+        self.assertEqual(traced, {})
+        self.assertEqual(len(found), 1)
+
+    def test_a_path_entry_is_not_read(self):
+        seen = []
+        self.assertEqual(intent_files.read(contract(['docs/x.md', 'a/b']), reader({}, seen)), ({}, {}, []))
+        self.assertEqual(seen, [])
+
+    def test_no_input_state_and_no_intent_versions_give_no_adr(self):
+        for state in ({}, {'input_state': {}}, {'input_state': None}):
+            self.assertEqual(intent_files.read(dict(state, traces_to=[]), reader({})), ({}, {}, []))
+
+    def test_an_intent_versions_that_is_no_map(self):
+        for versions in ([], 'v1', None):
+            found = intent_files.read({'traces_to': [], 'input_state': {'intent_versions': versions}}, reader({}))[2]
+            self.assertEqual(found, ['contract: input_state.intent_versions is not a map'])
+
+    def test_an_input_state_that_is_no_map(self):
+        found = intent_files.read({'traces_to': [], 'input_state': 'x'}, reader({}))[2]
+        self.assertEqual(found, ['contract: input_state.intent_versions is not a map'])
+
+    def test_an_adr_in_traces_to(self):
+        self.assertEqual(intent_files.read(contract(['ADR-3']), reader(FILES))[2],
+                         ['contract: traces_to holds the ADR id ADR-3'])
+
+    def test_another_version_than_the_contract_names(self):
+        for traces, versions in ((['REQ-1'], {'REQ-1': 'v1'}), ([], {'ADR-3': 'v1'})):
+            traced, adrs, found = intent_files.read(contract(traces, versions), reader(FILES))
+            self.assertEqual((traced, adrs, len(found)), ({}, {}, 1))
+
+    def test_a_key_that_nothing_traces(self):
+        self.assertEqual(intent_files.read(contract([], {'REQ-1': 'v2'}), reader(FILES))[2],
+                         ['contract: intent_versions names REQ-1, which nothing traces'])
+        self.assertEqual(intent_files.read(contract(['SPEC-1.2'], {'REQ-1': 'v2'}), reader(FILES))[2], [])
+
+    def test_a_missing_file_is_the_readers_refusal(self):
+        with self.assertRaises(Missing):
+            intent_files.read(contract(['REQ-9']), reader(FILES))
+
+
+class Parse(unittest.TestCase):
+    def refused(self, text, ident, part):
+        with self.assertRaises(intent_files._Refused) as caught:
+            intent_files.parse(text, ident)
+        self.assertIn(part, str(caught.exception))
+
+    def test_the_forms_read(self):
+        self.assertEqual(intent_files.parse(REQ, 'REQ-1')['evidence_profile'], {'security': ['human_security_review']})
+        self.assertEqual(intent_files.parse(SPEC, 'SPEC-1.2')['traces_to'], ['REQ-1'])
+        self.assertEqual(intent_files.parse(SPEC.replace('[REQ-1]', '[]'), 'SPEC-1.2')['traces_to'], [])
+
+    def test_each_refusal(self):
+        cases = (
+            (REQ.replace('---\nid', 'id', 1), 'no front-matter block'),
+            ('\n' + REQ, 'no front-matter block'),
+            (REQ.replace('\n---\nText', '\nText'), 'no front-matter block'),
+            (REQ.replace('title', 'status'), 'does not have'),
+            (REQ.replace('title: A rule\n', 'title: A rule\ntitle: B\n'), 'a key twice'),
+            (REQ.replace('id: REQ-1\n', ''), 'no id'),
+            (REQ.replace('version: v2\n', ''), 'no version'),
+            (REQ.replace('title: A rule\n', ''), 'no title'),
+            (REQ.replace('id: REQ-1', 'id: REQ-2'), 'its id is not'),
+            (REQ.replace('v2', '2'), 'its version is not'),
+            (REQ.replace('title: A rule', 'title:   A rule'), 'line 4 is not'),
+            (REQ.replace('title: A rule', 'title: A rule '), 'line 4 is not'),
+            (REQ.replace('title: A rule', 'title:'), 'no value'),
+            (REQ.replace('  security: [human_security_review]\n', ''), 'an empty evidence_profile'),
+            (REQ.replace('[human_security_review]', '[]'), 'no evidence type'),
+            (REQ.replace('[human_security_review]', 'human_security_review'), 'not a list'),
+            (REQ.replace('[human_security_review]', '[a, a]'), 'an item twice'),
+            (REQ.replace('[human_security_review]', '[a,b]'), 'an item out of form'),
+            (REQ.replace('  security:', '    security:'), 'dimension'),
+            (REQ.replace('review]\n', 'review]\n  security: [b]\n'), 'a dimension twice'),
+            (REQ.replace('evidence_profile:', 'evidence_profile: x'), 'on the lines below'),
+        )
+        for text, part in cases:
+            self.refused(text, 'REQ-1', part)
+
+    def test_a_specifications_traces_to(self):
+        self.refused(SPEC.replace('traces_to: [REQ-1]\n', ''), 'SPEC-1.2', 'no traces_to')
+        self.refused(SPEC.replace('[REQ-1]', '[SPEC-1]'), 'SPEC-1.2', 'no requirement id')
+        self.refused(SPEC.replace('[REQ-1]', '[REQ-1, REQ-1]'), 'SPEC-1.2', 'an item twice')
+
+
+if __name__ == '__main__':
+    unittest.main()

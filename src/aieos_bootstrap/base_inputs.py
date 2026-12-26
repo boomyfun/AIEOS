@@ -25,7 +25,9 @@ The readers, each this task's choice where TASK-082's contract says so:
 - articles: each applicable article's block in docs/pre-genesis/constitution.md.
 - components and interfaces: read from the read_set.interfaces entries "aieos_bootstrap.<module>.<name> ..." (one
   component per module, tags []), a departure from specification 6 :65 for the self-build; no schemas.
-- traced: each traces_to entry's file read whole; an ADR id gives findings; adrs is {}.
+- traced: each traces_to entry's file read whole. An entry of an id form (REQ-, SPEC-) is read by intent_files from
+  its place under the state directory, and an ADR id in traces_to gives findings. adrs holds the files of the ADR ids
+  among the keys of input_state.intent_versions, read by the same module.
 - files: the paths the write_set and read_set patterns match, found by listing each pattern's literal prefix, and the
   derived paths present at the commit.
 - derived_read_set: the path entries of the resume record's read_set whose sources include "derived", not recomputed.
@@ -71,7 +73,7 @@ TASK-085 is to pass HEAD, read: TASK-085 takes the commit as an argument, which 
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, contract_path, deferred_touch, gitread, records, resume_check
+from aieos_bootstrap import base_files, contract_path, deferred_touch, gitread, intent_files, records, resume_check
 
 MAX_FILES = 2000
 MAX_FILE_BYTES = 16777216
@@ -89,7 +91,6 @@ READ_SET_ENTRY_KEYS = frozenset({'entry', 'kind', 'sources'})
 _COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 _TASK = re.compile(r'TASK-[0-9]+')
 _SESSION = re.compile(r'[A-Za-z0-9._-]{1,128}')
-_ADR = re.compile(r'ADR-[0-9]+')
 _INTENT = re.compile(r'\bINT-[0-9]+\b')
 _INTERFACE = re.compile(r'aieos_bootstrap\.([a-z_][a-z0-9_]*)\.[A-Za-z_][A-Za-z0-9_]*')
 _KEY = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_./\-]*):(?: (.*))?')
@@ -582,12 +583,10 @@ def _traced(state, contract):
     traces = contract.get('traces_to')
     if not (isinstance(traces, list) and all(isinstance(t, str) for t in traces)):
         raise _Stop(['contract: traces_to is not a list of strs'])
-    out = {}
-    for t in traces:
-        if _ADR.fullmatch(t):
-            raise _Stop(['traced: the ADR id %s cannot be read: the self-build has no ADR folder' % t])
-        out[t] = _read(state, t.split('#', 1)[0])
-    return out
+    named, adrs, found = intent_files.read(contract, lambda path: _read(state, path))
+    if found:
+        raise _Stop(['traced: %s' % f for f in found])
+    return {t: named[t] if t in named else _read(state, t.split('#', 1)[0]) for t in traces}, adrs
 
 
 def _intents(log, contract):
@@ -791,12 +790,12 @@ def _inputs(repo, commit, task_id, session_id, log, read):
     contract, digest = _contract(state, task_id, approval, record)
     articles = _articles(state, record)
     components, interfaces = _components(contract)
-    traced = _traced(state, contract)
+    traced, adrs = _traced(state, contract)
     derived = _derived(state, record)
     files = _files(state, contract, derived)
     return {'task': task_id, 'session_id': session_id, 'base': commit, 'contract': contract, 'contract_hash': digest,
             'resume_record': record, 'articles': articles, 'components': components, 'interfaces': interfaces,
-            'adrs': {}, 'traced': traced, 'files': files, 'derived_read_set': derived,
+            'adrs': adrs, 'traced': traced, 'files': files, 'derived_read_set': derived,
             'last_handoff': _handoff(state, task_id, events), 'budgets': dict(BUDGETS),
             'intents': _intents(log, contract), 'deferred_items': _deferred(log, contract)}
 

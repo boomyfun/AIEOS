@@ -436,6 +436,34 @@ class TASK082AC5Sources(Base):
         self.assertEqual(value['adrs'], {})
         self.assertEqual(value['traced'], {'docs/specs/s.md#1': 'the spec\n', 'docs/specs/s.md#2': 'the spec\n'})
 
+    def test_intent_ids(self):
+        """TASK-082 AC5 (TASK-356 AC1 to AC4): a SPEC id of traces_to and an ADR id of intent_versions are read from
+        their places at the commit, with the requirement the specification names; a missing or refused file gives
+        findings; the inputs compile."""
+        req = '---\nid: REQ-1\nversion: v1\ntitle: A rule\n---\n'
+        spec = '---\nid: SPEC-1\nversion: v1\ntitle: B\ntraces_to: [REQ-1]\n---\n'
+        adr = '---\nid: ADR-2\nversion: v3\ntitle: C\n---\n'
+        intent = {'.aieos/intent/requirements/REQ-1.md': req, '.aieos/intent/specs/SPEC-1.md': spec,
+                  '.aieos/intent/decisions/ADR-2.md': adr}
+        text = CONTRACT.replace('  - docs/specs/s.md#2\n', '  - SPEC-1\n').replace(
+            '  depends_on: [TASK-080, TASK-081]\n',
+            '  depends_on: [TASK-080, TASK-081]\n  intent_versions:\n    ADR-2: v3\n')
+        log = good_log(resume_record(contract_hash=contract_hash(text)), approval_hash=contract_hash(text))
+        files = dict(FILES, **intent)
+        files['docs/tasks/TASK-100.yaml'] = text
+        value, findings = call(files, log)[0]
+        self.assertIsNone(findings)
+        self.assertEqual(value['traced'], {'docs/specs/s.md#1': 'the spec\n', 'SPEC-1': spec})
+        self.assertEqual(value['adrs'], {'ADR-2': adr})
+        self.assertIsNone(context_compiler.build_work_order(value)[1])
+        for path in intent:
+            self.refused(call({k: v for k, v in files.items() if k != path}, log)[0])
+            self.refused(call(dict(files, **{path: 'no block\n'}), log)[0])
+        value, findings = self.contract_with('  depends_on: [TASK-080, TASK-081]\n',
+                                             '  depends_on: [TASK-080, TASK-081]\n  intent_versions:\n    REQ-9: v1\n')
+        self.assertIsNone(value)
+        self.assertEqual(findings, ['traced: contract: intent_versions names REQ-9, which nothing traces'])
+
 
 class TASK082AC6Files(Base):
     def test_files_and_derived(self):
@@ -789,7 +817,8 @@ class TASK082AC8Purity(Base):
             elif isinstance(n, ast.ImportFrom):
                 names |= {'%s.%s' % (n.module, a.name) for a in n.names}
         self.assertEqual(names, {'hashlib', 're', 'aieos_bootstrap.base_files', 'aieos_bootstrap.contract_path',
-                                 'aieos_bootstrap.deferred_touch', 'aieos_bootstrap.gitread', 'aieos_bootstrap.records',
+                                 'aieos_bootstrap.deferred_touch', 'aieos_bootstrap.gitread', 'aieos_bootstrap.intent_files',
+                                 'aieos_bootstrap.records',
                                  'aieos_bootstrap.resume_check'})
         used = {}
         for n in ast.walk(self.tree()):
