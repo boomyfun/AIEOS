@@ -3,8 +3,10 @@ lines 744 and 948; DEF-0030): the core's caller of the two pure reconciliation c
 and drift.violations (TASK-030).
 
 ``reconcile(root, repo, trigger_commit, values, rule_results, recorder, now)`` runs at one base commit, the trigger.
-With drift_only true (task TASK-349) no accepted task is read, so only the trigger commit is walked and no
-evidence.stale event is made: a trigger older than the log could otherwise call a current record stale.
+With drift_only true (task TASK-349) no DONE task's accepted commit is looked up, so only the trigger commit is walked
+and no evidence.stale event is made: a trigger older than the log could otherwise call a current record stale. The
+records of a task whose last acceptance evaluated the trigger are still read, and a violation they hold is not made
+again. reconcile does not check the type of drift_only: only True has this effect (run_trigger refuses a non-bool).
 
 1. Arguments (AC1): every argument is checked before anything is read; a wrong one gives a refusal result.
 2. The log (AC2): read once through writer.read_log and checked by records.check_log. A task is DONE when the log

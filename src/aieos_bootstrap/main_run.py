@@ -7,16 +7,22 @@ unrecorded. In order: the run is read once with ci_read.read_run; it must be a c
 check workflow on main, and its head must lie on the first-parent line of refs/heads/main (at most MAX_LINE commits
 compared); a mapped step name found twice refuses. The mapped steps whose conclusion is failure become rule results
 of the head, and stale_trigger.run_trigger is called once with them and drift_only true, so that a failed rule whose
-article applies to the head is a violation.detected and nothing else is appended. A success makes no record; its
-article is listed in passed. A mapped step that is absent or has another conclusion is listed in unjudged. A failed
+article applies to the head is a violation.detected and nothing else is appended. A success gives the trigger no record; its
+article is listed in passed. The other caller of run_trigger is the launcher, which gives it no rule result. A mapped
+step that is absent or has another conclusion is listed in unjudged. A failed
 article with no violation event (appended, duplicate or held by a task record) is listed in unrecorded with why. A
 refused trigger may have appended a part of the events before it stopped: those it reports as appended, duplicate or
 already held are listed as in a done answer, and every other failed article is in unrecorded.
 
-Limits: main's CI runs on the tip of a push only, so a commit inside a push is not judged. The drift check asks whether
-an article's scope meets the paths of the head commit alone. Nothing runs this on its own. A violation's subject is the
-run's head, not the commit that introduced it. A run that was started again holds the jobs of every attempt, so its
-step names come twice and it is refused. Each real use reads an external service and is its own decision.
+Limits: main's CI runs on the tip of a push only. A step that reads the tip alone does not judge a commit inside a
+push; the SEC-002 step reads every pushed commit, and its failure is recorded against the tip. A step that concludes
+failure is taken as a failed rule, also when it failed because an earlier step left it nothing to read. The drift check
+asks whether an article's scope meets the paths of the head commit alone; a failed rule whose article does not meet them
+records nothing, is listed in unrecorded, and the command exits 1. The command judges constitution drift only: it appends
+no evidence.stale, which stays with the launch. Nothing runs this on its own. A violation's
+subject is the run's head, not the commit that introduced it. A run that was started again holds the jobs of every
+attempt, and it is refused when a mapped step name then comes twice. Each real use reads an external service and is its
+own decision.
 """
 import hashlib
 

@@ -1,5 +1,5 @@
 """The bootstrap's command-line entry point and its commands, tasks, end, status, init, launch, approve, edit, reject,
-import, run and evaluate, and decision record (tasks TASK-091, TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097,
+import, run and evaluate, decision record, and main-run (tasks TASK-091, TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097,
 TASK-098, TASK-162 and TASK-204; specification 7 revision 4, section 3 :26, :28, :29, :30, :31, :32, :33-35; section 4;
 section 5 :45, :48; section 10 points 4, 5, 6, 10, 11 and 15; specification 7 revision 14, section 3 :37-:46; specification 7
 revision 20, section 3).
@@ -56,7 +56,8 @@ What it does:
   contract ends owner_kept_act: false); evaluate also takes --repo <path> (required, once) and
   --reviews <path> (optional, once; task TASK-166); accept takes its task as argv[1] and also takes
   --by <decision id> (required, once) and no --class (task TASK-244). done is also a command of COMMANDS (above): it
-  takes its task as argv[1] and only --root and --json (task TASK-312).
+  takes its task as argv[1] and only --root and --json (task TASK-312). main-run takes a run id as argv[1], --root and
+  --repo (each required, once) and --json (task TASK-349).
   Anything else gives exit 2 and USAGE, with neither the clock nor a command's callee called.
 - tasks calls the clock once, then execution.list_tasks(root, now) once, looked up at each call. A list gives exit 0
   and one line "<task> <state> <contract_hash> lease=<lease>" per item (or "no task may be taken"), or under --json
@@ -212,7 +213,8 @@ What it does:
   calls it after the parse, then refuses with no starter; approve, edit and reject also call it after the parse; import
   also calls it after the parse; run also calls it after the parse; evaluate also calls it after the parse; decision
   record also calls it after the parse, before it reads its file; accept also calls it after the parse;
-  done also calls it after the parse, before the clock.
+  done also calls it after the parse, before the clock; main-run also calls it after the parse, before the run is
+  read.
 
 Limits, stated: a determined agent can start a nested runtime with an environment it chooses (spec 5 :120); a root
 value beginning "--" cannot be given; a root that names no folder gives only list_tasks' "a step raised" finding; a
@@ -288,9 +290,10 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  decision record <task> hold one decision of the decision agent for a task (it accepts no fencing token)\n'
          '  accept <task>  record on your word a decision agent acceptance (IN_REVIEW; no fencing token)\n'
          '  done <task>    record that an accepted task is done (ACCEPTED to DONE; no fencing token)\n'
+         '  main-run <run id> record the failed rules of one CI run of main\n'
          '  defer <sub>    the deferred items of the project: open, limit, drop, close and list\n'
          '  --root <path>  the project root (required)\n'
-         '  --repo <path>  the Git repository (evaluate only; required)\n'
+         '  --repo <path>  the Git repository (evaluate and main-run; required)\n'
          '  --reviews <path> the reviews file (evaluate only; at most once)\n'
          '  --class <c>    who acts, decision_agent or human_authority, as the caller states it (not checked)\n'
          '  --by <who>     the decision id (decision_agent) or the name (human_authority)\n'
@@ -375,14 +378,14 @@ def _session_in_form(session):
 
 
 def _parse(argv):
-    """(command, session or task, root, as_json, source_class, who, note, write, owner_kept_act, trace, reviews)
+    """(command, session or task or run id, root, as_json, source_class, who, note, write, owner_kept_act, trace, reviews)
     for a well-formed
     argv, else None (a usage error); source_class, who and note are None except for approve, edit and reject, for
     accept (whose --by is who) and for run, whose --class is source_class, whose --by is who and whose intent is
     in the note's place; write is run's
     --write paths, a tuple, () for every other command; owner_kept_act is None, or the text false when run was given
     --owner-kept-act false (once, with --class decision_agent only; it is kept out of the required flags); for
-    evaluate, --repo is in the note's place; trace is run's --trace paths, a tuple, () for every other command;
+    evaluate and main-run, --repo is in the note's place; trace is run's --trace paths, a tuple, () for every other command;
     reviews is evaluate's --reviews path, or None."""
     if type(argv) is not list or not argv or any(type(a) is not str for a in argv):
         return None

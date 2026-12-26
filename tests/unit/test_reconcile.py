@@ -431,7 +431,7 @@ class R5SourceClass(unittest.TestCase):
 
 
 class R6DriftOnly(unittest.TestCase):
-    """TASK-349 AC3: with drift_only no accepted task is read."""
+    """TASK-349 AC3: with drift_only only the trigger commit is walked and no evidence.stale event is made."""
 
     def test_drift_only_walks_the_trigger_alone_and_makes_no_stale_event(self):
         for only, walked, types in ((False, 2, ['evidence.stale', 'evidence.stale', 'violation.detected']),
