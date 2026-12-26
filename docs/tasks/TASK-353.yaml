@@ -1,0 +1,210 @@
+# Task contract TASK-353 (DEF-0030, the scope check's caller, first of two tasks: the record checker accepts the record of a scope review; session a8e50aac, 2026-12-26; the next free id after docs/tasks/TASK-352.yaml).
+# Authority: DEF-0030; specification 2 revision 42 (section 6.2); D-11645; D-11646; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and its hash and the forbidden list are filled by machine (make_c.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit: the local main, which holds commits that were not yet on GitHub.
+# WHAT CHANGES: exactly 2 paths, in one commit on the task branch. src/aieos_bootstrap/records.py: (R1) 'scope_review' joins BINDING_KINDS and 'held_scope_review' joins RECORD_KEYS; (R2) a new rule check_held_scope_review, called by check_record; (R3) the message of 6.2:approval_binding names the new kind; (R4) the module docstring states the new rule and its limits, and its line citation of specification 2 at the CI run key is replaced by the section (DEF-0265, sixth point). tests/unit/test_records_scope_review.py: new.
+# THE FORM: the key and the binding kind are allowed only together. The record is an authority record of source_class decision_agent; its value is exactly from (null or a commit id), to (a commit id) and claims (commit ids, each once; empty when from is null); subject and commit are to; record_id is scope-review-<to>; the binding is exactly kind scope_review and a 64-hex hash; decision_ref is of the decision-id form; refers_to, 64 hex, is there exactly when claims is not empty; no other key.
+# DEPARTURE FROM THE DESIGN, ruled by the decision that approves this contract: the checker does NOT compute the binding's hash from claims, nor the event id that refers_to names. Two base tests require that records.py imports only collections, datetime, json and re (test_records_read_set.py, test_records_session_claims.py), and the CI's GOV-003 step runs the base's tests against the new src. The second task, whose code will be the only writer and reader of the record, computes both hashes each time it reads one, and a record whose hashes differ must never count as a review; that is a criterion of its contract. Specification 2's row says what the hash is, not who checks it.
+# OUT OF SCOPE: every other src file, the command aieos scope-review, the computation of claims, the start's line, the native and benchmark ports of the checker, the workflow, the specifications.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'records[.]py|check_record|BINDING_KINDS|RECORD_KEYS|approval_binding'; 37 files, sha256 2231434db0d7857c4545c2851de63614ec28092a4a0d590659e17eb679061a0b; 13 of them open. DEF-0030: taken in part: the first of the two tasks of the design of its entry of 2026-12-26; the second task and its other points stay; it stays open. DEF-0265: taken in part: its sixth point (the line citation in the module docstring), since this task edits that docstring; its other points name other files; it stays open. DEF-0024: not taken (5), its point on check_record (a TypeError for unknown keys that cannot be ordered, still there at the base; no key read from JSON can be such) would close no item, and a new order of keys there could change the findings of other records, which AC11 holds unchanged; its point on the pinned identity and records.py needs a design of its own. DEF-0056: not taken (5), its line on records.py and ci_run is history and no change here closes it. DEF-0063: not taken (4), the key lists of the benchmark ports wait on the benchmark route. DEF-0071: not taken (5), it waits on a change of the outcome set, which this task does not change. DEF-0100: not taken (5), it cites the task_id rule, which is unchanged. DEF-0115: not taken (3), its remaining point is a change of the fetch in src. DEF-0133: not taken (5), the evidence graph is not this module's. DEF-0162: not taken (5), the match is gate_records.py, another module. DEF-0168: not taken (5), the match is gate_records.py, another module. DEF-0173: not taken (5), the match is verification_records.py, another module. DEF-0213: not taken (3), its options are not chosen.
+# COPIES OF THE CHECKER: native/go/governor/records.go and bench/go, bench/rust and bench/ts hold key or kind lists. None changes: the native shadow and the benchmarks run over frozen fixtures that hold no such record; the native list already lacks the keys added since its task (ci_run and later). No file under .github/ pins records.py or lists its keys (two comments name it), so no change there.
+# BATCH (point (6) (c)): DEF-0030 and DEF-0265 stay open; this task closes no item.
+# SIZE (rule 15): outside tests 1 file, about 77 changed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md rule R3: src/** and tests/** match). owner_kept_act is false: no write-set path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: no base test is expected to fail (the whole suite passed in scratch with the change); any failing base test is a stop.
+# LOOSENS ONE FORM: before, every record with the key held_scope_review or with the binding kind scope_review was refused; after, the one stated form is accepted. No record accepted before is refused, and no record without the key and the kind changes its findings.
+# KNOWN LIMITS: (1) neither hash is computed: a record with a wrong 64-hex binding hash or a wrong 64-hex refers_to is accepted; (2) no commit id is looked up, and claims are not compared with any range; (3) the drift.detected that refers_to names is not looked for, nor its paths and entities; (4) decision_ref is not looked up, and any writer of the log can write such a record by hand; (5) a fencing_token on the line is not refused; (6) a second record with the same record_id is not refused by the checker; (7) nothing writes or reads the record until the second task; (8) lines of records.py move, so citations of its lines elsewhere go stale, among them three that are right at the base: src/aieos_bootstrap/reverify.py :30, specification 2 :154 and specification 7 :63; the acceptance enters them in DEF-0265; (9) check_record still raises a TypeError for unknown keys that cannot be ordered, as before (DEF-0024).
+task: TASK-353
+contract_version: v1
+task_type: implementation
+objective: >-
+  The record checker accepts the record of a scope review in its one stated form, and refuses every other use of its key
+  and its binding kind.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+  - docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md
+input_state:
+  base_commit: fd29d2424dd6455b5506aefa9b708c8f7c80794f
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: 3afdd1a292c4281e6d32a4c363f6fba94bb4ed499ba7025f21ffbe191039876b
+    docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md: 4d165978a54b5221d1ccec606f472accf58938f5d49cc3e2e4534fc8df398f70
+write_set:
+  paths:
+    - src/aieos_bootstrap/records.py
+    - tests/unit/test_records_scope_review.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md
+    - docs/plan/v0.1-roadmap.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - docs/tasks/TASK-240.yaml
+    - tests/unit/test_records_held_acceptance.py
+    - tests/unit/test_records_read_set.py
+    - tests/unit/test_records_session_claims.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/main_run.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      A well-formed record, with claims, with none, as a review that sets the start, and with a 64-digit commit id,
+      gives no finding in check_record, check_payload and check_held_scope_review; RECORD_KEYS holds the key and
+      BINDING_KINDS the kind.
+  - AC2: >-
+      The key and the kind only together: the kind without the key is refused on an authority record and on another; the
+      key with no binding, another kind or another form of the binding is refused.
+  - AC3: >-
+      A review whose from is null with a claim is refused.
+  - AC4: >-
+      refers_to missing with claims, of another form, or present with no claim, is refused.
+  - AC5: >-
+      A value that is not exactly from, to and claims of their forms, repeats among claims included, is refused and
+      nothing raises.
+  - AC6: >-
+      subject, commit and record_id other than those of the reviewed commit, or missing, are refused.
+  - AC7: >-
+      Another fact_kind, another source_class, a person's class among them, or a decision_ref missing or of another form
+      is refused.
+  - AC8: >-
+      Any further key of the record is refused, and so is a violation.detected or decision payload that carries the key.
+  - AC9: >-
+      A record.added line with the record and no task_id gives no finding and with a task_id gives 6.1:task_id; the
+      stated limit on the two hashes has its test.
+  - AC10: >-
+      The diff is read whole by the decision agent; it changes only the two files, and in records.py only R1 to R4 (the
+      import list is unchanged). Every new test fails on the base module and passes on the new one, and each mutant that
+      drops one of the rule's conditions is killed by a named test, or
+      is named with the other rule that still gives a finding; the figures are stated in the code-commit request.
+  - AC11: >-
+      Scope and suite, by machine at the code commit (rule 17): each changed path's SHA-256, size, line count and numstat
+      against the base; no added line holds a CR, a tab or a non-ASCII character. The whole suite passes, one module per
+      run, in a clone at the code commit, its counts stated; a module that runs out of the local 110 s cap inside the
+      suite passes alone. Over records made up by machine and over the event log, a record without the key and the kind
+      has the same findings before and after.
+  - AC12: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the unit, integration and property
+      steps are OK; the rule steps report 0 findings; OPS-002 reports 0 of the changed paths owner-kept; the GOV-003 base
+      tests step reports no failing test; the INV-010 step's totals line shows failed: 0. The expected shape is written
+      before the push.
+  - AC13: >-
+      Reviews and limits, stated at acceptance: a Haiku 5.5 reviewer (a model other than the main session's and the
+      decision agent's) and a decision_agent_review bound to the evaluated commit, each finding classed B, U or W:
+      whether any record accepted before is now refused or any other form is now accepted; whether each test checks what
+      its name says; whether each docstring says what the code does. DEF-0030 and DEF-0265 get dated Log lines; each
+      known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/records.py, tests/unit/test_records_scope_review.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8, AC9]}
+  - {gate: G3, check: constitution, args: [AC10, AC11, AC12, AC13, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
