@@ -329,19 +329,28 @@
 # as no Python source file, and OPS-003 ended with an error on it; both now judge it as any other file. TIGHTENS: the
 # six git helper lines of the Python steps and the two name readings of the collect step use core.quotepath=false, so
 # the path rules see such a name. A name that git still quotes (it holds a double quote, a backslash or a control
-# character) is refused: the collect step fails at its end, G0 scope counts a failure, and deterministic_rule gives a
-# finding that names no article, so that no article passes; SEC-003, GOV-003 and OPS-002 still print their count
-# without it, and the run is red by those other steps. A name that is not UTF-8 ends G0 scope, GOV-003, OPS-002 and
-# deterministic_rule with an error. The collect step also fails when git merge-base ends with another code than 0 or
-# 1, makes the diff with --text, --no-ext-diff and --no-textconv, and cuts the added lines inside hunks only, so that
-# SEC-001 and SEC-002 also read binary files, files under a "-diff" attribute and added lines that begin with "++ ".
-# deterministic_rule writes "pass" for an article only when a file of its own scope was judged. No pattern or list of
-# a rule changes; it grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are
-# unchanged. It supersedes two sentences of revision 51: a failing command does not always stop the collect step at
-# once (one in a condition, one followed by "|| true" and one inside $(...) of an echo do not), and a finding under
-# tests/ whose name git quotes does block "pass". Limits: what the runner's awk and grep do with binary bytes, and
-# what its Python prints for a non-ASCII name, were not run before this text; a binary file can now turn SEC-001 or
-# SEC-002 red where the run passed.
+# character) is refused by the collect step on every push whose commits list it: that step fails at its end, so
+# SEC-002 is skipped, as are the steps "conformance set hash" and "real git file modes", which have no condition. A
+# commit that only deletes or renames away such a name is refused too. Other steps act where they read the name. G0
+# scope counts a failure where the run has a task; without one, as on a push to main, it reads no name.
+# deterministic_rule, which runs on main and on a task's branch, gives a finding that names no article for such a name
+# among the task's changed paths and among the tracked files under src/ and tests/, and then no article passes. A push
+# to main gives it no changed path unless main was moved back, so a quoted name elsewhere leaves its verdicts there as
+# they were, and the run is red by the collect step. SEC-003 does not count such a name as under .github/. GOV-003 and
+# OPS-002 count it among all changed paths, and GOV-003 also as an evaluator path where one of its patterns matches
+# inside it. A name that is not UTF-8 ends GOV-003 and OPS-002 with an error; G0 scope and deterministic_rule end with
+# an error where they read it. OPS-003, which runs on main and on a task's branch, ends with an error where a tracked
+# file under src/ or tests/ has a name that git quotes or one that is not UTF-8. The collect step also fails when git
+# merge-base ends with another code than 0 or 1, makes the diff with --text, --no-ext-diff and --no-textconv, and cuts
+# the added lines inside hunks only, so that SEC-001 and SEC-002 also read binary files, files under a "-diff"
+# attribute and added lines that begin with "++ ". deterministic_rule writes "pass" for an article only when a file of
+# its own scope was judged; with no value its verdict step is skipped. No pattern or list of a rule changes; it grants
+# no write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. It supersedes
+# two sentences of revision 51: a failing command does not always stop the collect step at once (one in a condition,
+# one followed by "|| true" and one inside $(...) of an echo do not), and a finding under tests/ whose name git quotes
+# does block "pass"; and, beside its "lets none pass", a finding that the table does name also lets no other article
+# pass. Limits: what the runner's awk and grep do with binary bytes, and what its Python prints for a non-ASCII name,
+# were not run before this text; a binary file can now turn SEC-001 or SEC-002 red where the run passed.
 name: aieos-checks
 
 on:
@@ -612,8 +621,8 @@ jobs:
           BEFORE=$(cat ../before.txt)
           RB=$(cat ../range-base.txt 2>/dev/null || true)
           Z=0000000000000000000000000000000000000000
-          # 0: the previous tip is an ancestor of the pushed commit; 1: it is not, or there is none; any other end of
-          # git merge-base fails the step
+          # 0: the previous tip is an ancestor of the pushed commit; 1: it is not, there is none, or the range base is
+          # given and the test is not made; any other end of git merge-base fails the step
           A=1
           if [ -z "$RB" ] && [ "$BEFORE" != "$Z" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             A=0
@@ -2037,7 +2046,8 @@ jobs:
         run: |
           # AIEOS CI: deterministic_rule, the tool parts of INV-001, INV-002 and INV-004 (constitution section 3, way 1), for a
           # task commit (D-181 C2) and a push to main. Standard library only. Run in the checkout of the pushed commit, after
-          # G0 detect. Checks every file Git tracks under src/ and tests/ at HEAD, and the task's changed paths (none on main):
+          # G0 detect. Checks every file Git tracks under src/ and tests/ at HEAD, and the task's changed paths (on main
+          # none, unless main was moved back); a path name that git quotes is a finding (revision 52):
           # - file rule (INV-002): only .py files; no package manifest and no vendored package anywhere in the change;
           # - import rule (INV-001, INV-002): every import resolves to the standard library (this Python's own list of its module
           #   names) or to the own packages aieos_bootstrap and aieos_runtime (revision 20); a pinned deny-list of standard-library modules is refused as well

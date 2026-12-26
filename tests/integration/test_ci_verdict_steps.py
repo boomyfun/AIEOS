@@ -12,7 +12,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TABLE_SHA256 = '47fddc5dc0ff82e2eee8ea3f7fa1db8a415ea47262bbdc7954c71067f72043d8'
-COLLECT_SHA256 = '0035dd476fa9b2d760777e0c17e297b104afa9e99f2cef5e15cd61b1c8b5546d'
+COLLECT_SHA256 = 'ecf6104f45426ab8e2552c45d889fec92a4cb01a7f98a7894705d1737481a640'
 COLLECT_NAME = 'Collect the pushed commits and their changed paths'
 SEC_NAME = "SEC-002 pattern rules (every commit's added lines)"
 RULE_NAME = 'deterministic_rule (INV-001, INV-002, INV-004)'

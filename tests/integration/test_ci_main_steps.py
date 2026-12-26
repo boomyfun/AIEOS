@@ -101,8 +101,9 @@ class PythonSteps(unittest.TestCase):
         self.assertEqual(sum('no task' in ln for ln in lines), 1)
 
     def test_deterministic_rule_leaves_without_a_task_only_off_main(self):
-        """TASK-340 AC1 and TASK-340 AC2: main() begins with these lines, indentation included, says on main what it
-        does not check, and returns in two places only: at the guard, and at its end by its findings."""
+        """TASK-340 AC1 and TASK-340 AC2: main() begins with these lines, indentation included, says on main that a
+        push there names no changed path, and returns in two places only: at the guard, and at its end by its
+        findings."""
         self.check(RULE_NAME, RULE_START, '    return 1 if findings or not files else 0')
 
     def test_ops_003_leaves_without_a_task_only_off_main(self):
