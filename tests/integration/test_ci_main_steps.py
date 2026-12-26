@@ -31,7 +31,7 @@ RULE_START = [
     "        print('deterministic_rule: no task')",
     "        return 0",
     "    if on_main:",
-    "        print('deterministic_rule: changed paths are not checked on a push to main')",
+    "        print('deterministic_rule: a push to main names no changed path unless main was moved back')",
     "    findings = []",
 ]
 OPS_START = [

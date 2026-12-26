@@ -2,7 +2,7 @@
 INV-004 each have a step, the collect step fails when a diff or the cut of its added lines fails, and SEC-002 runs
 only after it succeeded. They compare text only: deterministic_rule refuses, in a file under tests, the calls that
 would run the step's Python. What that Python does was shown by scratch runs at the code commit, and a later
-change of these lines or of the text of a finding needs a new one (task TASK-350).
+change of these lines or of the text of a finding needs a new one (tasks TASK-350 and TASK-351).
 Each test names its criteria in its own docstring."""
 
 import hashlib
@@ -11,15 +11,15 @@ import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-TABLE_SHA256 = '6253a3c856aa4812907c267ef83c5b9824e6509b1d08b9d7c297c3a4d523b468'
-COLLECT_SHA256 = '4345d773d964f474cebdb49a10b39f2495062aa7fda18136bef2ba6c6a7f6c1b'
+TABLE_SHA256 = '47fddc5dc0ff82e2eee8ea3f7fa1db8a415ea47262bbdc7954c71067f72043d8'
+COLLECT_SHA256 = '0035dd476fa9b2d760777e0c17e297b104afa9e99f2cef5e15cd61b1c8b5546d'
 COLLECT_NAME = 'Collect the pushed commits and their changed paths'
 SEC_NAME = "SEC-002 pattern rules (every commit's added lines)"
 RULE_NAME = 'deterministic_rule (INV-001, INV-002, INV-004)'
 ARTICLES = (('INV-001', 'inv001'), ('INV-002', 'inv002'), ('INV-004', 'inv004'))
 ADDED = [
-    r'''            git diff --no-renames -U0 "$P" "$C" > "../c/$C.diff" || LOST=1''',
-    r'''            LC_ALL=C awk '/^\+/ && !/^\+\+\+ /' "../c/$C.diff" > "../c/$C.added" || LOST=1''',
+    r'''            git diff --no-renames --text --no-ext-diff --no-textconv -U0 "$P" "$C" > "../c/$C.diff" || LOST=1''',
+    r'''            LC_ALL=C awk '/^diff /{h=0; next} /^@@/{h=1; next} h && /^\+/' "../c/$C.diff" > "../c/$C.added" || LOST=1''',
 ]
 WRITE = [
     "              for f in findings:",
@@ -27,7 +27,7 @@ WRITE = [
     "              print('deterministic_rule: files %d, changed paths %d, findings %d' % (len(files), len(changed), len(findings)))",
     "              if files and os.environ.get('GITHUB_OUTPUT'):",
     "                  with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='ascii') as handle:",
-    "                      for name, word in sorted(verdicts(findings).items()):",
+    "                      for name, word in sorted(verdicts(findings, files).items()):",
     r"                          handle.write('%s=%s\n' % (name.lower().replace('-', ''), word))",
     "              return 1 if findings or not files else 0",
 ]
@@ -72,7 +72,7 @@ class CollectStep(unittest.TestCase):
         self.assertEqual(keys(COLLECT_NAME), ['id: collect', 'if: ${{ !cancelled() }}', 'working-directory: work',
                                               'run: |'])
         lines = step(COLLECT_NAME).split('\n')
-        at = [i for i, ln in enumerate(lines) if ln.strip().startswith('git diff --no-renames -U0')]
+        at = [i for i, ln in enumerate(lines) if ln.strip().startswith('git diff --no-renames --text')]
         self.assertEqual(len(at), 1)
         self.assertEqual(lines[at[0]:at[0] + 2], ADDED)
         self.assertIn('          set -euo pipefail', lines)
