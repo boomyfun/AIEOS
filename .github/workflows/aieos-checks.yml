@@ -351,17 +351,25 @@
 # does block "pass"; and, beside its "lets none pass", a finding that the table does name also lets no other article
 # pass. Limits: what the runner's awk and grep do with binary bytes, and what its Python prints for a non-ASCII name,
 # were not run before this text; a binary file can now turn SEC-001 or SEC-002 red where the run passed.
-# Revision 53 (TASK-352; DEF-0030; the decisions D-11627 and D-11631 and the one that approves its exact diff, decision
-# agent's own decisions under DM A66) TIGHTENS: SEC-001 and SEC-002 also read text that holds zero bytes, as UTF-16 and
-# UTF-32 text does, with those bytes removed. SEC-001 reads a commit's message, file names and added lines as bytes
-# (LC_ALL=C), so a token directly after a byte that is not UTF-8 is matched there too; SEC-002 also reads its added
-# lines with LC_ALL=C, and no case was found where this alone changes its count. The git grep line of SEC-001 over the
-# tip is unchanged; the files of the tip that hold a zero byte are read a second time, and a listing that ends above 1
-# or a blob that cannot be read fails the step. No pattern or list of a rule changes; it grants no write access, uses no
-# secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: a token directly after a character
-# of UTF-16 or UTF-32 text that is not ASCII is not matched when the byte beside the token is a letter, a digit or "_";
-# compressed or encoded text is not read; a missing file of a commit still counts 0, as before; a binary file that
-# holds no secret counts 0 unless its bytes, as they are or without the zero bytes, match a pattern.
+# Revision 53 (TASK-352; DEF-0030; the decisions D-11627, D-11631, D-11636 and the ones that approve its exact diffs,
+# decision agent's own decisions under DM A66) TIGHTENS, with one very small loosening named below: SEC-001 and
+# SEC-002 also read text that holds zero bytes, as UTF-16 and UTF-32 text does, with those bytes removed. SEC-001
+# reads a commit's message, file names and added lines as bytes (LC_ALL=C), so a token directly after a byte that is
+# not UTF-8 is matched there too; SEC-002 also reads its added lines with LC_ALL=C. The loosening: with LC_ALL=C
+# SEC-002's search for a GitHub address no longer takes a look-alike letter such as the dotless i for an "i"; what
+# locale the runner used before is not shown. The git grep line of SEC-001 over the tip is unchanged, so whether it
+# matches a token directly after a byte that is not UTF-8, in a file without a zero byte, is not shown; the files of
+# the tip that hold a zero byte are read a second time. Of that second reading only a listing that ends above 1 or a
+# blob that git cat-file cannot read fails the step; a failing grep or tr counts 0, and a tip file whose object is
+# missing did not fail the step in a scratch run. No pattern or list of a rule changes; it grants no write access,
+# uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: in UTF-16 or UTF-32 text
+# a token is not matched directly after a zero character that follows a letter, a digit or "_", nor directly after a
+# character that is not ASCII when the byte beside the token is a letter, a digit or "_"; a commit's message is read
+# only as git prints it, up to its first zero byte; in the tip's list a file whose name git quotes can be named twice,
+# and a file can be left out beside one whose name begins with its name and ":", and the step is red in both cases;
+# that the runner's awk keeps zero bytes in added lines is not shown; compressed or encoded text is not read; a
+# missing file of a commit still counts 0, as before; a binary file that holds no secret counts 0 unless its bytes, as
+# they are or without the zero bytes, match a pattern.
 name: aieos-checks
 
 on:
@@ -685,8 +693,9 @@ jobs:
           # Counts, commits and file names only: a match is never printed, so a leaked secret is not copied into the public log.
           F=$(git grep -cE "$PAT" HEAD -- . || true)
           # A file with zero bytes (UTF-16 and UTF-32 text) is also read as bytes, as it is and with those bytes removed;
-          # it is added when the line above did not list it. A listing or a blob that cannot be read fails the step.
-          # git grep ends with 1 when no file holds a zero byte.
+          # it is added when no entry above begins with its name and ":". A listing that ends above 1 or a blob that
+          # git cat-file cannot read fails the step; a failing grep or tr counts 0. git grep ends with 1 when no file
+          # holds a zero byte.
           BAD=0
           R=0
           git grep -z -l -a -P '\x00' HEAD -- . > ../zero.lst || R=$?
@@ -705,7 +714,7 @@ jobs:
           H=0
           L=""
           # A commit's texts are read as bytes (LC_ALL=C), as they are and with their zero bytes removed; the larger
-          # count is taken.
+          # count is taken. A message is read as git prints it, up to its first zero byte.
           export LC_ALL=C
           count() {
             local a b
