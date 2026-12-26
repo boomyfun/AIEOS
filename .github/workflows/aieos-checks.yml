@@ -370,6 +370,12 @@
 # that the runner's awk keeps zero bytes in added lines is not shown; compressed or encoded text is not read; a
 # missing file of a commit still counts 0, as before; a binary file that holds no secret counts 0 unless its bytes, as
 # they are or without the zero bytes, match a pattern.
+# Revision 54 (TASK-356; DEF-0105; decision D-7015 C2 and the ones that approve its exact diffs, the decision agent's
+# own decisions under DM A66) TIGHTENS: both EVALUATOR lists of GOV-003 gain '.aieos/intent/**', the folder of the
+# requirement, specification and ADR files that src/aieos_bootstrap/intent_files.py reads, so a changed path under it
+# counts as an evaluator change; the two lists stay equal. No check is loosened or removed; it grants no write access,
+# uses no secret or token and changes no setting. Limits: this repository holds no file under that folder, so no run
+# of this workflow has matched the entry against a real path.
 name: aieos-checks
 
 on:
@@ -787,6 +793,7 @@ jobs:
                        'docs/pre-genesis/conformance-scenarios-initial.md', 'docs/records/**',
                        'docs/specs/risk-rules-gov-aieos.md', 'docs/pre-genesis/constitution.md',
                        'docs/tasks/**', '.aieos/tasks/**',
+                       '.aieos/intent/**',
                        'tests/unit/**', 'tests/integration/**', 'tests/property/**', 'tests/run_tests.py',
                        '**/Pipfile', '**/Pipfile.lock', '**/poetry.lock', '**/uv.lock', '**/constraints*.txt',
                        '**/MANIFEST.in', '**/tox.ini', '**/pytest.ini', '**/conftest.py', '**/.python-version',
@@ -879,6 +886,7 @@ jobs:
                        'docs/pre-genesis/conformance-scenarios-initial.md', 'docs/records/**',
                        'docs/specs/risk-rules-gov-aieos.md', 'docs/pre-genesis/constitution.md',
                        'docs/tasks/**', '.aieos/tasks/**',
+                       '.aieos/intent/**',
                        'tests/unit/**', 'tests/integration/**', 'tests/property/**', 'tests/run_tests.py',
                        '**/Pipfile', '**/Pipfile.lock', '**/poetry.lock', '**/uv.lock', '**/constraints*.txt',
                        '**/MANIFEST.in', '**/tox.ini', '**/pytest.ini', '**/conftest.py', '**/.python-version',
