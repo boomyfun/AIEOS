@@ -73,7 +73,15 @@ Limits (TASK-001 AC7):
   job_id and step, each a non-empty string that UTF-8 can encode, allowed only on a record whose source_class is
   deterministic_tool_external_ci. The finding is "6.2:ci_run" for any other form and for any other class. The value is the
   writer's statement of the CI step that its record rests on, recorded and not checked here; no value of it gives or takes
-  a class or any standing (specification 2 :151, :283); a record without it is as well formed as before.
+  a class or any standing (specification 2 section 6.2); a record without it is as well formed as before.
+- The scope review record (task TASK-353; specification 2 section 6.2, revision 42): the record key
+  held_scope_review and the approval_binding kind scope_review, allowed only together; check_held_scope_review states
+  the form, and its findings are "6.2:held_scope_review". It is form only: neither the binding's hash is computed from
+  claims nor refers_to from the commit (this module imports no hash function), the commit ids are not looked up in Git,
+  nothing says that claims are the claimed commits of the range, the drift.detected that refers_to names is not looked
+  for, decision_ref is not looked up, a fencing_token on the line of the record is not refused, and a second record for
+  the same commit is refused by no check here (record_id is not checked for repeats). Whoever reads this record must
+  check the two hashes itself. TASK-353 adds no code that writes or reads it.
 - An Edit's claim (task TASK-096; specification 1 section 12, specification 2 revision 11): text is also allowed on a
   claim whose evidence_type is contract_edit, whose subject is "TASK-" followed by digits and which has no session key
   (_is_edit_claim); the session and acs rules above are unchanged for it, and every other record keeps the text rule
@@ -110,12 +118,13 @@ SOURCE_CLASSES = frozenset({
     'cross_vendor_review', 'decision_agent', 'human_authority', 'delegate_ai'})
 OUTCOMES = frozenset({'pass', 'fail', 'blocking'})
 BLOCKING_KINDS = frozenset({'out_of_scope', 'forbidden_path', 'violation', 'constitution', 'other'})
-BINDING_KINDS = frozenset({'contract', 'acceptance', 'change_request', 'baseline'})
+BINDING_KINDS = frozenset({'contract', 'acceptance', 'change_request', 'baseline', 'scope_review'})
 RECORD_REQUIRED = ('record_id', 'fact_kind', 'source_class', 'recorder', 'subject')
 RECORD_KEYS = frozenset(RECORD_REQUIRED + (
     'evidence_type', 'dimension', 'gate', 'outcome', 'blocking_kind', 'commit', 'intent_versions', 'approval_binding',
     'decision_ref', 'models', 'basis', 'stands_for', 'refers_to', 'risk_class', 'evidence_profile', 'read_paths',
-    'session', 'acs', 'text', 'ci_run', 'ci_fetch', 'held_decision', 'held_acceptance', 'deferred_item'))
+    'session', 'acs', 'text', 'ci_run', 'ci_fetch', 'held_decision', 'held_acceptance', 'deferred_item',
+    'held_scope_review'))
 CI_RUN_KEYS = frozenset({'run_id', 'job_id', 'step'})
 CI_RUN_SOURCE = 'deterministic_tool_external_ci'
 # The audit copies of specification 2 revision 4 (TASK-029 AC7).
@@ -344,7 +353,7 @@ def check_record(record, extra_keys=frozenset(), where='record', section='6.2'):
     findings.extend(check_read_set(record, where))
     findings.extend(check_session_claim(record, where))
     findings.extend(check_ci_run(record, where) + check_ci_fetch(record, where) + check_held_decision(record, where) + check_held_acceptance(record, where))
-    findings.extend(check_deferred_item(record, where))
+    findings.extend(check_deferred_item(record, where) + check_held_scope_review(record, where))
     return findings
 
 
@@ -524,7 +533,7 @@ def _check_binding(record, where):
     if not (isinstance(b, dict) and set(b) == {'kind', 'hash'} and _in(BINDING_KINDS, b['kind'])
             and _matches(_HASH, b['hash'])):
         return [Finding('6.2:approval_binding', '%s approval_binding is not {kind, hash} with kind contract, acceptance, '
-                        'change_request or baseline and a 64-hex hash' % where)]
+                        'change_request, baseline or scope_review and a 64-hex hash' % where)]
     return []
 
 
@@ -1048,6 +1057,64 @@ def check_held_acceptance(record, where='record'):
         bad('approval_binding is not {kind: acceptance, hash: the task_content_hash}')
     if _matches(_DECISION_ID, ref) and record.get('record_id') != 'held-acceptance-%s-%s' % (digest, ref):
         bad('record_id is not "held-acceptance-<task_content_hash>-<decision_ref>"')
+    return findings
+
+
+# The scope review record of specification 2 revision 42, section 6.2 (task TASK-353; DEF-0030).
+HELD_SCOPE_REVIEW_KEYS = frozenset({'from', 'to', 'claims'})
+HELD_SCOPE_REVIEW_RECORD_KEYS = frozenset(
+    RECORD_REQUIRED + ('approval_binding', 'decision_ref', 'commit', 'refers_to', 'held_scope_review'))
+
+
+def check_held_scope_review(record, where='record'):
+    """The held_scope_review rule of specification 2 section 6.2 (revision 42; task TASK-353), for one record (a dict):
+    a record with approval_binding kind scope_review has the key held_scope_review; a record with the key is an authority
+    record of source_class decision_agent whose value is exactly from (null or a commit id), to (a commit id) and claims
+    (a list of commit ids, each once; empty when from is null); its subject and commit are to; its record_id is
+    scope-review-<to>; its approval_binding has exactly kind scope_review and a hash; it has a decision_ref of ASCII
+    letters, digits and "-"; it has refers_to, 64 lowercase hex digits, exactly when claims is not empty; and it holds
+    no other key than record_id, fact_kind, source_class, recorder, subject, approval_binding, decision_ref, commit,
+    refers_to and held_scope_review. Every finding is "6.2:held_scope_review". The two hashes are checked for form only;
+    what else is not checked is stated under the module's limits."""
+    findings = []
+
+    def bad(text):
+        findings.append(Finding('6.2:held_scope_review', '%s %s' % (where, text)))
+
+    binding = record.get('approval_binding')
+    if 'held_scope_review' not in record:
+        if isinstance(binding, dict) and binding.get('kind') == 'scope_review':
+            bad('has approval_binding kind scope_review, but no held_scope_review')
+        return findings
+    for key in sorted((k for k in record if k not in HELD_SCOPE_REVIEW_RECORD_KEYS), key=repr):
+        bad('carries held_scope_review and the key %r, which that record does not hold' % (key,))
+    if record.get('fact_kind') != 'authority':
+        bad('carries held_scope_review, but its fact_kind is not authority')
+    if record.get('source_class') != 'decision_agent':
+        bad('carries held_scope_review, but its source_class is not decision_agent')
+    if not _matches(_DECISION_ID, record.get('decision_ref')):
+        bad('carries held_scope_review, but its decision_ref is not ASCII letters, digits and "-"')
+    value = record['held_scope_review']
+    if not (isinstance(value, dict) and set(value) == HELD_SCOPE_REVIEW_KEYS
+            and (value['from'] is None or _matches(_COMMIT, value['from'])) and _matches(_COMMIT, value['to'])
+            and isinstance(value['claims'], list) and all(_matches(_COMMIT, c) for c in value['claims'])
+            and len(set(value['claims'])) == len(value['claims'])):
+        bad('held_scope_review is not exactly from (null or a commit id), to (a commit id) and claims (a list of commit '
+            'ids, each once)')
+        return findings
+    to, claims = value['to'], value['claims']
+    if value['from'] is None and claims:
+        bad('held_scope_review has claims, but its from is null')
+    if record.get('subject') != to or record.get('commit') != to:
+        bad('subject and commit are not the to of held_scope_review')
+    if record.get('record_id') != 'scope-review-' + to:
+        bad('record_id is not "scope-review-<to>"')
+    if not (isinstance(binding, dict) and set(binding) == {'kind', 'hash'} and binding['kind'] == 'scope_review'):
+        bad('approval_binding is not {kind: scope_review, hash}')
+    if claims and not _matches(_HASH, record.get('refers_to')):
+        bad('has claims, but its refers_to is not an event id of 64 lowercase hex digits')
+    if not claims and 'refers_to' in record:
+        bad('has refers_to, but no claim')
     return findings
 
 
