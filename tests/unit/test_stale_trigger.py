@@ -240,6 +240,33 @@ class S5Reconcile(unittest.TestCase):
         self.assertEqual(c.reads, [(REPO, ('rev-parse', 'y'), 30)])
 
 
+class S5RuleResults(unittest.TestCase):
+    """TASK-349 AC3: the rule results and drift_only given to reconcile."""
+
+    def test_the_rule_results_are_given_as_a_list(self):
+        rules = ({'record_id': 'x'},)
+        c = Calls()
+        c.run(rule_results=rules)
+        (args, kwargs), = c.reconcile_calls
+        self.assertEqual(args[4], [{'record_id': 'x'}])
+        self.assertEqual(set(kwargs), {'read', 'read_log', 'append'})
+
+    def test_drift_only_is_given_to_reconcile(self):
+        c = Calls()
+        c.run(drift_only=True)
+        (args, kwargs), = c.reconcile_calls
+        self.assertIs(kwargs['drift_only'], True)
+
+    def test_wrong_values_are_refused_before_any_call(self):
+        for name, value in (('rule_results', None), ('rule_results', {}), ('rule_results', ['x']),
+                            ('drift_only', 1), ('drift_only', None)):
+            with self.subTest(name=name, value=value):
+                c = Calls()
+                out = c.run(**{name: value})
+                self.assertEqual((out['result'], out['step']), ('refused', 'argument'))
+                self.assertEqual((c.log_calls, c.values_calls, c.reconcile_calls), ([], [], []))
+
+
 class S6Result(unittest.TestCase):
     """TASK-285 AC6: the result form, and no exception escapes."""
 

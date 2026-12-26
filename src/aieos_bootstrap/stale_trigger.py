@@ -2,7 +2,7 @@
 reconcile.reconcile the values of reconcile_values.values_at, on one log and one trigger commit.
 
 ``run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=None, append=None, max_tasks=1000,
-max_commits=1000)`` returns a mapping with exactly the keys result ("reconciled" or "refused"), step (None, or the
+max_commits=1000, rule_results=(), drift_only=False)`` returns a mapping with exactly the keys result ("reconciled" or "refused"), step (None, or the
 step that refused: "argument", "log", "values", "articles", "bound" or "reconcile"), findings (a list of strs),
 values_uncovered (a list: what values_at could not give), reconcile (reconcile's own mapping, or None) and values
 (the values given to reconcile on "reconciled", else None; task TASK-321). It never raises. In order:
@@ -24,11 +24,11 @@ values_uncovered (a list: what values_at could not give), reconcile (reconcile's
    "intent_current, <path>: <why>" whose why is exactly "no_row" or ends " is missing" does not refuse step
    "values": it stays in values_uncovered, and what reaches stale.stale, through reconcile.reconcile, is the
    entity's absence from the task's intent_current (reconcile_values.values_at leaves the entity out).
-5. reconcile.reconcile(root, repo, trigger_commit, <the values>, [], recorder, now, max_commits, read=<the counting
+5. reconcile.reconcile(root, repo, trigger_commit, <the values>, <rule_results>, recorder, now, max_commits, read=<the counting
    read>, read_log=<a stand-in that gives the same log bytes>, append=<the given one>). It reads all of its Git facts
    before it appends, so a read refused for the bound makes it refuse before any append.
 
-What it does not do: it gives no rule results (every applicable article stays uncovered "no rule
+What it does not do: it makes no rule result (an article with none given stays uncovered "no rule
 result"); it appends nothing itself; it reads no clock and no environment, opens no file but through the default
 read_log, and starts no process but through the read.
 
@@ -39,7 +39,9 @@ limit); the articles come from values_at (the self-build's policy path only). Th
 on real git with two DONE tasks (decision D-10148), not at the self-build's full count. MAX_TRIGGER_LOG_BYTES
 (16777216, decision D-11004 (2)) bounds the log; a log of exactly that many bytes is accepted.
 
-Its one caller is launcher.start, step 3b4 (task TASK-315), with the default max_tasks and max_commits.
+Its callers: launcher.start, step 3b4 (task TASK-315), which gives no rule result; and main_run.record (task
+TASK-349), which gives the failed rules of a run of main with drift_only true, so that no evidence.stale event is
+made. Both use the default max_tasks and max_commits.
 """
 import datetime
 import re
@@ -130,12 +132,16 @@ def _intent_failures(uncovered):
 
 
 def run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=None, append=None, max_tasks=1000,
-                max_commits=1000):
+                max_commits=1000, rule_results=(), drift_only=False):
     """The composing step of the stale-evidence trigger; a mapping with exactly the keys of _result."""
     step = 'argument'
     try:
         found = _argument_findings(root, repo, trigger_commit, recorder, now, read, read_log, append, max_tasks,
                                    max_commits)
+        if not (type(rule_results) in (list, tuple) and all(isinstance(r, dict) for r in rule_results)):
+            found.append('argument: rule_results is not a list or tuple of mappings')
+        if type(drift_only) is not bool:
+            found.append('argument: drift_only is not a bool')
         if found:
             return _result('refused', 'argument', found)
         step = 'log'
@@ -168,8 +174,9 @@ def run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=N
         if values['articles'] == []:
             return _result('refused', 'articles', [EMPTY_ARTICLES], uncovered)
         step = 'reconcile'
-        out = reconcile.reconcile(root, repo, trigger_commit, values, [], recorder, now, max_commits, read=counter,
-                                  read_log=lambda _root: log, append=append)
+        extra = {'drift_only': True} if drift_only else {}
+        out = reconcile.reconcile(root, repo, trigger_commit, values, list(rule_results), recorder, now, max_commits,
+                                  read=counter, read_log=lambda _root: log, append=append, **extra)
         if type(out) is not dict:
             return _result('refused', 'reconcile', ['reconcile: reconcile gave an answer out of form'], uncovered)
         if counter.crossed:

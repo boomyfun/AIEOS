@@ -237,12 +237,13 @@ from aieos_bootstrap import gitread
 from aieos_bootstrap import held_acceptance_record
 from aieos_bootstrap import held_decision_record
 from aieos_bootstrap import launcher
+from aieos_bootstrap import main_run
 from aieos_bootstrap import mcp_server
 from aieos_bootstrap import status_flow
 
 RUNTIME_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept',
-            'done', 'defer', 'import', 'run', 'evaluate')
+            'done', 'main-run', 'defer', 'import', 'run', 'evaluate')
 USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli end <session> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli status --root <path> [--json]\n'
@@ -264,6 +265,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '--model <model> --session <session> --line <n> [--json]\n'
          '       python -m aieos_bootstrap.cli accept <task> --root <path> --by <decision id> [--json]\n'
          '       python -m aieos_bootstrap.cli done <task> --root <path> [--json]\n'
+         '       python -m aieos_bootstrap.cli main-run <run id> --root <path> --repo <path> [--json]\n'
          '       python -m aieos_bootstrap.cli defer open <item> --root <path> --title <text> --why <text> '
          '--resume-when <text> --resolve-in <text> --blocks-release <true|false> [--path <path>]... [--json]\n'
          '       python -m aieos_bootstrap.cli defer limit <item> --root <path> --title <text> --why <text> '
@@ -338,6 +340,9 @@ DONE_OUT_OF_FORM = 'done: done gave an answer out of form'
 DONE_RECORDER = 'aieos cli done'
 DONE_BASE = 'refs/heads/main'
 DONE_WALK_MAX = 1000
+MAIN_RUN_RUNTIME_REFUSAL = 'main-run: refused inside a runtime (it writes; specification 7 section 3)'
+MAIN_RUN_OUT_OF_FORM = 'main-run: record gave an answer out of form'
+MAIN_RUN_RECORDER = 'aieos cli main-run'
 _APPROVAL_EVENTS = {'approve': 2, 'edit': 1, 'reject': 1}
 IMPORT_RUNTIME_REFUSAL = ('import: refused inside a runtime (it writes; specification 7 :34 names end and launch, and '
                           'import is refused for the same reason)')
@@ -396,6 +401,10 @@ def _parse(argv):
         if not rest or re.fullmatch(TASK, rest[0]) is None:
             return None
         session, rest = rest[0], rest[1:]
+    elif command == 'main-run':
+        if not rest or re.fullmatch(main_run.RUN_ID, rest[0]) is None:
+            return None
+        session, rest = rest[0], rest[1:]
     if command == 'run':
         if not rest or not rest[0] or rest[0].startswith('--'):
             return None
@@ -407,6 +416,8 @@ def _parse(argv):
         allowed = _APPROVAL_FLAGS[:2]
     elif command == 'evaluate':
         allowed = ('--repo', '--reviews')
+    elif command == 'main-run':
+        allowed = ('--repo',)
     elif command == 'decision':
         allowed = _DECISION_FLAGS
     elif command == 'accept':
@@ -455,7 +466,7 @@ def _parse(argv):
         note = (values['--id'], values['--file'], values['--model'], values['--session'], int(values['--line']))
     elif command == 'run':
         note = intent
-    elif command == 'evaluate':
+    elif command in ('evaluate', 'main-run'):
         note = values.get('--repo')
     else:
         note = values.get('--note')
@@ -1097,6 +1108,32 @@ def _done(task, root, as_json, environ, clock):
     return 0, 'done %s: %s\n' % (task, answer['result'])
 
 
+def _main_run(run_id, root, repo, as_json, environ, clock):
+    """(the exit code, the whole output) of main-run."""
+    if in_runtime(environ):
+        return 1, _findings([MAIN_RUN_RUNTIME_REFUSAL], as_json)
+    try:
+        answer = main_run.record(root, str(pathlib.Path(repo).absolute()), int(run_id), MAIN_RUN_RECORDER, clock())
+    except Exception as exc:
+        return 1, _findings(['main-run: a step raised %s' % type(exc).__name__], as_json)
+    try:
+        in_form = (isinstance(answer, dict) and set(answer) == set(main_run.RESULT_KEYS)
+                   and answer['result'] in ('done', 'refused')
+                   and all(_str_list(answer[k]) for k in main_run.RESULT_KEYS[1:]))
+    except Exception:
+        in_form = False
+    if not in_form:
+        return 1, _findings([MAIN_RUN_OUT_OF_FORM], as_json)
+    code = 1 if answer['result'] != 'done' or answer['unrecorded'] else 0
+    if as_json:
+        return code, json.dumps(answer, sort_keys=True) + '\n'
+    lines = ['finding: %s' % f for f in answer['findings']]
+    for key, label in (('appended', 'appended'), ('duplicate', 'duplicate'), ('already', 'already recorded'),
+                       ('passed', 'passed'), ('unjudged', 'unjudged'), ('unrecorded', 'failed, not recorded')):
+        lines += ['%s: %s' % (label, v) for v in answer[key]]
+    return code, ''.join(line + '\n' for line in lines)
+
+
 def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None,
          work_order=None):
     """(the exit code, the whole output)."""
@@ -1148,6 +1185,11 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
             return _accept(session, root, who, as_json, environ, clock)
         except Exception as exc:
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
+    if command == 'main-run':
+        try:
+            return _main_run(session, root, note, as_json, environ, clock)
+        except Exception as exc:
+            return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command == 'done':
         try:
             return _done(session, root, as_json, environ, clock)
@@ -1182,7 +1224,7 @@ def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None,
          work_order=None):
     """Run one command; return 0, 1 or 2; never raise an Exception. environ is read by end, init, launch, approve,
     edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record and
-    done in the same
+    done and main-run in the same
     way; defer passes it to defer_command.run, which reads it for open, limit, drop and close; tasks and status do not read it. stdin is None unless a caller passes one, and only evaluate reads it; the
     entry line passes sys.stdin. starter is None unless a caller passes one; the entry line passes the starter of src/aieos_runtime. capture and restore (task
     TASK-148) are None unless a caller passes them; the entry line passes the two functions of

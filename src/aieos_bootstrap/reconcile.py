@@ -2,7 +2,9 @@
 lines 744 and 948; DEF-0030): the core's caller of the two pure reconciliation computations, stale.stale (TASK-023)
 and drift.violations (TASK-030).
 
-``reconcile(root, repo, trigger_commit, values, rule_results, recorder, now)`` runs at one base commit, the trigger:
+``reconcile(root, repo, trigger_commit, values, rule_results, recorder, now)`` runs at one base commit, the trigger.
+With drift_only true (task TASK-349) no accepted task is read, so only the trigger commit is walked and no
+evidence.stale event is made: a trigger older than the log could otherwise call a current record stale.
 
 1. Arguments (AC1): every argument is checked before anything is read; a wrong one gives a refusal result.
 2. The log (AC2): read once through writer.read_log and checked by records.check_log. A task is DONE when the log
@@ -430,7 +432,7 @@ def _compute(events, walked, trigger, accepted, values, rule_results, recorder, 
 
 
 def reconcile(root, repo, trigger_commit, values, rule_results, recorder, now, max_commits=1000, read=None,
-              read_log=None, append=None):
+              read_log=None, append=None, drift_only=False):
     """Reconcile at one base commit (TASK-031 AC1 to AC10); returns a mapping with RESULT_KEYS."""
     read = gitread.run if read is None else read
     read_log = writer.read_log if read_log is None else read_log
@@ -448,7 +450,7 @@ def reconcile(root, repo, trigger_commit, values, rule_results, recorder, now, m
     step = 'log'
     try:
         events = _log_events(read_log, root)
-        accepted = _done_tasks(events, uncovered)
+        accepted = {} if drift_only is True else _done_tasks(events, uncovered)
         step = 'git'
         walked = _walk(read, repo, trigger_commit, accepted.values(), max_commits)
         step = 'stale'

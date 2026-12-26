@@ -355,7 +355,7 @@ class TASK091AC5Module(unittest.TestCase):
             elif isinstance(n, ast.ImportFrom):
                 names.update('%s.%s' % (n.module, a.name) for a in n.names)
         self.assertEqual(names, {'datetime', 'json', 'os', 'pathlib', 're', 'sys',
-                                 'aieos_bootstrap.defer_command', 'aieos_bootstrap.done',
+                                 'aieos_bootstrap.defer_command', 'aieos_bootstrap.done', 'aieos_bootstrap.main_run',
                                  'aieos_bootstrap.evaluate_command',
                                  'aieos_bootstrap.execution', 'aieos_bootstrap.flow_limit',
                                  'aieos_bootstrap.gitread', 'aieos_bootstrap.held_acceptance_record',

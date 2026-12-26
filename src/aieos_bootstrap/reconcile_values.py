@@ -34,7 +34,7 @@ The articles come from docs/specs/evaluation-policy-gov-aieos.md at commit, read
 evaluation_policy; a policy that is missing, refused or a gap refuses the whole call, because an
 empty list would make the drift check silent.
 
-What it does not do: it gives no rule results (the core has none: the caller passes rule_results,
+What it does not do: it gives no rule results (the caller passes rule_results, as main_run does,
 and with none every applicable article is uncovered "no rule result"); it calls no reconcile and
 appends nothing; it reads through read only, writes nothing, opens no file, reads no clock and no
 environment, and starts no process but through read.

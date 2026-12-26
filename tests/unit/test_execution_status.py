@@ -531,7 +531,7 @@ class TASK093AC6Docs(unittest.TestCase):
             self.assertNotIn(phrase, text)
         self.assertIn('status --root <path> [--json]', cli.USAGE)
         self.assertEqual(cli.COMMANDS, ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject',
-                                        'decision', 'accept', 'done', 'defer', 'import', 'run', 'evaluate'))
+                                        'decision', 'accept', 'done', 'main-run', 'defer', 'import', 'run', 'evaluate'))
 
     def test_every_test_names_its_criteria(self):
         """TASK-093 AC6: every test function of this module names "TASK-093 AC" in its own docstring, more than 20

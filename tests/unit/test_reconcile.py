@@ -430,6 +430,28 @@ class R5SourceClass(unittest.TestCase):
                 self.assertEqual(res['already'], ['SEC-001'])
 
 
+class R6DriftOnly(unittest.TestCase):
+    """TASK-349 AC3: with drift_only no accepted task is read."""
+
+    def test_drift_only_walks_the_trigger_alone_and_makes_no_stale_event(self):
+        for only, walked, types in ((False, 2, ['evidence.stale', 'evidence.stale', 'violation.detected']),
+                                    (True, 1, ['violation.detected'])):
+            with self.subTest(drift_only=only):
+                log = done_task(Log())
+                repo = Repo(chain())
+                seen = []
+
+                def read(path, args, timeout=30):
+                    if args[0] == 'cat-file':
+                        seen.append(args[-1])
+                    return repo(path, args, timeout)
+                before_count = len(log.appends)
+                res = run(log, repo=read, drift_only=only)
+                self.assertEqual(res['result'], 'reconciled')
+                self.assertEqual(len(seen), walked)
+                self.assertEqual([a[0] for a in log.appends[before_count:]], types)
+
+
 class R6Drift(unittest.TestCase):
 
     def test_drift_gets_the_trigger_paths_and_the_right_task_records(self):
