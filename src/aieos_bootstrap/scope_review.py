@@ -11,15 +11,17 @@ review counts only when its line is a record.added with neither task_id nor fenc
 finding and both its hashes, computed here, are the ones it holds (D-11647 ruling (1)); the latest such record in the
 log is the one used. With none, or when its commit is not found on the line, nothing is judged and the answer says why.
 A review made then only sets the start. A review is refused while a commit between the tip and the latest review cannot
-be read, and a commit there that can never be parsed (any byte of the commit object that is not UTF-8) keeps it so until
-it lies MAX_LINE or more commits behind the tip.
+be read, and a commit there that gitread.parse_commit refuses (one with a byte that is not UTF-8, for example) keeps it
+so until it lies MAX_LINE or more commits behind the tip.
 
 An AIEOS-Task trailer counts only when the message has at least two paragraphs: git reads the first as the subject.
 A commit is judged by its changes against its first parent, with the policy and the workflow at that parent. A commit
 that cannot be judged is a claim, with the paths that could be read; a commit with no changed path is no claim. The
 contract of a trailer task is the file at the first parent: when the log has a task.approved of the task, only the
 version that the latest one names counts; when it has none, the committed file is used and a commit it holds is counted
-apart.
+apart. A merge holds every path it brings to the line against the write set of the merge's own task; how a commit of the
+side names its task is not seen, nor a change that the side made and undid. The reason "outside the write set" speaks of
+all changed paths of a commit, while the paths listed with it leave out the non-task ones and can all lie inside it.
 
 Limits: the claims are computed, not stored. The decision id is the statement of the caller and is not looked up. The
 command has no class for a person's review. It does not check that a commit of A51 item (4) is closed only under a
@@ -29,9 +31,10 @@ that log plus the line the first added. A record that is well formed and whose t
 it: its claims are not compared with the computed ones, its from is not compared with the review before, and the
 drift.detected that refers_to names is not looked for. A review with a decision id needs the local store under the
 root, since the writer refuses an expected log hash without one. A refused review may have appended: the drift.detected
-stands when the record is refused or its append raises, and a line whose own append raises after writing it is not
-named in the answer. A review line's corrects key is not read, a refs/replace entry of the repository is honoured, and nothing checks that the repository is that of the root. The
-count of commits that only an unapproved contract holds is shown, never recorded.
+stays in the log when the record's line is refused or the record's append raises, and a line whose own append raises
+after writing it is not named in the answer. A review line's corrects key is not read, a refs/replace entry of the
+repository is honoured, and nothing checks that the repository is that of the root. The count of commits that only an
+unapproved contract holds is shown, never recorded.
 """
 import datetime
 import hashlib

@@ -1,5 +1,7 @@
 """The claims of scope drift and the scope review (DEF-0030; specification 4 section 7 item 2), over a stand-in for
-Git that holds its commits in memory and a log held in memory."""
+Git that holds its commits in memory and a log held in memory. The contract, the policy and the workflow it uses are
+made from docs/tasks/TASK-353.yaml, docs/specs/risk-rules-gov-aieos.md and .github/workflows/aieos-checks.yml of the
+repository. The log stand-in compares the expected log hash itself."""
 import datetime
 import hashlib
 import io
@@ -37,7 +39,8 @@ def object_id(kind, data):
 
 
 class Git:
-    """Commits of one line in memory, answered in the forms gitread.run is called with."""
+    """Commits in memory, a line with side commits and merges, answered from the arguments gitread.run is given; the
+    form of a call is not checked."""
 
     def __init__(self):
         self.objects, self.files, self.parents, self.tip = {}, {}, {}, None
@@ -323,8 +326,38 @@ class Edges(Base):
         return main, merge
 
     def test_a_merge_is_judged_against_its_first_parent(self):
-        merge = self.merged()[1]
-        self.assertEqual(scope_review.judge(self.git.run, REPO, merge, []), (None, True))
+        main, merge = self.merged()
+        calls = []
+
+        def run(repo, args, timeout=30):
+            calls.append(args)
+            return self.git.run(repo, args, timeout)
+        self.assertEqual(scope_review.judge(run, REPO, merge, []), (None, True))
+        self.assertEqual([a for a in calls if a[0] == 'diff-tree'], [gitread.DIFF_PARENT + [main, merge]])
+
+    def test_a_commit_that_widens_its_own_contract_is_judged_at_its_parent(self):
+        wider = CONTRACT.replace(b'    - src/a.py\n',
+                                 b'    - src/a.py\n    - src/b.py\n    - docs/tasks/TASK-1.yaml\n', 1)
+        commit = self.git.commit('wider\n\nAIEOS-Task: TASK-1',
+                                 {'docs/tasks/TASK-1.yaml': wider, 'src/b.py': b'1\n'})
+        claim = scope_review.judge(self.git.run, REPO, commit, [])[0]
+        self.assertEqual((claim['why'], claim['paths']),
+                         ('outside the write set', ['docs/tasks/TASK-1.yaml', 'src/b.py']))
+
+    def test_the_workflow_is_read_at_the_parent(self):
+        workflow = '.github/workflows/aieos-checks.yml'
+        self.git.commit('a workflow out of form', {workflow: b'x\n'})
+        back = self.git.commit('put back', {workflow: BASE_FILES[workflow], 'docs/History/note.md': b'x\n'})
+        claim = scope_review.judge(self.git.run, REPO, back, [])[0]
+        self.assertEqual(claim['paths'], [workflow, 'docs/History/note.md'])
+
+    def test_the_later_of_two_approvals_counts(self):
+        self.review(self.first)
+        inside = self.commit('in the write set\n\nAIEOS-Task: TASK-1', 'src/a.py')
+        this, other = ({'type': 'task.approved', 'task_id': 'TASK-1', 'payload': {'contract_hash': value}}
+                       for value in (hashlib.sha256(CONTRACT).hexdigest(), 'e' * 64))
+        self.assertEqual(scope_review.judge(self.git.run, REPO, inside, [other, this]), (None, False))
+        self.assertEqual(scope_review.judge(self.git.run, REPO, inside, [this, other])[0]['why'], 'no contract')
 
     def test_the_line_follows_the_first_parent_of_a_merge(self):
         self.review(self.first)
