@@ -69,10 +69,10 @@ class StepKeys(unittest.TestCase):
             with self.subTest(step=name):
                 want = [IF_KEY, WORK_KEY, 'run: |'] if path.startswith('../') else [IF_KEY, 'run: |']
                 self.assertEqual(re.findall(r'(?m)^ {8}(\S.*)$', step(name)), want)
-        for name in (RULE_NAME, OPS_NAME):
+        for name, first in ((RULE_NAME, ['id: det']), (OPS_NAME, [])):
             with self.subTest(step=name):
                 self.assertEqual(re.findall(r'(?m)^ {8}(\S.*)$', step(name)),
-                                 [IF_KEY, WORK_KEY, 'shell: python3 {0}', 'run: |'])
+                                 first + [IF_KEY, WORK_KEY, 'shell: python3 {0}', 'run: |'])
 
 
 class ShellSteps(unittest.TestCase):
