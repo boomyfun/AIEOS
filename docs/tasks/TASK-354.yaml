@@ -1,0 +1,219 @@
+# Task contract TASK-354 (DEF-0030, the scope check's caller, second of two tasks: the computation of the open claims, the command aieos scope-review and the start's lines; session a8e50aac, 2026-12-27; the next free id after docs/tasks/TASK-353.yaml).
+# Authority: DEF-0030; specification 4 revision 10 (section 7 item 2); specification 7 revision 41 (section 3); specification 2 revision 42 (section 6.2); D-11645; D-11646; D-11647 ruling (1); the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and its hash and the forbidden list are filled by machine (make_c.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit: the local main, which holds commits that are not yet on GitHub.
+# WHAT CHANGES: exactly 9 paths. src/aieos_bootstrap/scope_review.py, new: claims_at computes the open claims; review lists them and, under a decision id, appends the drift.detected and the authority record through the one writer, each only to the log it read or that log plus its own line. src/aieos_bootstrap/cli.py: the command scope-review <commit> --root --repo [--by] [--json], refused inside a runtime, and its docstring and usage. src/aieos_bootstrap/launcher.py: after the re-verify lines, the lines "scope: ..." that never refuse a start and append nothing. tests/unit/test_scope_review.py, new, over a stand-in for Git and a log in memory (deterministic_rule refuses a real repository in a test). ADJUST ONLY, what the new command, import and line change: tests/unit/test_cli.py, test_cli_init.py, test_execution_status.py, test_launcher.py, test_launcher_gone.py.
+# THE DUTY OF D-11647 RULING (1): both hashes of every scope review record are computed on each read, and a record whose hashes differ never counts (AC3).
+# THE TWO READERS OF D-11651: derived_channel.py's list of binding kinds is NOT changed: a scope review record has no task_id, so it enters no task's derivation, and where it would be read it is lowered, which is the safe direction. conformance.freeze_approval is NOT changed: it never counts the record as an approval.
+# THE "not built" SENTENCES of specifications 2, 4 and 7: not changed here (docs/**); they are revised with the records of this task.
+# OUT OF SCOPE: every other src file, a review by a person, running anything on its own, the first real review (an act of its own after the landing), the native and benchmark ports, the workflow, the specifications.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'launcher[.]py|cli[.]py|scope_drift|scope_reconcile|scope_review|reconcile_scope'; 64 files, sha256 5dc3477ba80e73420d226e246f87846c1f006f8fdbb13c53647e043cd9c4d503; 18 of them open. DEF-0030: taken in part: the second task of the caller of scope drift as its entry of 2026-12-26 and specification 4 section 7 item 2 design it; its other points stay; it stays open. DEF-0042: not taken (4), points of other documents. DEF-0050: not taken (5), findings of the stale-evidence computation, which this task does not change. DEF-0055: not taken (5), findings of the evaluation path. DEF-0056: not taken (5), findings of the audit copies. DEF-0059: not taken (5), findings of the execution path. DEF-0071: not taken (5), it waits on a change of the outcome set. DEF-0101: not taken (3), requirements before a runtime is launched, not of the start lines. DEF-0105: not taken (3), its open links are other readers. DEF-0131: not taken (3), the operation of REPLAN and ESCALATE is not this module's. DEF-0168: not taken (5), the reading of an evaluator change by the governor is not changed. DEF-0185: not taken (3), whether cli.py is evidence-defining is a change of the list, not of this command. DEF-0233: not taken (5), recovery at start is not changed. DEF-0237: not taken (3), as ruled at D-11090, though its Resume-when is met (tests/unit/test_launcher.py): its point for check needs a design. DEF-0248: not taken (5), answers of aieos done. DEF-0256: not taken (3), the folder entry "/" of a write set is read here as scope_drift reads it; stated as a limit. DEF-0265: not taken (5), its remaining points are texts of files this task does not change. DEF-0269: not taken (5), the write path of the single template.
+# BATCH (point (6) (c)): DEF-0030 stays open; this task closes no item.
+# SIZE (rule 15): outside tests 3 files, at most 460 changed lines (the draft has 416). Limits 8 files and 500 lines.
+# CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md rule R3: src/** and tests/** match). owner_kept_act is false: no write-set path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src; a base test may fail only if this contract changes it (the five ADJUST ONLY files); the failing list is computed by a local run at the code commit and stated in the code-commit request; any other failing base test is a stop.
+# KNOWN LIMITS: (1) the decision id is the statement of the caller and is not looked up; (2) no class for a person's review; (3) nothing checks that a commit of DM row A51 item (4) is closed only under a decision that quotes the owner; (4) the claims are computed at each start and command, about a tenth of a second for each judged commit, at most 100, and the line is read back at most 1000 commits, one Git process for each; (5) a review that sets a start passes over every commit before it; (6) where nobody makes a first review nothing is judged, and only the start's line says so; (7) the policy read is the self-build's, so a project without that file gets only claims that cannot be judged; (8) a write set entry ending "/" is read as scope_drift reads it (DEF-0256); (9) the commit of the event log that holds a review is itself a claim, so one claim stays open after each review; (10) no test runs a real Git repository: the Git forms are those the other readers pin, and the computation was run read-only over this repository in scratch; (11) a log that records.check_log refuses gives no claims, only the line that says why; (12) a failed append leaves the drift.detected without its record, and the same command repeated adds the record alone when the range and the log give the same event; (13) lines of cli.py and launcher.py move, so citations of their lines elsewhere go stale; the acceptance enters those it finds in DEF-0265; (14) DEPARTURE from specification 4 section 7 item 2, which says that a review made while a commit of the line cannot be read only sets the start: here such a review is refused, because one failed read would else pass over claims that nobody saw; the sentence is revised with the records of this task; (15) a record that is well formed and whose two hashes agree counts, whoever wrote it: its claims are not compared with the computed ones, its from is not compared with the review before, and the drift.detected that refers_to names is not looked for; (16) a review with a decision id needs the local store under the root, since the writer refuses an expected log hash without one.
+task: TASK-354
+contract_version: v1
+task_type: implementation
+objective: >-
+  The claims of scope drift that no review has closed are computed and shown at each start, and aieos scope-review lists
+  them and closes them under a decision of the decision agent.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: 65483bd6510b8f0de13cac4a96d32cf4c8eb4406
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: f83249799cd185a460659f9e294263110eb8f3105eb9412ddcdf25759449c3e0
+    docs/specs/spec-04-verification-and-evidence.md: 4fcd2cb0800fc6911f5bd84d119385a0b019d9bf14c23879d496b27a0913ff4a
+    docs/specs/spec-07-cli-and-zero-friction-path.md: d9c15e7409d8221374faaafb878588232ce6ed324f57eb507b430e2d32813cb4
+    docs/specs/spec-02-aieos-file-format.md: 204cf0dfd2056d12623120cf7d45cec494e0bf4c233753d2003378370c26c033
+write_set:
+  paths:
+    - src/aieos_bootstrap/scope_review.py
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_scope_review.py
+    - tests/unit/test_cli.py
+    - tests/unit/test_cli_init.py
+    - tests/unit/test_execution_status.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_launcher_gone.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/scope_drift.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - tests/unit/test_scope_reconcile.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/main_run.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      With no scope review that counts, or when the commit of the latest one is not on the first-parent line of
+      refs/heads/main within 1000 commits, nothing is judged and the answer says why.
+  - AC2: >-
+      After the latest review, a commit with no trailer task, one outside its task's write set and one whose contract
+      does not count is a claim, unless scope_drift.claims exempts it (every changed path is non-task by the policy
+      at its parent); one whose changes, policy or workflow cannot be read is a claim, with the reason; one inside
+      the write set and an empty commit are not; a commit held by a committed
+      contract with no approval in the log is counted apart; at most 100 commits are judged and the rest are counted.
+  - AC3: >-
+      A scope review record counts only when its line is a record.added with neither task_id nor fencing_token,
+      records.check_record gives no finding, and the binding's hash and, with
+      claims, refers_to are the ones computed; any other never counts.
+  - AC4: >-
+      review without a decision id writes nothing. With one it appends drift.detected (only when there is a claim) and
+      then the authority record of specification 2 section 6.2; a first review and a review after a lost commit record
+      no claim; a run stopped between the two lines can be repeated. The first append goes only to the log that was
+      read, the second only to that log plus the line the first added; a line of another writer in between is refused.
+  - AC5: >-
+      review refuses a commit not on the line, a commit that already has a review record, one before the latest review
+      or beyond the judged commits, any commit while a commit between the tip and the latest review cannot be read,
+      and an argument out of form.
+  - AC6: >-
+      The command takes exactly the stated arguments, refuses inside a runtime, prints the claims and the result, and
+      exits 0 when listed or reviewed, 1 when refused, 2 on a wrong form.
+  - AC7: >-
+      The start shows one line with the numbers and at most 20 claim lines, or one line that says why nothing is judged;
+      it refuses nothing and appends nothing for them.
+  - AC8: >-
+      Every new test passes, and each fails without the new module; each mutant that drops one of the conditions of
+      AC1 to AC5 is killed by a named test or is named with what still holds; the figures are stated in the code-commit
+      request.
+  - AC9: >-
+      The diff is read whole by the decision agent; it changes only the nine paths, and the five ADJUST ONLY files only by
+      what the new command, import and line need.
+  - AC10: >-
+      Scope and suite, by machine at the code commit (rule 17): each changed path's SHA-256, size, line count and numstat
+      against the base; no added line holds a CR, a tab or a non-ASCII character; deterministic_rule and OPS-003 report 0
+      findings. The whole suite passes, one module per run, in a clone at the code commit, its counts stated.
+  - AC11: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; the unit, integration and property
+      steps are OK; the rule steps report 0 findings; OPS-002 reports 0 of the changed paths owner-kept; the GOV-003 base
+      tests step reports no failing test outside the five ADJUST ONLY files; the INV-010 step's totals line shows
+      failed: 0. The expected shape is written before the push.
+  - AC12: >-
+      Reviews and limits, stated at acceptance: a Haiku 5.5 reviewer and a decision_agent_review bound to the evaluated
+      commit, each finding classed B, U or W: whether a commit that should be a claim can be left out; whether a record
+      that should not count can; whether anything is written without a decision id; whether each test checks what its
+      name says; whether each docstring says what the code does. DEF-0030 gets a dated Log line; each known limit is
+      named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/scope_review.py, src/aieos_bootstrap/cli.py, src/aieos_bootstrap/launcher.py, tests/unit/test_scope_review.py, tests/unit/test_cli.py, tests/unit/test_cli_init.py, tests/unit/test_execution_status.py, tests/unit/test_launcher.py, tests/unit/test_launcher_gone.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6, AC7, AC8]}
+  - {gate: G3, check: constitution, args: [AC9, AC10, AC11, AC12, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
