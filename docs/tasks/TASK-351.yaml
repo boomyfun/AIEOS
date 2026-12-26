@@ -1,0 +1,113 @@
+# Task contract TASK-351 (DEF-0030: the CI workflow reads path names unquoted and its collect step loses no added line; session a8e50aac; the next free id after TASK-350).
+# Authority: DEF-0030; D-11610 rulings (4) and (5); D-11612 rulings (5) to (11); D-11613, which approves this contract with the corrections of its script fix_613.py.
+# The base commit, the intent_versions value, the search result and its hash are filled by machine (make_c351.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit: the local main, which holds the records of TASK-350 and is not yet on GitHub.
+# WHAT CHANGES: 4 paths. .github/workflows/aieos-checks.yml:
+# W1 a paragraph "# Revision 52" after the one of revision 51. It says that a path name that is not ASCII, refused until now where it is inside a write set, is accepted, and it says which sentences of revision 51 said too much.
+# W2 each of the six helper lines of the Python steps runs git with "-c core.quotepath=false"; so do the two name readings of the collect step. No environment entry of the job and no "-z".
+# W3 git still quotes a name that holds a double quote, a backslash or a control character, on one line. Such a name is refused: the collect step fails at its end; G0 scope (both copies) counts a failure; deterministic_rule gives a finding that names no article, for a changed path and for a tracked file, so that no article passes.
+# W4 the collect step: "git merge-base --is-ancestor" is read by its exit code (0 ancestor, 1 not, any other fails the step); the diff is made with --text, --no-ext-diff and --no-textconv; the added lines are cut inside hunks only, where every line that begins with "+" is content.
+# W5 deterministic_rule: an article passes only when no finding stands outside tests/ and a file of its own scope was judged; the printed line on main says that a push to main names no changed path unless main was moved back.
+# W6 the comment points of DEF-0024 (four sentences).
+# tests/integration/test_ci_path_names.py: new. tests/integration/test_ci_verdict_steps.py: the pinned hashes and lines that W2 to W5 change. tests/integration/test_ci_main_steps.py: the pinned line of W5.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree; exactly three base tests are expected to fail, because they pin changed lines: test_a_failing_diff_fails_the_step and test_the_table_and_the_write_are_the_named_lines of tests/integration/test_ci_verdict_steps.py, and test_deterministic_rule_leaves_without_a_task_only_off_main of tests/integration/test_ci_main_steps.py; any other failing base test is a stop. Measured by the whole suite over a draft of the diff in a clone.
+# COMMITS on the task branch: first the workflow commit, under its own A66 decision on its exact diff, bound by the file's SHA-256; then the test commit. Every commit carries the line "AIEOS-Task: TASK-351". Both reach the task branch in one push.
+# OUT OF SCOPE: every src file; the rules' patterns and lists; permissions, secrets, tokens and triggers of the workflow; the product's own reading of git.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'aieos-checks[.]yml|deterministic_rule|SEC-00[123]|Collect the pushed commits|quotepath|changed-paths'; 59 files, sha256 7f71ce0570f7ae0eff99467c516610d0cc77466c3ebd919d85d77a9125f21396; 19 of them open. DEF-0024: taken in part: its comment points of 2026-12-23, 2026-12-24 and 2026-12-25 (the entry of 2026-12-26); its other open points not taken (3), rules of the CI that each need a design of their own; it stays open. DEF-0030: taken in part: the points (a), (b), (e), (f) and (g) of its entry of 2026-12-26; (c) and (d) not taken (3), each needs a design of its own; it stays open. DEF-0020: not taken (2), its open points are follow-ups of CR-002. DEF-0031: not taken (2) and (4), a Genesis amendment and sentences that ride with later revisions. DEF-0042: not taken (3), open points of specification 4 and the RISK-01 route. DEF-0095: not taken (5), its open point is the handoff state commit. DEF-0101: not taken (3), its open points lie in the launcher. DEF-0115: not taken (3), its remaining point is a change of the fetch in src. DEF-0121: not taken (2), the owed change needs the owner's reversal of DM A82. DEF-0137: not taken (4) and (5), its open points are tests of decision_replay_texts and of test_governor.py, for the next task that changes those files, and older records after a change of a reader that changes a result, all outside this write set; its two step comments are changed under DEF-0024. DEF-0139: not taken (5), text of an older contract, stated limits and a concept-governed article. DEF-0148: not taken (3), none of its options is chosen. DEF-0155: not taken (3), its moment, the next change of the deterministic_rule step, is met; a new pattern and a reading of INV-004 are a design of their own, and this task changes no pattern. DEF-0162: not taken (3), its open point has no design. DEF-0168: not taken (3), a control question with no design. DEF-0178: not taken (3), what a launched session is given. DEF-0211: not taken (5), its second point needs a design of its own. DEF-0213: not taken (3), waits on a read-only design decision. DEF-0245: not taken (3), its design is not made; it is the worker's guard outside the repository.
+# BATCH (point (6) (c)): DEF-0030 blocks v0.1 and stays open; this task closes no item.
+# SIZE (rule 15): outside tests 1 file. Limits 8 files and 500 lines.
+# CHANGE CLASS: critical_cr, risk critical (docs/specs/risk-rules-gov-aieos.md rule R9: .github/**). owner_kept_act is false: no write access, secret, token or setting, and no pin value is added. The .github path has its own A66 decision.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical, as TASK-350: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review.
+# KNOWN LIMITS: (1) the new tests compare the workflow's text only; what the steps do is shown by scratch runs, so a later change of these lines needs a new scratch run; (2) the runner's awk and grep on binary bytes, and what its Python prints for a name that is not ASCII, are not shown: the scratch runs were made on Windows with PYTHONIOENCODING=utf-8, and the branch CI holds no such file or name; a name that Python cannot print ends its step with an error, so the run is red; (3) a name that is not UTF-8 is not quoted, so the collect step keeps it; G0 scope, GOV-003, OPS-002 and deterministic_rule then end with an error, so the run is red; (4) no case was found in which "git merge-base" ends above 1 past the existing test of the previous tip; the failing branch is shown by a stand-in for git; a parent that git cannot read gives 1; (5) SEC-003 reads a quoted name as outside .github/; the run is red then; (6) a file that git calls binary now gives added lines to SEC-001 and SEC-002, so a commit with such a file can turn red where it passed; over the 60 commits of main since TASK-340 both steps count 0 before and after; (7) on main the step checks no changed path unless main was moved back.
+task: TASK-351
+contract_version: v1
+task_type: implementation
+objective: >-
+  A changed path whose name git would quote cannot pass a check of the CI workflow by that name, and no added line of a
+  pushed commit is lost to the pattern steps.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: 3942c5922bf64db8f62bc78c844968736d084e00
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: 5f2a10b2dc861f10f7b089d86b4f3b9fbd0e0c2e9db84463aa81212bb99ccfc7
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_path_names.py
+    - tests/integration/test_ci_verdict_steps.py
+    - tests/integration/test_ci_main_steps.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/pre-genesis/constitution.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_g0_detect_copies.py
+    - tests/integration/test_ci_step_forms.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - tests/conformance/**
+  - tests/property/**
+  - tests/unit/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of the workflow holds only W1 to W6 and is read whole by the decision agent. No rule's pattern or list,
+      no pin, permission, secret or trigger changes.
+  - AC2: >-
+      In scratch, with the steps cut by machine from the final workflow file: a name with an accent gives the same
+      answers as its ASCII control in G0 scope, SEC-003, GOV-003, OPS-002 and deterministic_rule; a name with a double
+      quote, a backslash or a line feed, and a name that is not UTF-8, each leave the run red. The same cases on the base
+      workflow are stated beside them.
+  - AC3: >-
+      In scratch: a binary file, a file under a "-diff" attribute and a line that begins with two plus signs and a space,
+      each with an e-mail address, make SEC-002 fail; a clean file passes; merge-base ends 0, 1 and above 1 are read as
+      W4 says; an article with no judged file in its own scope gets no value.
+  - AC4: >-
+      The new test fails on the base workflow. Mutants that drop the option from one helper line, the refusal of a quoted
+      name, the exit-code reading of merge-base, --text, the hunk condition of the cut or the judged-file condition are
+      each killed; the unchanged workflow fails no test.
+  - AC5: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab or a non-ASCII character; the whole suite, one module per run, in a clone, passes.
+  - AC6: >-
+      CI of the task branch at the test commit: aieos-checks and aieos-native succeed; G0 names TASK-351; the three
+      verdict steps print pass; the rule steps report 0 findings; the expected shape is written before the push. CI of
+      main after the landing shows the same.
+  - AC7: >-
+      Reviews and limits, stated at acceptance: a way-2 review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. DEF-0030 and DEF-0024 get dated Log lines.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_path_names.py, tests/integration/test_ci_verdict_steps.py, tests/integration/test_ci_main_steps.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
