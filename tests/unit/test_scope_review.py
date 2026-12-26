@@ -2,6 +2,7 @@
 Git that holds its commits in memory and a log held in memory."""
 import datetime
 import hashlib
+import io
 import json
 import pathlib
 import unittest
@@ -298,6 +299,24 @@ class Edges(Base):
         self.assertEqual(scope_review.judge(run, REPO, loose, [])[0]['why'], 'its changes cannot be read')
         junk = self.commit('junk\n\nAIEOS-Task: TASK-1\nAIEOS-Task: other', 'src/a.py', b'2\n')
         self.assertEqual(scope_review.judge(self.git.run, REPO, junk, [])[0]['why'], 'a task trailer out of form')
+        exempt = self.commit('a note\n\nAIEOS-Task: other', 'docs/History/note.md')
+        self.assertEqual(scope_review.judge(self.git.run, REPO, exempt, []), (None, False))
+
+    def test_a_start_beyond_the_read_bound(self):
+        self.review(self.first)
+        self.commit('loose', 'src/a.py', b'1\n')
+        self.commit('more', 'src/a.py', b'2\n')
+        with mock.patch.object(scope_review, 'MAX_LINE', 2):
+            self.assertEqual(self.claims()['reason'], scope_review.NOT_ON_LINE)
+
+    def test_a_merge_is_judged_against_its_first_parent(self):
+        seen = []
+
+        def run(repo, args, timeout=30):
+            seen.append(list(args))
+            return answer()
+        scope_review._paths(run, REPO, 'c' * 40, ['a' * 40, 'b' * 40])
+        self.assertEqual(seen, [gitread.DIFF_PARENT + ['a' * 40, 'c' * 40]])
 
     def test_a_record_out_of_form_never_counts(self):
         self.review(self.first)
@@ -341,6 +360,7 @@ class Edges(Base):
         out = scope_review.review(REPO, REPO, tip, 'D-2', NOW, read=self.without(middle, None), read_log=self.read_log,
                                   append=self.append)
         self.assertEqual((out['result'], out['reason']), ('refused', 'line'))
+        self.assertEqual(out['findings'], ['line: a commit of the line cannot be read'])
         self.assertEqual(self.data, before)
 
     def test_a_line_of_another_writer_between_the_appends_is_refused(self):
@@ -406,6 +426,27 @@ class Surfaces(Base):
         lines = launcher._scope_lines(self.data, REPO, self.git.run)
         self.assertEqual((len(lines), lines[0].split(',')[0]), (21, 'scope: 21 open claim(s)'))
 
+    def test_main_runs_the_command_and_names_what_a_refusal_appended(self):
+        self.review(self.first)
+        tip = self.commit('loose', 'src/a.py')
+        argv = ['scope-review', tip, '--root', REPO, '--repo', REPO, '--by', 'D-2']
+
+        def stopped(root, event_type, *args, **keywords):
+            if event_type == 'record.added':
+                return eventlog.append(b'', 'no.such', {}, 'a' * 64, NOW, recorder='x')
+            return self.append(root, event_type, *args, **keywords)
+
+        out = io.StringIO()
+        with mock.patch.object(gitread, 'run', self.git.run), mock.patch.object(writer, 'read_log', self.read_log), \
+                mock.patch.object(writer, 'append_event', stopped):
+            code = cli.main(argv, out, {}, lambda: NOW)
+        self.assertEqual(code, 1)
+        self.assertIn('appended before the refusal: %s' % scope_review.event_id(tip), out.getvalue())
+        self.data = b''
+        out = io.StringIO()
+        with mock.patch.object(gitread, 'run', self.git.run), mock.patch.object(writer, 'read_log', self.read_log):
+            code = cli.main(argv[:-2], out, {}, lambda: NOW)
+        self.assertEqual((code, out.getvalue().splitlines()[-1]), (0, 'listed %s: nothing judged' % tip))
 
     def test_the_command(self):
         self.review(self.first)

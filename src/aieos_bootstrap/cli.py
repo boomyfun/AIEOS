@@ -1,5 +1,5 @@
 """The bootstrap's command-line entry point and its commands, tasks, end, status, init, launch, approve, edit, reject,
-import, run and evaluate, decision record, and main-run (tasks TASK-091, TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097,
+import, run and evaluate, decision record, main-run, and scope-review (tasks TASK-091, TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097,
 TASK-098, TASK-162 and TASK-204; specification 7 revision 4, section 3 :26, :28, :29, :30, :31, :32, :33-35; section 4;
 section 5 :45, :48; section 10 points 4, 5, 6, 10, 11 and 15; specification 7 revision 14, section 3 :37-:46; specification 7
 revision 20, section 3).
@@ -16,7 +16,8 @@ scope-review (task TASK-354; DEF-0030; specification 4 section 7 item 2): argv i
 (40 or 64 lowercase hex characters), --root, --repo and, at most once each, --by (a decision id) and --json; any other
 flag, --class among them, is a usage error. It refuses (exit 1) inside a runtime; else it calls scope_review.review
 once with the clock's time. Without --by it lists the open claims up to the commit and writes nothing; with --by it
-lists them and records the review on the caller's word (the decision id is not looked up).
+lists them and records the review on the caller's word (the decision id is not looked up). A refusal (exit 1) may
+follow an append: a retry then answers as the log stands.
 
 accept (task TASK-242; DEF-0176; specification 7 revision 24 section 3): argv is accept, the task, --root, --by (a
 decision id of ASCII letters, digits and "-"), each once, and --json; any other flag, --fencing-token and --class among
@@ -63,7 +64,7 @@ What it does:
   --reviews <path> (optional, once; task TASK-166); accept takes its task as argv[1] and also takes
   --by <decision id> (required, once) and no --class (task TASK-244). done is also a command of COMMANDS (above): it
   takes its task as argv[1] and only --root and --json (task TASK-312). main-run takes a run id as argv[1], --root and
-  --repo (each required, once) and --json (task TASK-349).
+  --repo (each required, once) and --json (task TASK-349). scope-review takes the flags named above (task TASK-354).
   Anything else gives exit 2 and USAGE, with neither the clock nor a command's callee called.
 - tasks calls the clock once, then execution.list_tasks(root, now) once, looked up at each call. A list gives exit 0
   and one line "<task> <state> <contract_hash> lease=<lease>" per item (or "no task may be taken"), or under --json
@@ -220,7 +221,7 @@ What it does:
   also calls it after the parse; run also calls it after the parse; evaluate also calls it after the parse; decision
   record also calls it after the parse, before it reads its file; accept also calls it after the parse;
   done also calls it after the parse, before the clock; main-run also calls it after the parse, before the run is
-  read.
+  read; scope-review also calls it after the parse, before the clock.
 
 Limits, stated: a determined agent can start a nested runtime with an environment it chooses (spec 5 :120); a root
 value beginning "--" cannot be given; a root that names no folder gives only list_tasks' "a step raised" finding; a
@@ -391,14 +392,15 @@ def _session_in_form(session):
 
 
 def _parse(argv):
-    """(command, session or task or run id, root, as_json, source_class, who, note, write, owner_kept_act, trace, reviews)
+    """(command, session or task or run id or commit, root, as_json, source_class, who, note, write, owner_kept_act, trace,
+    reviews)
     for a well-formed
     argv, else None (a usage error); source_class, who and note are None except for approve, edit and reject, for
     accept (whose --by is who) and for run, whose --class is source_class, whose --by is who and whose intent is
     in the note's place; write is run's
     --write paths, a tuple, () for every other command; owner_kept_act is None, or the text false when run was given
     --owner-kept-act false (once, with --class decision_agent only; it is kept out of the required flags); for
-    evaluate and main-run, --repo is in the note's place; trace is run's --trace paths, a tuple, () for every other command;
+    evaluate, main-run and scope-review, --repo is in the note's place (and scope-review's --by is who); trace is run's --trace paths, a tuple, () for every other command;
     reviews is evaluate's --reviews path, or None."""
     if type(argv) is not list or not argv or any(type(a) is not str for a in argv):
         return None
@@ -1171,14 +1173,18 @@ def _scope_review(commit, root, repo, decision_id, as_json, environ, clock):
             and answer['result'] in ('listed', 'reviewed', 'refused') and _str_list(answer['findings'])):
         return 1, _findings([SCOPE_REVIEW_OUT_OF_FORM], as_json)
     if answer['result'] == 'refused':
-        return 1, _findings(['scope-review: refused %s' % answer['reason']] + answer['findings'], as_json)
+        written = ['scope-review: appended before the refusal: %s' % i for i in answer['appended']]
+        return 1, _findings(['scope-review: refused %s' % answer['reason']] + answer['findings'] + written, as_json)
     if as_json:
         return 0, json.dumps(answer, sort_keys=True) + '\n'
     lines = ['finding: %s' % f for f in answer['findings']]
     lines += ['claim: %s' % scope_review.claim_text(c) for c in answer['claims']]
-    lines.append('%s %s: %d claim(s), %d commit(s) not judged, %d held by a committed contract with no '
-                 'approval in this log' % (answer['result'], commit, len(answer['claims']), answer['left'],
-                                           answer['unapproved']))
+    if answer['start'] is None:
+        lines.append('%s %s: nothing judged' % (answer['result'], commit))
+    else:
+        lines.append('%s %s: %d claim(s), %d commit(s) not judged, %d held by a committed contract with no '
+                     'approval in this log' % (answer['result'], commit, len(answer['claims']), answer['left'],
+                                               answer['unapproved']))
     return 0, ''.join(line + '\n' for line in lines)
 
 
@@ -1276,8 +1282,8 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
 def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None,
          work_order=None):
     """Run one command; return 0, 1 or 2; never raise an Exception. environ is read by end, init, launch, approve,
-    edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record and
-    done and main-run in the same
+    edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record,
+    scope-review, done and main-run in the same
     way; defer passes it to defer_command.run, which reads it for open, limit, drop and close; tasks and status do not read it. stdin is None unless a caller passes one, and only evaluate reads it; the
     entry line passes sys.stdin. starter is None unless a caller passes one; the entry line passes the starter of src/aieos_runtime. capture and restore (task
     TASK-148) are None unless a caller passes them; the entry line passes the two functions of

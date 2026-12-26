@@ -11,7 +11,8 @@ review counts only when its line is a record.added with neither task_id nor fenc
 finding and both its hashes, computed here, are the ones it holds (D-11647 ruling (1)); the latest such record in the
 log is the one used. With none, or when its commit is not found on the line, nothing is judged and the answer says why.
 A review made then only sets the start. A review is refused while a commit between the tip and the latest review cannot
-be read.
+be read, and a commit there that can never be parsed (a message that is not UTF-8) keeps it so until it lies more than
+MAX_LINE commits back.
 
 A commit is judged by its changes against its first parent, with the policy and the workflow at that parent. A commit
 that cannot be judged is a claim, with the paths that could be read; a commit with no changed path is no claim. The
@@ -26,7 +27,10 @@ that cannot be judged. The log is read once before the two appends; the first go
 that log plus the line the first added. A record that is well formed and whose two hashes agree counts, whoever wrote
 it: its claims are not compared with the computed ones, its from is not compared with the review before, and the
 drift.detected that refers_to names is not looked for. A review with a decision id needs the local store under the
-root, since the writer refuses an expected log hash without one.
+root, since the writer refuses an expected log hash without one. A refused review may have appended: the drift.detected
+when the record is refused, and either line when the writer raises after writing it. A review line's corrects key is not
+read, a refs/replace entry of the repository is honoured, and nothing checks that the repository is that of the root. The
+count of commits that only an unapproved contract holds is shown, never recorded.
 """
 import datetime
 import hashlib
@@ -52,7 +56,8 @@ _TASK = re.compile(r'TASK-[0-9]+')
 _DECISION = re.compile(r'[A-Za-z0-9-]+')
 _ZERO = datetime.timedelta(0)
 NO_REVIEW = 'no scope review'
-NOT_ON_LINE = 'the commit of the latest scope review is not on the first-parent line of %s' % BASE
+NOT_ON_LINE = ('the commit of the latest scope review is not found on the first-parent line of %s (at most %d commits '
+               'read)' % (BASE, MAX_LINE))
 
 
 def claims_hash(claims):
@@ -154,7 +159,7 @@ def _claim(commit, paths, tasks, why):
 
 
 def judge(read, repo, commit, events):
-    """(the claim of one commit or None, True when the commit is held by a contract with no approval)."""
+    """(the claim of one commit or None, True when it is no claim and only a contract with no approval holds it)."""
     parsed = _commit(read, repo, commit)
     if parsed is None or not parsed['parents']:
         return _claim(commit, [], [], 'the commit cannot be read'), False
@@ -165,20 +170,20 @@ def judge(read, repo, commit, events):
         return _claim(commit, [], tasks, 'its changes cannot be read'), False
     if not paths:
         return None, False
-    if len(tasks) != len(set(values)):
-        return _claim(commit, paths, tasks, 'a task trailer out of form'), False
+    junk = len(tasks) != len(set(values))
+    held_by = [] if junk else tasks
     parent = parsed['parents'][0]
     try:
         base = scope_reconcile.read_base(repo, parent, read)
     except Exception:
         return _claim(commit, paths, tasks, 'the policy or the workflow at its parent cannot be read'), False
     contracts, committed = {}, False
-    if len(tasks) == 1:
-        write_set, committed = _contract(read, repo, parent, tasks[0], events)
+    if len(held_by) == 1:
+        write_set, committed = _contract(read, repo, parent, held_by[0], events)
         if write_set is not None:
-            contracts[tasks[0]] = write_set
+            contracts[held_by[0]] = write_set
     out = scope_drift.claims({
-        'commit': commit, 'parents': 1, 'trailer_tasks': tasks, 'changed_paths': paths, 'contracts': contracts,
+        'commit': commit, 'parents': 1, 'trailer_tasks': held_by, 'changed_paths': paths, 'contracts': contracts,
         'non_task': scope_drift.non_task_list(base['policy']),
         'risk_rules': scope_reconcile.rules_from_policy(base['policy']),
         'evaluator': scope_reconcile.evaluator_from_workflow(base['workflow']),
@@ -188,7 +193,8 @@ def judge(read, repo, commit, events):
     if not out['events']:
         return None, committed and not out['detected']
     lacking = [entry['detail'] for entry in out['uncovered']]
-    why = 'no task' if not tasks else lacking[0] if lacking else 'outside the write set'
+    why = ('a task trailer out of form' if junk else 'no task' if not tasks
+           else lacking[0] if lacking else 'outside the write set')
     return _claim(commit, out['events'][0]['payload']['paths'], tasks, why), False
 
 
@@ -218,7 +224,8 @@ def _answer(reason=None, start=None, claims=(), left=0, unapproved=0, line=None)
 
 
 def claims_at(repo, log, upto=None, read=None):
-    """The claims that are open: a mapping with the keys reason (None when commits were judged, else why none was),
+    """The claims that are open: a mapping with the keys reason (None when the line after the latest review was read, else
+    why it was not),
     start (the commit of the latest review), claims (oldest first), left (commits of the line not judged), unapproved
     (commits held by a committed contract with no approval) and line (the commits judged; None when none could be).
     ``upto``, a commit of the line after the start, ends the run at that commit."""
@@ -262,10 +269,14 @@ def _result(result, reason=None, findings=(), start=None, commit=None, claims=()
             'duplicate': list(duplicate)}
 
 
-def _on_line(read, repo, commit):
-    """True when commit is on the first-parent line of BASE within MAX_LINE commits."""
-    after, _ = _line(read, repo, commit)
-    return after is not None
+def _off_line(read, repo, commit):
+    """None when commit is on the first-parent line of BASE within MAX_LINE commits, else why that was not found."""
+    after, why = _line(read, repo, commit)
+    if after is not None:
+        return None
+    if why != NOT_ON_LINE:
+        return why
+    return 'the commit is not found on the first-parent line of %s (at most %d commits read)' % (BASE, MAX_LINE)
 
 
 def review(root, repo, commit, decision_id, now, read=None, read_log=None, append=None):
@@ -288,9 +299,9 @@ def review(root, repo, commit, decision_id, now, read=None, read_log=None, appen
             return _result('refused', step, found, commit=commit)
         step = 'line'
         runner = _memo(gitread.run if read is None else read)
-        if not _on_line(runner, repo, commit):
-            return _result('refused', step, ['line: the commit is not found on the first-parent line of %s (at most %d '
-                                             'commits read)' % (BASE, MAX_LINE)], commit=commit)
+        why = _off_line(runner, repo, commit)
+        if why is not None:
+            return _result('refused', step, ['line: %s' % why], commit=commit)
         if any(e.get('type') == 'record.added' and e['payload'].get('record_id') == 'scope-review-' + commit
                for e in events):
             return _result('refused', 'reviewed', ['reviewed: a record of this commit\'s review is in the log'],
