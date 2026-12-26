@@ -301,18 +301,24 @@
 # base tests still do not run there; and a red run on main reports only, for main already holds the commit. A change of
 # a rule that lands before the code it governs turns main red until that code lands, and a package index that cannot be
 # reached turns it red too.
-# Revision 51 (TASK-350; DEF-0030; the decisions D-11585, D-11596, D-11597 and the one that approves this exact
-# diff, decision agent's own decisions under DM A66) TIGHTENS and loosens nothing. The collect step gets the id
-# collect and writes each commit's diff to a file before the added lines are cut from it, so that a failing git diff
-# stops the step. The SEC-002 step runs only when the collect step succeeded. deterministic_rule gets the id det; it
-# says which article of the constitution a finding belongs to, only where the article's own words name the finding,
-# and writes "pass" or "fail" for INV-001, INV-002 and INV-004 to GITHUB_OUTPUT, nothing when it has no result. Three
-# steps, "INV-001 verdict", "INV-002 verdict" and "INV-004 verdict", run only when there is a value and fail unless it
+# Revision 51 (TASK-350; DEF-0030; the decisions D-11585, D-11596, D-11597 and those that approve its exact
+# diffs, decision agent's own decisions under DM A66) TIGHTENS: it adds a verdict step each for INV-001, INV-002 and
+# INV-004 and removes no rule. The collect step gets the id collect, writes each commit's diff to a file and cuts the
+# added lines from it with awk; when the diff or that cut fails for a commit, it goes on with the others and fails at its
+# end. The SEC-002 step runs only when the collect step succeeded. deterministic_rule gets the id det; a table in it
+# says which article of the constitution a finding belongs to. A finding names a form and proves no effect, so some rows
+# reach further than the article's words: open, .open and a one-argument .replace count for INV-001 also where nothing
+# is written. The step writes "pass" or "fail" for the three articles to GITHUB_OUTPUT, after it has printed its
+# findings, and nothing when it has no result. The three verdict steps run only when there is a value and fail unless it
 # is "pass". No list of the rule changes, so what is refused does not change. It grants no write access, uses no secret
-# or token and changes no setting; the EVALUATOR lists are unchanged. Limits: a kind of finding that the table does not
-# name fails and passes no article; a skipped verdict step is no result; when the collect step failed, SEC-001 still
-# runs for the tip tree and can pass while the run is red; on main no changed path is checked, so a "pass" there says
-# nothing of the changed-path rules.
+# or token and changes no setting; the EVALUATOR lists are unchanged. Limits: outside tests/, a kind of finding that the
+# table does not name fails no article and lets none pass (among them some findings about the argument list of the
+# starter and capture modules); a finding under tests/ fails no article and blocks no "pass"; a "pass" speaks of the
+# files the step reads, those under src/ and tests/, not of native/; a skipped verdict step is no result; when the
+# collect step failed, SEC-002 does not run and reports nothing, SEC-001 still runs for the tip tree, and if another
+# command of the collect step failed, the later steps read only what was collected before it, so they can pass while
+# the run is red; on main no changed path is checked, except as revision 50 says, so a "pass" there says nothing of the
+# changed-path rules.
 name: aieos-checks
 
 on:
@@ -594,12 +600,13 @@ jobs:
           EMPTY=$(git hash-object -t tree /dev/null)
           mkdir -p ../c
           : > ../changed-paths.txt
+          LOST=0
           while read -r C; do
             if git rev-parse -q --verify "${C}^1" >/dev/null; then P="${C}^1"; else P=$EMPTY; fi
             git log -1 --format=%B "$C" > "../c/$C.msg"
             git diff --no-renames --name-only "$P" "$C" > "../c/$C.names"
-            git diff --no-renames -U0 "$P" "$C" > "../c/$C.diff"
-            { grep -E '^\+' "../c/$C.diff" | grep -vE '^\+\+\+ ' || true; } > "../c/$C.added"
+            git diff --no-renames -U0 "$P" "$C" > "../c/$C.diff" || LOST=1
+            LC_ALL=C awk '/^\+/ && !/^\+\+\+ /' "../c/$C.diff" > "../c/$C.added" || LOST=1
             git diff --no-renames --name-status "$P" "$C" | sed "s/^/${C:0:12} /" >> ../changed-paths.txt
           done < ../commits.txt
           {
@@ -610,6 +617,7 @@ jobs:
             echo "- changed paths: $(wc -l < ../changed-paths.txt)"
           } >> "$GITHUB_STEP_SUMMARY"
           cat ../changed-paths.txt
+          [ "$LOST" = 0 ]
 
       - name: SEC-001 secret scan (tip tree; every commit's message, file names and added lines)
         if: ${{ !cancelled() }}
@@ -2501,7 +2509,7 @@ jobs:
 
           # AIEOS CI: the verdict of one article from the findings, for the verdict steps (constitution section 3, the tool
           # parts of INV-001, INV-002 and INV-004; D-11596 (6) to (8), D-11597 (2), (3)). A kind of finding that the table
-          # does not name gives no article: its article is then neither failed nor passed.
+          # does not name gives no article: outside tests/, that article is then neither failed nor passed.
           PROCESS_NAMES = ('spawn', 'exec', 'posix_spawn')
           PROCESS_OS = ('system', 'popen', 'fork', 'forkpty')
           FILE_OS = ('remove', 'unlink', 'rename', 'renames', 'replace', 'mkdir', 'makedirs', 'rmdir', 'removedirs', 'chmod',
@@ -2587,13 +2595,13 @@ jobs:
                       findings.append('%s: not a Python source file (INV-002 file rule)' % p)
                       continue
                   check_source(p, git('show', 'HEAD:' + p), findings)
+              for f in findings:
+                  print('deterministic_rule FAIL:', f)
+              print('deterministic_rule: files %d, changed paths %d, findings %d' % (len(files), len(changed), len(findings)))
               if files and os.environ.get('GITHUB_OUTPUT'):
                   with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='ascii') as handle:
                       for name, word in sorted(verdicts(findings).items()):
                           handle.write('%s=%s\n' % (name.lower().replace('-', ''), word))
-              for f in findings:
-                  print('deterministic_rule FAIL:', f)
-              print('deterministic_rule: files %d, changed paths %d, findings %d' % (len(files), len(changed), len(findings)))
               return 1 if findings or not files else 0
 
 
