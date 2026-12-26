@@ -304,21 +304,23 @@
 # Revision 51 (TASK-350; DEF-0030; the decisions D-11585, D-11596, D-11597 and those that approve its exact
 # diffs, decision agent's own decisions under DM A66) TIGHTENS: it adds a verdict step each for INV-001, INV-002 and
 # INV-004 and removes no rule. The collect step gets the id collect, writes each commit's diff to a file and cuts the
-# added lines from it with awk; when the diff or that cut fails for a commit, it goes on with the others and fails at its
-# end. The SEC-002 step runs only when the collect step succeeded. deterministic_rule gets the id det; a table in it
-# says which article of the constitution a finding belongs to. A finding names a form and proves no effect, so some rows
-# reach further than the article's words: open, .open and a one-argument .replace count for INV-001 also where nothing
-# is written. The step writes "pass" or "fail" for the three articles to GITHUB_OUTPUT, after it has printed its
-# findings, and nothing when it has no result. The three verdict steps run only when there is a value and fail unless it
-# is "pass". No list of the rule changes, so what is refused does not change. It grants no write access, uses no secret
-# or token and changes no setting; the EVALUATOR lists are unchanged. Limits: outside tests/, a kind of finding that the
-# table does not name fails no article and lets none pass (among them some findings about the argument list of the
-# starter and capture modules); a finding under tests/ fails no article and blocks no "pass"; a "pass" speaks of the
-# files the step reads, those under src/ and tests/, not of native/; a skipped verdict step is no result; when the
-# collect step failed, SEC-002 does not run and reports nothing, SEC-001 still runs for the tip tree, and if another
-# command of the collect step failed, the later steps read only what was collected before it, so they can pass while
-# the run is red; on main no changed path is checked, except as revision 50 says, so a "pass" there says nothing of the
-# changed-path rules.
+# added lines from it with awk in the C locale, so SEC-001 and SEC-002 also read lines that grep passed over as binary;
+# when the diff or that cut fails for a commit, it goes on with the others and fails at its end; any other failing
+# command still stops it at once. The SEC-002 step runs only when the collect step succeeded. deterministic_rule gets the id det; a table in it says which article of the
+# constitution a finding belongs to. A finding names a form and proves no effect, so some rows reach further than the
+# article's words: among them, open, .open and a one-argument .replace count for INV-001 also where nothing is written,
+# and a string that only names .aieos counts for INV-004. The step writes "pass" or "fail" for the three articles to
+# GITHUB_OUTPUT, after it has printed its findings, and nothing when it has no result. The three verdict steps run only
+# when there is a value and fail unless it is "pass". No list of the rule changes, so what is refused does not change.
+# It grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits:
+# outside tests/, a kind of finding that the table does not name fails no article and lets none pass (among them some
+# findings about the argument list of the starter and capture modules); a finding under tests/ fails no article and
+# blocks no "pass"; a "pass" speaks of the source files under src/ and, on a task run, of the changed paths, not of
+# tests and not of native code; a skipped verdict step is no result. When the collect step failed, SEC-002 does not run
+# and reports nothing; the steps "conformance set hash" and "real git file modes", which have no condition, do not run
+# either; SEC-001 still runs, over the tip tree and what was collected, so it can pass while the run is red, as can the
+# other steps that read what was collected. On main no changed path is checked, except as revision 50 says, so a "pass"
+# there says nothing of the changed-path rules.
 name: aieos-checks
 
 on:
