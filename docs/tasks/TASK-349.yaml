@@ -1,0 +1,331 @@
+# Task contract TASK-349 (DEF-0030; roadmap row T5; session a8e50aac; the next free id after TASK-348).
+# Authority: DEF-0030; D-11585 rulings (4) and (5); D-11586 rulings (2) to (5); the decision that sends this commit.
+# The base commit, the intent_versions values and the forbidden files are filled by machine (make_c349.py, make_c349b.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: a new command, aieos main-run <run id>, reads one CI run of main once and gives the failed rules of its mapped steps to the trigger that launch already runs, so that a failed rule on the base reaches the log as violation.detected (specification 4 section 7 item 1). Today no rule result reaches that log. The mapping names SEC-002, whose step exists, and the three per-article verdict steps of INV-001, INV-002 and INV-004, which a later workflow change adds (D-11585); until then those three are shown as unjudged.
+# NOTHING IS LOOSENED: the launch still gives the trigger no rule result and gains no network call; no green step makes a pass record.
+# SIZE (rule 15): outside tests 5 files, 179 lines added and 15 removed in the scratch draft. Limits 8 files and 500 lines.
+# NOT IN THIS TASK: any workflow change (its own decision under DM A66); any specification; the repair page for a torn last line; a call site at submission (specification 4 section 7 item 4).
+# KNOWN LIMITS: (1) main's CI runs on the tip of a push only, so a commit inside a push is not judged by these steps. (2) The drift check asks whether an article's scope meets the paths of the run's head commit alone, not of the other commits of its push; a failed rule whose article does not meet them records nothing, and the command says so and exits 1. (3) The command is run by hand after main's CI is read; nothing runs it on its own. (4) The command judges constitution drift only: it appends no evidence.stale, which stays with the launch. (5) A violation's subject is the run's head, not the commit that introduced it. (6) A run that was started again holds the jobs of every attempt, so its step names come twice and the command refuses it. (7) Each real use reads an external service and is its own decision under DM A73.
+task: TASK-349
+contract_version: v1
+task_type: implementation
+objective: >-
+  A command gives the failed rules of one CI run of main to the drift check, so that a violation on the base is
+  recorded in the event log.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: fd64630a72832dac91aa5cbd550e7b8e0981cc72
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: a4c23b74cd1656d51657da6c563626451ee5c13ac51ca79b89e06153b76c1553
+write_set:
+  paths:
+    - src/aieos_bootstrap/main_run.py
+    - src/aieos_bootstrap/stale_trigger.py
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/reconcile.py
+    - src/aieos_bootstrap/reconcile_values.py
+    - tests/unit/test_main_run.py
+    - tests/unit/test_cli_main_run.py
+    - tests/unit/test_stale_trigger.py
+    - tests/unit/test_reconcile.py
+    - tests/unit/test_cli.py
+    - tests/unit/test_cli_init.py
+    - tests/unit/test_execution_status.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/ci_read.py
+    - src/aieos_bootstrap/drift.py
+    - src/aieos_bootstrap/stale.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/launcher.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - docs/**
+  - native/**
+  - .github/**
+  - src/aieos_runtime/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/conformance/**
+  - tests/run_tests.py
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/engines/__init__.py
+  - src/aieos_bootstrap/engines/e_b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76.py
+  - src/aieos_bootstrap/engines/g_e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+  - tests/unit/test_ac_coverage.py
+  - tests/unit/test_ac_tests.py
+  - tests/unit/test_acceptance_supplier.py
+  - tests/unit/test_adapter.py
+  - tests/unit/test_adapter_declaration.py
+  - tests/unit/test_assertion_positions.py
+  - tests/unit/test_autonomy.py
+  - tests/unit/test_base_files.py
+  - tests/unit/test_base_inputs.py
+  - tests/unit/test_bench_isolation.py
+  - tests/unit/test_capture_submit.py
+  - tests/unit/test_ci_evidence.py
+  - tests/unit/test_ci_read.py
+  - tests/unit/test_claude_code.py
+  - tests/unit/test_claude_code_channel.py
+  - tests/unit/test_claude_code_hook.py
+  - tests/unit/test_claude_code_pretool_hook.py
+  - tests/unit/test_claude_code_read_hook.py
+  - tests/unit/test_claude_code_reads.py
+  - tests/unit/test_claude_code_shell_allow.py
+  - tests/unit/test_claude_code_store.py
+  - tests/unit/test_claude_starter.py
+  - tests/unit/test_cli_accept.py
+  - tests/unit/test_cli_approve.py
+  - tests/unit/test_cli_approve_flow.py
+  - tests/unit/test_cli_decision.py
+  - tests/unit/test_cli_defer.py
+  - tests/unit/test_cli_done.py
+  - tests/unit/test_cli_evaluate.py
+  - tests/unit/test_cli_import.py
+  - tests/unit/test_cli_launch.py
+  - tests/unit/test_cli_run.py
+  - tests/unit/test_commit_models.py
+  - tests/unit/test_conformance_cb_files.py
+  - tests/unit/test_conformance_files.py
+  - tests/unit/test_conformance_rc_files.py
+  - tests/unit/test_conformance_risk_files.py
+  - tests/unit/test_context_compiler.py
+  - tests/unit/test_contract_path.py
+  - tests/unit/test_decision_replay.py
+  - tests/unit/test_decision_replay_acceptance.py
+  - tests/unit/test_decision_replay_governor.py
+  - tests/unit/test_decision_replay_historical.py
+  - tests/unit/test_decision_replay_texts.py
+  - tests/unit/test_decision_replay_watch.py
+  - tests/unit/test_defer_command.py
+  - tests/unit/test_deferred_flow.py
+  - tests/unit/test_deferred_item_record.py
+  - tests/unit/test_deferred_items.py
+  - tests/unit/test_deferred_touch.py
+  - tests/unit/test_derived_channel.py
+  - tests/unit/test_derived_facts.py
+  - tests/unit/test_done.py
+  - tests/unit/test_drift.py
+  - tests/unit/test_eval_inputs.py
+  - tests/unit/test_evaluate_command.py
+  - tests/unit/test_evaluation.py
+  - tests/unit/test_evaluation_channel.py
+  - tests/unit/test_evaluation_derive.py
+  - tests/unit/test_evaluation_failed.py
+  - tests/unit/test_evaluation_intake.py
+  - tests/unit/test_evaluation_modes.py
+  - tests/unit/test_evaluation_policy.py
+  - tests/unit/test_evaluation_policy_file.py
+  - tests/unit/test_evaluation_repeated.py
+  - tests/unit/test_evaluation_sources.py
+  - tests/unit/test_evaluation_violation.py
+  - tests/unit/test_evaluator_covers_evidence_paths.py
+  - tests/unit/test_eventlog.py
+  - tests/unit/test_execution.py
+  - tests/unit/test_execution_list_tasks.py
+  - tests/unit/test_export_fixtures.py
+  - tests/unit/test_export_governor.py
+  - tests/unit/test_export_reference.py
+  - tests/unit/test_export_resume.py
+  - tests/unit/test_export_round2.py
+  - tests/unit/test_flow_limit.py
+  - tests/unit/test_gate_records.py
+  - tests/unit/test_gitread.py
+  - tests/unit/test_governor.py
+  - tests/unit/test_handoff_file.py
+  - tests/unit/test_held_acceptance_record.py
+  - tests/unit/test_held_decision_record.py
+  - tests/unit/test_intent_layer.py
+  - tests/unit/test_intent_map.py
+  - tests/unit/test_launcher.py
+  - tests/unit/test_launcher_end.py
+  - tests/unit/test_launcher_gone.py
+  - tests/unit/test_launcher_outside.py
+  - tests/unit/test_launcher_stale.py
+  - tests/unit/test_listed_change_check.py
+  - tests/unit/test_mcp_server.py
+  - tests/unit/test_mcp_server_work_order.py
+  - tests/unit/test_metrics_report.py
+  - tests/unit/test_native_isolation.py
+  - tests/unit/test_read_set_gone.py
+  - tests/unit/test_read_set_record.py
+  - tests/unit/test_reconcile_values.py
+  - tests/unit/test_records.py
+  - tests/unit/test_records_audit_copies.py
+  - tests/unit/test_records_ci_fetch.py
+  - tests/unit/test_records_deferred_item.py
+  - tests/unit/test_records_execution.py
+  - tests/unit/test_records_held_acceptance.py
+  - tests/unit/test_records_held_decision.py
+  - tests/unit/test_records_read_set.py
+  - tests/unit/test_records_session_claims.py
+  - tests/unit/test_recovery.py
+  - tests/unit/test_replay.py
+  - tests/unit/test_resume_check.py
+  - tests/unit/test_resume_inputs.py
+  - tests/unit/test_resume_log_inputs.py
+  - tests/unit/test_reverify.py
+  - tests/unit/test_runner.py
+  - tests/unit/test_runner_cb.py
+  - tests/unit/test_runner_rc.py
+  - tests/unit/test_runner_risk.py
+  - tests/unit/test_runner_state_copies.py
+  - tests/unit/test_scope_drift.py
+  - tests/unit/test_scope_reconcile.py
+  - tests/unit/test_session_violation.py
+  - tests/unit/test_session_violation_hardening.py
+  - tests/unit/test_session_violation_once.py
+  - tests/unit/test_stale.py
+  - tests/unit/test_startup.py
+  - tests/unit/test_status_deferred.py
+  - tests/unit/test_status_flow.py
+  - tests/unit/test_submit.py
+  - tests/unit/test_t0.py
+  - tests/unit/test_task_capture.py
+  - tests/unit/test_task_contract.py
+  - tests/unit/test_verification_records.py
+  - tests/unit/test_violation.py
+  - tests/unit/test_writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      main_run.record(root, repo, run_id, recorder, now, connect) reads the run once with ci_read.read_run and refuses,
+      with one finding, nothing appended and the trigger not called, a refused read, a head_branch other than main, an
+      event other than push, a path other than .github/workflows/aieos-checks.yml, a status other than completed, a head
+      that is not reached from refs/heads/main by first parents within 1000 commits, and a mapped step name found twice
+      in the run.
+  - AC2: >-
+      The mapping is a constant of the module: the SEC-002 pattern step's exact name to SEC-002, and "INV-001 verdict",
+      "INV-002 verdict" and "INV-004 verdict" to their articles. Only a step whose conclusion is failure gives the trigger
+      a rule result; a success gives no record and its article is listed as passed; a mapped step that is absent, or has
+      another conclusion, is listed as unjudged.
+  - AC3: >-
+      stale_trigger.run_trigger takes the keywords rule_results, empty by default, and drift_only, false by default, and
+      gives them to reconcile; a rule_results that is not a list or tuple of mappings, or a drift_only that is not a bool,
+      gives an argument finding; the launch gives neither and behaves as before. With drift_only true reconcile reads no
+      accepted task, walks the trigger commit alone and appends no evidence.stale.
+  - AC4: >-
+      A failed mapped step at a head whose changed paths meet the article's scope appends one violation.detected that
+      refers to the article; the same run again appends none. A failed article with no event appended, duplicate or held
+      by a task record is listed with why, for a head whose paths miss the scope, a merge head, an article the policy does
+      not list and a refused trigger.
+  - AC5: >-
+      "main-run <run id> --root <path> --repo <path> [--json]" stands in COMMANDS after "done"; it refuses inside a
+      runtime, and a run id that is not 1 to 20 digits without a leading zero is a usage error; it exits 0 when every
+      failed article was recorded and the trigger reconciled, and 1 otherwise; it prints the appended, duplicate and
+      held events, the passed and the unjudged articles and the failed ones not recorded; the usage names it.
+  - AC6: >-
+      The docstrings of the new module and of stale_trigger say who calls run_trigger, that the launch gives no rule
+      result, and the limits (1) to (7) above that concern them; reconcile_values' sentence about who passes rule_results
+      is true.
+  - AC7: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds CR,
+      tab or a non-ASCII character; the rule steps and lint of rule 27; the whole suite, one module per run, in a clone; CI of
+      the task branch with aieos-checks and aieos-native succeeding and the expected shape written before the push; a Haiku
+      5.5 reviewer and a decision_agent_review bound to the evaluated commit, each finding B, U or W.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-005, INV-006, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, before any fast-forward of main AND the task acceptance before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
