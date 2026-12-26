@@ -351,6 +351,17 @@
 # does block "pass"; and, beside its "lets none pass", a finding that the table does name also lets no other article
 # pass. Limits: what the runner's awk and grep do with binary bytes, and what its Python prints for a non-ASCII name,
 # were not run before this text; a binary file can now turn SEC-001 or SEC-002 red where the run passed.
+# Revision 53 (TASK-352; DEF-0030; the decisions D-11627 and D-11631 and the one that approves its exact diff, decision
+# agent's own decisions under DM A66) TIGHTENS: SEC-001 and SEC-002 also read text that holds zero bytes, as UTF-16 and
+# UTF-32 text does, with those bytes removed. SEC-001 reads a commit's message, file names and added lines as bytes
+# (LC_ALL=C), so a token directly after a byte that is not UTF-8 is matched there too; SEC-002 also reads its added
+# lines with LC_ALL=C, and no case was found where this alone changes its count. The git grep line of SEC-001 over the
+# tip is unchanged; the files of the tip that hold a zero byte are read a second time, and a listing that ends above 1
+# or a blob that cannot be read fails the step. No pattern or list of a rule changes; it grants no write access, uses no
+# secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: a token directly after a character
+# of UTF-16 or UTF-32 text that is not ASCII is not matched when the byte beside the token is a letter, a digit or "_";
+# compressed or encoded text is not read; a missing file of a commit still counts 0, as before; a binary file that
+# holds no secret counts 0 unless its bytes, as they are or without the zero bytes, match a pattern.
 name: aieos-checks
 
 on:
@@ -673,30 +684,65 @@ jobs:
           PAT="${B}ghp_[A-Za-z0-9]{20,}|${B}github_pat_[A-Za-z0-9_]{20,}|${B}gh[ousr]_[A-Za-z0-9]{20,}|${B}sk-[A-Za-z0-9_-]{20,}|${B}AKIA[0-9A-Z]{16}|${D}BEGIN [A-Z ]*PRIVATE KEY${D}|${B}xox[baprs]-[A-Za-z0-9-]{10,}"
           # Counts, commits and file names only: a match is never printed, so a leaked secret is not copied into the public log.
           F=$(git grep -cE "$PAT" HEAD -- . || true)
+          # A file with zero bytes (UTF-16 and UTF-32 text) is also read as bytes, as it is and with those bytes removed;
+          # it is added when the line above did not list it. A listing or a blob that cannot be read fails the step.
+          # git grep ends with 1 when no file holds a zero byte.
+          BAD=0
+          R=0
+          git grep -z -l -a -P '\x00' HEAD -- . > ../zero.lst || R=$?
+          [ "$R" -le 1 ] || BAD=1
+          while IFS= read -r -d '' f; do
+            git cat-file blob "$f" > ../blob.bin || BAD=1
+            m=$(LC_ALL=C grep -acE "$PAT" ../blob.bin || true)
+            n=$(tr -d '\000' < ../blob.bin | LC_ALL=C grep -acE "$PAT" || true)
+            if [ "${n:-0}" -lt "${m:-0}" ]; then n=$m; fi
+            case $'\n'"$F" in
+              *$'\n'"$f:"*) ;;
+              *) if [ "${n:-0}" != 0 ]; then F="${F:+$F$'\n'}$f:$n"; fi ;;
+            esac
+          done < ../zero.lst
           T=$(printf '%s\n' "$F" | grep -c . || true)
           H=0
           L=""
+          # A commit's texts are read as bytes (LC_ALL=C), as they are and with their zero bytes removed; the larger
+          # count is taken.
+          export LC_ALL=C
+          count() {
+            local a b
+            a=$(grep -acE "$PAT" "$1" || true)
+            b=$(tr -d '\000' < "$1" | grep -acE "$PAT" || true)
+            if [ "${a:-0}" -ge "${b:-0}" ]; then echo "${a:-0}"; else echo "${b:-0}"; fi
+          }
           while read -r C; do
-            m=$(grep -cE "$PAT" "../c/$C.msg" || true)
-            n=$(grep -cE "$PAT" "../c/$C.names" || true)
-            a=$(grep -cE "$PAT" "../c/$C.added" || true)
+            m=$(count "../c/$C.msg")
+            n=$(count "../c/$C.names")
+            a=$(count "../c/$C.added")
             if [ $((m + n + a)) -gt 0 ]; then H=$((H + 1)); L="${L}${C:0:12} message lines $m, file names $n, added lines $a"$'\n'; fi
           done < ../commits.txt
           echo "SEC-001 tip tree files with a secret pattern: $T; pushed commits with a hit: $H" | tee -a "$GITHUB_STEP_SUMMARY"
           [ -n "$F" ] && printf '%s\n' "$F" | sed -E 's/^HEAD://' | tee -a "$GITHUB_STEP_SUMMARY"
           [ -n "$L" ] && printf '%s' "$L" | tee -a "$GITHUB_STEP_SUMMARY"
-          [ "$T" = 0 ] && [ "$H" = 0 ]
+          [ "$T" = 0 ] && [ "$H" = 0 ] && [ "$BAD" = 0 ]
 
       - name: SEC-002 pattern rules (every commit's added lines)
         if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
         working-directory: work
         run: |
           set -uo pipefail
+          export LC_ALL=C
+          # as in SEC-001: the added lines are read as they are and with their zero bytes removed, the larger count taken
+          count() {
+            local a b
+            a=$(grep -acE "$@" "$F" || true)
+            b=$(tr -d '\000' < "$F" | grep -acE "$@" || true)
+            if [ "${a:-0}" -ge "${b:-0}" ]; then echo "${a:-0}"; else echo "${b:-0}"; fi
+          }
           H=0
           L=""
           while read -r C; do
-            e=$(grep -cE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "../c/$C.added" || true)
-            u=$(grep -ciE 'github\.com/' "../c/$C.added" || true)
+            F="../c/$C.added"
+            e=$(count '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}')
+            u=$(count -i 'github\.com/')
             if [ $((e + u)) -gt 0 ]; then H=$((H + 1)); L="${L}${C:0:12} e-mail addresses $e, GitHub URLs $u"$'\n'; fi
           done < ../commits.txt
           echo "SEC-002 pushed commits whose added lines hold an e-mail address or a GitHub URL: $H" | tee -a "$GITHUB_STEP_SUMMARY"
