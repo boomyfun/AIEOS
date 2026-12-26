@@ -1,0 +1,202 @@
+# Task contract TASK-357 (DEF-0105 point (c), second of three tasks: the Resume Check, the reconciliation and the evaluation read the id keys of intent_versions; session a8e50aac-87a1-4948-a7ea-3f7e99a12969, 2026-12-27; the next free id after docs/tasks/TASK-356.yaml).
+# Authority: DEF-0105; specification 2 revision 45 (section 10a); specification 3 section 3 (check 4); D-11672; D-11679; D-11681; D-11682; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and its hash and the forbidden list are filled by machine (make_c.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: intent_files.py gains version_of(ident, text): the version of the front matter, or the one finding parse gives. resume_log_inputs.py: intent_current of an id key is the version in the front matter of its file at the commit, null when the file is absent; a file that breaks a rule of section 10a refuses the inputs; a path key is read as before. reconcile_values.py: the same for an id key; an absent or refused file leaves the entity out with one uncovered entry; a path key is read as before, and as before nothing is given when the decision matrix cannot be read. evaluation_sources.py: an id key's file is read at policy_ref; a refused or absent file, or another version than the contract names, refuses with the reason intent; the decision matrix is read for the path keys and only where there is one; a contract whose traces_to holds an entry of an id form is refused with the reason intent, since no profile of a requirement is applied yet (the third task replaces this for REQ and SPEC ids; an ADR id there stays a finding). launcher.py: the trace check refuses the REQ and SPEC forms as it refuses the ADR form (D-11681 (6)). THE TEXTS THAT BECOME UNTRUE, changed with the code: the docstrings of the four modules that state what intent_current and the trace entries are, with the causes that launcher.py lists for a refused start and its line citations into reconcile_values.py that move. NEW TESTS stand in the test files of the write set. ADJUST ONLY, the import pins and the trace refusals: tests/unit/test_resume_log_inputs.py, tests/unit/test_reconcile_values.py, tests/unit/test_evaluation_sources.py (a scratch sketch failed exactly these three modules of the suite) and tests/unit/test_cli_run.py.
+# OUT OF SCOPE: the requirement's profile in the evaluation and the read of the traced files there (the third task); resume_check.py and every engine; the specifications; the workflow.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'resume_log_inputs|reconcile_values|evaluation_sources|intent_files|launcher[.]py|_run_trace|intent_current'; 46 files, sha256 221d326a7891f322d96daa1023732b31711e7629d13845b934b0efa42795dd88; 10 of them open. DEF-0100: taken in part: one Log line only, since its sentence on intent_current (:30) holds for path keys and no longer for id keys; its points stay for specification 3's next revision; it stays open. DEF-0105: taken in part: point (c), the second of three tasks; it stays open. DEF-0030: not taken (5), the lines that name these files are about the event log, the writer and the workflow, none changed here. DEF-0101: not taken (3), requirements before a runtime is launched; no launch behaviour changes but the refusal of an id form in the trace. DEF-0131: not taken (3), its event occurs (launcher.py is touched), but the operation of REPLAN and ESCALATE needs its own design; this task changes one pattern of the trace check. DEF-0233: not taken (5), startup.py and the recovery walk are not changed. DEF-0237: not taken (4), the write set holds neither tests/unit/test_launcher.py nor an integration module. DEF-0256: not taken (3), its points (2) and (3) and those on folder entries each need their own design; no folder entry is read by this change. DEF-0265: not taken (5), its sentences are of other matters; the launcher sentences this task makes untrue are changed with the code. DEF-0269: not taken (4), neither _run_kept_path nor _run_contract is changed.
+# BATCH (point (6) (c)): DEF-0105 and DEF-0100 stay open; this task closes no item.
+# SIZE (rule 15): outside tests 5 files, about 130 changed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md rule R3: src/** and tests/** match). owner_kept_act is false: no write-set path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result. The change touches the evaluator: no auto-accept (GOV-003, INV-011).
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src; a base test may fail only if this contract changes it (the ADJUST ONLY files); the failing list is computed by a local run at the code commit and stated in the code-commit request; any other failing base test is a stop.
+# KNOWN LIMITS: (1) until the third task applies a profile, a task whose contract traces to a REQ or SPEC id cannot be evaluated: it is refused, never judged on the risk default, and no contract of the self-build names one (D-11679 (5)); (2) no approval of a file is looked for; (3) only the compile of a session's inputs refuses a REQ or SPEC key that nothing traces: the other three readers give such a key its version; (4) an id key whose file is present and refused gives, at the reconciliation that a start runs, an uncovered entry that refuses the start until the file or the contract of that task is mended (fail closed), and the text of stale_trigger.py, not in the write set, does not name this cause; (5) a path of the form of an id (a file at the root named REQ-1) is read as an id; (6) a path-named intent file stays unchecked (D-11682 (4), third task); (7) the reconciliation reads no id key while the decision matrix cannot be read, as for path keys; (8) specification 7 section 3 names only the ADR form among the refused trace entries, and its next revision, with the third task, names the other two.
+task: TASK-357
+contract_version: v1
+task_type: implementation
+objective: >-
+  A contract that names requirements, specifications or ADRs by their ids in intent_versions is checked for freshness and
+  evaluated against the version in each file, with every doubt refused.
+traces_to:
+  - docs/Deferred/DEF-0105-the-zero-friction-paths-open-links.md
+input_state:
+  base_commit: 7cc2533cf945c39861e976031c2f63beb16af5af
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0105-the-zero-friction-paths-open-links.md: b8248acc7f3b05eea9a50b57d42e9e2b0386c64d2fb5b928cb89e82db6e7b1bf
+    docs/specs/spec-02-aieos-file-format.md: 03f276dd276f5304f959e019d43caa580ae9b63bae0d11356a85b7217fc570ac
+    docs/specs/spec-03-resume-check-and-decision-engine.md: dcb6ce7856d74717fab3f7c6a0b08fda38484d0729c3b99cffca93f400ae6dde
+write_set:
+  paths:
+    - src/aieos_bootstrap/intent_files.py
+    - src/aieos_bootstrap/resume_log_inputs.py
+    - src/aieos_bootstrap/reconcile_values.py
+    - src/aieos_bootstrap/evaluation_sources.py
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_intent_files.py
+    - tests/property/test_intent_files_properties.py
+    - tests/unit/test_resume_log_inputs.py
+    - tests/unit/test_reconcile_values.py
+    - tests/unit/test_evaluation_sources.py
+    - tests/unit/test_cli_run.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0105-the-zero-friction-paths-open-links.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/stale_trigger.py
+    - src/aieos_bootstrap/writer.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/main_run.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/scope_review.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      For the Resume Check, intent_current of an id key is the version of its file at the given commit and null for an
+      absent file; a file that section 10a refuses gives a refusal of the inputs; a path key is read as before.
+  - AC2: >-
+      For the reconciliation, an id key gives the same version; an absent or refused file leaves it out with one uncovered
+      entry; a path key is read as before.
+  - AC3: >-
+      The evaluation reads an id key's file at policy_ref and names its version; an absent or refused file, or another
+      version than the contract's, refuses with the reason intent; path keys are mapped as before, and a contract with id
+      keys only reads no decision matrix; a traces_to that holds an entry of an id form refuses with the reason intent.
+  - AC4: >-
+      aieos run's trace refuses the REQ, SPEC and ADR forms at its argument step, with nothing read or written; every
+      other entry it took it still takes.
+  - AC5: >-
+      version_of gives the version or one finding and raises nothing; the modules changed name the state directory only
+      through writer; the docstrings say what the code does.
+  - AC6: >-
+      Every new test passes, and each fails without the change; each mutant that drops one refusal or one id branch is
+      killed by a named test or is named with what still holds; the figures are stated in the code-commit request.
+  - AC7: >-
+      The diff is read whole by the decision agent; it changes only paths of the write set, the ADJUST ONLY files only by
+      what the change needs.
+  - AC8: >-
+      Scope and suite, by machine at the code commit (rule 17): each changed path's SHA-256, size, line count and numstat
+      against the base; no added line holds a CR, a tab or a non-ASCII character; deterministic_rule and OPS-003 report 0
+      findings. The whole suite passes, one module per run, in a clone at the code commit, its counts stated.
+  - AC9: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK; the
+      rule steps report 0 findings; OPS-002 reports 0 of the changed paths owner-kept; the GOV-003 base tests step reports
+      no failing test outside the ADJUST ONLY files; the INV-010 step's totals line shows failed: 0. The expected shape is
+      written before the push.
+  - AC10: >-
+      Reviews and limits, stated at acceptance: a Haiku 5.5 reviewer and a separate decision_agent_review, bound to the
+      evaluated commit, each finding classed B, U or W: whether a file that should be refused can be read; whether a path
+      can be read as an id or an id as a path wrongly; whether a stale or missing file can pass any of the three readers;
+      whether each test checks what its name says; whether each docstring says what the code does. DEF-0105 and DEF-0100
+      get a dated Log line; each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/intent_files.py, src/aieos_bootstrap/resume_log_inputs.py, src/aieos_bootstrap/reconcile_values.py, src/aieos_bootstrap/evaluation_sources.py, src/aieos_bootstrap/launcher.py, tests/unit/test_intent_files.py, tests/property/test_intent_files_properties.py, tests/unit/test_resume_log_inputs.py, tests/unit/test_reconcile_values.py, tests/unit/test_evaluation_sources.py, tests/unit/test_cli_run.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
