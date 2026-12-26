@@ -305,6 +305,24 @@ class V5IntentCurrent(unittest.TestCase):
             {'ref': TASK, 'detail': 'intent_current, docs/b.md: no_row'},
             {'ref': TASK, 'detail': 'intent_current, docs/c.md: docs/c.md is missing'}])
 
+    def test_an_id_key_gets_the_version_of_its_file_and_the_others_are_uncovered(self):
+        """TASK-357 AC2: an id key gets the version in its file, with no matrix row; an absent and a refused file are
+        each left out with one uncovered entry, the absent one ending " is missing" and the refused one not."""
+        good = '---\nid: REQ-1\nversion: v2\ntitle: T\n---\n'
+        table = files(**{'.aieos/intent/requirements/REQ-1.md': good,
+                         '.aieos/intent/decisions/ADR-1.md': good, 'docs/a.md': 'intent'})
+        table[MATRIX] = row('docs/a.md', 3, 'intent')
+        c = contract(versions={'REQ-1': 'v1', 'ADR-1': 'v1', 'SPEC-9': 'v1', 'docs/a.md': 'old'})
+        got, _ = produce(one_done(), table, {TASK: c})
+        self.assertEqual(got['values']['tasks'][TASK]['intent_current'], {'REQ-1': 'v2', 'docs/a.md': 'v3'})
+        details = [u['detail'] for u in got['uncovered']]
+        self.assertEqual(len(details), 2)
+        self.assertEqual(details[0], 'intent_current, ADR-1: .aieos/intent/decisions/ADR-1.md: its id is not ADR-1')
+        self.assertEqual(details[1], 'intent_current, SPEC-9: .aieos/intent/specs/SPEC-9.md is missing')
+        # a start refuses for the refused file and not for the absent one (stale_trigger, step "values")
+        from aieos_bootstrap import stale_trigger
+        self.assertEqual(stale_trigger._intent_failures(got['uncovered']), details[:1])
+
     def test_an_unreadable_matrix_leaves_intent_current_empty(self):
         """TASK-283 AC5: when the decision matrix cannot be read, one entry with ref intent_current is
         given and the task's intent_current is empty."""
@@ -397,7 +415,8 @@ class V8Purity(unittest.TestCase):
 
     def test_the_imports_and_names(self):
         """TASK-283 AC8: the module imports exactly hashlib, re and, from aieos_bootstrap, base_files,
-        base_inputs, evaluation_policy, gitread, intent_map and records; it names no open, exec, eval,
+        base_inputs, evaluation_policy, gitread, intent_files (as TASK-357 adds), intent_map and records; it names no
+        open, exec, eval,
         compile or __import__, and no state directory."""
         text = SRC.read_text(encoding='utf-8')
         names = set()
@@ -410,7 +429,7 @@ class V8Purity(unittest.TestCase):
             elif isinstance(node, ast.Name):
                 self.assertNotIn(node.id, ('open', 'exec', 'eval', 'compile', '__import__'))
         self.assertEqual(names, {'hashlib', 're', 'base_files', 'base_inputs', 'evaluation_policy', 'gitread',
-                                 'intent_map', 'records'})
+                                 'intent_files', 'intent_map', 'records'})
         self.assertNotIn('.aieos', text)
 
 

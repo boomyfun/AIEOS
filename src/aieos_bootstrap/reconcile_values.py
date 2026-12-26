@@ -20,14 +20,16 @@ facts are:
   interface out of its form or listed twice), every interface entry has patterns None.
 - read_set_estimate: always True, because the observed read-set is null by rule
   (resume_log_inputs).
-- intent_current: for each entity of input_state.intent_versions, in sorted order, the version v<N>
-  that intent_map.map_intent_versions gives for the SHA-256 of the UTF-8 bytes of the entity's file
-  at commit, one entity per call. The file is read by base_files.read_file only; an absent file is
-  its refusal.
+- intent_current: for each entity of input_state.intent_versions, in sorted order, a version v<N>. For
+  an id (REQ, SPEC or ADR; intent_files) it is the version in the front matter of the file the id names
+  at commit; for a path, the version that intent_map.map_intent_versions gives for the SHA-256 of the
+  UTF-8 bytes of the file at commit, one entity per call. The file is read by base_files.read_file
+  only; an absent file is its refusal.
 A task whose contract is refused, or whose read_set or input_state is out of form, is left out of
 values with one uncovered entry, and its entities' entries are not given. An entity whose file
-cannot be read, or whose hash no decision-matrix row names, is left out of intent_current with one
-uncovered entry. When the decision matrix cannot be read, one entry with ref "intent_current" is
+cannot be read, a path whose hash no decision-matrix row names, or an id whose file a rule of
+specification 2 section 10a refuses, is left out of intent_current with one uncovered entry.
+When the decision matrix cannot be read, one entry with ref "intent_current" is
 given and every task's intent_current is {}. Nothing is guessed.
 
 The articles come from docs/specs/evaluation-policy-gov-aieos.md at commit, read by
@@ -45,7 +47,7 @@ not at the accepted commit; the limits L1 to L3 of intent_map are inherited.
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, base_inputs, evaluation_policy, gitread, intent_map, records
+from aieos_bootstrap import base_files, base_inputs, evaluation_policy, gitread, intent_files, intent_map, records
 
 POLICY_PATH = 'docs/specs/evaluation-policy-gov-aieos.md'
 MATRIX_PATH = 'docs/pre-genesis/decision-matrix.md'
@@ -159,6 +161,14 @@ def _hash_at(repo, commit, path, read):
     return hashlib.sha256(got['text'].encode('utf-8')).hexdigest(), None
 
 
+def _version_at(repo, commit, ident, read):
+    """The version in the file an id names at commit: (version, None), or (None, why)."""
+    got, found = base_files.read_file(repo, commit, intent_files.path_of(ident), read)
+    if found is not None:
+        return None, found[0]
+    return intent_files.version_of(ident, got['text'])
+
+
 def _intents(repo, commit, contract, matrix, read, task_id, uncovered):
     """The intent_current facts of a contract; a ValueError when input_state or intent_versions is out of form."""
     state = contract.get('input_state')
@@ -175,6 +185,13 @@ def _intents(repo, commit, contract, matrix, read, task_id, uncovered):
         return {}
     current = {}
     for path in sorted(versions, key=str):
+        if intent_files.kind_of(path) is not None:
+            version, why = _version_at(repo, commit, path, read)
+            if version is None:
+                uncovered.add((task_id, 'intent_current, %s: %s' % (path, why)))
+                continue
+            current[path] = version
+            continue
         digest, why = _hash_at(repo, commit, path, read)
         if digest is None:
             uncovered.add((task_id, 'intent_current, %s: %s' % (path, why)))

@@ -1243,6 +1243,46 @@ def intent_scenario(traced=None, dm=None, state=None, changed=('src/x.py',), eva
     return g, p, e
 
 
+REQ_PATH = '.aieos/intent/requirements/REQ-1.md'
+REQ_FILE = '---\nid: REQ-1\nversion: v2\ntitle: T\n---\n'
+
+
+class TASK357TheIdKeys(Base):
+    """TASK-357 AC3: an id key is read at the policy ref; a traced id is refused."""
+
+    def test_an_id_key_alone_reads_no_matrix(self):
+        g, p, e = intent_scenario(traced={REQ_PATH: REQ_FILE}, dm='no rows\n', state=entities_state({'REQ-1': 'v2'}))
+        a = load(g, p, e)
+        self.assertEqual(a['result'], 'present', a['findings'])
+        self.assertEqual(a['sources']['intent_versions'], {'REQ-1': 'v2'})
+        read = [x.get('path') for x in a['provenance']]
+        self.assertIn(REQ_PATH, read)
+        self.assertNotIn(ES.DM_PATH, read)
+
+    def test_an_id_key_and_a_path_key_together(self):
+        g, p, e = intent_scenario(traced={REQ_PATH: REQ_FILE, 'docs/a.md': 'alpha\n'},
+                                  dm=dm_row('docs/a.md', 'alpha\n') + '\n',
+                                  state=entities_state({'REQ-1': 'v2', 'docs/a.md': sha('alpha\n')}))
+        a = load(g, p, e)
+        self.assertEqual(a['sources']['intent_versions'], {'REQ-1': 'v2', 'docs/a.md': 'v3'}, a['findings'])
+
+    def test_another_version_an_absent_and_a_refused_file_are_refused(self):
+        for traced, key, word in (({REQ_PATH: REQ_FILE}, {'REQ-1': 'v1'}, 'stale: the version at policy_ref'),
+                                  ({}, {'REQ-1': 'v2'}, 'is missing'),
+                                  ({REQ_PATH: 'x\n'}, {'REQ-1': 'v2'}, 'no front-matter block')):
+            g, p, e = intent_scenario(traced=traced, dm='no rows\n', state=entities_state(key))
+            a = self.refused(load(g, p, e), 'intent')
+            self.assertIn(word, a)
+
+    def test_a_traced_id_is_refused_with_or_without_intent_versions(self):
+        for entry in ('REQ-1', 'SPEC-1', 'SPEC-1.2', 'ADR-1'):
+            for state in ('', entities_state({'docs/a.md': sha('alpha\n')})):
+                text = contract_text(state).replace('  - docs/a.md\n', '  - docs/a.md\n  - %s\n' % entry)
+                g, p, e = scenario(contract=text)
+                a = self.refused(load(g, p, e), 'intent')
+                self.assertIn('traces_to holds the id %s,' % entry, a)
+
+
 class AC3TheIntentStep(Base):
     """TASK-160 AC3: the contract at the evaluated commit, the decision matrix and the traced files at the policy ref."""
 
@@ -1408,7 +1448,8 @@ class AC7TheModule(unittest.TestCase):
                 self.assertEqual(node.module, 'aieos_bootstrap')
                 names.update(a.name for a in node.names)
         self.assertLessEqual(names, {'hashlib', 'json', 're', 'base_files', 'base_inputs', 'evaluation',
-                                     'evaluation_derive', 'evaluation_policy', 'gitread', 'intent_map', 'scope_reconcile'})
+                                     'evaluation_derive', 'evaluation_policy', 'gitread', 'intent_files', 'intent_map',
+                                     'scope_reconcile'})
 
     def test_no_name_of_a_process_a_file_or_a_dynamic_call(self):
         banned = {'open', 'eval', 'exec', 'compile', 'input', 'breakpoint', '__builtins__', '__import__'}

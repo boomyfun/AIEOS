@@ -47,6 +47,21 @@ class Properties(unittest.TestCase):
                     except intent_files._Refused:
                         pass
 
+    def test_version_of_gives_exactly_one_of_a_version_and_a_finding(self):
+        """TASK-357 AC5: over damaged files version_of raises nothing and gives a version or a finding, never both."""
+        rng = random.Random(358)
+        good = file_of('ADR-1')
+        outcomes = set()
+        for _ in range(RUNS * 2):
+            at = rng.randrange(len(good))
+            text = good[:at] + noise(rng, 3) + good[at + rng.randint(0, 3):]
+            version, finding = intent_files.version_of('ADR-1', text)
+            self.assertNotEqual(version is None, finding is None, repr(text))
+            outcomes.add(version is None)
+            if finding is not None:
+                self.assertFalse(finding.endswith(' is missing'), repr(text))
+        self.assertEqual(outcomes, {True, False})
+
     def test_a_read_is_all_or_nothing_and_opens_only_the_places_of_ids(self):
         rng = random.Random(357)
         pool = ['REQ-1', 'REQ-2', 'SPEC-1', 'SPEC-2.1', 'ADR-1', 'docs/a.md', 'x#1', 'REQ-x']

@@ -26,9 +26,12 @@ The readers, each this task's choice where TASK-088's contract says so:
 - observed_read_set is null, by rule: no runtime's tier is measured (read_set_record.py; C6, P-LOC).
 - budget_use: for each budget of autonomy.budgets, retries {used: execution.rework_count, reported: true}, every
   other {used: 0, reported: false}, since no source reads a runtime's reports.
-- intent_current: for each entity of input_state.intent_versions, read as a repository path at the commit, the
-  SHA-256 hex of the file's bytes (base_files.read_file's text encoded as UTF-8), or null when the path is not in its
-  folder's listing (base_inputs.paths_under); an entity that is not a path in base_files' name form fails closed.
+- intent_current: for each entity of input_state.intent_versions at the commit. An entity that is an id (REQ, SPEC or
+  ADR; intent_files) gives the version in the front matter of the file it names, and a file that a rule of
+  specification 2 section 10a refuses fails closed. Any other entity is read as a repository path and gives the
+  SHA-256 hex of the file's bytes (base_files.read_file's text encoded as UTF-8); one that is not a path in
+  base_files' name form fails closed. Either way the value is null when the file is not in its folder's listing
+  (base_inputs.paths_under).
 - articles: the constitution at the commit, one entry per heading "### <ID> · " in file order, {id, scope,
   applicability, violated: null}; scope the article's "Scope: " prose as a str, to the first ". " or the line's end
   ("" when there is none), which the Resume Check reads as a scope that cannot be evaluated, so every article whose
@@ -45,8 +48,8 @@ Limits, stated (DEF-0100 carries those for specification 3's next revision): sev
 is null; three budgets unreported, which check 8 lists as uncovered, and the retries limit a str that check 8 parses
 (a whole number with no sign, space or leading zero), so check 8 compares only the retries use with its limit (since
 TASK-294); stale_evidence a reading; every article's scope its prose and violated
-null; component_tags rules read as point 3's paths until the architecture names components; intent_current as file
-hashes, a non-UTF-8 or over-size file failing the call; the repository read at one moment; a symbolic link, a
+null; component_tags rules read as point 3's paths until the architecture names components; intent_current of a path
+as its file hash, a non-UTF-8 or over-size file failing the call; the repository read at one moment; a symbolic link, a
 submodule or an out-of-form name under a listed folder fails the call (base_files' rules), and an intent entity at
 the repository root lists the whole tree, so one such entry anywhere fails it.
 """
@@ -54,7 +57,7 @@ the repository root lists the whole tree, so one such entry anywhere fails it.
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, base_inputs, execution, gitread, resume_check, scope_reconcile
+from aieos_bootstrap import base_files, base_inputs, execution, gitread, intent_files, resume_check, scope_reconcile
 
 TIMEOUT = 30
 KEYS = ('dependencies', 'observed_read_set', 'budget_use', 'intent_current', 'articles', 'risk_rules',
@@ -147,16 +150,22 @@ def _path_form(path):
 
 def _intent_current(repo, commit, read, entities):
     out = {}
-    for path in entities:
+    for entity in entities:
+        path = intent_files.path_of(entity) or entity
         if not _path_form(path):
             raise _Stop(['intent_versions: the entity %r is not a path in base_files\' form' % (path,)])
         folder = path.rsplit('/', 1)[0] if '/' in path else ''
         listing = _value(base_inputs.paths_under(repo, commit, folder, read), 'listing of %r' % folder)
         if path not in listing:
-            out[path] = None
+            out[entity] = None
             continue
         text = _value(base_files.read_file(repo, commit, path, read), path)['text']
-        out[path] = hashlib.sha256(text.encode('utf-8')).hexdigest()
+        if intent_files.kind_of(entity) is None:
+            out[entity] = hashlib.sha256(text.encode('utf-8')).hexdigest()
+            continue
+        out[entity], finding = intent_files.version_of(entity, text)
+        if finding is not None:
+            raise _Stop(['intent_versions: ' + finding])
     return out
 
 

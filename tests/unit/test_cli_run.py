@@ -1586,7 +1586,7 @@ class TASK163Trace(unittest.TestCase):
     def test_the_trace_argument_refusals(self):
         """TASK-098 AC2 as TASK-163 AC3 adds to it: a trace out of form is refused at "argument" with nothing read,
         written or appended."""
-        entries = ('.x/a', '/a', './a', '-a', 'a#b', 'ADR-1', 'owner_kept_act', 'OWNER_Kept_Act/a.md',
+        entries = ('.x/a', '/a', './a', '-a', 'a#b', 'ADR-1', 'REQ-1', 'SPEC-1', 'SPEC-1.2', 'owner_kept_act', 'OWNER_Kept_Act/a.md',
                    writer.STATE_DIR + '/a', 'a/../b', 'a/', 'a b', 'a.', '', 3, None)
         bad = ['docs/t.md', None, {'docs/t.md'}, ('docs/t.md', 'docs/t.md'), ['f%d' % i for i in range(101)]]
         for trace in bad + [('docs/t.md', e) for e in entries]:
@@ -1597,7 +1597,7 @@ class TASK163Trace(unittest.TestCase):
             self.assertEqual((out['result'], out['reason'], out['findings']),
                              ('refused', 'argument', [TRACE_FINDING]), trace)
             self.assertEqual((w.calls, store.calls, clock.calls), ([], [], 0), trace)
-        for entry in ('_a', 'ADR-1.md', 'docs/.hidden', 'a/ADR-1'):
+        for entry in ('_a', 'ADR-1.md', 'REQ-1.md', 'SPEC-1.2.md', 'SPEC-1.2.3', 'docs/.hidden', 'a/ADR-1', 'a/REQ-1'):
             out = traced_run(World(), traced_store({entry: b'one\n'}), trace=[entry])
             self.assertEqual(out['result'], 'done', (entry, out['findings']))
         self.assertEqual(launcher.RUN_TRACE_MAX, 100)

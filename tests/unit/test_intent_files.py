@@ -31,6 +31,21 @@ def contract(traces, versions=None):
     return out
 
 
+class VersionOf(unittest.TestCase):
+    def test_the_version_or_one_finding(self):
+        """TASK-357 AC5: version_of gives (version, None) for a file in form and (None, one finding) for a file that
+        section 10a refuses; the finding does not end " is missing", which is how an absent file is told apart."""
+        self.assertEqual(intent_files.version_of('REQ-1', REQ), ('v2', None))
+        self.assertEqual(intent_files.version_of('SPEC-1.2', SPEC), ('v1', None))
+        self.assertEqual(intent_files.version_of('ADR-3', ADR), ('v4', None))
+        for ident, text in (('REQ-1', ''), ('REQ-2', REQ), ('REQ-1', REQ.replace('v2', '2')), ('ADR-3', REQ),
+                            ('REQ-1', REQ.replace('title: A rule', 'title: A rule\nx is missing'))):
+            version, finding = intent_files.version_of(ident, text)
+            self.assertIsNone(version, (ident, text))
+            self.assertTrue(finding.startswith(intent_files.path_of(ident) + ': '), finding)
+            self.assertFalse(finding.endswith(' is missing'), finding)
+
+
 class Forms(unittest.TestCase):
     def test_the_three_forms_and_their_places(self):
         self.assertEqual(intent_files.path_of('REQ-012'), BASE + 'requirements/REQ-012.md')

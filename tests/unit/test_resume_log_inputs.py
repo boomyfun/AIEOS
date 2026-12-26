@@ -367,6 +367,25 @@ class TASK088AC4Intents(Base):
         self.assertEqual(self.good(run(repo, head))['intent_current']['docs/specs/s.md'],
                          hashlib.sha256(changed.encode('utf-8')).hexdigest())
 
+    def test_an_id_key_gives_the_version_of_its_file_or_null(self):
+        """TASK-357 AC1 (beside TASK-088 AC4): an id key gives the version in the file it names at the commit and null when that file is
+        absent, beside a path key read as before."""
+        files = {'.aieos/intent/requirements/REQ-1.md': '---\nid: REQ-1\nversion: v2\ntitle: T\n---\n',
+                 '.aieos/intent/decisions/ADR-3.md': '---\nid: ADR-3\nversion: v4\ntitle: T\n---\n'}
+        iv = (('REQ-1', 'v1'), ('ADR-3', 'v4'), ('SPEC-9', 'v1'), ('docs/specs/s.md', 'x'))
+        repo, base, head = world(iv=iv, files=files)
+        self.assertEqual(self.good(run(repo, head))['intent_current'],
+                         {'REQ-1': 'v2', 'ADR-3': 'v4', 'SPEC-9': None, 'docs/specs/s.md': S_HASH})
+
+    def test_a_refused_id_file_fails_closed(self):
+        """TASK-357 AC1 (beside TASK-088 AC4): a file that section 10a refuses gives findings, no value."""
+        for text in ('no front matter\n', '---\nid: REQ-2\nversion: v2\ntitle: T\n---\n'):
+            repo, base, head = world(iv=(('REQ-1', 'v2'),), files={'.aieos/intent/requirements/REQ-1.md': text})
+            out, findings = run(repo, head)
+            self.assertIsNone(out)
+            self.assertEqual(len(findings), 1)
+            self.assertIn('intent_versions: .aieos/intent/requirements/REQ-1.md: ', findings[0])
+
     def test_an_entity_out_of_form_fails_closed(self):
         """TASK-088 AC4: an entity out of base_files' path form gives findings."""
         repo, base, head = world(iv=(('docs/./s.md', 'abc'),))
@@ -486,7 +505,7 @@ class TASK088AC8Modules(Base):
     def test_the_import_sets(self):
         """TASK-088 AC8: by ast, execution.py's and scope_reconcile.py's import sets are exactly those their tests
         pin, and the new module imports only hashlib and re and aieos_bootstrap's base_files, base_inputs,
-        execution, gitread, resume_check and scope_reconcile."""
+        execution, gitread, resume_check and scope_reconcile, and intent_files as TASK-357 adds."""
         self.assertEqual(imports(tree_of('execution.py')),
                          {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
                           'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
@@ -496,7 +515,7 @@ class TASK088AC8Modules(Base):
         self.assertEqual(imports(tree_of('resume_log_inputs.py')),
                          {'hashlib', 're', 'aieos_bootstrap.base_files', 'aieos_bootstrap.base_inputs',
                           'aieos_bootstrap.execution', 'aieos_bootstrap.gitread', 'aieos_bootstrap.resume_check',
-                          'aieos_bootstrap.scope_reconcile'})
+                          'aieos_bootstrap.intent_files', 'aieos_bootstrap.scope_reconcile'})
 
     def test_the_new_functions(self):
         """TASK-088 AC8: by ast, task_states and rework_count use no attribute of writer and task_states calls

@@ -92,12 +92,13 @@ the grant):
    follows holds for start's default callees only: a caller can replace the trigger, recover, the git reader,
    the log reader and the log appender through the trigger=, recover=, read=, read_log= and append= arguments
    of start. A policy that cannot be read or that the policy reader refuses, a policy with no articles list or an
-   empty one (reconcile_values.py :106-:118; stale_trigger.py :167-:169), a decision matrix that cannot be read,
+   empty one (reconcile_values.py :108-:120; stale_trigger.py :173-:175), a decision matrix that cannot be read,
    an intent file that exists but cannot be read or
    decoded, an intent file whose path holds, above the file, a part that is not a folder, an intent file whose result
    from the matrix is form, revisions, entity or argument (stale_trigger._intent_failures, stale_trigger.py
-   :111-:129), an intent path out of the path-name form (reconcile_values.py :178-:180 with stale_trigger.py
-   :127), or a trigger that cannot reconcile, refuses every start until a decision or the head changes. An
+   :113-:131), an intent path out of the path-name form (reconcile_values.py :195-:197 with stale_trigger.py
+   :129), an id key whose file a rule of specification 2 section 10a refuses, or a trigger that cannot
+   reconcile, refuses every start until a decision or the head changes. An
    intent file that is missing with a path in the path-name form, or that no row of the matrix names (the
    reason no_row), refuses nothing:
    values_at leaves its entity out and it stays uncovered, and what then reaches stale.stale through reconcile
@@ -108,8 +109,8 @@ the grant):
    cut inside its last line is refused earlier, at recover (3b2), and never reaches the trigger; the trigger's
    reads and bytes bounds are counted afresh in each run_trigger call, so whether they are crossed depends on
    the head and the log, and a start is refused at each head and log where they are crossed; values_at's
-   max_tasks (default 1000, at most 10000: stale_trigger._argument_findings, stale_trigger.py :105-:107, and
-   reconcile_values._arguments, reconcile_values.py :88-:89) refuses every start once the log holds more DONE
+   max_tasks (default 1000, at most 10000: stale_trigger._argument_findings, stale_trigger.py :107-:109, and
+   reconcile_values._arguments, reconcile_values.py :90-:91) refuses every start once the log holds more DONE
    tasks than it; since the log is only appended to, only a larger max_tasks lifts that, which for the default
    call is a change of the code (and, above 10000 DONE tasks, of both argument checks), not a decision;
    crossing reconcile's max_commits refuses nothing: its walk stops there, and a task whose accepted commit it
@@ -371,9 +372,9 @@ and nothing is written or appended. At the same step (task TASK-239; DEF-0192) t
 and intent_map.map_intent_versions, which the evaluation uses, is given the traced files with those SHA-256 values and
 that text: a matrix not read or a refusal of the mapper refuses with reason "trace" in the same way, so no contract is
 made that names a file the matrix gives no version. With no trace the contract is made as before. Step argument takes
-at most 100
-distinct entries of a write path's form whose first character is an ASCII letter, digit or "_", without "#", not an
-ADR id and not beginning "owner_kept_act" in any letter case. It writes the contract through writer.write_contract before any
+at most 100 distinct entries of a write path's form whose first character is an ASCII letter, digit or "_", without "#",
+not a REQ, SPEC or ADR id and not beginning "owner_kept_act" in any letter case. It writes the contract through
+writer.write_contract before any
 append, then appends the intent's claim and task.drafted through writer.append_event; the claim names who stated the
 intent, as approval_act's records do, with decision_ref for decision_agent (r3). run_task reads the caller's
 clock once, an exception to "reads no clock" above. Since task TASK-104 it refuses with reason "intent", before
@@ -2210,7 +2211,7 @@ RUN_TRACE_MATRIX = 'docs/pre-genesis/decision-matrix.md'
 _RUN_CALLEES = ('read', 'read_log', 'read_base', 'write_contract', 'append')
 _RUN_PATH = re.compile(r'[A-Za-z0-9_./-]+')
 _RUN_TRACE_FIRST = re.compile(r'[A-Za-z0-9_]')
-_RUN_ADR = re.compile(r'ADR-[0-9]+')
+_RUN_ID = re.compile(r'(?:REQ|SPEC|ADR)-[0-9]+|SPEC-[0-9]+[.][0-9]+')
 _RUN_INTENT_ID = re.compile(r'INT-([0-9]+)')
 _RUN_APPENDED = ('appended', 'duplicate')
 _RUN_BAD_CLOCK = 'clock: the clock gave no timezone-aware UTC time with whole seconds'
@@ -2332,11 +2333,11 @@ def _run_argument_findings(root, task_id, intent, source_class, who, write, cloc
 def _run_trace_ok(path):
     """One entry of the trace (task TASK-163): a write path's form (_run_path_ok), and one that every reader of the
     contract takes as written: its first character an ASCII letter, digit or "_" (the contract reader refuses another
-    as an intent_versions key), no "#" (a traces_to entry is split there), not an ADR id and not beginning
+    as an intent_versions key), no "#" (a traces_to entry is split there), not a REQ, SPEC or ADR id and not beginning
     "owner_kept_act" in any letter case (the evaluation would count its line as a second owner_kept_act line)."""
     if not _run_path_ok(path):
         return False
-    return (_RUN_TRACE_FIRST.match(path) is not None and '#' not in path and _RUN_ADR.fullmatch(path) is None
+    return (_RUN_TRACE_FIRST.match(path) is not None and '#' not in path and _RUN_ID.fullmatch(path) is None
             and not path.lower().startswith('owner_kept_act'))
 
 

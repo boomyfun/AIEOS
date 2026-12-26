@@ -10,6 +10,8 @@ both maps are empty. The module opens no file and starts no process: every text 
 the text of the file at the commit its caller names and raises for a file it cannot give; that exception is not caught
 here. A requirement named only by a traced specification is read and checked and is in neither map.
 
+version_of(ident, text) is for a reader that wants the version alone: (version, None), or (None, one finding).
+
 The front matter is the lines between two "---" lines, the first being the file's first line. Each is "key: value";
 traces_to is a list in square brackets on its line; evidence_profile is the key alone, followed by one line for each
 dimension: two spaces, the dimension, ": " and the evidence types as a list in square brackets.
@@ -124,6 +126,14 @@ def parse(text, ident):
         if not all(kind_of(x) == 'requirement' for x in out['traces_to']):
             raise _Refused('%s: its traces_to names what is no requirement id' % path)
     return out
+
+
+def version_of(ident, text):
+    """The version in the front matter of the file an id names: (version, None), or (None, one finding)."""
+    try:
+        return parse(text, ident)['version'], None
+    except _Refused as refused:
+        return None, str(refused)
 
 
 def _versions(contract):
