@@ -1643,7 +1643,8 @@ class TASK086AC10Modules(Base):
         TASK-239 AC5 change it: by ast, execution.py's import set is the one its tests pin; launcher.py imports only
         datetime, hashlib and re and aieos_bootstrap's adapter, adapter_declaration, base_files, base_inputs,
         capture_submit, eventlog, execution, gitread, handoff_file, intent_map, read_set_record,
-        records, resume_check, resume_inputs, resume_log_inputs, scope_drift, scope_reconcile and writer."""
+        records, resume_check, resume_inputs, resume_log_inputs, scope_drift, scope_reconcile and writer; and scope_review, as
+        TASK-354 adds it."""
         self.assertEqual(imports(tree_of('execution.py')),
                          {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
                           'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
@@ -1652,7 +1653,8 @@ class TASK086AC10Modules(Base):
                              'adapter', 'adapter_declaration', 'base_files', 'base_inputs', 'capture_submit', 'eventlog',
                              'execution', 'gitread', 'handoff_file', 'intent_map',
                              'read_set_record', 'records', 'resume_check', 'resume_inputs', 'resume_log_inputs',
-                             'reverify', 'scope_drift', 'scope_reconcile', 'stale_trigger', 'startup', 'writer')})
+                             'reverify', 'scope_drift', 'scope_reconcile', 'scope_review', 'stale_trigger', 'startup',
+                             'writer')})
 
     def test_what_the_new_module_names(self):
         """TASK-086 AC10, as TASK-094 AC5 changes it: launcher.py names no open, exec, eval, compile, __import__,

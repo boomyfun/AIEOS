@@ -146,6 +146,11 @@ the grant):
    of the event that lists the id is not counted; a DONE task for which the trigger's values hold no current
    intent versions can never be answered, so its stale ids stay due; DONE is read without reconcile's
    evaluated_commit check.
+4a2. The open claims of scope drift (task TASK-354; specification 4 section 7 item 2; DEF-0030): after the
+   re-verify lines, scope_review.claims_at(repo, <the log bytes of step 4>, read) is computed, and one line with
+   the number of open claims, the commits not judged and those held by a committed contract with no approval, then
+   at most 20 claim lines, or one line "scope: nothing judged: <why>", are kept after the reverify lines. It never
+   refuses, appends nothing and changes no state; a raise gives the one line "scope: a step raised <type>".
 5. The session id, "launch-" followed by the first 32 hex characters of the SHA-256 of
    "<task_id> <now.isoformat()> <head_commit>".
 6. The 22 inputs at HEAD: resume_inputs.git_inputs (ten), resume_log_inputs.log_inputs (seven), task_id, runtime
@@ -405,6 +410,7 @@ from aieos_bootstrap import resume_log_inputs
 from aieos_bootstrap import reverify
 from aieos_bootstrap import scope_drift
 from aieos_bootstrap import scope_reconcile
+from aieos_bootstrap import scope_review
 from aieos_bootstrap import stale_trigger
 from aieos_bootstrap import startup
 from aieos_bootstrap import writer
@@ -493,6 +499,23 @@ def _trigger_lines(out):
         shown += ', and %d more kinds' % (len(counts) - 20)
     return ['stale_trigger: reconciled, %d appended; uncovered by kind: %s'
             % (len(appended) if isinstance(appended, list) else 0, shown)], None
+
+
+SCOPE_SHOWN = 20
+
+
+def _scope_lines(log, repo, read):
+    """Step 4a2 (DEF-0030; specification 4 section 7 item 2): the open claims of scope drift, never a refusal. One
+    line with their number and at most SCOPE_SHOWN claim lines; when nothing is judged, one line that says why."""
+    try:
+        got = scope_review.claims_at(repo, log, read=read)
+        if got['line'] is None:
+            return ['scope: nothing judged: %s' % got['reason']]
+        head = ('scope: %d open claim(s), %d commit(s) not judged, %d held by a committed contract with no approval '
+                'in this log' % (len(got['claims']), got['left'], got['unapproved']))
+        return [head] + ['scope: claim %s' % scope_review.claim_text(c) for c in got['claims'][:SCOPE_SHOWN]]
+    except Exception as exc:
+        return ['scope: a step raised %s' % type(exc).__name__]
 
 
 REVERIFY_SHOWN = 20
@@ -871,6 +894,8 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
                            head_commit=head, gone=gone)
         step = 'reverify'
         gone = list(gone) + _reverify_lines(log, answer)
+        step = 'scope'
+        gone = list(gone) + _scope_lines(log, repo, read)
         step = 'view'
         view, found = execution.task_view(log, root, task_id, now, held=held)
         if found is not None:

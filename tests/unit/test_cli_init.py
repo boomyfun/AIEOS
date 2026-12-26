@@ -274,7 +274,8 @@ class TASK095AC4Command(unittest.TestCase):
         (TASK-263), and init takes no
         session."""
         self.assertEqual(cli.COMMANDS, ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject',
-                                        'decision', 'accept', 'done', 'main-run', 'defer', 'import', 'run', 'evaluate'))
+                                        'decision', 'accept', 'done', 'main-run', 'scope-review', 'defer', 'import',
+                                        'run', 'evaluate'))
         rc, out, stand, _ = run(['init', 'S', '--root', ROOT])
         self.assertEqual((rc, out, stand.calls), (2, cli.USAGE, []))
 

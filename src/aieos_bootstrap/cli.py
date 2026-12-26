@@ -12,6 +12,12 @@ device or a pipe may never return, as for --reviews); and calls held_decision_re
 after the writer's line was written (its read-back) gives exit 1 although the record may be in the log; a retry then
 answers repeated.
 
+scope-review (task TASK-354; DEF-0030; specification 4 section 7 item 2): argv is scope-review, the reviewed commit
+(40 or 64 lowercase hex characters), --root, --repo and, at most once each, --by (a decision id) and --json; any other
+flag, --class among them, is a usage error. It refuses (exit 1) inside a runtime; else it calls scope_review.review
+once with the clock's time. Without --by it lists the open claims up to the commit and writes nothing; with --by it
+lists them and records the review on the caller's word (the decision id is not looked up).
+
 accept (task TASK-242; DEF-0176; specification 7 revision 24 section 3): argv is accept, the task, --root, --by (a
 decision id of ASCII letters, digits and "-"), each once, and --json; any other flag, --fencing-token and --class among
 them, is a usage error (exit 2). It records, on the caller's word, an acceptance by the decision agent of a
@@ -241,11 +247,12 @@ from aieos_bootstrap import held_decision_record
 from aieos_bootstrap import launcher
 from aieos_bootstrap import main_run
 from aieos_bootstrap import mcp_server
+from aieos_bootstrap import scope_review
 from aieos_bootstrap import status_flow
 
 RUNTIME_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept',
-            'done', 'main-run', 'defer', 'import', 'run', 'evaluate')
+            'done', 'main-run', 'scope-review', 'defer', 'import', 'run', 'evaluate')
 USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli end <session> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli status --root <path> [--json]\n'
@@ -268,6 +275,8 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli accept <task> --root <path> --by <decision id> [--json]\n'
          '       python -m aieos_bootstrap.cli done <task> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli main-run <run id> --root <path> --repo <path> [--json]\n'
+         '       python -m aieos_bootstrap.cli scope-review <commit> --root <path> --repo <path> '
+         '[--by <decision id>] [--json]\n'
          '       python -m aieos_bootstrap.cli defer open <item> --root <path> --title <text> --why <text> '
          '--resume-when <text> --resolve-in <text> --blocks-release <true|false> [--path <path>]... [--json]\n'
          '       python -m aieos_bootstrap.cli defer limit <item> --root <path> --title <text> --why <text> '
@@ -291,9 +300,10 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  accept <task>  record on your word a decision agent acceptance (IN_REVIEW; no fencing token)\n'
          '  done <task>    record that an accepted task is done (ACCEPTED to DONE; no fencing token)\n'
          '  main-run <run id> record the failed rules of one CI run of main\n'
+         '  scope-review <commit> list the open claims of scope drift up to a commit, and with --by close them\n'
          '  defer <sub>    the deferred items of the project: open, limit, drop, close and list\n'
          '  --root <path>  the project root (required)\n'
-         '  --repo <path>  the Git repository (evaluate and main-run; required)\n'
+         '  --repo <path>  the Git repository (evaluate, main-run and scope-review; required)\n'
          '  --reviews <path> the reviews file (evaluate only; at most once)\n'
          '  --class <c>    who acts, decision_agent or human_authority, as the caller states it (not checked)\n'
          '  --by <who>     the decision id (decision_agent) or the name (human_authority)\n'
@@ -308,6 +318,7 @@ NO_FINDING = 'tasks: list_tasks gave no finding'
 _ITEM_KEYS = ('task', 'state', 'contract_hash', 'lease')
 SESSION = r'[A-Za-z0-9._-]{1,128}'
 TASK = r'TASK-[0-9]+'
+COMMIT = r'[0-9a-f]{40}|[0-9a-f]{64}'
 RECORDER = 'aieos cli end'
 RUNTIME_REFUSAL = 'end: refused inside a runtime (spec 7 :34)'
 END_OUT_OF_FORM = 'end: end_outside gave an answer out of form'
@@ -346,6 +357,8 @@ DONE_WALK_MAX = 1000
 MAIN_RUN_RUNTIME_REFUSAL = 'main-run: refused inside a runtime (it writes; specification 7 section 3)'
 MAIN_RUN_OUT_OF_FORM = 'main-run: record gave an answer out of form'
 MAIN_RUN_RECORDER = 'aieos cli main-run'
+SCOPE_REVIEW_RUNTIME_REFUSAL = 'scope-review: refused inside a runtime (it writes; specification 7 section 3)'
+SCOPE_REVIEW_OUT_OF_FORM = 'scope-review: review gave an answer out of form'
 _APPROVAL_EVENTS = {'approve': 2, 'edit': 1, 'reject': 1}
 IMPORT_RUNTIME_REFUSAL = ('import: refused inside a runtime (it writes; specification 7 :34 names end and launch, and '
                           'import is refused for the same reason)')
@@ -408,6 +421,10 @@ def _parse(argv):
         if not rest or re.fullmatch(main_run.RUN_ID, rest[0]) is None:
             return None
         session, rest = rest[0], rest[1:]
+    elif command == 'scope-review':
+        if not rest or re.fullmatch(COMMIT, rest[0]) is None:
+            return None
+        session, rest = rest[0], rest[1:]
     if command == 'run':
         if not rest or not rest[0] or rest[0].startswith('--'):
             return None
@@ -421,6 +438,8 @@ def _parse(argv):
         allowed = ('--repo', '--reviews')
     elif command == 'main-run':
         allowed = ('--repo',)
+    elif command == 'scope-review':
+        allowed = ('--repo', '--by')
     elif command == 'decision':
         allowed = _DECISION_FLAGS
     elif command == 'accept':
@@ -455,7 +474,10 @@ def _parse(argv):
             as_json, i = True, i + 1
         else:
             return None
-    if root is None or set(values) - {'--reviews'} != set(allowed) - {'--reviews'}:
+    optional = {'--reviews', '--by'} if command == 'scope-review' else {'--reviews'}
+    if root is None or set(values) - optional != set(allowed) - optional:
+        return None
+    if command == 'scope-review' and '--by' in values and re.fullmatch(DECISION_ID, values['--by']) is None:
         return None
     if (command in APPROVAL_COMMANDS or command == 'run') and values['--class'] not in launcher.APPROVAL_CLASSES:
         return None
@@ -469,7 +491,7 @@ def _parse(argv):
         note = (values['--id'], values['--file'], values['--model'], values['--session'], int(values['--line']))
     elif command == 'run':
         note = intent
-    elif command in ('evaluate', 'main-run'):
+    elif command in ('evaluate', 'main-run', 'scope-review'):
         note = values.get('--repo')
     else:
         note = values.get('--note')
@@ -1137,6 +1159,29 @@ def _main_run(run_id, root, repo, as_json, environ, clock):
     return code, ''.join(line + '\n' for line in lines)
 
 
+def _scope_review(commit, root, repo, decision_id, as_json, environ, clock):
+    """(the exit code, the whole output) of scope-review."""
+    if in_runtime(environ):
+        return 1, _findings([SCOPE_REVIEW_RUNTIME_REFUSAL], as_json)
+    try:
+        answer = scope_review.review(root, str(pathlib.Path(repo).absolute()), commit, decision_id, clock())
+    except Exception as exc:
+        return 1, _findings(['scope-review: a step raised %s' % type(exc).__name__], as_json)
+    if not (isinstance(answer, dict) and set(answer) == set(scope_review.REVIEW_KEYS)
+            and answer['result'] in ('listed', 'reviewed', 'refused') and _str_list(answer['findings'])):
+        return 1, _findings([SCOPE_REVIEW_OUT_OF_FORM], as_json)
+    if answer['result'] == 'refused':
+        return 1, _findings(['scope-review: refused %s' % answer['reason']] + answer['findings'], as_json)
+    if as_json:
+        return 0, json.dumps(answer, sort_keys=True) + '\n'
+    lines = ['finding: %s' % f for f in answer['findings']]
+    lines += ['claim: %s' % scope_review.claim_text(c) for c in answer['claims']]
+    lines.append('%s %s: %d claim(s), %d commit(s) not judged, %d held by a committed contract with no '
+                 'approval in this log' % (answer['result'], commit, len(answer['claims']), answer['left'],
+                                           answer['unapproved']))
+    return 0, ''.join(line + '\n' for line in lines)
+
+
 def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None,
          work_order=None):
     """(the exit code, the whole output)."""
@@ -1186,6 +1231,11 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
     if command == 'accept':
         try:
             return _accept(session, root, who, as_json, environ, clock)
+        except Exception as exc:
+            return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
+    if command == 'scope-review':
+        try:
+            return _scope_review(session, root, note, who, as_json, environ, clock)
         except Exception as exc:
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command == 'main-run':
