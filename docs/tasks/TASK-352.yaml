@@ -1,0 +1,110 @@
+# Task contract TASK-352 (DEF-0030: the secret and pattern steps of the CI workflow read text with zero bytes and read bytes; session a8e50aac; the next free id after TASK-351).
+# Authority: DEF-0030; D-11624; D-11625; the decision that approves this contract.
+# The base commit, the intent_versions value, the search result and its hash are filled by machine (make_c.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit: the local main, which holds the records of TASK-351 and is not yet on GitHub.
+# WHAT CHANGES: 2 paths. .github/workflows/aieos-checks.yml:
+# W1 a paragraph "# Revision 53" after the one of revision 52.
+# W2 SEC-001, tip tree: the git grep line is unchanged. The blobs of the tip that hold a zero byte (git grep -z -l -a -P '\x00') are read again with their zero bytes removed, and a blob whose own bytes give no count and whose stripped bytes give one is added to the files. A listing that ends above 1 or a blob that cannot be read fails the step.
+# W3 SEC-001, each commit's message, file names and added lines: counted in the C locale as they are and with their zero bytes removed; the larger count is taken.
+# W4 SEC-002, each commit's added lines: both patterns are counted in the same two ways.
+# tests/integration/test_ci_secret_scan.py: new, compares the workflow's text; one test also runs the listing command of W2, taken from that text, on a small scratch repository.
+# BASE TESTS: no base test is expected to fail; any failing base test is a stop.
+# COMMITS on the task branch: first the workflow commit, under its own A66 decision on its exact diff, bound by the file's SHA-256; then the test commit. Every commit carries the line "AIEOS-Task: TASK-352". Both reach the task branch in one push.
+# OUT OF SCOPE: every src file; the patterns and lists of every rule; the collect step; permissions, secrets, tokens and triggers of the workflow.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'aieos-checks[.]yml|SEC-00[12]|secret scan|secret pattern'; 56 files, sha256 15c52363e8c9a1d8e815583b0214f99708319ac486c91abd541da61a152cb8fd; 17 of them open. DEF-0030: taken in part: point (j) of its entry of TASK-351. Not taken of it: (c), (d) and (h) (3), each needs a design of its own; (i) and (k) (5), the run is red or no such name exists; (l) (4), the repository holds no submodule; it stays open. DEF-0020: not taken (2), its open points are follow-ups of CR-002. DEF-0024: not taken (2), its point on SEC-002 and commit messages rests on the reading of the concept-governed article (DEF-0139 item 8); its other open points change no line of these two steps. DEF-0031: not taken (2) and (4), a Genesis amendment and sentences that ride with later revisions. DEF-0095: not taken (5), its open point is the handoff state commit. DEF-0101: not taken (3), its open points lie in the launcher. DEF-0115: not taken (3), its remaining point is a change of the fetch in src. DEF-0121: not taken (2), the owed change needs the owner's reversal of DM A82. DEF-0137: not taken (4) and (5), its loader for older records comes before the first governor change. DEF-0139: not taken (2), its SEC-002 point is concept-governed; (5) for the rest. DEF-0148: not taken (3), none of its options is chosen. DEF-0155: not taken (3), its points are of the deterministic_rule step. DEF-0162: not taken (3), its open point has no design. DEF-0168: not taken (3), a control question with no design. DEF-0178: not taken (3), what a launched session is given. DEF-0211: not taken (5), its second point needs a design of its own. DEF-0213: not taken (3), waits on a read-only design decision.
+# BATCH (point (6) (c)): DEF-0030 blocks v0.1 and stays open; this task closes no item.
+# SIZE (rule 15): outside tests 1 file, about 60 changed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: critical_cr, risk critical (docs/specs/risk-rules-gov-aieos.md rule R9: .github/**). owner_kept_act is false: no write access, secret, token or setting, and no pin value is added. The .github path has its own A66 decision.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical, as TASK-351: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review.
+# LOOSENS NOTHING: the patterns and the tip's git grep line are unchanged; a commit's count is the larger of two counts, one of them over the same bytes in the C locale. No case was found where the base counts and the new form does not.
+# KNOWN LIMITS: (1) a token directly after a character of UTF-16 or UTF-32 text that is not ASCII, whose neighbouring byte is a letter, a digit or "_", is not matched; (2) compressed, encrypted or encoded text is not read; (3) a missing file of a commit still counts 0, as on the base; the run is red by the collect step; (4) the tip holds no file with a zero byte, so the branch CI runs the new listing and not the loop over it, and a count of 0 there does not show that the listing can find such a file; only the new test's run shows that on the runner; the loop, with tr and grep, is shown there by no run; (5) a binary file can now turn SEC-001 or SEC-002 red where the run passed; over the tip and the last 8 commits of main both steps count 0; (6) apart from that one run, the new test compares the workflow's text only.
+task: TASK-352
+contract_version: v1
+task_type: implementation
+objective: >-
+  A secret or an e-mail address is not passed by the CI's pattern steps because its file is UTF-16 text or because a
+  byte that is not UTF-8 stands before it.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: 251cbf375229ee91014a4f20c8bc148b86e1fc59
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: b71ba857931b2f66ed56ca9c6f1ba037c193614d2f275e84090f2284356b4d42
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_secret_scan.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/pre-genesis/constitution.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_verdict_steps.py
+    - tests/integration/test_ci_step_forms.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - tests/conformance/**
+  - tests/property/**
+  - tests/unit/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of the workflow holds only W1 to W4 and is read whole by the decision agent. No rule's pattern or list,
+      no pin, permission, secret or trigger changes.
+  - AC2: >-
+      In scratch, with the steps cut by machine from the final workflow file, the base beside it: a token and an address
+      in UTF-16 of both byte orders, with and without a byte order mark, and in UTF-32, make SEC-001 (tip tree and
+      commit) and SEC-002 fail; on the base each of these passes. A token directly after a byte that is not UTF-8 makes
+      the commit scan of SEC-001 fail; on the base that scan passes it. A clean file passes both.
+  - AC3: >-
+      In scratch, both steps count 0 over the tip and the last 8 commits of main with the change, as on the base.
+  - AC4: >-
+      The new test fails on the base workflow and passes on the new one. Mutants that drop the second pass of the tip,
+      the failing of its listing, the judging of that failure, the removing of zero bytes in either step, the taking of
+      the larger count, the C locale, one of the three texts of a commit or one pattern of SEC-002 are each killed.
+      One test runs W2's listing command, taken from the workflow, on a small repository: it names the file that
+      holds a zero byte and not the file that holds none.
+  - AC5: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab or a non-ASCII character, a token or an address; the whole suite, one module per run, in a clone, passes.
+  - AC6: >-
+      CI of the task branch at the test commit: aieos-checks and aieos-native succeed; G0 names TASK-352; SEC-001 and
+      SEC-002 count 0; the rule steps report 0 findings; the expected shape is written before the push. CI of main after
+      the landing shows the same.
+  - AC7: >-
+      Reviews and limits, stated at acceptance: a way-2 review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. DEF-0030 gets a dated Log line.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_secret_scan.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
