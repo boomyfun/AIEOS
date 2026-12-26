@@ -1,4 +1,4 @@
-"""The Context Compiler v1 (TASK-080): build_work_order(inputs) returns the Work Order of specification 6 revision 11,
+"""The Context Compiler v1 (TASK-080): build_work_order(inputs) returns the Work Order of specification 6 revision 12,
 sections 5 and 6, from values given.
 
 This is a pure module, in resume_check.check's form: build_work_order reads no file, no clock and no environment,

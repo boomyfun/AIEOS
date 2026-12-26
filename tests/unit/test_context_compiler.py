@@ -156,7 +156,7 @@ class TASK080AC1Inputs(Base):
         inp['traced'] = {}
         self.refused(inp)
         inp = inputs()
-        inp['adrs']['ADR-002'] = 'not traced'
+        inp['adrs']['ADR-002'] = 'not named'
         self.refused(inp)
         inp = inputs()
         inp['traced']['ADR-001'] = 'both'
@@ -184,10 +184,12 @@ class TASK080AC1Inputs(Base):
     def test_an_intent_versions_that_is_no_map_gives_findings(self):
         """TASK-080 AC1 (TASK-356 AC2): input_state or intent_versions that is no map gives findings, adrs empty or not."""
         for state in ('x', [], {'intent_versions': []}, {'intent_versions': None}):
-            inp = inputs()
-            inp['contract']['input_state'] = state
-            inp['adrs'] = {}
-            self.refused(inp)
+            for empty in (True, False):
+                inp = inputs()
+                inp['contract']['input_state'] = state
+                if empty:
+                    inp['adrs'] = {}
+                self.refused(inp)
 
     def test_contract_task_differs(self):
         """TASK-080 AC1: a contract whose task differs gives findings."""

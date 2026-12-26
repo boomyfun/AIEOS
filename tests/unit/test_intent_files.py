@@ -141,6 +141,14 @@ class Parse(unittest.TestCase):
         for text, part in cases:
             self.refused(text, 'REQ-1', part)
 
+    def test_a_key_of_another_kind(self):
+        for text, ident, line in (
+                (REQ.replace('title: A rule\n', 'title: A rule\ntraces_to: [REQ-2]\n'), 'REQ-1', 'line 5'),
+                (SPEC.replace('title: Detail\n', 'title: Detail\nevidence_profile:\n'), 'SPEC-1.2', 'line 5'),
+                (ADR.replace('title: A choice\n', 'title: A choice\ntraces_to: [REQ-1]\n'), 'ADR-3', 'line 5'),
+                (ADR.replace('title: A choice\n', 'title: A choice\nevidence_profile:\n'), 'ADR-3', 'line 5')):
+            self.refused(text, ident, line + ': a key that a ')
+
     def test_a_specifications_traces_to(self):
         self.refused(SPEC.replace('traces_to: [REQ-1]\n', ''), 'SPEC-1.2', 'no traces_to')
         self.refused(SPEC.replace('[REQ-1]', '[SPEC-1]'), 'SPEC-1.2', 'no requirement id')

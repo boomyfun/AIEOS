@@ -1,4 +1,4 @@
-"""The readers of the Work Order's inputs at a commit (task TASK-082; specification 6 revision 7, sections 5 and 6;
+"""The readers of the Work Order's inputs at a commit (task TASK-082; specification 6 revision 12, sections 5 and 6;
 specification 7 revision 2, section 6).
 
 ``work_order_inputs(repo, commit, task_id, session_id, log, read=None)`` returns (inputs, None), inputs being the dict
