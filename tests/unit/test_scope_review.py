@@ -65,10 +65,11 @@ class Git:
                 out += b'100644 %s\0' % name.encode('utf-8') + bytes.fromhex(self.put('blob', entry))
         return self.put('tree', out)
 
-    def commit(self, message, changes):
+    def commit(self, message, changes, second=None):
         files = dict(self.files.get(self.tip, {}))
         files.update(changes)
         lines = ['tree %s' % self.tree(files)] + (['parent %s' % self.tip] if self.tip else [])
+        lines += ['parent %s' % second] if second else []
         lines += ['author a <a> %d +0000' % len(self.objects), 'committer a <a> %d +0000' % len(self.objects), '',
                   message, '']
         oid = self.put('commit', '\n'.join(lines).encode('utf-8'))
@@ -91,7 +92,7 @@ class Git:
             return answer(('%s\n' % (args[3] if args[3] in self.objects else self.tip)).encode('ascii'))
         if args[0] == 'diff-tree':
             commit = args[-1]
-            old = self.files.get(self.parents[commit], {})
+            old = self.files.get(args[-2] if args[-2] in self.files else self.parents[commit], {})
             new = self.files[commit]
             changed = sorted(p for p in set(old) | set(new) if old.get(p) != new.get(p))
             return answer(''.join(p + '\0' for p in changed).encode('utf-8'))
@@ -244,6 +245,9 @@ class Review(Base):
 
         out = self.review(tip, 'D-2', append=once)
         self.assertEqual((out['result'], calls), ('refused', ['drift.detected', 'record.added']))
+        self.assertEqual((out['appended'], out['findings']),
+                         ([scope_review.event_id(tip)], ['append: a step raised OSError']))
+        self.assertEqual([c['commit'] for c in out['claims']], [tip])
         again = self.review(tip, 'D-2')
         self.assertEqual((again['result'], len(again['appended']), len(again['duplicate'])), ('reviewed', 1, 1))
 
@@ -309,14 +313,30 @@ class Edges(Base):
         with mock.patch.object(scope_review, 'MAX_LINE', 2):
             self.assertEqual(self.claims()['reason'], scope_review.NOT_ON_LINE)
 
-    def test_a_merge_is_judged_against_its_first_parent(self):
-        seen = []
+    def merged(self):
+        """(a first-parent commit, a merge of it and a side commit whose contract no longer holds src/a.py)."""
+        start = self.git.tip
+        side = self.commit('side', 'docs/tasks/TASK-1.yaml', CONTRACT.replace(b'    - src/a.py\n', b'    - src/c.py\n'))
+        self.git.tip = start
+        main = self.commit('main', 'docs/History/note.md')
+        merge = self.git.commit('a merge\n\nAIEOS-Task: TASK-1', {'src/a.py': b'1\n'}, second=side)
+        return main, merge
 
-        def run(repo, args, timeout=30):
-            seen.append(list(args))
-            return answer()
-        scope_review._paths(run, REPO, 'c' * 40, ['a' * 40, 'b' * 40])
-        self.assertEqual(seen, [gitread.DIFF_PARENT + ['a' * 40, 'c' * 40]])
+    def test_a_merge_is_judged_against_its_first_parent(self):
+        merge = self.merged()[1]
+        self.assertEqual(scope_review.judge(self.git.run, REPO, merge, []), (None, True))
+
+    def test_the_line_follows_the_first_parent_of_a_merge(self):
+        self.review(self.first)
+        main, merge = self.merged()
+        self.assertEqual(self.claims()['line'], [main, merge])
+
+    def test_a_trailer_in_a_one_paragraph_message_names_no_task(self):
+        alone = self.commit('AIEOS-Task: TASK-1', 'src/a.py', b'1\n')
+        claim = scope_review.judge(self.git.run, REPO, alone, [])[0]
+        self.assertEqual((claim['why'], claim['tasks']), ('no task', []))
+        named = self.commit('a change\n\nAIEOS-Task: TASK-1', 'src/a.py', b'2\n')
+        self.assertEqual(scope_review.judge(self.git.run, REPO, named, []), (None, True))
 
     def test_a_record_out_of_form_never_counts(self):
         self.review(self.first)

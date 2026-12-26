@@ -11,9 +11,10 @@ review counts only when its line is a record.added with neither task_id nor fenc
 finding and both its hashes, computed here, are the ones it holds (D-11647 ruling (1)); the latest such record in the
 log is the one used. With none, or when its commit is not found on the line, nothing is judged and the answer says why.
 A review made then only sets the start. A review is refused while a commit between the tip and the latest review cannot
-be read, and a commit there that can never be parsed (a message that is not UTF-8) keeps it so until it lies more than
-MAX_LINE commits back.
+be read, and a commit there that can never be parsed (any byte of the commit object that is not UTF-8) keeps it so until
+it lies MAX_LINE or more commits behind the tip.
 
+An AIEOS-Task trailer counts only when the message has at least two paragraphs: git reads the first as the subject.
 A commit is judged by its changes against its first parent, with the policy and the workflow at that parent. A commit
 that cannot be judged is a claim, with the paths that could be read; a commit with no changed path is no claim. The
 contract of a trailer task is the file at the first parent: when the log has a task.approved of the task, only the
@@ -28,8 +29,8 @@ that log plus the line the first added. A record that is well formed and whose t
 it: its claims are not compared with the computed ones, its from is not compared with the review before, and the
 drift.detected that refers_to names is not looked for. A review with a decision id needs the local store under the
 root, since the writer refuses an expected log hash without one. A refused review may have appended: the drift.detected
-when the record is refused, and either line when the writer raises after writing it. A review line's corrects key is not
-read, a refs/replace entry of the repository is honoured, and nothing checks that the repository is that of the root. The
+stands when the record is refused or its append raises, and a line whose own append raises after writing it is not
+named in the answer. A review line's corrects key is not read, a refs/replace entry of the repository is honoured, and nothing checks that the repository is that of the root. The
 count of commits that only an unapproved contract holds is shown, never recorded.
 """
 import datetime
@@ -163,7 +164,8 @@ def judge(read, repo, commit, events):
     parsed = _commit(read, repo, commit)
     if parsed is None or not parsed['parents']:
         return _claim(commit, [], [], 'the commit cannot be read'), False
-    values = [v for k, v in parsed['trailers'] if k == 'AIEOS-Task']
+    body = len([p for p in parsed['message'].strip('\n').split('\n\n') if p.strip()]) > 1
+    values = [v for k, v in parsed['trailers'] if k == 'AIEOS-Task' and body]
     tasks = sorted({v for v in values if _TASK.fullmatch(v)})
     paths = _paths(read, repo, commit, parsed['parents'])
     if paths is None:
@@ -341,8 +343,12 @@ def _write(root, commit, decision_id, now, log, start, ids, got, listed, note, a
     events.append(('record.added', record,
                    hashlib.sha256('\n'.join(('record.added', 'scope-review', commit)).encode('ascii')).hexdigest()))
     for event_type, payload, identifier in events:
-        answer = append(root, event_type, payload, identifier, now, RECORDER,
-                        expected_log_sha256=hashlib.sha256(log).hexdigest())
+        try:
+            answer = append(root, event_type, payload, identifier, now, RECORDER,
+                            expected_log_sha256=hashlib.sha256(log).hexdigest())
+        except Exception as exc:
+            return _result('refused', 'append', ['append: a step raised %s' % type(exc).__name__], appended=appended,
+                           duplicate=duplicate, **listed)
         outcome = getattr(answer, 'result', None)
         if outcome not in ('appended', 'duplicate'):
             why = getattr(answer, 'reason', None)
