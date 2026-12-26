@@ -1,9 +1,8 @@
 """Integration tests of the text of the verdict steps of .github/workflows/aieos-checks.yml: INV-001, INV-002 and
 INV-004 each have a step, the collect step fails when a diff or the cut of its added lines fails, and SEC-002 runs
-only after it succeeded. They compare text
-only: deterministic_rule refuses, in a file under tests, the calls that would run the step's Python. What that Python
-does was shown by scratch runs at the code commit, and a later change of these lines or of the text of a finding
-needs a new one (task TASK-350).
+only after it succeeded. They compare text only: deterministic_rule refuses, in a file under tests, the calls that
+would run the step's Python. What that Python does was shown by scratch runs at the code commit, and a later
+change of these lines or of the text of a finding needs a new one (task TASK-350).
 Each test names its criteria in its own docstring."""
 
 import hashlib
@@ -13,6 +12,7 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TABLE_SHA256 = '6253a3c856aa4812907c267ef83c5b9824e6509b1d08b9d7c297c3a4d523b468'
+COLLECT_SHA256 = '4345d773d964f474cebdb49a10b39f2495062aa7fda18136bef2ba6c6a7f6c1b'
 COLLECT_NAME = 'Collect the pushed commits and their changed paths'
 SEC_NAME = "SEC-002 pattern rules (every commit's added lines)"
 RULE_NAME = 'deterministic_rule (INV-001, INV-002, INV-004)'
@@ -22,6 +22,8 @@ ADDED = [
     r'''            LC_ALL=C awk '/^\+/ && !/^\+\+\+ /' "../c/$C.diff" > "../c/$C.added" || LOST=1''',
 ]
 WRITE = [
+    "              for f in findings:",
+    "                  print('deterministic_rule FAIL:', f)",
     "              print('deterministic_rule: files %d, changed paths %d, findings %d' % (len(files), len(changed), len(findings)))",
     "              if files and os.environ.get('GITHUB_OUTPUT'):",
     "                  with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='ascii') as handle:",
@@ -62,9 +64,11 @@ def verdict_step(article, key):
 
 class CollectStep(unittest.TestCase):
 
-    def test_a_failing_diff_stops_the_step(self):
+    def test_a_failing_diff_fails_the_step(self):
         """TASK-350 AC1 and TASK-350 AC3: each commit's diff is written to a file and the added lines are cut from that
-        file; a failure of either is kept and fails the step at its end; the step has the id that SEC-002 asks for."""
+        file; a failure of either is kept and fails the step at its end; the step has the id that SEC-002 asks for. The
+        whole step is compared by its SHA-256, so that no line of it moves or is added unseen."""
+        self.assertEqual(hashlib.sha256(step(COLLECT_NAME).encode('utf-8')).hexdigest(), COLLECT_SHA256)
         self.assertEqual(keys(COLLECT_NAME), ['id: collect', 'if: ${{ !cancelled() }}', 'working-directory: work',
                                               'run: |'])
         lines = step(COLLECT_NAME).split('\n')
