@@ -74,7 +74,8 @@ class Readers:
         if commit == self.at and path in self.files:
             return {'blob': TREE, 'text': self.files[path]}, None
         folder = path.rsplit('/', 1)[0]
-        if path.startswith('.aieos/') and not any(x.startswith(folder + '/') for x in self.files):
+        held = self.files if commit == self.at else {}
+        if path.startswith('.aieos/') and not any(x.startswith(folder + '/') for x in held):
             return None, ['%s is missing' % folder]
         return None, ['%s is missing' % path]
 

@@ -26,21 +26,23 @@ None when the contract names no entity: an open gap that eval_inputs refuses, wh
 detail}; the answer is never partial. The reasons are a closed set: argument, read, policy, rules, pin, governor, git,
 contract, intent, plain. The order of the checks is: the arguments; the three reads (the policy file, the risk-rules
 file, governor.py); the parse of the policy; policy_version and risk_rules; level_version; the pin; ruleset_version; the
-task's change; evidence_comparison; the contract; its traces_to entries (the refused forms, then the files of its ids);
-its intent entities. The first refusal ends these
+task's change; evidence_comparison; the contract; its traces_to entries (the refused forms, then the entries that are no
+id, then the files of its ids); its intent entities. The first refusal ends these
 steps. Every answer, present or refused, is then checked once with evaluation_derive.plain_data_problem; a finding
 there gives a refusal with the reason plain (that refusal is not checked again).
 
 The contract is read at evaluated_commit by base_inputs.contract_at (a refusal there: reason contract). A traces_to
 that holds an ADR id, a path into the intent folder (intent_files.names_an_intent_file) or an id written another way
-(intent_files.is_an_id_written_another_way) is refused first. No other entry that is no id is opened for being traced.
+(intent_files.is_an_id_written_another_way) is refused first. Then each other entry that is a text and no id is cut at its
+first "#" and read by base_files.read_file at evaluated_commit, and one that gives no file there is refused; the text is
+not used and no provenance entry is added for it.
 For each REQ or SPEC id of traces_to, its file, and for a specification the file of each requirement it names, is read at
 policy_ref, with or without intent_versions; an absent file and a file that a rule of specification 2 section 10a
 refuses are refused. Each requirement counted that has an evidence_profile adds {id: the traced id, add} to the source
 requirement_profiles, and a profile that the policy file gives under the id of a requirement counted through a
 specification is added under that specification's id too; where the policy file marks requirement_profiles gap, the
-source stays None. The number of files read this way has no bound of its own: the contract's size, each
-specification's size and the limits of base_files bound it.
+source stays None. The number of files read for the traced ids and for the traced entries that are no id has no bound of
+its own: the contract's size, each specification's size and the limits of base_files bound it.
 input_state.intent_versions names each entity by its id with the version of its file, or by its file's path with the
 SHA-256 of its bytes. An absent input_state, or one without intent_versions, or an empty one, leaves the source None;
 an input_state or an intent_versions of another type than a mapping, and more than 100 entities, are refused. The path
@@ -237,8 +239,9 @@ def _traced_profiles(traces, policy_profiles, text_at):
 
 def _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance, profiles=None):
     """The source intent_versions and its note: the mapped versions of the contract's entities, or None for a
-    contract that names none; the provenance entries of the contract and of every file read are added, and to
-    profiles, which holds the policy file's requirement profiles, those that the traced ids bring."""
+    contract that names none; the provenance entries of the contract and of every file read for an id or for
+    intent_versions are added (a traced entry that is no id is read and adds none), and to profiles, which holds the
+    policy file's requirement profiles, those that the traced ids bring."""
     value, findings = base_inputs.contract_at(repo, evaluated_commit, task_id, read)
     if value is None:
         raise _Refuse('contract', findings[0])
@@ -253,6 +256,12 @@ def _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance, profi
             raise _Refuse('intent', 'traces_to names a file of the intent folder by its path: ' + entry)
         if intent_files.is_an_id_written_another_way(entry):
             raise _Refuse('intent', 'traces_to holds an id written another way: ' + entry)
+    for entry in traces:
+        if type(entry) is str and intent_files.kind_of(entry) is None:
+            value, findings = base_files.read_file(repo, evaluated_commit, entry.split('#', 1)[0], read)
+            if value is None:
+                raise _Refuse('intent', 'traces_to names no file that is read at the evaluated commit: %s (%s)'
+                              % (entry, findings[0]))
     texts = {}
 
     def text_at(path):

@@ -155,7 +155,7 @@ def scenario(files=None, changed=('src/x.py', 'tests/y.py'), parents=1, contract
     tip = p
     extra = {} if contract is None else {CONTRACT_PATH: contract}
     for n in range(parents):
-        c = g.commit(g.tree_of(dict(dict.fromkeys(changed, 'x'), **dict(base, **dict(extra, **{'f%d.txt' % n: 'x'})))), parents=(tip,),
+        c = g.commit(g.tree_of(dict(dict.fromkeys(changed + ('docs/a.md',), 'x'), **dict(base, **dict(extra, **{'f%d.txt' % n: 'x'})))), parents=(tip,),
                      message=message_of(body='work %d' % n))
         g.diffs[c] = b''.join(name.encode('utf-8') + b'\x00' for name in changed)
         tip = c
@@ -479,7 +479,7 @@ class AC2TheTwelveSources(Base):
         p = g.commit(g.tree_of(base), message='policy\n')
         c1 = g.commit(g.tree_of(dict(base, a='1', **PATHS3)), (p,), message_of(body='one'))
         c2 = g.commit(g.tree_of(dict(base, a='2', **PATHS3)), (c1,), message_of(body='two'))
-        c3 = g.commit(g.tree_of(dict(base, a='3', **dict(PATHS3, **{CONTRACT_PATH: contract_text()}))), (c2,), message_of(body='three'))
+        c3 = g.commit(g.tree_of(dict(base, a='3', **dict(PATHS3, **{CONTRACT_PATH: contract_text(), 'docs/a.md': 'x'}))), (c2,), message_of(body='three'))
         g.diffs[c1] = b'tests/b.py\x00src/a.py\x00'
         g.diffs[c2] = b'src/a.py\x00tests/c.py\x00'
         g.diffs[c3] = b'tests/b.py\x00'
@@ -1236,7 +1236,7 @@ def intent_scenario(traced=None, dm=None, state=None, changed=('src/x.py',), eva
     base = dict(REAL, **traced)
     base[ES.DM_PATH] = dm
     p = g.commit(g.tree_of(base), message='policy\n')
-    files = dict(dict.fromkeys(changed, 'x'), **dict(base, **{CONTRACT_PATH: contract_text(state)}))
+    files = dict(dict.fromkeys(changed + ('docs/a.md',), 'x'), **dict(base, **{CONTRACT_PATH: contract_text(state)}))
     files.update(evaluated or {})
     e = g.commit(g.tree_of(files), parents=(p,), message=message_of())
     g.diffs[e] = b''.join(name.encode('utf-8') + b'\x00' for name in changed)
@@ -1547,7 +1547,7 @@ class TASK358TracedProfiles(Base):
         text = contract_text(state).replace('  - docs/a.md\n', ''.join('  - %s\n' % t for t in traces))
         g = Git()
         p = g.commit(g.tree_of(base), message='policy\n')
-        tree = dict(base, **{CONTRACT_PATH: text, 'src/x.py': 'x'})
+        tree = dict({'docs/a.md': 'x'}, **dict(base, **{CONTRACT_PATH: text, 'src/x.py': 'x'}))
         tree.update(evaluated or {})
         e = g.commit(g.tree_of(tree), parents=(p,), message=message_of())
         g.diffs[e] = b'src/x.py\x00'
@@ -1640,9 +1640,50 @@ class TASK358TracedProfiles(Base):
 
     def test_an_ordinary_path_is_evaluated_as_before(self):
         # A guard against a refusal of too much: it passes without the refusals too.
-        for entry in ('docs/REQ-1.md', 'docs/a.md', 'E:/x/docs/a.md'):
-            a, _ = self.present([entry], {})
+        for entry in ('docs/REQ-1.md', 'docs/a.md', 'docs/a.md#part'):
+            a, _ = self.present([entry], {}, evaluated={'docs/REQ-1.md': 'x'})
             self.assertEqual(a['sources']['requirement_profiles'], [], entry)
+
+
+class TASK359NamedEntries(Base):
+    """TASK-359: a traces_to entry that is no id names a file that is read at the evaluated commit."""
+
+    run_with = TASK358TracedProfiles.run_with
+
+    def refused_naming(self, a, entry):
+        self.assertIn('traces_to names no file that is read at the evaluated commit: ' + entry.strip('"'),
+                      self.refused(a, 'intent'), entry)
+
+    def test_an_entry_that_names_no_file_is_refused(self):
+        for entry in ('docs/missing.md', 'docs', 'docs/*.md', 'REQ_1', 'REQ-1/', 'file:///E:/x/docs/a.md',
+                      '~/x/docs/a.md', 'E:/x/docs/a.md', 'docs/a b.md', '"#AC1"'):
+            a, _ = self.run_with([entry], {}, evaluated={'docs/a b.md': 'x'})
+            self.refused_naming(a, entry)
+
+    def test_an_entry_that_names_no_file_is_refused_with_intent_versions_too(self):
+        state = entities_state({'REQ-1': 'v2'})
+        a, _ = self.run_with(['REQ-1', 'docs/missing.md'], {REQ_PATH: REQ_P}, state=state)
+        self.refused_naming(a, 'docs/missing.md')
+
+    def test_a_file_that_stands_at_the_policy_ref_only_is_refused(self):
+        base = dict(REAL, **{'docs/old.md': 'x'})
+        text = contract_text().replace('  - docs/a.md\n', '  - docs/old.md\n')
+        g = Git()
+        p = g.commit(g.tree_of(base), message='policy\n')
+        e = g.commit(g.tree_of(dict(REAL, **{CONTRACT_PATH: text, 'src/x.py': 'x'})), parents=(p,), message=message_of())
+        g.diffs[e] = b'src/x.py\x00'
+        self.refused_naming(load(g, p, e), 'docs/old.md')
+
+    def test_a_file_of_the_evaluated_commit_is_accepted_and_adds_no_provenance(self):
+        # A guard against a refusal of too much and against a new provenance entry: it passes without the check too.
+        plain, _ = self.run_with(['docs/a.md'], {})
+        for entry in ('docs/new.md', 'docs/new.md#AC1'):
+            a, _ = self.run_with([entry], {}, evaluated={'docs/new.md': 'x'})
+            self.assertEqual(a['result'], 'present', a['findings'])
+            self.assertEqual([x for x in a['provenance'] if x.get('path') == 'docs/new.md'], [], entry)
+            self.assertEqual(len(a['provenance']), len(plain['provenance']), entry)
+            self.assertEqual(a['sources'], plain['sources'], entry)
+            self.assertEqual(a['changed_paths'], plain['changed_paths'], entry)
 
 
 if __name__ == '__main__':

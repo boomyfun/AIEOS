@@ -464,6 +464,13 @@ class TASK082AC5Sources(Base):
         self.assertIsNone(value)
         self.assertEqual(findings, ['traced: contract: intent_versions names REQ-9, which nothing traces'])
 
+    def test_a_traced_path_into_the_intent_folder_is_refused(self):
+        """TASK-082 AC5 (TASK-359 AC4): the compile refuses a traces_to path into the intent folder."""
+        value, findings = self.contract_with('  - docs/specs/s.md#2\n', '  - .aieos/intent/specs/SPEC-1.md\n')
+        self.assertIsNone(value)
+        self.assertEqual(findings, ['traced: contract: traces_to names a file of the intent folder by its path: '
+                                    '.aieos/intent/specs/SPEC-1.md'])
+
 
 class TASK082AC6Files(Base):
     def test_files_and_derived(self):
