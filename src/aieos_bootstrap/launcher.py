@@ -2024,8 +2024,7 @@ write_set:
     - docs/proposals/ARCH-001.md
     - docs/proposals/CHG-001.md
 read_set:
-  paths:
-    - "**"
+  paths: []
   interfaces: []
   schemas: []
 forbidden:
@@ -2140,7 +2139,9 @@ def import_task(root, task_id, clock, read=None, read_log=None, write_contract=N
     fencing token). A refusal carries the reason of the step that refuses; the template is no reason of its own. A
     raise gives the reason the function's step variable holds at that point (the step last entered), one of
     argument, clock, head, log, exists, write and append: "log" for a raise in the store check, and "exists" for a
-    raise while the template is built."""
+    raise while the template is built. The template's read set is empty (paths, interfaces and schemas), as `aieos run`
+    writes it without a trace: the Work Order's inputs then choose files by the write set's patterns (and the derived
+    read-set), so their size does not grow with the repository through the read set (DEF-0105)."""
     callees = (read, read_log, write_contract, append)
     step = 'argument'
     path = contract_hash = event_id = None
@@ -2332,10 +2333,11 @@ def _run_argument_findings(root, task_id, intent, source_class, who, write, cloc
 
 
 def _run_trace_ok(path):
-    """One entry of the trace (task TASK-163): a write path's form (_run_path_ok), and one that every reader of the
-    contract takes as written: its first character an ASCII letter, digit or "_" (the contract reader refuses another
-    as an intent_versions key), no "#" (a traces_to entry is split there), not a REQ, SPEC or ADR id and not beginning
-    "owner_kept_act" in any letter case (the evaluation would count its line as a second owner_kept_act line)."""
+    """One entry of the trace (task TASK-163): a write path's form (_run_path_ok) with its first character an ASCII
+    letter, digit or "_" (the contract reader refuses another as an intent_versions key), no "#" (a traces_to entry is
+    split there), not a REQ, SPEC or ADR id and not beginning "owner_kept_act" in any letter case (the evaluation would
+    count its line as a second owner_kept_act line). A form only: an evaluation can still refuse an entry that passes,
+    as an id written another way (REQ-1.md) or a file that is not there at the evaluated commit."""
     if not _run_path_ok(path):
         return False
     return (_RUN_TRACE_FIRST.match(path) is not None and '#' not in path and _RUN_ID.fullmatch(path) is None
@@ -2347,7 +2349,7 @@ def _run_trace_findings(trace):
     if (isinstance(trace, (list, tuple)) and len(trace) <= RUN_TRACE_MAX and all(_run_trace_ok(p) for p in trace)
             and len(set(trace)) == len(trace)):
         return []
-    return ['argument: trace is not up to %d distinct file paths that the readers of the contract take as written'
+    return ['argument: trace is not up to %d distinct file paths in the form of a trace'
             % RUN_TRACE_MAX]
 
 
@@ -2584,7 +2586,8 @@ def run_task(root, task_id, intent, source_class, who, write, clock, read=None, 
     entered), one of argument, clock, head, log, trace (only with a trace), write and append: "log" for a raise in the
     exists check, the intent's id and claim, the dry run of eventlog.append, the kind and the store check (the class
     raises no Exception: its failures give "class: ..." findings and the run goes on); for a raise while the kind's
-    template is filled, "log" without a trace and "trace" after a trace was read."""
+    template is filled, "log" without a trace and "trace" after a trace was read. The contract's read set: paths the
+    trace's entries in the order given, [] without a trace; interfaces and schemas []."""
     callees = (read, read_log, read_base, write_contract, append)
     step = 'argument'
     found = []

@@ -1294,8 +1294,7 @@ SHA_ONE = '2c8b08da5ce60398e1f19af0e5dccc744df274b826abe585eaba68c525434806'
 SHA_TWO = '27dd8ed44a83ff94d557f9fd0412ed5a8cbca69ea04922d88c01184a07300a5a'
 FILES = {'docs/t.md': b'one\n', 'src/u.py': b'two\n'}
 TRACED = ('docs/t.md', 'src/u.py')
-TRACE_FINDING = ('argument: trace is not up to 100 distinct file paths that the readers of the contract take as '
-                 'written')
+TRACE_FINDING = 'argument: trace is not up to 100 distinct file paths in the form of a trace'
 
 
 def raw_tree(text):
@@ -1557,12 +1556,13 @@ class TASK163Trace(unittest.TestCase):
         """TASK-098 AC1 as TASK-208 AC2 and AC3 add to it: the read set's paths are the traced files in the order given,
         and [] without a trace, for the single and the drafting kind; the interfaces and schemas stay [];
         base_inputs.contract_at and task_contract.read_contract take both forms."""
-        for write in (('docs/a.md',), ()):
+        for write, task_type in ((('docs/a.md',), 'implementation'), ((), 'drafting')):
             for trace, expected in ((('src/u.py', 'docs/t.md'), ['src/u.py', 'docs/t.md']), ((), [])):
                 w = World()
                 out = traced_run(w, traced_store(), trace=trace, write=write)
                 self.assertEqual(out['result'], 'done', (write, trace, out['findings']))
                 text = written(w)[0][3]
+                self.assertIn('\ntask_type: %s\n' % task_type, text, (write, trace))
                 self.assertNotIn('**"', text, (write, trace))
                 store = GitStore({'docs/tasks/%s.yaml' % TASK: text.encode('utf-8')})
                 answer, found = base_inputs.contract_at(REPO_DIR, HEAD, TASK, read=store.read)
@@ -1571,6 +1571,18 @@ class TASK163Trace(unittest.TestCase):
                                  (write, trace))
                 read = task_contract.read_contract(REPO_DIR, HEAD, TASK, run=store.read)
                 self.assertEqual(read['result'], 'read', (write, trace, read['findings']))
+
+    def test_a_traced_entry_that_is_also_a_write_path(self):
+        """TASK-098 AC1 as TASK-360 AC2 adds to it: a traced file that is also a write path is in the write set, in
+        traces_to with its version and in the read set."""
+        w = World()
+        out = traced_run(w, traced_store({'docs/a.md': b'one\n'}), trace=('docs/a.md',), write=('docs/a.md',))
+        self.assertEqual(out['result'], 'done', out['findings'])
+        answer = base_inputs._parse_contract_text(written(w)[0][3])
+        self.assertEqual(answer['write_set'], {'paths': ['docs/a.md']})
+        self.assertEqual(answer['traces_to'], ['docs/a.md'])
+        self.assertEqual(answer['input_state']['intent_versions'], {'docs/a.md': SHA_ONE})
+        self.assertEqual(answer['read_set'], {'paths': ['docs/a.md'], 'interfaces': [], 'schemas': []})
 
     def test_a_traced_file_at_the_root_is_read_at_any_depth(self):
         """TASK-098 AC1 as TASK-208 AC7 adds to it: a traced file without "/" enters the read set as written, and the

@@ -2,7 +2,8 @@
 library only, with fixed seeds. For random lists of distinct trace entries in the form the argument step takes, and for
 both kinds, the written contract, read by base_inputs' contract reader, holds a read set whose paths are those entries
 in the order given and whose interfaces and schemas are empty, and the same entries as traces_to; with no entry the
-read set's paths are empty. Nothing is read from or written to a file and no process starts. Each test names its
+read set's paths are empty. Each contract is also read by task_contract.parse_contract (TASK-360), which gives
+no read set. Nothing is read from or written to a file and no process starts. Each test names its
 criteria in its own docstring."""
 
 import random
@@ -11,6 +12,7 @@ import unittest
 
 from aieos_bootstrap import base_inputs
 from aieos_bootstrap import launcher
+from aieos_bootstrap import task_contract
 
 SEEDS = (1, 2, 3, 5, 8, 13, 21, 34)
 ROUNDS = 25
@@ -39,7 +41,11 @@ def read_back(kind, paths):
     versions = tuple((p, 'a' * 64) for p in paths)
     write = ('docs/a.md',) if kind == 'single' else ()
     text = launcher._run_contract(kind, 'TASK-7', HEAD, 'INT-001', write, versions=versions)
-    return base_inputs._parse_contract_text(text)
+    read = task_contract.parse_contract(text, 'TASK-7')
+    found = (read['result'], read['findings'], read['task'], read['write_set'])
+    wanted = base_inputs._parse_contract_text(text)
+    assert found == ('read', [], 'TASK-7', wanted['write_set']['paths']), (kind, paths, found)
+    return wanted
 
 
 class TASK208ReadSet(unittest.TestCase):

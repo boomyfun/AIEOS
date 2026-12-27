@@ -796,6 +796,32 @@ class R12FolderEntries(unittest.TestCase):
         self.assertEqual(status(rec, 3), ('passed', None))
 
 
+class R14NarrowedReadSet(unittest.TestCase):
+    """TASK-360 AC4: check 6 takes an article that the contract does not list by the write-set and the effective
+    read-set, here one file beside the interface and the schema of the inputs."""
+
+    ONE = 'src/app/util/helpers.py'
+
+    def check(self, scope, read):
+        art = {'id': 'OPS-001', 'scope': {'paths': [scope], 'components': []}, 'applicability': None, 'violated': True}
+        read_set = {'paths': [read], 'interfaces': ['load_policy'], 'schemas': ['record']}
+        contract = dict(inputs()['contract'], read_set=read_set, constitution=[])
+        rec = rc.check(inputs(contract=contract, articles=[art]))
+        return rec['constitution']['applicable'], status(rec, 6)
+
+    def test_an_article_that_meets_the_read_file_applies(self):
+        self.assertEqual(self.check(self.ONE, self.ONE), (['OPS-001'], ('fired', 'ESCALATE')))
+
+    def test_an_article_that_meets_a_write_path_applies(self):
+        self.assertEqual(self.check('src/app/core/a.py', self.ONE), (['OPS-001'], ('fired', 'ESCALATE')))
+
+    def test_an_article_that_meets_neither_does_not_apply(self):
+        self.assertEqual(self.check('docs/policy/a.md', self.ONE), ([], ('passed', None)))
+
+    def test_the_same_article_applies_with_every_file_read(self):
+        self.assertEqual(self.check('docs/policy/a.md', '**'), (['OPS-001'], ('fired', 'ESCALATE')))
+
+
 class R13CarriedPoints(unittest.TestCase):
     """TASK-326 AC2, AC4 and AC6."""
 

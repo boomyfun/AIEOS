@@ -56,8 +56,7 @@ def expected(task=TASK, head=HEAD):
         '    - docs/proposals/ARCH-001.md',
         '    - docs/proposals/CHG-001.md',
         'read_set:',
-        '  paths:',
-        '    - "**"',
+        '  paths: []',
         '  interfaces: []',
         '  schemas: []',
         'forbidden:',
@@ -262,6 +261,22 @@ class TASK097AC1Writes(unittest.TestCase):
         self.assertIn('owner_kept_act: true', lines)
         self.assertIn('risk: critical', lines)
         self.assertIn('  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}', lines)
+
+    def test_the_inputs_choose_no_file_outside_the_write_set(self):
+        """TASK-097 AC1 as TASK-360 AC1 adds to it: the read set holds no path, and the Work Order's inputs choose, of
+        a listing that also holds other files, only the write set's files that exist."""
+        w = World()
+        self.assertEqual(imp(w)['result'], 'done')
+        mapping = base_inputs._parse_contract_text(written(w)[0][3])
+        self.assertEqual(mapping['read_set'], {'paths': [], 'interfaces': [], 'schemas': []})
+        write = ['docs/proposals/ARCH-001.md', 'docs/proposals/CHG-001.md']
+        for present in ([], write[:1], write):
+            listed = sorted(present + ['README.md', 'docs/notes.md', 'docs/proposals/other.md', 'src/a.py'])
+            with mock.patch.object(base_inputs, '_listing',
+                                   lambda state, prefix: [p for p in listed if p.startswith(prefix)]), \
+                    mock.patch.object(base_inputs, '_read', lambda state, path: 'text'):
+                files = base_inputs._files(None, mapping, [])
+            self.assertEqual(sorted(files), present, present)
 
     def test_the_log_passes_check_log(self):
         """TASK-097 AC1: the task.drafted payload passes its check and the log after the run passes
