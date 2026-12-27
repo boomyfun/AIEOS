@@ -380,24 +380,29 @@
 # own decisions under DM A66) TIGHTENS: SEC-001 also reads each commit's raw object (author and committer names, and
 # what follows a zero byte of a message); in a file that holds a zero byte it also counts the patterns with a
 # distinctive start without the boundary and every "sk-" token written as 2-byte or 4-byte characters; it checks that
-# git has an object for every file of the tip, not that the content of the object is whole; in SEC-001 and SEC-002 a
-# counting or listing command that ends with an error fails the step; SEC-001 first tests itself on a small repository
-# with made-up tokens. No pattern or list of an existing count changes; it grants no write access, uses no secret or
-# token and changes no setting; the EVALUATOR lists are unchanged. It supersedes sentences of revision 53: a failing
-# grep or tr no longer counts 0; a missing object of the tip fails the step; the second reading of a file of the tip
-# fails the step when its listing, its git cat-file or a count of it fails; a commit's message is also read past its
-# first zero byte; a missing file of a commit fails the step; in a file that holds a zero byte the patterns with a
-# distinctive start are also matched without the boundary; and the self-test now tries, on the runner, a token after
-# a byte that is not UTF-8 and an added line with a zero byte. Limits: SEC-001 does not judge whether the collect step
-# finished, so after a failed one it can report no hit for commits that it did not read; an object with a readable
-# header and damaged content is not told from a good one; an "sk-" token of no known form is not matched directly
-# after a letter, digit or "_" (a length byte can be one), in one-byte text, or in UTF-16 or UTF-32 text after such a
-# character of its width and byte order, or after a length word with the same bytes; compressed, encrypted or encoded
-# text is not read; a symlink's target in the tip and a file name with a line break are not handled; a binary file can
-# now turn SEC-001 red where the run passed, and so can a text line of a commit whose added lines hold a zero byte; on
-# the runner the self-test tries only UTF-16LE in two files, a token after a byte that is not UTF-8, an added line with
-# a zero byte and a clean file: the other widths and byte order, the raw commit, a missing object, a failing command
-# and SEC-002 are not tried there.
+# git has an object for every file of the tip, not that the content of the object is whole; both git grep commands of
+# the tip run with LC_ALL=C; in SEC-001 and SEC-002 a counting or listing command that ends with an error fails the
+# step; SEC-001 first tests itself on a small repository with made-up tokens. No pattern or list of an existing count
+# changes; it grants no write access, uses no secret or token and changes no setting; the EVALUATOR lists are
+# unchanged. It supersedes sentences of revision 53: a failing grep or tr now fails the step, though its count can
+# still be 0; a missing object of the tip fails the step; the second reading of a file of the tip fails the step when
+# its listing, its git cat-file or a count of it fails; a commit's message is also read past its first zero byte; a
+# missing file of a commit fails the step; in a file that holds a zero byte the patterns with a distinctive start are
+# also matched without the boundary; the self-test now tries, on the runner, a token after a byte that is not UTF-8
+# and an added line with a zero byte; and on the runner, in the branch run of the first three commits of TASK-363,
+# the git grep command of the tip without LC_ALL=C did not find a token directly after a byte that is not UTF-8, which
+# revision 53 said was not shown (the runner's locale was not read). Limits: SEC-001 does not judge whether the
+# collect step finished, so after a failed one it can report no hit for commits that it did not read; an object with a
+# readable header and damaged content is not told from a good one; an "sk-" token of no known form is not matched
+# directly after a letter, digit or "_" (a length byte can be one) in one-byte text; in UTF-16 or UTF-32 text after
+# such a character of its width and byte order, or after a length word with the same bytes, the reading in that byte
+# order does not match it, while the reading in the other byte order, shifted by one byte, can; compressed, encrypted
+# or encoded text is not read; a symlink's target in the tip and a file name with a line break are not handled; a
+# binary file can now turn SEC-001 red where the run passed, and so can a text line of a commit whose added lines hold
+# a zero byte; on the runner the self-test tries only UTF-16LE in two files, a token after a byte that is not UTF-8,
+# an added line with a zero byte and a clean file: the other widths and byte order, a file with a byte order mark, the
+# count of a text without a zero byte, the raw commit, a missing object, a failing command and SEC-002 are not tried
+# there.
 name: aieos-checks
 
 on:
@@ -724,8 +729,8 @@ jobs:
           # The same patterns without the boundary, for a file that holds a zero byte; "sk-" only with the three forms named
           # here. A word can end in "sk", so a line of ordinary words can count here too.
           BARE="ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gh[ousr]_[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{15,}|sk-svcacct-[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{16}|${D}BEGIN [A-Z ]*PRIVATE KEY${D}|xox[baprs]-[A-Za-z0-9-]{10,}"
-          # Every "sk-" token written as 2-byte or 4-byte characters, in both byte orders, with no such letter, digit or
-          # "_" before it.
+          # "sk-" tokens written as 2-byte or 4-byte characters, read in both byte orders: each reading wants no such
+          # letter, digit or "_" before the token in its own order.
           WIDE="$PWD/../wide.py"
           cat > "$WIDE" <<'EOF'
           import re
@@ -774,13 +779,13 @@ jobs:
           tip() {
             local f n R=0
             BAD=0
-            F=$(git grep -cE "$PAT" HEAD -- .) || R=$?
+            F=$(LC_ALL=C git grep -cE "$PAT" HEAD -- .) || R=$?
             [ "$R" -le 1 ] || BAD=1
-            # A file with zero bytes (UTF-16 and UTF-32 text) is also read as bytes; it is added when no entry above
-            # begins with its name and ":". git grep ends with 1 when no file holds a zero byte.
+            # A file with zero bytes (UTF-16 and UTF-32 text) is also read as bytes; it is added when its count is not 0
+            # and no entry above begins with its name and ":". git grep ends with 1 when no file holds a zero byte.
             : > "$1/zero.lst" || BAD=1
             R=0
-            git grep -z -l -a -P '\x00' HEAD -- . > "$1/zero.lst" || R=$?
+            LC_ALL=C git grep -z -l -a -P '\x00' HEAD -- . > "$1/zero.lst" || R=$?
             [ "$R" -le 1 ] || BAD=1
             # git grep does not fail for a file whose object is missing: every file of the tip is checked present.
             git ls-tree -r HEAD > "$1/tree.lst" || BAD=1
