@@ -1,7 +1,7 @@
 """The reader of the evaluation policy file (task TASK-153; BT3c-1 of DEF-0152 item 1; decisions D-6873 to D-6877): a pure
 function that reads the TEXT of docs/specs/evaluation-policy-gov-aieos.md (the caller reads it at the pinned policy_ref
 through the Git object store, as claude_code_shell_allow.read_policy_text does) and returns the six sources that the file
-would give, in the governor's form, for eval_inputs. It opens no file, starts no process, reads no clock, no environment and no
+would give, and levels where the file holds that key, in the governor's form, for eval_inputs. It opens no file, starts no process, reads no clock, no environment and no
 network, and never raises an Exception. It does not check that the values are the decided policy (the content of the file
 is BT3c-2's, and for owner_kept_rules, delegation and auto_accept the owner's): it checks the FORM.
 
@@ -9,7 +9,11 @@ is BT3c-2's, and for owner_kept_rules, delegation and auto_accept the owner's): 
 the heading line "## 3. The sources" followed by one fenced block that starts with the line "```yaml" and ends with the
 line "```" (the convention of scope_reconcile._block); only that block is read. Inside the block every line is blank, a
 comment (its first non-space character is #) or part of one of six keys, exactly once each, in this order:
-owner_kept_rules, articles, default_profiles, requirement_profiles, delegation, auto_accept. A key line is "<key>: gap"
+owner_kept_rules, articles, default_profiles, requirement_profiles, delegation, auto_accept. After them one further key,
+levels, may stand (task TASK-365; DEF-0132 step 3): the line "levels:" and then exactly one line per risk class, in the
+order low, medium, high, critical, each "  <risk>: L1" or "  <risk>: {level: L2, change_request: <scalar>, metrics:
+<scalar>}". No other level can be written, "gap" and "[]" are not forms of it, and a text without the key gives no
+levels source. A key line is "<key>: gap"
 (the open-gap marker: the source is None), or "<key>: []" (the empty list, for owner_kept_rules, articles and
 requirement_profiles), or "delegation: true" / "delegation: false", or "<key>:" followed by lines of the forms below, two
 spaces of indent per level, one or more of them:
@@ -28,7 +32,8 @@ yes, no, on, off, null. A quoted text is always a text. The booleans of delegati
 and false; there a number-like token is reason scalar and any other value is reason value. The reader never reads a number.
 
 On present: result "present", sources a dict with exactly the six keys (each in the governor's form or None for a key marked
-gap), findings []. Governor forms: owner_kept_rules a list of {match: [texts]}; articles a list of {id, scope,
+gap), and the key levels only where the text holds it (a dict from each of the four classes to {level} or {level,
+change_request, metrics}), findings []. Governor forms: owner_kept_rules a list of {match: [texts]}; articles a list of {id, scope,
 evidence_required}; default_profiles a dict from risk to a list of {dimension, evidence_types}; requirement_profiles a list
 of {id, add: [{dimension, evidence_types}]}; delegation a bool; auto_accept a dict from risk to bool. On any departure:
 result "refused", sources all six keys None (never a partial answer) and findings exactly one {reason, line, detail}: the
@@ -68,8 +73,9 @@ that makes requirement_profiles come from a source other than the policy file an
 to this list in the same change (D-7015 C2). Shrinking the list later is
 itself a weakens-evidence change. It names the derivations that BT3b-2 computes (coded in src/aieos_bootstrap/evaluation_derive.py; the loader of their inputs is src/aieos_bootstrap/evaluation_sources.py): ruleset_version, the text
 "governor-sha256:" and the sha256 of src/aieos_bootstrap/governor.py at the pinned policy_ref (refused if it differs from
-the CI's AIEOS_PINNED_GOVERNOR value printed by the same run); level_version, the text "L1:" and policy_version (L1 is the
-level in force for every risk class of the self-build, assurance-model :90, spec-04 :93, and is not a value of the file).
+the CI's AIEOS_PINNED_GOVERNOR value printed by the same run); level_version, the text "L1:" and policy_version when the
+file holds no levels key or one with L1 for every class (L1 is the level in force for every risk class of the self-build,
+assurance-model :90, spec-04 :93), and otherwise a text that names every class's level (evaluation_derive).
 
 Limits: the module checks form, not the decided policy; spec-02 section 7 :228 describes the product's project.yaml
 (autonomy with a level_version per class; default_profiles for v0.1 low and medium only), whereas this file is the
@@ -281,6 +287,29 @@ def _parse(lines):
     return sources
 
 
+def _levels(sub, n0):
+    """The four lines under "levels:", one per risk class in order; a level is L1, or L2 with its change request and its
+    metrics. Anything else is a departure, so no other text is read as a level."""
+    out = {}
+    for n, l in sub:
+        m = re.fullmatch(r'  ([a-z]+): (.+)', l)
+        if m is None:
+            raise _Departure('line', n, 'not "  <risk>: <level>"')
+        if len(out) == len(_RISKS) or m.group(1) != _RISKS[len(out)]:
+            raise _Departure('value', n, 'levels names each risk class once, in the order %s' % ', '.join(_RISKS))
+        if m.group(2) == 'L1':
+            out[m.group(1)] = {'level': 'L1'}
+            continue
+        two = re.fullmatch(r'\{level: L2, change_request: ([^,{}]+), metrics: ([^,{}]+)\}', m.group(2))
+        if two is None:
+            raise _Departure('value', n, 'a level is L1, or {level: L2, change_request: X, metrics: Y}')
+        out[m.group(1)] = {'level': 'L2', 'change_request': _scalar(two.group(1), n),
+                           'metrics': _scalar(two.group(2), n)}
+    if len(out) != len(_RISKS):
+        raise _Departure('value', n0, 'levels does not name the risk class %s' % _RISKS[len(out)])
+    return out
+
+
 def _structure(items, close_no):
     sources, pos = {}, 0
     for key in _KEYS:
@@ -323,6 +352,14 @@ def _structure(items, close_no):
             raise _Departure('value', n, 'a value on the key line of %s' % key)
         else:
             sources[key] = _body(key, sub, n)
+    if pos < len(items) and items[pos][1] == 'levels:':
+        n0 = items[pos][0]
+        pos += 1
+        sub = []
+        while pos < len(items) and items[pos][1].startswith(' '):
+            sub.append(items[pos])
+            pos += 1
+        sources['levels'] = _levels(sub, n0)
     if pos != len(items):
         n, l = items[pos]
         m = _KEYLINE.fullmatch(l)

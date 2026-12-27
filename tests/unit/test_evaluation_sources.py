@@ -1711,5 +1711,60 @@ class TASK359NamedEntries(Base):
         self.assertEqual(a['result'], 'present', a['findings'])
 
 
+class TASK365TheLevelsOfThePolicy(Base):
+    """From a policy text through load_sources, the values of eval_inputs and the governor to row 4. Nothing in the
+    self-build supplies a status: the test gives the status values itself, and the evidence profile and the plan that
+    decide the other half of row 4 are replaced by the pair that two gate records satisfy."""
+
+    TWO = ('levels:\n  low: {level: L2, change_request: CHG-0001, metrics: docs/m.md}\n'
+           '  medium: L1\n  high: L1\n  critical: L1\n')
+
+    def policy(self):
+        text = REAL[POLICY]
+        head, tail = text.split('\nauto_accept:\n  low: false\n', 1)
+        block, rest = tail.split('\n```', 1)
+        return head + '\nauto_accept:\n  low: true\n' + block + '\n' + self.TWO + '```' + rest
+
+    def values_of(self, files):
+        g, p, e = scenario(files=files, changed=('docs/History/x.md',))
+        answer = load(g, p, e)
+        self.assertEqual(answer['result'], 'present', answer['findings'])
+        contract = {'traces_to': ['docs/a.md'], 'risk': 'low', 'owner_kept_act': 'false',
+                    'verification_plan': [{'gate': 'G0', 'check': 'scope'}],
+                    'autonomy': {'budgets': {'retries': '1'}}}
+        sources = dict(answer['sources'], intent_versions={})
+        _, values, _, refusal = eval_inputs._assemble(contract, answer['changed_paths'], sources)
+        self.assertIsNone(refusal)
+        return answer['sources'], values
+
+    def decide(self, values):
+        inputs = dict(governor.derive_inputs(values), applicable_articles=[], verification_plan=['G0', 'G1'],
+                      evidence_profile=[{'dimension': 'functional', 'evidence_types': ['build']}])
+        request = {'task_id': TASK, 'task_content_hash': 'a' * 64, 'evaluated_commit': 'b' * 40,
+                   'intent_versions': {}, 'task_state': 'VERIFYING', 'changed_paths': ['docs/History/x.md'],
+                   'retry_count': {'used': 0, 'limit': 1}}
+        records = [{'record_id': name, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_external_ci',
+                    'recorder': 'external CI', 'subject': TASK, 'commit': 'b' * 40, 'intent_versions': {},
+                    'gate': gate, 'evidence_type': kind, 'dimension': dimension, 'outcome': 'pass'}
+                   for name, gate, kind, dimension in (('g0', 'G0', 'scope_check', 'scope'),
+                                                       ('g1', 'G1', 'build', 'functional'))]
+        return governor.evaluate(request, inputs, records)
+
+    def test_row_4_needs_the_status_that_nothing_supplies(self):
+        sources, values = self.values_of(dict(REAL, **{POLICY: self.policy()}))
+        self.assertEqual(sources['level_version'],
+                         'levels:low=L2/CHG-0001,medium=L1,high=L1,critical=L1:' + sources['policy_version'])
+        out = self.decide(values)
+        self.assertEqual((out['decision'], out['table_row']), ('NEEDS_REVIEW', 5), out)
+        out = self.decide(dict(values, status={'P-CRED': 'PASS', 'CI_CLASS_VERIFIED': 'PASS'}))
+        self.assertEqual((out['decision'], out['next_task_state'], out['table_row']), ('ACCEPT', 'ACCEPTED', 4), out)
+
+    def test_the_policy_of_the_repository_holds_no_levels(self):
+        sources, values = self.values_of(dict(REAL))
+        self.assertNotIn('levels', sources)
+        self.assertNotIn('levels', values)
+        self.assertEqual(sources['level_version'], 'L1:' + sources['policy_version'])
+
+
 if __name__ == '__main__':
     unittest.main()

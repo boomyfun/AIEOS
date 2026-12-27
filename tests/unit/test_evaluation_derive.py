@@ -301,5 +301,31 @@ class AC5TheEvidencePathEntry(unittest.TestCase):
         self.assertNotIn('bench' + '/', source)
 
 
+class TASK365TheLevelVersion(unittest.TestCase):
+    ONE = {'level': 'L1'}
+
+    def levels(self, **changes):
+        return dict(dict.fromkeys(('low', 'medium', 'high', 'critical'), self.ONE), **changes)
+
+    def test_all_four_at_l1_gives_the_text_of_before(self):
+        self.assertEqual(evaluation_derive.level_version('v5', self.levels()),
+                         evaluation_derive.level_version('v5'))
+
+    def test_a_class_at_l2_is_named_with_its_change_request(self):
+        two = {'level': 'L2', 'change_request': 'CHG-0001', 'metrics': 'm'}
+        self.assertEqual(evaluation_derive.level_version('v5', self.levels(medium=two))['value'],
+                         'levels:low=L1,medium=L2/CHG-0001,high=L1,critical=L1:v5')
+
+    def test_a_change_request_that_reads_like_a_level_does_not_hide_the_l2(self):
+        two = {'level': 'L2', 'change_request': 'X=L1', 'metrics': 'm'}
+        self.assertEqual(evaluation_derive.level_version('v5', self.levels(low=two))['value'],
+                         'levels:low=L2/X=L1,medium=L1,high=L1,critical=L1:v5')
+
+    def test_another_form_is_refused(self):
+        for levels in ({}, self.levels(low={'level': 'L3'}), self.levels(low={'level': 'L2'}),
+                       self.levels(extra=self.ONE), 'L1'):
+            self.assertIsNone(evaluation_derive.level_version('v5', levels)['value'], levels)
+
+
 if __name__ == '__main__':
     unittest.main()

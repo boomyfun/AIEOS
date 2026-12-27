@@ -253,7 +253,7 @@ class AC1TheModule(unittest.TestCase):
             ('changed_paths is not a non-empty list of non-empty texts', dict(changed_paths=[])),
             ('changed_paths is not a non-empty list of non-empty texts', dict(changed_paths=['a', ''])),
             ('runs is not a list', dict(runs=None)),
-            ('sources is not a dict with exactly its twelve keys', dict(sources=[])),
+            ('sources is not a dict with its twelve keys and at most levels beside them', dict(sources=[])),
             ('log_payloads is not a list of dicts', dict(log_payloads=None)),
             ('log_payloads is not a list of dicts', dict(log_payloads=['x'])),
             ('recorder is not a non-empty text', dict(recorder='')), ('recorder is not a non-empty text', dict(recorder=None)),
@@ -298,7 +298,7 @@ class AC2TheGaps(unittest.TestCase):
         self.assertEqual(refusal(out), ('gap', 'open gaps: ' + ', '.join(GAPS)))
 
     def test_a_missing_key_and_an_extra_key_are_arguments(self):
-        want = ('argument', 'sources is not a dict with exactly its twelve keys')
+        want = ('argument', 'sources is not a dict with its twelve keys and at most levels beside them')
         s = good_sources()
         del s['delegation']
         self.assertEqual(refusal(call(sources=s)), want)
@@ -804,6 +804,25 @@ class TASK342TheTypesAndTheGates(unittest.TestCase):
                       out['evidence']['uncovered'])
         self.assertEqual([(r['evidence_type'], r['dimension']) for r in out['ci_records'] if 'evidence_type' in r],
                          [('unit_test', 'functional')])
+
+
+class TASK365TheLevelsSource(unittest.TestCase):
+    LEVELS = {'low': {'level': 'L1'}}
+
+    def test_the_values_hold_levels_only_when_the_sources_do(self):
+        without = eval_inputs._assemble(good_contract(), ['src/x.py'], good_sources())[1]
+        self.assertNotIn('levels', without)
+        with_key = eval_inputs._assemble(good_contract(), ['src/x.py'], good_sources(levels=self.LEVELS))[1]
+        self.assertEqual(with_key, dict(without, levels=self.LEVELS))
+        self.assertNotIn('status', with_key)
+
+    def test_the_call_takes_the_key_and_refuses_another_key_or_form(self):
+        out = call(sources=good_sources(levels=self.LEVELS))
+        self.assertIsNone(refusal(out))
+        self.assertEqual(out['values']['levels'], self.LEVELS)
+        self.assertNotIn('levels', call()['values'])
+        self.assertEqual(refusal(call(sources=good_sources(levels=None))), ('argument', 'levels is not a dict'))
+        self.assertEqual(refusal(call(sources=good_sources(status={})))[0], 'argument')
 
 
 if __name__ == '__main__':

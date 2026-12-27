@@ -633,5 +633,39 @@ class AC6TheEvidenceDefiningPaths(unittest.TestCase):
         self.assertIn('gitread', seen)
 
 
+L2_LINE = '  medium: {level: L2, change_request: CHG-0001, metrics: docs/m.md}'
+LEVEL_LINES = ['levels:', '  low: L1', L2_LINE, '  high: L1', '  critical: L1']
+
+
+class TASK365TheLevels(unittest.TestCase):
+    def test_without_the_key_there_is_no_levels_source(self):
+        self.assertEqual(set(read(make())['sources']), set(KEYS))
+
+    def test_the_four_classes_are_read_after_the_six_keys(self):
+        out = read(make(GOOD_LINES + LEVEL_LINES))
+        self.assertEqual(out['result'], 'present', out)
+        self.assertEqual(out['sources']['levels'], {
+            'low': {'level': 'L1'}, 'medium': {'level': 'L2', 'change_request': 'CHG-0001', 'metrics': 'docs/m.md'},
+            'high': {'level': 'L1'}, 'critical': {'level': 'L1'}})
+
+    def test_a_level_that_is_not_in_form_refuses_and_is_never_read(self):
+        for text in ('  medium: L0', '  medium: L2', '  medium: L3', '  medium: L4', '  medium: l1',
+                     '  medium: {level: L3, change_request: CHG-1, metrics: m}',
+                     '  medium: {level: L2, change_request: CHG-1}', '  medium: {level: L2, metrics: m}',
+                     '  medium: {level: L2, change_request: CHG-1, metrics: m, x: y}'):
+            lines = GOOD_LINES + ['levels:', '  low: L1', text, '  high: L1', '  critical: L1']
+            self.assertEqual(reason(make(lines)), 'value', text)
+
+    def test_a_missing_repeated_or_disordered_class_refuses(self):
+        for lines in (LEVEL_LINES[:-1], LEVEL_LINES + ['  critical: L1'], ['levels:'] + LEVEL_LINES[:0:-1],
+                      ['levels:'], ['levels:', '  low: L1', '  low: L1', '  high: L1', '  critical: L1']):
+            self.assertEqual(reason(make(GOOD_LINES + lines)), 'value', lines)
+
+    def test_no_other_form_of_the_key_is_read(self):
+        for lines in (['levels: gap'], ['levels: []'], LEVEL_LINES + LEVEL_LINES):
+            self.assertEqual(reason(make(GOOD_LINES + lines)), 'key', lines)
+        self.assertEqual(reason(make(LEVEL_LINES + GOOD_LINES)), 'key')
+
+
 if __name__ == '__main__':
     unittest.main()

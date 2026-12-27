@@ -9,8 +9,12 @@ policy_ref), or None with one finding when that hex differs from pinned_sha256 (
 of AIEOS_PINNED_GOVERNOR that the CI printed, or another pin, as the replay of decision records gives) or an argument has
 a wrong form.
 
-level_version(policy_version) gives {value, findings}: value is the text "L1:" followed by policy_version, a non-empty
-text that the caller took from the risk-rules file; L1 is the level in force for every class of the self-build.
+level_version(policy_version, levels=None) gives {value, findings}. Without levels, or with L1 for each of the four
+classes, value is the text "L1:" followed by policy_version, a non-empty text that the caller took from the risk-rules
+file; L1 is the level in force for every class of the self-build. With a class at L2, value is "levels:", then for each
+class in the order low, medium, high, critical its level, an L2 one followed by "/" and its change request, then ":" and
+policy_version, so a decision record names the level in force of every class (DM A35). A levels value that does not
+hold exactly the four classes, each L1 or L2 with a change request, is refused.
 
 evidence_comparison(changed_paths) gives the BARE mapping {weakens: bool}, never None (eval_inputs and the governor read
 exactly that form: the governor sets weakens_evidence unless the value is exactly {weakens: False}). It answers
@@ -65,11 +69,28 @@ def ruleset_version(governor_bytes, pinned_sha256):
         return _refused('error', 'an unexpected error')
 
 
-def level_version(policy_version):
+def level_version(policy_version, levels=None):
     try:
         if type(policy_version) is not str or policy_version == '':
             return _refused('argument', 'policy_version is not a non-empty text')
-        return {'value': 'L1:' + policy_version, 'findings': []}
+        if levels is None:
+            return {'value': 'L1:' + policy_version, 'findings': []}
+        classes = ('low', 'medium', 'high', 'critical')
+        if type(levels) is not dict or set(levels) != set(classes):
+            return _refused('argument', 'levels does not hold exactly the four risk classes')
+        parts = []
+        for name in classes:
+            entry = levels[name]
+            if entry == {'level': 'L1'}:
+                parts.append(name + '=L1')
+            elif (type(entry) is dict and entry.get('level') == 'L2'
+                    and type(entry.get('change_request')) is str and entry['change_request']):
+                parts.append('%s=L2/%s' % (name, entry['change_request']))
+            else:
+                return _refused('argument', 'the level of %s is neither L1 nor L2 with its change request' % name)
+        if all(levels[name]['level'] == 'L1' for name in classes):
+            return {'value': 'L1:' + policy_version, 'findings': []}
+        return {'value': 'levels:%s:%s' % (','.join(parts), policy_version), 'findings': []}
     except Exception:
         return _refused('error', 'an unexpected error')
 

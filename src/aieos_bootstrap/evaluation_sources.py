@@ -11,7 +11,8 @@ mapping. With a pin (64 lowercase hexadecimal characters; ci_logs must then be N
 pinned_governor is not called, governor.py at policy_ref is checked against the given pin, and the provenance entry of the
 pin is {pin: given, value} (task TASK-167: the replay holds no CI log). The mapping has
 exactly the keys result, sources, changed_paths, provenance and findings. result is present or refused. On present:
-sources holds exactly the twelve keys of eval_inputs, in the order of eval_inputs._GAPS; changed_paths is the sorted list
+sources holds the twelve keys of eval_inputs, in the order of eval_inputs._GAPS, and then levels where the policy
+file holds that key; changed_paths is the sorted list
 without duplicate of the task's change at evaluated_commit; provenance lists the facts that only the loader knows (the
 path, the commit, the blob id and the sha256 of the UTF-8 bytes of each of the three files read at policy_ref, then the
 pin, then the SHA-256 of the contract with the evaluated commit, then the same four facts of the file of each id of
@@ -55,7 +56,9 @@ else it is stale. Every failure of these steps is a refusal with the reason inte
 compared here with the one that its task approval records.
 
 The three files are read at policy_ref: docs/specs/evaluation-policy-gov-aieos.md gives owner_kept_rules, articles,
-default_profiles, requirement_profiles, delegation and auto_accept (the traced ids add to requirement_profiles);
+default_profiles, requirement_profiles, delegation and auto_accept (the traced ids add to requirement_profiles), and
+levels where the file holds that key: the sources then hold it too, after the twelve, and level_version is derived from
+it; without the key the answer is as before (task TASK-365);
 the risk-rules file gives policy_version (the one line of the section 3 block) and risk_rules, passed on in the form
 scope_reconcile.rules_from_policy gives them, {match, class}; a rule out of form (a refused rule), and an empty list,
 refuse the whole read. governor.py gives ruleset_version by evaluation_derive.ruleset_version, checked against the pin.
@@ -330,7 +333,8 @@ def _load(repo, policy_ref, evaluated_commit, task_id, ci_logs, read, max_commit
         line = 'none' if finding['line'] is None else finding['line']
         raise _Refuse('policy', 'policy: %s line %s' % (finding['reason'], line))
     policy_version, risk_rules = _risk_sources(risk_text)
-    level = evaluation_derive.level_version(policy_version)
+    levels = parsed['sources'].get('levels')
+    level = evaluation_derive.level_version(policy_version, levels)
     if level['value'] is None:
         raise _Refuse('rules', level['findings'][0]['detail'])
     if pin is None:
@@ -362,6 +366,8 @@ def _load(repo, policy_ref, evaluated_commit, task_id, ci_logs, read, max_commit
         sources['requirement_profiles'] = profiles
     provenance.append(note)
     ordered = {key: sources[key] for key in _SOURCES}
+    if levels is not None:
+        ordered['levels'] = levels
     return {'result': 'present', 'sources': ordered, 'changed_paths': paths, 'provenance': provenance, 'findings': []}
 
 
