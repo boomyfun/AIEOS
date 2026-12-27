@@ -379,13 +379,25 @@
 # Revision 55 (TASK-363; DEF-0030; decision D-11753 and the ones that approve its exact diffs, the decision agent's
 # own decisions under DM A66) TIGHTENS: SEC-001 also reads each commit's raw object (author and committer names, and
 # what follows a zero byte of a message); in a file that holds a zero byte it also counts the patterns with a
-# distinctive start without the boundary and every "sk-" token written as 2-byte or 4-byte characters; it checks every
-# file of the tip present; in SEC-001 and SEC-002 a failed reading fails the step; SEC-001 first tests itself on a
-# small repository with made-up tokens. No pattern or list of an existing count changes; it grants no write access,
-# uses no secret or token and changes no setting; the EVALUATOR lists are unchanged. Limits: an "sk-" token of no
-# known form directly after a letter, digit or "_" of its width in UTF-16 or UTF-32 text is not matched; compressed,
-# encrypted or encoded text is not read; a symlink's target in the tip and a file name with a line break are not
-# handled; a binary file can now turn SEC-001 red where the run passed.
+# distinctive start without the boundary and every "sk-" token written as 2-byte or 4-byte characters; it checks that
+# git has an object for every file of the tip, not that the content of the object is whole; in SEC-001 and SEC-002 a
+# counting or listing command that ends with an error fails the step; SEC-001 first tests itself on a small repository
+# with made-up tokens. No pattern or list of an existing count changes; it grants no write access, uses no secret or
+# token and changes no setting; the EVALUATOR lists are unchanged. It supersedes sentences of revision 53: a failing
+# grep or tr no longer counts 0; a missing object of the tip fails the step; the second reading of a file of the tip
+# fails the step when its listing, its git cat-file or a count of it fails; a commit's message is also read past its
+# first zero byte; a missing file of a commit fails the step; in a file that holds a zero byte the patterns with a
+# distinctive start are also matched without the boundary; and the self-test now tries, on the runner, a token after
+# a byte that is not UTF-8 and an added line with a zero byte. Limits: SEC-001 does not judge whether the collect step
+# finished, so after a failed one it can report no hit for commits that it did not read; an object with a readable
+# header and damaged content is not told from a good one; an "sk-" token of no known form is not matched directly
+# after a letter, digit or "_" (a length byte can be one), in one-byte text, or in UTF-16 or UTF-32 text after such a
+# character of its width and byte order, or after a length word with the same bytes; compressed, encrypted or encoded
+# text is not read; a symlink's target in the tip and a file name with a line break are not handled; a binary file can
+# now turn SEC-001 red where the run passed, and so can a text line of a commit whose added lines hold a zero byte; on
+# the runner the self-test tries only UTF-16LE in two files, a token after a byte that is not UTF-8, an added line with
+# a zero byte and a clean file: the other widths and byte order, the raw commit, a missing object, a failing command
+# and SEC-002 are not tried there.
 name: aieos-checks
 
 on:
@@ -709,8 +721,8 @@ jobs:
           B='(^|[^A-Za-z0-9_])'
           D='-----'
           PAT="${B}ghp_[A-Za-z0-9]{20,}|${B}github_pat_[A-Za-z0-9_]{20,}|${B}gh[ousr]_[A-Za-z0-9]{20,}|${B}sk-[A-Za-z0-9_-]{20,}|${B}AKIA[0-9A-Z]{16}|${D}BEGIN [A-Z ]*PRIVATE KEY${D}|${B}xox[baprs]-[A-Za-z0-9-]{10,}"
-          # The same patterns without the boundary, for a file that holds a zero byte: only starts that no common word
-          # holds; "sk-" only with the three forms named here.
+          # The same patterns without the boundary, for a file that holds a zero byte; "sk-" only with the three forms named
+          # here. A word can end in "sk", so a line of ordinary words can count here too.
           BARE="ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gh[ousr]_[A-Za-z0-9]{20,}|sk-ant-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{15,}|sk-svcacct-[A-Za-z0-9_-]{12,}|AKIA[0-9A-Z]{16}|${D}BEGIN [A-Z ]*PRIVATE KEY${D}|xox[baprs]-[A-Za-z0-9-]{10,}"
           # Every "sk-" token written as 2-byte or 4-byte characters, in both byte orders, with no such letter, digit or
           # "_" before it.
@@ -733,7 +745,7 @@ jobs:
           EOF
           # Counts, commits and file names only: a match is never printed, so a leaked secret is not copied into the public log.
           # stripped FILE PATTERN: the count in FILE with its zero bytes removed. tr and grep are judged each by itself:
-          # grep ends with 1 when nothing matches; any other end is a failed reading.
+          # an end of 0 of grep is a match and 1 is no match; any other end is a failed reading.
           stripped() {
             local -a s
             tr -d '\000' < "$1" | grep -acE "$2"
@@ -787,10 +799,10 @@ jobs:
             done < "$1/zero.lst"
           }
           # Self-test: the functions above and the awk program of the collect step read a small repository with made-up
-          # tokens that are put together here. Only the name of a failed case is printed.
+          # tokens that are put together here. No token is printed.
           selftest() (
-            # "set -e" has no effect here, for the function is called on the left of "||": every set-up command ends the
-            # self-test itself, so that none runs in the checked-out tree. A folder that exists already is a failure.
+            # "set -e" has no effect here, for the function is called on the left of "||": a set-up command that fails
+            # ends the self-test itself, so that none runs in the checked-out tree. A folder that exists is a failure.
             mkdir ../selftest || exit 1
             git init -q ../selftest/repo || exit 1
             cd ../selftest/repo || exit 1
@@ -812,7 +824,8 @@ jobs:
               printf '%s\n' "$F" | grep -q "^HEAD:$f:" || { echo "SEC-001 self-test: not found: $f"; exit 1; }
             done
             if printf '%s\n' "$F" | grep -q '^HEAD:clean.txt:'; then echo "SEC-001 self-test: a clean file was found"; exit 1; fi
-            printf 'x\000 %s\n' "$T" > added.txt || exit 1
+            # no space after the zero byte: with one, an awk that drops the byte would still leave the token found
+            printf 'x\000%s\n' "$T" > added.txt || exit 1
             git add added.txt || exit 1
             git commit -q -m added || exit 1
             git diff --no-renames --text --no-ext-diff --no-textconv -U0 HEAD^ HEAD > ../diff || exit 1
@@ -833,7 +846,7 @@ jobs:
             if [ "${w:-0}" -gt "${m:-0}" ]; then m=$w; fi
             n=$(count "../c/$C.names") || BAD=1
             a=$(count "../c/$C.added") || BAD=1
-            if [ $((m + n + a)) -gt 0 ]; then H=$((H + 1)); L="${L}${C:0:12} message lines $m, file names $n, added lines $a"$'\n'; fi
+            if [ $((m + n + a)) -gt 0 ]; then H=$((H + 1)); L="${L}${C:0:12} message or raw commit lines $m, file names $n, added lines $a"$'\n'; fi
           done < ../commits.txt
           echo "SEC-001 tip tree files with a secret pattern: $T; pushed commits with a hit: $H" | tee -a "$GITHUB_STEP_SUMMARY"
           [ -n "$F" ] && printf '%s\n' "$F" | sed -E 's/^HEAD://' | tee -a "$GITHUB_STEP_SUMMARY"
@@ -846,7 +859,7 @@ jobs:
         run: |
           set -uo pipefail
           export LC_ALL=C
-          # as in SEC-001: the added lines are read as they are and with their zero bytes removed, the larger count taken;
+          # as in SEC-001, in part: the added lines are read as they are and with zero bytes removed, the larger count taken;
           # tr and grep are judged each by itself and a failed reading fails the step
           count() {
             local a b r=0 bad=0

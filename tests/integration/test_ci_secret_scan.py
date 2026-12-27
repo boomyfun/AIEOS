@@ -1,5 +1,5 @@
 """TASK-352 and TASK-363: what SEC-001 and SEC-002 read and when they fail. These tests compare the workflow's text
-only; what the steps do, the self-test of SEC-001 among it, is shown by scratch runs and by the CI, and by no test."""
+only; what the steps do is shown by scratch runs, and the cases of SEC-001's self-test by the CI, and by no test."""
 import hashlib
 import pathlib
 import unittest
@@ -10,7 +10,7 @@ SEC_001 = "SEC-001 secret scan (tip tree; every commit's message, file names and
 SEC_002 = "SEC-002 pattern rules (every commit's added lines)"
 
 # SEC-001 is pinned whole, by the SHA-256 of the text after its name line.
-SEC_001_SHA256 = 'aace64a46978944bf94a9f48069fda5c188e58db94cbd2086e08884b1257c90d'
+SEC_001_SHA256 = '579d6f78bba25bf26019198806eb4ffc99673311df271aef04df97a78ecae556'
 
 # The lines of the collect step that SEC-001 rests on: the awk program that its self-test also runs, and the raw commit
 # that it also counts.
