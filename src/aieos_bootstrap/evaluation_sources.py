@@ -16,9 +16,9 @@ without duplicate of the task's change at evaluated_commit; provenance lists the
 path, the commit, the blob id and the sha256 of the UTF-8 bytes of each of the three files read at policy_ref, then the
 pin, then the SHA-256 of the contract with the evaluated commit, then the same four facts of the file of each id of
 traces_to in its order, each followed by the files of the requirements it names, where a file that was read before has
-no second entry, then, when
-the versions are mapped, those facts of the decision matrix where there is a path key, of the file of each id key that
-was not read before, in sorted order and followed in the same way, and of the file of each path in sorted order, and
+no second entry, then, when the versions are mapped, those facts of the decision matrix where there is a path key, of
+the file of each id key that was not read before, in sorted order and followed in the same way, and of the file of
+each path in sorted order, and
 last the note on intent_versions); findings is []. The source intent_versions is the map of each entity of
 the contract to its version (for an id the one in its file, for a path the one intent_map.map_intent_versions gives), or
 None when the contract names no entity: an open gap that eval_inputs refuses, which a result present does not close
@@ -33,8 +33,8 @@ there gives a refusal with the reason plain (that refusal is not checked again).
 
 The contract is read at evaluated_commit by base_inputs.contract_at (a refusal there: reason contract). A traces_to
 that holds an ADR id, a path into the intent folder (intent_files.names_an_intent_file) or an id written another way
-(intent_files.is_an_id_written_another_way) is refused first. No file of any other entry that is no id is opened. For
-each REQ or SPEC id of traces_to, its file, and for a specification the file of each requirement it names, is read at
+(intent_files.is_an_id_written_another_way) is refused first. No other entry that is no id is opened for being traced.
+For each REQ or SPEC id of traces_to, its file, and for a specification the file of each requirement it names, is read at
 policy_ref, with or without intent_versions; an absent file and a file that a rule of specification 2 section 10a
 refuses are refused. Each requirement counted that has an evidence_profile adds {id: the traced id, add} to the source
 requirement_profiles, and a profile that the policy file gives under the id of a requirement counted through a

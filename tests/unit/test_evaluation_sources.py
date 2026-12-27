@@ -1639,6 +1639,7 @@ class TASK358TracedProfiles(Base):
             self.assertIn('by its path', self.refused(a, 'intent'), entry)
 
     def test_an_ordinary_path_is_evaluated_as_before(self):
+        # A guard against a refusal of too much: it passes without the refusals too.
         for entry in ('docs/REQ-1.md', 'docs/a.md', 'E:/x/docs/a.md'):
             a, _ = self.present([entry], {})
             self.assertEqual(a['sources']['requirement_profiles'], [], entry)

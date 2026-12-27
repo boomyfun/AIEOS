@@ -294,7 +294,7 @@ class OtherWritingsAndAbsolutePaths(unittest.TestCase):
     """TASK-358 AC2, the mend of D-11701: an id written another way, and an absolute path into the intent folder."""
 
     OTHER = ('req-1', 'Req-1', 'spec-1.2', 'adr-1', ' REQ-1', 'REQ-1 ', 'REQ-1#AC1', 'REQ-1.md', 'REQ-1.MD', './REQ-1',
-             '.\\REQ-1', './ REQ-1', '././req-1.md#AC1')
+             '.\\REQ-1', './ REQ-1', '././req-1.md#AC1', 'REQ-1 .md')
 
     def test_each_other_writing_of_an_id(self):
         for entry in self.OTHER:

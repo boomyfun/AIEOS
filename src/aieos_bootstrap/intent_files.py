@@ -2,17 +2,17 @@
 
 An id names one file of the project-state directory: REQ-<digits> intent/requirements/<id>.md, SPEC-<digits> or
 SPEC-<digits>.<digits> intent/specs/<id>.md, ADR-<digits> intent/decisions/<id>.md. A traces_to entry or an
-intent_versions key of one of these forms is an id; any other is a path and is not read here.
+intent_versions key of one of these forms is an id; any other is not read here: it is a path, or, as a traces_to entry,
+a finding (below).
 
 read(contract, read_text) returns (traced, adrs, findings). traced is {id: text} for the requirement and specification
 ids of traces_to, adrs is {id: text} for the ADR ids among the keys of input_state.intent_versions. With any finding
 both maps are empty. The module opens no file and starts no process: every text is given by its caller, or comes from
 a reader the caller passes, which reads at the commit the caller names. The function that read(contract, read_text) is
 given gives the text of a file and raises for a file it cannot give; that exception is not caught here. A requirement
-named only
-by a traced specification is read and checked and is in neither map. A traces_to entry that is a path into the intent
-folder (names_an_intent_file) is a finding, for such a file is named by its id alone, and so is an entry that is an id
-written another way (is_an_id_written_another_way).
+named only by a traced specification is read and checked and is in neither map. A traces_to entry that is a path into
+the intent folder (names_an_intent_file) is a finding, for such a file is named by its id alone, and so is an entry that
+is an id written another way (is_an_id_written_another_way).
 
 version_of(ident, text, read_text) is for a reader that wants the version alone: (version, None), or (None, one
 finding). Its read_text(path) gives (text, None), or (None, why) for a file it cannot give; each requirement that a
@@ -95,8 +95,9 @@ def names_an_intent_file(entry):
 
 
 def is_an_id_written_another_way(entry):
-    """True for a traces_to entry that is no id and is one when it is cut at its first "#", spaces at its ends, "./"
-    before it and ".md" at its end are left out and its letters are read as capitals; a backslash is read as a slash."""
+    """True for a traces_to entry that is no id and is one when it is cut at its first "#", "./" before it, ".md" at
+    its end and the spaces around them are left out and its letters are read as capitals; a backslash is read as a
+    slash."""
     if not isinstance(entry, str) or kind_of(entry) is not None:
         return False
     text = _plain_path(entry)
@@ -218,8 +219,7 @@ def profiles_of(ident, read_text):
     finding). The list holds one (requirement id, add) for each requirement counted that has an evidence_profile, add
     holding one {dimension, evidence_types} for each dimension in sorted order. The requirement counted is that of the
     id's own file, or for a specification each requirement that it names. Another kind of id, a file that read_text
-    cannot give and
-    a file that a rule of specification 2 section 10a refuses each give the finding."""
+    cannot give and a file that a rule of specification 2 section 10a refuses each give the finding."""
     if kind_of(ident) not in ('requirement', 'specification'):
         return None, 'contract: %r is no requirement or specification id' % (ident,)
     try:
