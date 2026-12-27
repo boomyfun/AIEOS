@@ -62,6 +62,19 @@ class Properties(unittest.TestCase):
                 self.assertFalse(finding.endswith(' is missing'), repr(text))
         self.assertEqual(outcomes, {True, False})
 
+    def test_profiles_of_gives_exactly_one_of_a_list_and_a_finding(self):
+        """TASK-358 AC4: over damaged files profiles_of raises nothing and gives a list or a finding, never both."""
+        rng = random.Random(359)
+        good = file_of('REQ-1', extra='evidence_profile:\n  security: [a, b]\n')
+        outcomes = set()
+        for _ in range(RUNS * 2):
+            at = rng.randrange(len(good))
+            text = good[:at] + noise(rng, 3) + good[at + rng.randint(0, 3):]
+            found, finding = intent_files.profiles_of('REQ-1', lambda path: (text, None))
+            self.assertNotEqual(found is None, finding is None, repr(text))
+            outcomes.add(found is None)
+        self.assertEqual(outcomes, {True, False})
+
     def test_a_read_is_all_or_nothing_and_opens_only_the_places_of_ids(self):
         rng = random.Random(357)
         pool = ['REQ-1', 'REQ-2', 'SPEC-1', 'SPEC-2.1', 'ADR-1', 'docs/a.md', 'x#1', 'REQ-x']

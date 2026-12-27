@@ -26,7 +26,8 @@ The readers, each this task's choice where TASK-082's contract says so:
 - components and interfaces: read from the read_set.interfaces entries "aieos_bootstrap.<module>.<name> ..." (one
   component per module, tags []), a departure from specification 6 :65 for the self-build; no schemas.
 - traced: each traces_to entry's file read whole. An entry of an id form (REQ-, SPEC-) is read by intent_files from
-  its place under the state directory, and an ADR id in traces_to gives findings. adrs holds the files of the ADR ids
+  its place under the state directory, and an ADR id in traces_to, or a path into the intent folder,
+  gives findings. adrs holds the files of the ADR ids
   among the keys of input_state.intent_versions, read by the same module.
 - files: the paths the write_set and read_set patterns match, found by listing each pattern's literal prefix, and the
   derived paths present at the commit.

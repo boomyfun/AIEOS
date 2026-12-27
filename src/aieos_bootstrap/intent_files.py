@@ -1,4 +1,4 @@
-"""The reader of intent files by their ids (specification 2 section 10a; task TASK-356).
+"""The reader of intent files by their ids (specification 2 section 10a; tasks TASK-356 and TASK-358).
 
 An id names one file of the project-state directory: REQ-<digits> intent/requirements/<id>.md, SPEC-<digits> or
 SPEC-<digits>.<digits> intent/specs/<id>.md, ADR-<digits> intent/decisions/<id>.md. A traces_to entry or an
@@ -9,11 +9,16 @@ ids of traces_to, adrs is {id: text} for the ADR ids among the keys of input_sta
 both maps are empty. The module opens no file and starts no process: every text is given by its caller, or comes from
 a reader the caller passes, which reads at the commit the caller names. The reader of read(contract, read_text) gives
 the text of a file and raises for a file it cannot give; that exception is not caught here. A requirement named only
-by a traced specification is read and checked and is in neither map.
+by a traced specification is read and checked and is in neither map. A traces_to entry that is a path into the intent
+folder (names_an_intent_file) is a finding: such a file is named by its id alone.
 
 version_of(ident, text, read_text) is for a reader that wants the version alone: (version, None), or (None, one
 finding). Its read_text(path) gives (text, None), or (None, why) for a file it cannot give; each requirement that a
-specification names is read through it and checked.
+specification names is read through it and checked. A text that is no str is one finding.
+
+profiles_of(ident, read_text) is for the evaluation: for a requirement or specification id it gives the evidence
+profile of each requirement counted, (list, None), or (None, one finding). Its read_text is that of version_of. An
+exception that read_text raises is not caught by version_of or profiles_of.
 
 The front matter is the lines between two "---" lines, the first being the file's first line. Each is "key: value";
 traces_to is a list in square brackets on its line; evidence_profile is the key alone, followed by one line for each
@@ -59,6 +64,21 @@ def path_of(ident):
     return None
 
 
+def names_an_intent_file(entry):
+    """True for a traces_to entry that is a path into the intent folder, the folder itself or anything under it: the
+    entry is cut at its first "#", a backslash is read as a slash, "." and ".." are resolved, and letter case does not
+    count."""
+    if not isinstance(entry, str):
+        return False
+    names = []
+    for name in entry.split('#', 1)[0].replace('\\', '/').split('/'):
+        if name == '..':
+            del names[-1:]
+        elif name not in ('', '.'):
+            names.append(name.lower())
+    return names[:2] == [writer.STATE_DIR.lower(), 'intent']
+
+
 def _list(value, where):
     """The items of "[a, b]": distinct, none empty; "[]" gives []."""
     if not (value.startswith('[') and value.endswith(']')):
@@ -78,6 +98,8 @@ def parse(text, ident):
     """The front matter of the file an id names, as a dict, or _Refused with one finding."""
     kind = kind_of(ident)
     path = path_of(ident)
+    if not isinstance(text, str):
+        raise _Refused('%s: no text' % path)
     lines = text.split('\n')
     if lines[0] != '---' or '---' not in lines[1:]:
         raise _Refused('%s: no front-matter block between two "---" lines' % path)
@@ -154,6 +176,34 @@ def version_of(ident, text, read_text):
     return meta['version'], None
 
 
+def _file(ident, read_text):
+    """The front matter of the file an id names, read through the read_text of version_of."""
+    text, why = read_text(path_of(ident))
+    if why is not None:
+        raise _Refused(why)
+    return parse(text, ident)
+
+
+def profiles_of(ident, read_text):
+    """The evidence profiles that a traced requirement or specification id brings: (list, None), or (None, one
+    finding). The list holds one (requirement id, add) for each requirement counted that has an evidence_profile, add
+    holding one {dimension, evidence_types} for each dimension in sorted order. The requirements counted are the id's
+    own file, or each requirement that a specification names. Another kind of id, a file that read_text cannot give and
+    a file that a rule of specification 2 section 10a refuses each give the finding."""
+    if kind_of(ident) not in ('requirement', 'specification'):
+        return None, 'contract: %r is no requirement or specification id' % (ident,)
+    try:
+        meta = _file(ident, read_text)
+        counted = [(ident, meta)]
+        if kind_of(ident) == 'specification':
+            counted = [(x, _file(x, read_text)) for x in meta['traces_to']]
+    except _Refused as refused:
+        return None, str(refused)
+    return [(x, [{'dimension': d, 'evidence_types': list(found['evidence_profile'][d])}
+                 for d in sorted(found['evidence_profile'])])
+            for x, found in counted if 'evidence_profile' in found], None
+
+
 def _versions(contract):
     """The id keys of input_state.intent_versions with their values; {} where there is none."""
     state = contract.get('input_state')
@@ -182,6 +232,8 @@ def read(contract, read_text):
         traced, named = {}, set()
         for entry in contract['traces_to']:
             kind = kind_of(entry)
+            if names_an_intent_file(entry):
+                raise _Refused('contract: traces_to names a file of the intent folder by its path: %s' % entry)
             if kind == 'adr':
                 raise _Refused('contract: traces_to holds the ADR id %s' % entry)
             if kind is None:

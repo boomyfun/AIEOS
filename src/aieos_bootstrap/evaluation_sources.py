@@ -14,34 +14,44 @@ exactly the keys result, sources, changed_paths, provenance and findings. result
 sources holds exactly the twelve keys of eval_inputs, in the order of eval_inputs._GAPS; changed_paths is the sorted list
 without duplicate of the task's change at evaluated_commit; provenance lists the facts that only the loader knows (the
 path, the commit, the blob id and the sha256 of the UTF-8 bytes of each of the three files read at policy_ref, then the
-pin, then the SHA-256 of the contract with the evaluated commit, then, when the versions are mapped, the same four facts
-of the decision matrix where there is a path key, of the file of each id in sorted order, each followed by the files
-of the requirements it names that were not read before, and of the file of each path in sorted order, and last the
-note on intent_versions); findings is []. The source intent_versions is the map of each entity of
+pin, then the SHA-256 of the contract with the evaluated commit, then the same four facts of the file of each id of
+traces_to in its order, each followed by the files of the requirements it names that were not read before, then, when
+the versions are mapped, those facts of the decision matrix where there is a path key, of the file of each id key that
+was not read before, in sorted order and followed in the same way, and of the file of each path in sorted order, and
+last the note on intent_versions); findings is []. The source intent_versions is the map of each entity of
 the contract to its version (for an id the one in its file, for a path the one intent_map.map_intent_versions gives), or
 None when the contract names no entity: an open gap that eval_inputs refuses, which a result present does not close
 (DEF-0156). On refused: sources and changed_paths are None, provenance is [] and findings is exactly ONE {reason,
 detail}; the answer is never partial. The reasons are a closed set: argument, read, policy, rules, pin, governor, git,
 contract, intent, plain. The order of the checks is: the arguments; the three reads (the policy file, the risk-rules
 file, governor.py); the parse of the policy; policy_version and risk_rules; level_version; the pin; ruleset_version; the
-task's change; evidence_comparison; the contract; its traces_to ids; its intent entities. The first refusal ends these
+task's change; evidence_comparison; the contract; its traces_to entries (the refused forms, then the files of its ids);
+its intent entities. The first refusal ends these
 steps. Every answer, present or refused, is then checked once with evaluation_derive.plain_data_problem; a finding
 there gives a refusal with the reason plain (that refusal is not checked again).
 
 The contract is read at evaluated_commit by base_inputs.contract_at (a refusal there: reason contract). A traces_to
-that holds an id (REQ, SPEC or ADR; intent_files) is refused first: the profile of a requirement is not applied yet.
+that holds an ADR id, or a path into the intent folder (intent_files.names_an_intent_file), is refused first. Then, for
+each REQ or SPEC id of traces_to, its file, and for a specification the file of each requirement it names, is read at
+policy_ref, with or without intent_versions; an absent file and a file that a rule of specification 2 section 10a
+refuses are refused. Each requirement counted that has an evidence_profile adds {id: the traced id, add} to the source
+requirement_profiles, and a profile that the policy file gives under the id of a requirement counted through a
+specification is added under that specification's id too; where the policy file marks requirement_profiles gap, the
+source stays None. The number of files read this way has no bound of its own: the contract's size, each
+specification's size and the limits of base_files bound it.
 input_state.intent_versions names each entity by its id with the version of its file, or by its file's path with the
 SHA-256 of its bytes. An absent input_state, or one without intent_versions, or an empty one, leaves the source None;
 an input_state or an intent_versions of another type than a mapping, and more than 100 entities, are refused. The path
 keys, where there is one, are mapped by intent_map.map_intent_versions from docs/pre-genesis/decision-matrix.md read at
-policy_ref. The file of each id is read at policy_ref, and for a specification the file of each requirement it names:
-an absent file, a file that a rule of specification 2 section 10a refuses, and a version other than the
-contract's, are refused. Each path's file is then read at policy_ref and must hash to the value of the contract,
+policy_ref. The file of each id key is read at policy_ref, and for a specification the file of each requirement it
+names: an absent file and a file that a rule of specification 2 section 10a refuses are refused, and so is an id key
+whose value is not the version in its file. No version of a requirement that is no key is compared. Each path's file is
+then read at policy_ref and must hash to the value of the contract,
 else it is stale. Every failure of these steps is a refusal with the reason intent. The contract's SHA-256 is not
 compared here with the one that its task approval records.
 
 The three files are read at policy_ref: docs/specs/evaluation-policy-gov-aieos.md gives owner_kept_rules, articles,
-default_profiles, requirement_profiles, delegation and auto_accept (requirement_profiles comes from this file only);
+default_profiles, requirement_profiles, delegation and auto_accept (the traced ids add to requirement_profiles);
 the risk-rules file gives policy_version (the one line of the section 3 block) and risk_rules, passed on in the form
 scope_reconcile.rules_from_policy gives them, {match, class}; a rule out of form (a refused rule), and an empty list,
 refuse the whole read. governor.py gives ruleset_version by evaluation_derive.ruleset_version, checked against the pin.
@@ -204,18 +214,54 @@ def _intent_read(repo, policy_ref, path, read, provenance):
         raise _Refuse('intent', refusal.detail)
 
 
-def _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance):
-    """The source intent_versions and its note: the mapped versions of the contract's entities, or None for a contract that
-    names none; the provenance entries of the contract and of every file read are added."""
+def _traced_profiles(traces, policy_profiles, text_at):
+    """The requirement profiles that the traced requirement and specification ids bring, each under the traced id and in
+    containers of its own (F1)."""
+    added = []
+    for entry in traces:
+        if intent_files.kind_of(entry) is None:
+            continue
+        found, finding = intent_files.profiles_of(entry, text_at)
+        if finding is not None:
+            raise _Refuse('intent', finding)
+        added.extend({'id': entry, 'add': add} for _, add in found)
+        if intent_files.kind_of(entry) == 'specification':
+            # profiles_of has read and parsed this file, so text_at holds it and parse raises nothing
+            named = intent_files.parse(text_at(intent_files.path_of(entry))[0], entry)['traces_to']
+            added.extend({'id': entry, 'add': [dict(e, evidence_types=list(e['evidence_types'])) for e in own['add']]}
+                         for requirement in named for own in policy_profiles if own['id'] == requirement)
+    return added
+
+
+def _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance, profiles=None):
+    """The source intent_versions and its note: the mapped versions of the contract's entities, or None for a
+    contract that names none; the provenance entries of the contract and of every file read are added, and to
+    profiles, which holds the policy file's requirement profiles, those that the traced ids bring."""
     value, findings = base_inputs.contract_at(repo, evaluated_commit, task_id, read)
     if value is None:
         raise _Refuse('contract', findings[0])
     contract, digest = value
     provenance.append({'contract': digest, 'commit': evaluated_commit})
     traces = contract.get('traces_to')
-    for entry in traces if type(traces) is list else ():
-        if intent_files.kind_of(entry) is not None:
-            raise _Refuse('intent', 'traces_to holds the id %s, and no profile of a requirement is applied yet' % entry)
+    traces = traces if type(traces) is list else []
+    for entry in traces:
+        if intent_files.kind_of(entry) == 'adr':
+            raise _Refuse('intent', 'traces_to holds the ADR id ' + entry)
+        if intent_files.names_an_intent_file(entry):
+            raise _Refuse('intent', 'traces_to names a file of the intent folder by its path: ' + entry)
+    texts = {}
+
+    def text_at(path):
+        """(text, None), or (None, why), of the file at policy_ref, read once."""
+        if path not in texts:
+            try:
+                texts[path] = _intent_read(repo, policy_ref, path, read, provenance)
+            except _Refuse as refusal:
+                return None, refusal.detail
+        return texts[path], None
+
+    profiles = [] if profiles is None else profiles
+    profiles.extend(_traced_profiles(traces, profiles, text_at))
     gap = {'source': 'intent_versions', 'state': 'open gap: the contract names no entity'}
     if 'input_state' not in contract:
         return None, gap
@@ -239,17 +285,6 @@ def _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance):
             finding = answer['findings'][0]
             raise _Refuse('intent', '%s: %s' % (finding['reason'], finding['detail']))
         versions.update(answer['value'])
-    texts = {}
-
-    def text_at(path):
-        """(text, None), or (None, why), of the file at policy_ref, read once."""
-        if path not in texts:
-            try:
-                texts[path] = _intent_read(repo, policy_ref, path, read, provenance)
-            except _Refuse as refusal:
-                return None, refusal.detail
-        return texts[path], None
-
     for ident in ids:
         text, why = text_at(intent_files.path_of(ident))
         if why is not None:
@@ -308,7 +343,10 @@ def _load(repo, policy_ref, evaluated_commit, task_id, ci_logs, read, max_commit
     sources['policy_version'] = policy_version
     sources['risk_rules'] = risk_rules
     provenance.append(origin)
-    sources['intent_versions'], note = _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance)
+    profiles = list(sources['requirement_profiles'] or ())
+    sources['intent_versions'], note = _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance, profiles)
+    if sources['requirement_profiles'] is not None:
+        sources['requirement_profiles'] = profiles
     provenance.append(note)
     ordered = {key: sources[key] for key in _SOURCES}
     return {'result': 'present', 'sources': ordered, 'changed_paths': paths, 'provenance': provenance, 'findings': []}

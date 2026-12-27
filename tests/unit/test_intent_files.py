@@ -61,7 +61,7 @@ class VersionOfASpecification(unittest.TestCase):
     GOOD = {PATHS[0]: REQ, PATHS[1]: REQ.replace('id: REQ-1', 'id: REQ-2')}
 
     def test_each_requirement_it_names_is_read_and_checked(self):
-        """TASK-357 AC5 (D-11688): a specification has a version only when every requirement it names is read and
+        """TASK-357 AC5: a specification has a version only when every requirement it names is read and
         is not refused; the finding never ends " is missing"."""
         seen = []
         self.assertEqual(intent_files.version_of('SPEC-1.2', self.SPEC, named(self.GOOD, seen)), ('v1', None))
@@ -210,6 +210,84 @@ class Parse(unittest.TestCase):
         self.refused(SPEC.replace('[REQ-1]', '[SPEC-1]'), 'SPEC-1.2', 'no requirement id')
         self.refused(SPEC.replace('[REQ-1]', '[REQ-1, REQ-1]'), 'SPEC-1.2', 'an item twice')
 
+
+class NamesAnIntentFile(unittest.TestCase):
+    """TASK-358 AC2: a path into the intent folder, in each form the contract names."""
+
+    def test_each_form_of_a_path_into_the_folder(self):
+        state = writer.STATE_DIR
+        for entry in (BASE + 'requirements/REQ-1.md', BASE + 'requirements/REQ-1.md#AC1', state + '/intent',
+                      state + '/intent/', state + '/intent#x', state + '\\intent\\requirements\\REQ-1.md',
+                      './' + BASE + 'x',
+                      'docs/../' + BASE + 'x', state + '/./intent/x', state + '//intent/x', state.upper() + '/Intent/x',
+                      '../' + BASE + 'x', '/' + BASE + 'x'):
+            self.assertTrue(intent_files.names_an_intent_file(entry), entry)
+
+    def test_what_is_no_path_into_the_folder(self):
+        state = writer.STATE_DIR
+        for entry in ('REQ-1', 'docs/a.md', state + '/handoffs/x', state + '/intention/x',
+                      'docs/' + state + '/intent/x',
+                      BASE + '../x', 'docs/a.md#' + BASE, '', None, 3):
+            self.assertFalse(intent_files.names_an_intent_file(entry), entry)
+
+    def test_read_refuses_such_an_entry_and_opens_nothing(self):
+        for entry in (BASE + 'requirements/REQ-1.md', BASE + 'requirements/REQ-1.md#AC1', writer.STATE_DIR + '/intent'):
+            seen = []
+            traced, adrs, findings = intent_files.read(contract(['docs/a.md', entry]), reader(FILES, seen))
+            self.assertEqual((traced, adrs, seen), ({}, {}, []))
+            self.assertEqual(findings, ['contract: traces_to names a file of the intent folder by its path: ' + entry])
+
+
+class ProfilesOf(unittest.TestCase):
+    """TASK-358 AC1 and AC4."""
+
+    REQ2 = ('---\nid: REQ-2\nversion: v1\ntitle: T\nevidence_profile:\n  security: [b, a]\n'
+            '  architecture: [human_review]\n---\n')
+    PLAIN = '---\nid: REQ-3\nversion: v1\ntitle: T\n---\n'
+    SPEC = '---\nid: SPEC-1\nversion: v1\ntitle: S\ntraces_to: [REQ-2, REQ-3, REQ-1]\n---\n'
+    ALL = dict(FILES, **{BASE + 'requirements/REQ-2.md': REQ2, BASE + 'requirements/REQ-3.md': PLAIN,
+                         BASE + 'specs/SPEC-1.md': SPEC})
+
+    def test_a_requirement_gives_its_profile_with_sorted_dimensions(self):
+        self.assertEqual(intent_files.profiles_of('REQ-2', named(self.ALL)), ([('REQ-2', [
+            {'dimension': 'architecture', 'evidence_types': ['human_review']},
+            {'dimension': 'security', 'evidence_types': ['b', 'a']}])], None))
+        self.assertEqual(intent_files.profiles_of('REQ-3', named(self.ALL)), ([], None))
+
+    def test_a_specification_gives_the_profiles_of_the_requirements_it_names(self):
+        seen = []
+        found, finding = intent_files.profiles_of('SPEC-1', named(self.ALL, seen))
+        self.assertIsNone(finding)
+        self.assertEqual([x for x, _ in found], ['REQ-2', 'REQ-1'])
+        self.assertEqual(seen, [BASE + 'specs/SPEC-1.md'] + [BASE + 'requirements/REQ-%d.md' % n for n in (2, 3, 1)])
+
+    def test_each_refusal_is_one_finding(self):
+        for ident, files, word in (
+                ('REQ-1', {}, ' is missing'),
+                ('REQ-1', {BASE + 'requirements/REQ-1.md': 'x\n'}, 'no front-matter block'),
+                ('REQ-1', {BASE + 'requirements/REQ-1.md': None}, 'no text'),
+                ('SPEC-1', {BASE + 'specs/SPEC-1.md': self.SPEC}, ' is missing'),
+                ('SPEC-1', dict(self.ALL, **{BASE + 'requirements/REQ-3.md': 'x\n'}), 'no front-matter block'),
+                ('ADR-3', self.ALL, 'no requirement or specification id'),
+                ('docs/a.md', self.ALL, 'no requirement or specification id'),
+                (None, self.ALL, 'no requirement or specification id')):
+            found, finding = intent_files.profiles_of(ident, named(files))
+            self.assertIsNone(found, (ident, word))
+            self.assertIn(word, finding)
+
+    def test_two_calls_share_no_container(self):
+        first, _ = intent_files.profiles_of('REQ-2', named(self.ALL))
+        second, _ = intent_files.profiles_of('REQ-2', named(self.ALL))
+        first[0][1][1]['evidence_types'].append('z')
+        self.assertEqual(second[0][1][1]['evidence_types'], ['b', 'a'])
+
+    def test_version_of_gives_a_finding_for_a_text_that_is_no_str(self):
+        for text in (None, b'x', 3):
+            self.assertEqual(intent_files.version_of('REQ-1', text, named({})),
+                             (None, BASE + 'requirements/REQ-1.md: no text'))
+        version, finding = intent_files.version_of('SPEC-1', self.SPEC, named({BASE + 'requirements/REQ-2.md': None}))
+        self.assertIsNone(version)
+        self.assertIn('no text', finding)
 
 if __name__ == '__main__':
     unittest.main()

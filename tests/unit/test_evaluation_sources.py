@@ -15,7 +15,7 @@ import unittest
 from unittest import mock
 
 from aieos_bootstrap import (base_files, base_inputs, eval_inputs, evaluation, evaluation_derive, evaluation_policy,
-                             evaluation_sources, gitread, intent_map, scope_reconcile)
+                             evaluation_sources, gitread, governor, intent_map, scope_reconcile)
 
 HERE = pathlib.Path(__file__).resolve()
 ROOT = str(HERE.parents[2])
@@ -1297,13 +1297,13 @@ class TASK357TheIdKeys(Base):
         self.assertEqual([(x['path'], x['commit']) for x in a['provenance'] if x.get('path') in (key, REQ_PATH)],
                          [(key, p), (REQ_PATH, p)])
 
-    def test_a_traced_id_is_refused_with_or_without_intent_versions(self):
-        for entry in ('REQ-1', 'SPEC-1', 'SPEC-1.2', 'ADR-1'):
+    def test_a_traced_adr_id_is_refused_with_or_without_intent_versions(self):
+        for entry in ('ADR-1',):
             for state in ('', entities_state({'docs/a.md': sha('alpha\n')})):
                 text = contract_text(state).replace('  - docs/a.md\n', '  - docs/a.md\n  - %s\n' % entry)
                 g, p, e = scenario(contract=text)
                 a = self.refused(load(g, p, e), 'intent')
-                self.assertIn('traces_to holds the id %s,' % entry, a)
+                self.assertIn('traces_to holds the ADR id ' + entry, a)
 
 
 class AC3TheIntentStep(Base):
@@ -1522,6 +1522,111 @@ class AC7TheModule(unittest.TestCase):
         after = load(g, p, e)
         self.assertNotEqual(before['changed_paths'], after['changed_paths'])
 
+
+REQ2_PATH = '.aieos/intent/requirements/REQ-2.md'
+SPEC_PATH = '.aieos/intent/specs/SPEC-1.md'
+REQ_P = ('---\nid: REQ-1\nversion: v2\ntitle: T\nevidence_profile:\n  security: [human_security_review]\n'
+         '  architecture: [human_review]\n---\n')
+REQ2_P = '---\nid: REQ-2\nversion: v1\ntitle: T\n---\n'
+SPEC_P = '---\nid: SPEC-1\nversion: v1\ntitle: S\ntraces_to: [REQ-1, REQ-2]\n---\n'
+OWN = [{'dimension': 'architecture', 'evidence_types': ['human_review']},
+       {'dimension': 'security', 'evidence_types': ['human_security_review']}]
+POLICY_EMPTY = 'requirement_profiles: []\n'
+POLICY_REQ2 = ('requirement_profiles:\n  - id: REQ-2\n    add:\n'
+               '      - {dimension: data, evidence_types: [data_check]}\n')
+DATA = [{'dimension': 'data', 'evidence_types': ['data_check']}]
+
+
+class TASK358TracedProfiles(Base):
+    """TASK-358: the profile of a traced requirement is in the evaluation."""
+
+    def run_with(self, traces, files, state='', policy=POLICY_EMPTY, evaluated=None):
+        base = dict(REAL, **files)
+        self.assertEqual(base[POLICY].count(POLICY_EMPTY), 1)
+        base[POLICY] = base[POLICY].replace(POLICY_EMPTY, policy)
+        text = contract_text(state).replace('  - docs/a.md\n', ''.join('  - %s\n' % t for t in traces))
+        g = Git()
+        p = g.commit(g.tree_of(base), message='policy\n')
+        tree = dict(base, **{CONTRACT_PATH: text, 'src/x.py': 'x'})
+        tree.update(evaluated or {})
+        e = g.commit(g.tree_of(tree), parents=(p,), message=message_of())
+        g.diffs[e] = b'src/x.py\x00'
+        return load(g, p, e), p
+
+    def present(self, traces, files, **over):
+        a, p = self.run_with(traces, files, **over)
+        self.assertEqual(a['result'], 'present', a['findings'])
+        return a, p
+
+    def test_a_traced_requirement_adds_its_profile_under_its_id(self):
+        for state in ('', entities_state({'REQ-1': 'v2'})):
+            a, p = self.present(['REQ-1'], {REQ_PATH: REQ_P}, state=state)
+            self.assertEqual(a['sources']['requirement_profiles'], [{'id': 'REQ-1', 'add': OWN}])
+            self.assertEqual([x['commit'] for x in a['provenance'] if x.get('path') == REQ_PATH], [p])
+
+    def test_the_files_are_read_at_the_policy_ref_and_not_at_the_evaluated_commit(self):
+        a, _ = self.present(['SPEC-1'], {SPEC_PATH: SPEC_P, REQ_PATH: REQ_P, REQ2_PATH: REQ2_P},
+                            evaluated={SPEC_PATH: 'x\n', REQ_PATH: REQ_PATH, REQ2_PATH: 'x\n'})
+        self.assertEqual(a['sources']['requirement_profiles'], [{'id': 'SPEC-1', 'add': OWN}])
+        self.assertEqual([x['path'] for x in a['provenance'] if x.get('path', '').startswith('.aieos/')],
+                         [SPEC_PATH, REQ_PATH, REQ2_PATH])
+
+    def test_a_requirement_without_a_profile_adds_nothing(self):
+        a, _ = self.present(['REQ-2'], {REQ2_PATH: REQ2_P})
+        self.assertEqual(a['sources']['requirement_profiles'], [])
+
+    def test_the_profile_counts_in_derive_inputs(self):
+        a, _ = self.present(['SPEC-1', 'REQ-1'], {SPEC_PATH: SPEC_P, REQ_PATH: REQ_P, REQ2_PATH: REQ2_P},
+                            policy=POLICY_REQ2)
+        sources = a['sources']
+        self.assertEqual([x['id'] for x in sources['requirement_profiles']], ['REQ-2', 'SPEC-1', 'SPEC-1', 'REQ-1'])
+        values = dict(sources, contract={'traces_to': ['SPEC-1', 'REQ-1'], 'risk': 'high', 'owner_kept_act': False,
+                                         'verification_plan': ['G0']}, changed_paths=a['changed_paths'])
+        del values['intent_versions']
+        profile = {x['dimension']: x['evidence_types']
+                   for x in governor.derive_inputs(values)['evidence_profile']}
+        for dimension, kind in (('security', 'human_security_review'), ('architecture', 'human_review'),
+                                ('data', 'data_check')):
+            self.assertEqual(profile[dimension].count(kind), 1, profile)
+        for entry in sources['default_profiles']['high']:
+            self.assertLessEqual(set(entry['evidence_types']), set(profile[entry['dimension']]))
+
+    def test_a_policy_profile_of_a_requirement_named_by_a_specification_counts(self):
+        files = {SPEC_PATH: SPEC_P, REQ_PATH: REQ_P, REQ2_PATH: REQ2_P}
+        a, _ = self.present(['SPEC-1'], files, policy=POLICY_REQ2)
+        self.assertEqual(a['sources']['requirement_profiles'],
+                         [{'id': 'REQ-2', 'add': DATA}, {'id': 'SPEC-1', 'add': OWN}, {'id': 'SPEC-1', 'add': DATA}])
+        seen, stack = set(), [a]
+        while stack:
+            item = stack.pop()
+            if type(item) in (dict, list):
+                self.assertNotIn(id(item), seen)
+                seen.add(id(item))
+                stack.extend(item.values() if type(item) is dict else item)
+
+    def test_an_open_gap_stays_an_open_gap(self):
+        files = {SPEC_PATH: SPEC_P, REQ_PATH: REQ_P, REQ2_PATH: REQ2_P}
+        a, _ = self.present(['SPEC-1'], files, policy='requirement_profiles: gap\n')
+        self.assertIsNone(a['sources']['requirement_profiles'])
+        a, _ = self.run_with(['SPEC-1'], {}, policy='requirement_profiles: gap\n')
+        self.refused(a, 'intent')
+
+    def test_an_absent_or_refused_file_is_refused(self):
+        good = {SPEC_PATH: SPEC_P, REQ_PATH: REQ_P, REQ2_PATH: REQ2_P}
+        for traces, files, word in (
+                (['REQ-1'], {}, 'is missing'),
+                (['REQ-1'], {REQ_PATH: 'x\n'}, 'no front-matter block'),
+                (['docs/a.md', 'REQ-1'], {'docs/a.md': 'a\n'}, 'is missing'),
+                (['SPEC-1'], {}, 'is missing'),
+                (['SPEC-1'], {SPEC_PATH: SPEC_P, REQ_PATH: REQ_P}, 'is missing'),
+                (['SPEC-1'], dict(good, **{REQ2_PATH: 'x\n'}), 'no front-matter block')):
+            a, _ = self.run_with(traces, files)
+            self.assertIn(word, self.refused(a, 'intent'), traces)
+
+    def test_a_path_into_the_intent_folder_is_refused(self):
+        for entry in (REQ_PATH, REQ_PATH + '#AC1', './' + REQ_PATH, '.AIEOS/intent', '.aieos\\intent\\x'):
+            a, _ = self.run_with([entry], {REQ_PATH: REQ_P})
+            self.assertIn('by its path', self.refused(a, 'intent'), entry)
 
 if __name__ == '__main__':
     unittest.main()

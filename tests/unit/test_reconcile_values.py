@@ -61,15 +61,21 @@ def row(path, n, text):
 class Readers:
     """Stand-ins for base_files.read_file (files by path) and base_inputs.contract_at (contracts by task id)."""
 
-    def __init__(self, files, contracts):
+    def __init__(self, files, contracts, at=COMMIT):
+        self.at = at
         self.files = files
         self.contracts = contracts
         self.calls = []
 
     def read_file(self, repo, commit, path, read=None):
+        """The files stand at the commit self.at alone. As base_files does, the finding for a file whose folder holds
+        nothing names the folder."""
         self.calls.append(path)
-        if path in self.files:
+        if commit == self.at and path in self.files:
             return {'blob': TREE, 'text': self.files[path]}, None
+        folder = path.rsplit('/', 1)[0]
+        if path.startswith('.aieos/') and not any(x.startswith(folder + '/') for x in self.files):
+            return None, ['%s is missing' % folder]
         return None, ['%s is missing' % path]
 
     def contract_at(self, repo, commit, task_id, read=None):
@@ -166,7 +172,7 @@ def files(**more):
 
 def produce(log, table, contracts, policy=PRESENT, commit=COMMIT, **kw):
     """values_at with the stand-in readers; policy is the policy reader's answer."""
-    readers = Readers(table, contracts)
+    readers = Readers(table, contracts, at=commit)
     with mock.patch.object(rv.base_files, 'read_file', readers.read_file), \
             mock.patch.object(rv.base_inputs, 'contract_at', readers.contract_at), \
             mock.patch.object(rv.evaluation_policy, 'read_evaluation_policy', return_value=policy):
@@ -318,7 +324,7 @@ class V5IntentCurrent(unittest.TestCase):
         details = [u['detail'] for u in got['uncovered']]
         self.assertEqual(len(details), 2)
         self.assertEqual(details[0], 'intent_current, ADR-1: .aieos/intent/decisions/ADR-1.md: its id is not ADR-1')
-        self.assertEqual(details[1], 'intent_current, SPEC-9: .aieos/intent/specs/SPEC-9.md is missing')
+        self.assertEqual(details[1], 'intent_current, SPEC-9: .aieos/intent/specs is missing')
         # a start refuses for the refused file and not for the absent one (stale_trigger, step "values")
         from aieos_bootstrap import stale_trigger
         self.assertEqual(stale_trigger._intent_failures(got['uncovered']), details[:1])
