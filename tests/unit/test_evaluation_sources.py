@@ -1655,6 +1655,7 @@ class TASK359NamedEntries(Base):
                       self.refused(a, 'intent'), entry)
 
     def test_an_entry_that_names_no_file_is_refused(self):
+        # "docs/a b.md" is committed here: the reader refuses its name, for the space.
         for entry in ('docs/missing.md', 'docs', 'docs/*.md', 'REQ_1', 'REQ-1/', 'file:///E:/x/docs/a.md',
                       '~/x/docs/a.md', 'E:/x/docs/a.md', 'docs/a b.md', '"#AC1"'):
             a, _ = self.run_with([entry], {}, evaluated={'docs/a b.md': 'x'})
@@ -1684,6 +1685,30 @@ class TASK359NamedEntries(Base):
             self.assertEqual(len(a['provenance']), len(plain['provenance']), entry)
             self.assertEqual(a['sources'], plain['sources'], entry)
             self.assertEqual(a['changed_paths'], plain['changed_paths'], entry)
+            self.assertEqual([sorted(x) for x in a['provenance']], [sorted(x) for x in plain['provenance']], entry)
+
+    def test_the_read_at_the_policy_ref_of_a_path_key_still_refuses_its_bytes_and_size(self):
+        # The evaluated commit holds a good docs/a.md, so the refusal is that of the read at the policy ref.
+        data = b'\xff\xfe'
+        digest = hashlib.sha256(data).hexdigest()
+        row = '| A1 | `docs/a.md` revision 3 (%s) |\n' % digest
+        big = 'x' * (base_files.MAX_BYTES + 1)
+        for word, over in (('UTF-8', dict(traced={'docs/a.md': data}, dm=row,
+                                          state=entities_state({'docs/a.md': digest}))),
+                           ('MAX_BYTES', dict(traced={'docs/a.md': big}))):
+            detail = self.refused(load(*intent_scenario(evaluated={'docs/a.md': 'x'}, **over)), 'intent')
+            self.assertIn(word, detail)
+            self.assertNotIn('traces_to names', detail, word)
+
+    def test_the_forms_are_refused_before_the_names_and_the_names_before_the_ids(self):
+        a, _ = self.run_with(['docs/missing.md', 'ADR-1'], {})
+        self.assertIn('traces_to holds the ADR id ADR-1', self.refused(a, 'intent'))
+        a, _ = self.run_with(['REQ-1', 'docs/missing.md'], {})
+        self.refused_naming(a, 'docs/missing.md')
+
+    def test_an_entry_that_is_no_text_is_left_to_the_next_step(self):
+        a, _ = self.run_with(['a: b'], {})
+        self.assertEqual(a['result'], 'present', a['findings'])
 
 
 if __name__ == '__main__':
