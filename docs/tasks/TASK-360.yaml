@@ -1,0 +1,252 @@
+# Task contract TASK-360 (row T7 of master plan section 8, the fourth small task: DEF-0105, `aieos import`; session a8e50aac-87a1-4948-a7ea-3f7e99a12969, 2026-12-27; the next free id after docs/tasks/TASK-359.yaml).
+# Authority: DEF-0105; D-11672 (the task and why it blocks v0.1); D-11707 (5); the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and its hash and the forbidden list are filled by machine (make_c.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES, in launcher.py: (a) the template of `aieos import` writes read_set paths [] in place of "**", as `aieos run` does with no traced file (DEF-0142, DEF-0105): the Work Order's compiler adds the write set's files itself, and a read set of every file of a large repository is past its bound, so such a task could not be launched; the docstring of import_task says so. (b) the docstring of run_task states the read set it writes (TASK-208's review). (c) the docstring of _run_trace_ok and the finding text of _run_trace_findings say that the check is of a form, no longer that every reader takes the entry. No check, refusal or accepted input of `aieos run` or `aieos import` changes; what the Resume Check compares for an imported task does: known limit (2).
+# TESTS: (a) tests/unit/test_cli_import.py holds the new template; (b) tests/unit/test_cli_run.py: the new finding text, a trace that is also a write path, and the kind asserted beside the read set; (c) tests/property/test_run_read_set_properties.py reads each written contract through task_contract.parse_contract too (which gives no read set), beside the compiler's reader; (d) tests/unit/test_resume_check.py: check 6 (which articles apply) with a narrowed read set.
+# EXISTING TESTS THAT CHANGE (run in a scratch clone with the template and the text changed): four tests of test_cli_import.py, which compare the template or its hash, and test_the_trace_argument_refusals of test_cli_run.py, which compares the finding text. No other expected value changes.
+# OUT OF SCOPE: the engines, resume_check.py, the compiler, the governor, task_contract.py; the specifications (none states the read set of `aieos import` as "**"); the workflow.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'launcher\.py|import_task|run_task|_run_trace|aieos import|test_cli_import|test_cli_run|test_run_read_set'; 40 files, sha256 f79fac2a6002d67280f22e5f5a3c8afbfb4e0752405057375fbb22b006cf5ccc; 10 of them open. DEF-0030: not taken (4): the launcher.py note on the trigger at submit is true while no call site at submit exists. DEF-0101: not taken (3): its remaining requirements need their own design; the docstring sentences were corrected by TASK-348. DEF-0105: taken in part: points (1) and (2) of the entry of 2026-12-23 and the launcher.py sentences above _run_trace_ok; it stays open. DEF-0131: not taken (4): its event is a task that changes launcher.py for REPLAN or ESCALATE. DEF-0157: not taken (3): recovery of a half-written append needs its own design; the append of import_task is not changed. DEF-0233: not taken (3): the recovery walk needs its own design. DEF-0237: not taken (4): its event is a write set with test_launcher.py or test_writer_files.py. DEF-0256: not taken (3): the four readers are not changed here. DEF-0265: not taken (4): what is left needs reverify.py, cli.py or test_writer_files.py. DEF-0269: not taken (4): neither _run_kept_path nor _run_contract is changed.
+# MEASURED BEFORE THIS CONTRACT (scratch clone, the change of launcher.py without new tests): test_cli_import 4 of 30 fail and test_cli_run 1 of 83, the five named above; test_run_read_set_properties 2 of 2 and tests/integration/test_writer_files.py 59 of 59 pass.
+# BATCH (point (6) (c)): DEF-0105 stays open (its other links); this task closes no item.
+# SIZE (rule 15): outside tests 1 file, about 15 changed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md rule R3: src/** and tests/** match). owner_kept_act is false: no write-set path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result. A change that touches tests: no auto-accept (GOV-003, INV-011).
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src; a base test may fail only if this contract changes it; the failing list is computed by a local run at the code commit and stated in the code-commit request; any other failing base test is a stop.
+# KNOWN LIMITS: (1) the Work Order of an imported task holds no file of the repository but those of its write set that exist, and only the components its write set meets; the session reads the repository itself; (2) for an imported task the Resume Check then takes only the write set, the derived paths and the recorded reads: check 3 no longer fires on a change of another file, one that the session read and no record holds included (CONTINUE in place of CONTINUE_WITH where it was the only change); check 6 and the Work Order's articles no longer take an article whose structured scope lies outside them, unless the contract lists it, and the template lists none; the read-set facts that reconciliation compares are narrower in the same way. These are the limits that TASK-208 accepted for `aieos run`; (3) no test launches an imported task on a repository past the compiler's bound.
+task: TASK-360
+contract_version: v1
+task_type: implementation
+objective: >-
+  The read set of a task made by `aieos import` no longer grows with the repository past the bounds of the Work Order's
+  inputs, and the read set that `aieos run` and `aieos import` write is stated and tested.
+traces_to:
+  - docs/Deferred/DEF-0105-the-zero-friction-paths-open-links.md
+input_state:
+  base_commit: 1f82e28f5838298f67a843226f13e8656656fa11
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0105-the-zero-friction-paths-open-links.md: 8f60a27b6d33ed73e149a3e7e327b4218196d623d5b67039eb2c38a5d9132a01
+    docs/specs/spec-03-resume-check-and-decision-engine.md: dcb6ce7856d74717fab3f7c6a0b08fda38484d0729c3b99cffca93f400ae6dde
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 34e0c59e61fb62a903d2011d6dcd197563f170d2dae2fd64e552e99f6f1c4493
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_cli_import.py
+    - tests/unit/test_cli_run.py
+    - tests/unit/test_resume_check.py
+    - tests/property/test_run_read_set_properties.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0105-the-zero-friction-paths-open-links.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/context_compiler.py
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/task_contract.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - tests/property/test_ac_coverage_properties.py
+  - tests/property/test_ac_tests_properties.py
+  - tests/property/test_autonomy_properties.py
+  - tests/property/test_base_files_properties.py
+  - tests/property/test_base_inputs_properties.py
+  - tests/property/test_claude_code_channel_properties.py
+  - tests/property/test_claude_code_hook_properties.py
+  - tests/property/test_claude_code_pretool_hook_properties.py
+  - tests/property/test_claude_code_properties.py
+  - tests/property/test_claude_code_read_hook_properties.py
+  - tests/property/test_claude_code_reads_properties.py
+  - tests/property/test_claude_code_shell_allow_properties.py
+  - tests/property/test_claude_code_store_properties.py
+  - tests/property/test_claude_starter_properties.py
+  - tests/property/test_conformance_cb_properties.py
+  - tests/property/test_conformance_properties.py
+  - tests/property/test_conformance_rc_properties.py
+  - tests/property/test_conformance_risk_properties.py
+  - tests/property/test_context_compiler_properties.py
+  - tests/property/test_contract_path_properties.py
+  - tests/property/test_defer_command_properties.py
+  - tests/property/test_deferred_item_record_properties.py
+  - tests/property/test_deferred_touch_properties.py
+  - tests/property/test_drift_properties.py
+  - tests/property/test_evaluation_properties.py
+  - tests/property/test_eventlog_properties.py
+  - tests/property/test_execution_properties.py
+  - tests/property/test_gitread_properties.py
+  - tests/property/test_governor_properties.py
+  - tests/property/test_intent_files_properties.py
+  - tests/property/test_intent_layer_properties.py
+  - tests/property/test_listed_change_check_properties.py
+  - tests/property/test_mcp_server_properties.py
+  - tests/property/test_read_set_record_properties.py
+  - tests/property/test_reconcile_properties.py
+  - tests/property/test_records_execution_properties.py
+  - tests/property/test_records_properties.py
+  - tests/property/test_recovery_properties.py
+  - tests/property/test_resume_check_properties.py
+  - tests/property/test_runner_cb_properties.py
+  - tests/property/test_runner_properties.py
+  - tests/property/test_runner_rc_properties.py
+  - tests/property/test_runner_risk_properties.py
+  - tests/property/test_scope_drift_properties.py
+  - tests/property/test_scope_reconcile_properties.py
+  - tests/property/test_session_violation_properties.py
+  - tests/property/test_stale_properties.py
+  - tests/property/test_startup_properties.py
+  - tests/property/test_submit_properties.py
+  - tests/property/test_t0_properties.py
+  - tests/property/test_task_contract_properties.py
+  - tests/property/test_verification_records_properties.py
+  - tests/property/test_writer_properties.py
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/evaluation_sources.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_files.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/main_run.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/scope_review.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The contract that import_task writes holds read_set paths [] and no "**"; a test compares the whole text; a test
+      shows that the compiler's inputs of that contract choose no file that is not in its write set.
+  - AC2: >-
+      `aieos run` with a trace that is also a write path writes it in the write set, in traces_to with its version and
+      in the read set, and a test says so; the read-set test names the kind of each case.
+  - AC3: >-
+      The property test reads each written contract through the compiler's reader, which gives the read set the contract
+      holds, and through task_contract.parse_contract, which reads it with no finding and gives its task and its write
+      set (it gives no read set).
+  - AC4: >-
+      Tests of check 6 with a read set that names one file and an article that the contract does not list, violated at
+      HEAD: the article applies and the check gives ESCALATE when its scope meets that file or a write-set path; it does
+      not apply when its scope meets neither, and the same article applies when the read set is "**".
+  - AC5: >-
+      Every new test passes; the test of AC1 fails with the old template; a mutant that puts "**" back and one that
+      drops the traced files from the read set are each killed by a named test; the docstrings of import_task, run_task
+      and _run_trace_ok say what the code does; the figures are stated in the code-commit request.
+  - AC6: >-
+      The diff is read whole by the decision agent; it changes only paths of the write set.
+  - AC7: >-
+      Scope and suite, by machine at the code commit (rule 17): each changed path's SHA-256, size, line count and numstat
+      against the base; no added line holds a CR, a tab or a non-ASCII character; deterministic_rule and OPS-003 report 0
+      findings. The whole suite passes, one module per run, in a clone at the code commit, its counts stated.
+  - AC8: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK; the
+      INV-010 replay step passes; the rule steps report 0 findings; OPS-002 reports 0 of the changed paths owner-kept; the
+      GOV-003 base tests step reports no failing test outside the test files of the write set; the INV-010 step's totals
+      line shows failed: 0. The expected shape is written before the push.
+  - AC9: >-
+      Reviews and limits, stated at acceptance: a Haiku 5.5 reviewer and a separate decision_agent_review, bound to the
+      evaluated commit, each finding classed B, U or W: whether any check or refusal of aieos run or aieos import changed;
+      whether a contract that was accepted is now refused; whether each test checks what its name says; whether each
+      docstring says what the code does. DEF-0105 gets a dated Log line; each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/launcher.py, tests/unit/test_cli_import.py, tests/unit/test_cli_run.py, tests/unit/test_resume_check.py, tests/property/test_run_read_set_properties.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
