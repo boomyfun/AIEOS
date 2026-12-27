@@ -1248,7 +1248,7 @@ REQ_FILE = '---\nid: REQ-1\nversion: v2\ntitle: T\n---\n'
 
 
 class TASK357TheIdKeys(Base):
-    """TASK-357 AC3: an id key is read at the policy ref; a traced id is refused."""
+    """TASK-357 AC3: an id key is read at the policy ref; a traced ADR id is refused."""
 
     def test_an_id_key_alone_reads_no_matrix(self):
         g, p, e = intent_scenario(traced={REQ_PATH: REQ_FILE}, dm='no rows\n', state=entities_state({'REQ-1': 'v2'}))
@@ -1627,6 +1627,22 @@ class TASK358TracedProfiles(Base):
         for entry in (REQ_PATH, REQ_PATH + '#AC1', './' + REQ_PATH, '.AIEOS/intent', '.aieos\\intent\\x'):
             a, _ = self.run_with([entry], {REQ_PATH: REQ_P})
             self.assertIn('by its path', self.refused(a, 'intent'), entry)
+
+    def test_an_id_written_another_way_is_refused(self):
+        for entry in ('req-1', 'REQ-1.md', './REQ-1', 'REQ-1#AC1'):
+            a, _ = self.run_with([entry], {REQ_PATH: REQ_P})
+            self.assertIn('an id written another way', self.refused(a, 'intent'), entry)
+
+    def test_an_absolute_path_into_the_intent_folder_is_refused(self):
+        for entry in ('E:/x/' + REQ_PATH, '/x/' + REQ_PATH):
+            a, _ = self.run_with([entry], {REQ_PATH: REQ_P})
+            self.assertIn('by its path', self.refused(a, 'intent'), entry)
+
+    def test_an_ordinary_path_is_evaluated_as_before(self):
+        for entry in ('docs/REQ-1.md', 'docs/a.md', 'E:/x/docs/a.md'):
+            a, _ = self.present([entry], {})
+            self.assertEqual(a['sources']['requirement_profiles'], [], entry)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -15,7 +15,8 @@ sources holds exactly the twelve keys of eval_inputs, in the order of eval_input
 without duplicate of the task's change at evaluated_commit; provenance lists the facts that only the loader knows (the
 path, the commit, the blob id and the sha256 of the UTF-8 bytes of each of the three files read at policy_ref, then the
 pin, then the SHA-256 of the contract with the evaluated commit, then the same four facts of the file of each id of
-traces_to in its order, each followed by the files of the requirements it names that were not read before, then, when
+traces_to in its order, each followed by the files of the requirements it names, where a file that was read before has
+no second entry, then, when
 the versions are mapped, those facts of the decision matrix where there is a path key, of the file of each id key that
 was not read before, in sorted order and followed in the same way, and of the file of each path in sorted order, and
 last the note on intent_versions); findings is []. The source intent_versions is the map of each entity of
@@ -31,7 +32,8 @@ steps. Every answer, present or refused, is then checked once with evaluation_de
 there gives a refusal with the reason plain (that refusal is not checked again).
 
 The contract is read at evaluated_commit by base_inputs.contract_at (a refusal there: reason contract). A traces_to
-that holds an ADR id, or a path into the intent folder (intent_files.names_an_intent_file), is refused first. Then, for
+that holds an ADR id, a path into the intent folder (intent_files.names_an_intent_file) or an id written another way
+(intent_files.is_an_id_written_another_way) is refused first. No file of any other entry that is no id is opened. For
 each REQ or SPEC id of traces_to, its file, and for a specification the file of each requirement it names, is read at
 policy_ref, with or without intent_versions; an absent file and a file that a rule of specification 2 section 10a
 refuses are refused. Each requirement counted that has an evidence_profile adds {id: the traced id, add} to the source
@@ -249,6 +251,8 @@ def _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance, profi
             raise _Refuse('intent', 'traces_to holds the ADR id ' + entry)
         if intent_files.names_an_intent_file(entry):
             raise _Refuse('intent', 'traces_to names a file of the intent folder by its path: ' + entry)
+        if intent_files.is_an_id_written_another_way(entry):
+            raise _Refuse('intent', 'traces_to holds an id written another way: ' + entry)
     texts = {}
 
     def text_at(path):

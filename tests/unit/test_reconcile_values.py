@@ -68,8 +68,8 @@ class Readers:
         self.calls = []
 
     def read_file(self, repo, commit, path, read=None):
-        """The files stand at the commit self.at alone. As base_files does, the finding for a file whose folder holds
-        nothing names the folder."""
+        """The files stand at the commit self.at alone. A file under the state directory whose folder holds nothing is
+        reported missing by that folder, a shorter form than base_files', which names the first part that is missing."""
         self.calls.append(path)
         if commit == self.at and path in self.files:
             return {'blob': TREE, 'text': self.files[path]}, None

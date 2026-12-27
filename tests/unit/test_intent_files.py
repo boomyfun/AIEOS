@@ -289,5 +289,38 @@ class ProfilesOf(unittest.TestCase):
         self.assertIsNone(version)
         self.assertIn('no text', finding)
 
+
+class OtherWritingsAndAbsolutePaths(unittest.TestCase):
+    """TASK-358 AC2, the mend of D-11701: an id written another way, and an absolute path into the intent folder."""
+
+    OTHER = ('req-1', 'Req-1', 'spec-1.2', 'adr-1', ' REQ-1', 'REQ-1 ', 'REQ-1#AC1', 'REQ-1.md', 'REQ-1.MD', './REQ-1',
+             '.\\REQ-1', './ REQ-1', '././req-1.md#AC1')
+
+    def test_each_other_writing_of_an_id(self):
+        for entry in self.OTHER:
+            self.assertTrue(intent_files.is_an_id_written_another_way(entry), entry)
+
+    def test_an_id_and_an_ordinary_path_are_no_other_writing(self):
+        for entry in ('REQ-1', 'SPEC-1', 'ADR-1', 'docs/REQ-1.md', 'docs/a.md', '../REQ-1', 'a/REQ-1', 'REQ-1/x',
+                      'REQ', 'REQ-1x', 'x.md', '', None, 3):
+            self.assertFalse(intent_files.is_an_id_written_another_way(entry), entry)
+
+    def test_read_refuses_another_writing_and_opens_nothing(self):
+        for entry in self.OTHER:
+            seen = []
+            traced, adrs, findings = intent_files.read(contract(['docs/a.md', entry]), reader(FILES, seen))
+            self.assertEqual((traced, adrs, seen), ({}, {}, []), entry)
+            self.assertEqual(findings, ['contract: traces_to holds an id written another way: ' + entry])
+
+    def test_an_absolute_path_into_the_folder(self):
+        state = writer.STATE_DIR
+        for entry in ('E:/AIEOS/' + BASE + 'requirements/REQ-1.md', 'c:\\x\\' + state + '\\intent\\x',
+                      'E:' + BASE + 'x', '/home/u/repo/' + BASE + 'x',
+                      '\\\\host\\share\\' + BASE + 'x', ' ' + BASE + 'x'):
+            self.assertTrue(intent_files.names_an_intent_file(entry), entry)
+        for entry in ('E:/x/docs/a.md', '/x/' + state + '/handoffs/y', 'E:/x/' + state + '/intention/y'):
+            self.assertFalse(intent_files.names_an_intent_file(entry), entry)
+
+
 if __name__ == '__main__':
     unittest.main()

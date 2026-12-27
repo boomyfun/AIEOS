@@ -7,18 +7,20 @@ intent_versions key of one of these forms is an id; any other is a path and is n
 read(contract, read_text) returns (traced, adrs, findings). traced is {id: text} for the requirement and specification
 ids of traces_to, adrs is {id: text} for the ADR ids among the keys of input_state.intent_versions. With any finding
 both maps are empty. The module opens no file and starts no process: every text is given by its caller, or comes from
-a reader the caller passes, which reads at the commit the caller names. The reader of read(contract, read_text) gives
-the text of a file and raises for a file it cannot give; that exception is not caught here. A requirement named only
+a reader the caller passes, which reads at the commit the caller names. The function that read(contract, read_text) is
+given gives the text of a file and raises for a file it cannot give; that exception is not caught here. A requirement
+named only
 by a traced specification is read and checked and is in neither map. A traces_to entry that is a path into the intent
-folder (names_an_intent_file) is a finding: such a file is named by its id alone.
+folder (names_an_intent_file) is a finding, for such a file is named by its id alone, and so is an entry that is an id
+written another way (is_an_id_written_another_way).
 
 version_of(ident, text, read_text) is for a reader that wants the version alone: (version, None), or (None, one
 finding). Its read_text(path) gives (text, None), or (None, why) for a file it cannot give; each requirement that a
 specification names is read through it and checked. A text that is no str is one finding.
 
 profiles_of(ident, read_text) is for the evaluation: for a requirement or specification id it gives the evidence
-profile of each requirement counted, (list, None), or (None, one finding). Its read_text is that of version_of. An
-exception that read_text raises is not caught by version_of or profiles_of.
+profile of each requirement counted that has one, (list, None), or (None, one finding). Its read_text is that of
+version_of. An exception that read_text raises is not caught by version_of or profiles_of.
 
 The front matter is the lines between two "---" lines, the first being the file's first line. Each is "key: value";
 traces_to is a list in square brackets on its line; evidence_profile is the key alone, followed by one line for each
@@ -64,19 +66,46 @@ def path_of(ident):
     return None
 
 
+def _plain_path(entry):
+    """The entry cut at its first "#", a backslash read as a slash, without spaces at its ends."""
+    return entry.split('#', 1)[0].replace('\\', '/').strip()
+
+
 def names_an_intent_file(entry):
-    """True for a traces_to entry that is a path into the intent folder, the folder itself or anything under it: the
-    entry is cut at its first "#", a backslash is read as a slash, "." and ".." are resolved, and letter case does not
-    count."""
+    """True for a traces_to entry that is a path into the intent folder, the folder itself or anything under it. The
+    entry is cut at its first "#", a backslash is read as a slash, spaces at its ends are left out, "." and ".." are
+    resolved (a ".." above the start is dropped) and letter case does not count. An entry that begins with a slash or a
+    drive letter is an absolute path, and it is one into the folder where the state directory followed by "intent"
+    stands anywhere in it."""
     if not isinstance(entry, str):
         return False
+    text = _plain_path(entry)
+    drive = re.match(r'[A-Za-z]:', text)
+    if drive:
+        text = text[2:]
+    absolute = drive is not None or _plain_path(entry).startswith('/')
     names = []
-    for name in entry.split('#', 1)[0].replace('\\', '/').split('/'):
+    for name in text.split('/'):
         if name == '..':
             del names[-1:]
         elif name not in ('', '.'):
             names.append(name.lower())
-    return names[:2] == [writer.STATE_DIR.lower(), 'intent']
+    pair = [writer.STATE_DIR.lower(), 'intent']
+    return any(names[k:k + 2] == pair for k in range(len(names) if absolute else 1))
+
+
+def is_an_id_written_another_way(entry):
+    """True for a traces_to entry that is no id and is one when it is cut at its first "#", spaces at its ends, "./"
+    before it and ".md" at its end are left out and its letters are read as capitals; a backslash is read as a slash."""
+    if not isinstance(entry, str) or kind_of(entry) is not None:
+        return False
+    text = _plain_path(entry)
+    while text.startswith('./'):
+        text = text[2:].strip()
+    text = text.upper()
+    if text.endswith('.MD'):
+        text = text[:-3].strip()
+    return kind_of(text) is not None
 
 
 def _list(value, where):
@@ -187,8 +216,9 @@ def _file(ident, read_text):
 def profiles_of(ident, read_text):
     """The evidence profiles that a traced requirement or specification id brings: (list, None), or (None, one
     finding). The list holds one (requirement id, add) for each requirement counted that has an evidence_profile, add
-    holding one {dimension, evidence_types} for each dimension in sorted order. The requirements counted are the id's
-    own file, or each requirement that a specification names. Another kind of id, a file that read_text cannot give and
+    holding one {dimension, evidence_types} for each dimension in sorted order. The requirement counted is that of the
+    id's own file, or for a specification each requirement that it names. Another kind of id, a file that read_text
+    cannot give and
     a file that a rule of specification 2 section 10a refuses each give the finding."""
     if kind_of(ident) not in ('requirement', 'specification'):
         return None, 'contract: %r is no requirement or specification id' % (ident,)
@@ -234,6 +264,8 @@ def read(contract, read_text):
             kind = kind_of(entry)
             if names_an_intent_file(entry):
                 raise _Refused('contract: traces_to names a file of the intent folder by its path: %s' % entry)
+            if is_an_id_written_another_way(entry):
+                raise _Refused('contract: traces_to holds an id written another way: %s' % entry)
             if kind == 'adr':
                 raise _Refused('contract: traces_to holds the ADR id %s' % entry)
             if kind is None:
