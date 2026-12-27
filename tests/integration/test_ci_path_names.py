@@ -29,7 +29,7 @@ READS = [
     'git -c core.quotepath=false diff --no-renames --name-only "$P" "$C" > "../c/$C.names"',
     'if grep -q \'^"\' "../c/$C.names"; then LOST=1; fi',
     'git diff --no-renames --text --no-ext-diff --no-textconv -U0 "$P" "$C" > "../c/$C.diff" || LOST=1',
-    'LC_ALL=C awk \'/^diff /{h=0; next} /^@@/{h=1; next} h && /^\\+/\' "../c/$C.diff" > "../c/$C.added" || LOST=1',
+    'LC_ALL=C awk -f ../added.awk "../c/$C.diff" > "../c/$C.added" || LOST=1',
     'git -c core.quotepath=false diff --no-renames --name-status "$P" "$C" | sed "s/^/${C:0:12} /" >> '
     '../changed-paths.txt',
 ]

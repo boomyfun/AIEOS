@@ -12,14 +12,14 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 TABLE_SHA256 = '47fddc5dc0ff82e2eee8ea3f7fa1db8a415ea47262bbdc7954c71067f72043d8'
-COLLECT_SHA256 = 'ecf6104f45426ab8e2552c45d889fec92a4cb01a7f98a7894705d1737481a640'
+COLLECT_SHA256 = 'f347d116751026e77eb108a23891d54a8cddf12d748e02e5de8142ebf554b36b'
 COLLECT_NAME = 'Collect the pushed commits and their changed paths'
 SEC_NAME = "SEC-002 pattern rules (every commit's added lines)"
 RULE_NAME = 'deterministic_rule (INV-001, INV-002, INV-004)'
 ARTICLES = (('INV-001', 'inv001'), ('INV-002', 'inv002'), ('INV-004', 'inv004'))
 ADDED = [
     r'''            git diff --no-renames --text --no-ext-diff --no-textconv -U0 "$P" "$C" > "../c/$C.diff" || LOST=1''',
-    r'''            LC_ALL=C awk '/^diff /{h=0; next} /^@@/{h=1; next} h && /^\+/' "../c/$C.diff" > "../c/$C.added" || LOST=1''',
+    r'''            LC_ALL=C awk -f ../added.awk "../c/$C.diff" > "../c/$C.added" || LOST=1''',
 ]
 WRITE = [
     "              for f in findings:",
