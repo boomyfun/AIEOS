@@ -107,3 +107,31 @@ DEF-0105 and DEF-0100 take dated lines. The line of DEF-0105 counts, because H2 
 
 ## The landing
 By D-11692: one push of the two commits to main, from 0904f6bfdd7ba3d0b54ce4d9b410c72aafd128a4 to 448904b10761a516cae3aa68ba019c152871c49d, no force; the local main followed by fast-forward. Main's CI at that commit: aieos-checks run 52034595336 and aieos-native run 52034595320, completed, success; the read by script ended "mismatches: 0" (tests 4885, 333 and 257; three verdict lines pass).
+
+## The count of batch 33 (master plan section 6 point (6) (c) with revision 24; decided by: decision agent (A41, A51), D-11709)
+Appended late. TASK-357 is the fifth accepted task of batch 33, so the batch ended at its acceptance; the count was not made then, and TASK-358 was accepted before it was found. The section "Running totals" above leaves it out.
+Command: `timeout 110 python C:/Users/Admin/AIEOS-REG0-lite/records-route/count_batches.py` (SHA-256 15df8555e436abf4fe6015649278465ab959f3107c202d5a37177459dbef9080), read-only, at main dea53c3bf269058a508dd41bbf5258af4620a37a. The lines of batch 33:
+
+```
+batch 33 (ended): tasks TASK-352 TASK-353 TASK-354 TASK-356 TASK-357
+  start cb68b691f4a6 end 1b99c9e9eb33
+  count at start 74; count at end 89 (open 74 + entries 15 + dropped 0); rise 15; rise without entries 0
+    entry: DEF-0030-eve: - 2026-12-26 (session a8e50aac; docs/runs/TASK-352-acceptance.md; decided by: decision agent (A41, A
+    entry: DEF-0030-eve: - 2026-12-26 (session a8e50aac; specification 4 revision 9, specification 7 revision 40 and docs/ope
+    entry: DEF-0030-eve: - 2026-12-26 (session a8e50aac; specification 2 revision 42, specification 4 revision 10 and specifi
+    entry: DEF-0030-eve: - 2026-12-26 (session a8e50aac; docs/runs/TASK-353-acceptance.md; decided by: decision agent (A41, A
+    entry: DEF-0030-eve: - 2026-12-27 (session a8e50aac; docs/runs/TASK-354-acceptance.md; decided by: decision agent (A41, A
+    entry: DEF-0030-eve: - 2026-12-27 (session a8e50aac; decided by: decision agent (A41, A51), D-11671): the specification s
+    entry: DEF-0095-the: - 2026-12-27 (session a8e50aac; decided by: decision agent (A41, A51), D-11672): the automated state
+    entry: DEF-0100-the: - 2026-12-27 (session a8e50aac; TASK-357; decided by: decision agent (A41, A51), D-11691): the sente
+    entry: DEF-0105-the: - 2026-12-27 (session a8e50aac; decided by: decision agent (A41, A51), D-11671, D-11672 and D-11673)
+    entry: DEF-0105-the: - 2026-12-27 (session a8e50aac; TASK-356, docs/runs/TASK-356-acceptance.md; decided by: decision age
+    entry: DEF-0105-the: - 2026-12-27 (session a8e50aac; TASK-357, docs/runs/TASK-357-acceptance.md; decided by: decision age
+    entry: DEF-0256-fou: - 2026-12-27 (session a8e50aac; TASK-356, docs/runs/TASK-356-acceptance.md; decided by: decision age
+    entry: DEF-0265-fiv: - 2026-12-26 (session a8e50aac; TASK-353, docs/runs/TASK-353-acceptance.md; decided by: decision age
+    entry: DEF-0265-fiv: - 2026-12-27 (session a8e50aac; TASK-354, docs/runs/TASK-354-acceptance.md; decided by: decision age
+    entry: DEF-0265-fiv: - 2026-12-27 (session a8e50aac; decided by: decision agent (A41, A51), D-11671): corrected in specif
+```
+
+By revision 24 an entry counts only if it records a new finding, and in doubt it counts. Of the 15 entries 10 count: DEF-0030 five (the pages of TASK-352, TASK-353 and TASK-354, and the two of D-11643 and D-11645), DEF-0105 two (the pages of TASK-356 and TASK-357), DEF-0265 three (TASK-353, TASK-354, and D-11671, in doubt). 5 do not count: DEF-0030 of D-11671 (texts revised), DEF-0095 of D-11672 (a ruling), DEF-0100 of TASK-357 and DEF-0256 of TASK-356 (progress), DEF-0105 of D-11671 to D-11673 (the design).
+So the rise is 10 (open 74 at both ends, dropped 0). It is due; its deferral is not used. No item was closed as done in the batch, so the totals of docs/runs/TASK-351-acceptance.md stand and this rise is added: owed in all 148 against 74 open. The roadmap orders the tasks (revision 24).
