@@ -1,0 +1,114 @@
+# Task contract TASK-365 (T10a: the autonomy levels read from the evaluation policy; session a8e50aac-87a1-4948-a7ea-3f7e99a12969, 2026-12-28; the next free id after docs/tasks/TASK-364.yaml).
+# Authority: DEF-0132 step 3; D-11785 (rulings (4) to (7)), which chooses this scope.
+# The base commit, the intent_versions value and the search result are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 8 paths. src/aieos_bootstrap: evaluation_policy.py reads one optional further key, levels, after the six (each of the four risk classes once, in order: "L1", or L2 with its change request and metrics; nothing else can be written); evaluation_derive.level_version names every class's level when one is at L2; evaluation_sources.py and eval_inputs.py pass the key on only when the policy holds it. tests/unit: the tests of the four modules.
+# THE POLICY FILE IS NOT CHANGED: docs/specs/evaluation-policy-gov-aieos.md holds no levels key, so gov-AIEOS stays at L1 and no answer of the self-build changes.
+# NOT SUPPLIED: nothing gives the statuses P-CRED or CI_CLASS_VERIFIED, so auto-accept stays unreachable in every run of the product; the test of row 4 gives them itself.
+# OUT OF SCOPE: governor.py and its pin, autonomy.py, the open list (DEF-0194), the workflow, every specification, the policy file.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'evaluation_policy|evaluation_derive|evaluation_sources|eval_inputs|level_version'; 13 files, sha256 0900fe1f4afc884bb2fdf8e2d55952d112f9e4023432f4240bf310d71e969d60; 4 of them open. DEF-0132 (found by its own subject): taken in part: the policy chain's reader of levels; not taken: the status supplier and the raise of any class. DEF-0100, DEF-0162, DEF-0168, DEF-0242: not taken (2): none of their open points is the levels of the evaluation policy.
+# BATCH (point (6) (c)): DEF-0132 blocks v0.1 and is not closed by this task; it is ruled after the supplier plan (D-11785 (6)). This task closes no item.
+# SIZE (rule 15): outside tests 4 files, 78 added and 10 removed lines in the trial. Tests: 4 files.
+# CHANGE CLASS: the evaluator changes (GOV-003: src/aieos_bootstrap/** and tests/unit/**), risk high (rule R3 as src/** and tests/**). owner_kept_act is false: no level, pin, secret or setting is changed.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high.
+# LOOSENS: the reader accepts a key it refused before; a later change of the policy file could then put a class at L2 (its own decision, A54 point 2 and A98 (2)). Today no policy holds the key.
+# KNOWN LIMITS: (1) the change request and the metrics are checked for form only, as autonomy.py states; (2) no status is supplied; (3) docs/pre-genesis/governor-spec.md section 3.2 says no caller in the self-build gives levels or status, which stays true of what runs today and not of what the code can pass.
+task: TASK-365
+contract_version: v1
+task_type: implementation
+objective: >-
+  The evaluation reads the autonomy level of each risk class from the policy it already reads and passes it to the
+  governor, while a policy without the key gives exactly the values it gave before.
+traces_to:
+  - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+input_state:
+  base_commit: 19534dd682430eb6a8fc4d401d40be7b0f4ac177
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md: 46cd5190a69ea4e7d13076ef23f7e2823c39e58921a8c2811f1af4a623d8469e
+write_set:
+  paths:
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/evaluation_derive.py
+    - src/aieos_bootstrap/evaluation_policy.py
+    - src/aieos_bootstrap/evaluation_sources.py
+    - tests/unit/test_eval_inputs.py
+    - tests/unit/test_evaluation_derive.py
+    - tests/unit/test_evaluation_policy.py
+    - tests/unit/test_evaluation_sources.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/governor-spec.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - src/aieos_bootstrap/autonomy.py
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/decision_replay.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/engines/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      For a policy text without the key levels, the sources, the values, the provenance and the manifest are equal to
+      those of the base commit, shown by machine on the repository's own policy file at both commits; the logged
+      acceptance records are shown replayed (python -m the replay command of INV-010 as the workflow runs it).
+  - AC2: >-
+      autonomy.py, governor.py and the pin are unchanged; autonomy.auto_accept_allowed therefore keeps its answers.
+  - AC3: >-
+      levels is accepted only as the four classes in order, each L1 or L2 with a change request and metrics; L0, L3, L4,
+      L2 without either, a missing, repeated or disordered class and every other form of the key refuse the whole
+      policy, and no refused text is read as a level. Tests in test_evaluation_policy.py.
+  - AC4: >-
+      level_version is "L1:" and the policy version without the key and with four L1; with a class at L2 it names every
+      class's level and the change request of each L2 (DM A35). Tests in test_evaluation_derive.py.
+  - AC5: >-
+      One test goes from a policy text through load_sources and the values of eval_inputs to governor.evaluate: with the
+      status values given by the test it reaches row 4; without them the decision is NEEDS_REVIEW; the test's docstring
+      says that nothing supplies the status.
+  - AC6: >-
+      auto_accept is read where it is read today and no second place gives or overrides it (A81).
+  - AC7: >-
+      The whole suite, one module per run, passes in a clone; no added line holds CR, tab, a non-ASCII character, a token
+      or an address; bandit and pyflakes, as the workflow runs them, are clean; the CI of the task branch succeeds and
+      names TASK-365.
+  - AC8: >-
+      Reviews, stated at acceptance: a Haiku 5.5 review and a decision_agent_review. Each review brief asks by name
+      whether any code ends the process early, prints test-result lines, replaces the runner or writes files that a
+      later step reads (D-11784 (3)); the acceptance gives the counts of tests run and skipped.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/eval_inputs.py, src/aieos_bootstrap/evaluation_derive.py, src/aieos_bootstrap/evaluation_policy.py, src/aieos_bootstrap/evaluation_sources.py, tests/unit/test_eval_inputs.py, tests/unit/test_evaluation_derive.py, tests/unit/test_evaluation_policy.py, tests/unit/test_evaluation_sources.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
