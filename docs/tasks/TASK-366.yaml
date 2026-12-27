@@ -1,0 +1,123 @@
+# Task contract TASK-366 (T10b: the status CI_CLASS_VERIFIED and P-CRED for the autonomy input; session a8e50aac-87a1-4948-a7ea-3f7e99a12969, 2026-12-28; the next free id after docs/tasks/TASK-365.yaml).
+# Authority: DEF-0132 (D-11788, D-11791); specification 7 section 3 and specification 2 section 6.4 (D-11795, D-11796).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 11 paths. Where the policy holds levels: every named CI run is read again, the evaluation gives CI_CLASS_VERIFIED only from the answers of this run and names them in the decision; P-CRED comes only from the policy. Without levels nothing changes.
+# NOT IN THIS TASK: any class raised; a value of p_cred; governor.py, autonomy.py, the workflow, every specification, the policy file.
+# RULE 23: git grep -l -E 'evaluation_policy|evaluation_sources|eval_inputs|evaluate_command|evaluation\.py|records\.py|decision_replay' -- docs/Deferred at the base: 75 files, sha256 28b35c44e38031f681bd52a97670e555aea7bd3f281652c76a2f7044b3fe26fa; 20 of them open. DEF-0132: taken in part (its status supplier, its mends and tests); not taken: the raise of any class, the value of P-CRED. DEF-0030, DEF-0100, DEF-0137, DEF-0168, DEF-0173, DEF-0190: not taken (2): a search of each for P-CRED, CI_CLASS, ci_fetch and levels finds no point on them (DEF-0030 names the levels feature only as accepted). The other 13 open ones (DEF-0024, 0055, 0056, 0063, 0071, 0115, 0133, 0162, 0185, 0188, 0213, 0242, 0265): not taken (2): none is the supplier of these two statuses.
+# BATCH (point (6) (c)): DEF-0132 blocks v0.1; its closing is ruled at the acceptance of this task.
+# SIZE (rule 15): outside tests 7 files, 85 added and 21 removed lines in the trial. Tests: 4 files, one of them new.
+# CHANGE CLASS: the evaluator changes (GOV-003: src/aieos_bootstrap/** and tests/unit/**), risk high (rule R3 as src/** and tests/**). owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high.
+# LOOSENS: the evaluation can give one status it never gave, only where the policy holds levels, which no policy does.
+task: TASK-366
+contract_version: v1
+task_type: implementation
+objective: >-
+  Where the evaluation policy holds levels, the evaluation gives CI_CLASS_VERIFIED only from CI answers that this run of
+  the command read, and P-CRED only from the policy, as specification 7 section 3 proposes.
+traces_to:
+  - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 13f80a0e434ec60bbb28c2d66a57b79fd51bec65
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md: 1b9bc1e566c9ffd66c55031a0d9a06748fa0ab1bcf74944f217a2e8bec7448d8
+    docs/specs/spec-07-cli-and-zero-friction-path.md: dc9d79fa7ae882377196a3f12ca7f7338271599df4ce72a27032e58671cef007
+    docs/specs/spec-02-aieos-file-format.md: ff98bf4ded89bd1e68c7a3ce99789c5d22a8a26552363c79fb4b119c25c6d205
+write_set:
+  paths:
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/evaluate_command.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/evaluation_policy.py
+    - src/aieos_bootstrap/evaluation_sources.py
+    - src/aieos_bootstrap/records.py
+    - tests/unit/test_ci_verified.py
+    - tests/unit/test_eval_inputs.py
+    - tests/unit/test_evaluation_policy.py
+    - tests/unit/test_evaluation_sources.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0132-autonomy-l2-as-a-product-feature-the-auto-accept-function-has-no-caller.md
+    - docs/pre-genesis/constitution.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/autonomy.py
+    - src/aieos_bootstrap/derived_channel.py
+    - src/aieos_bootstrap/derived_facts.py
+    - src/aieos_bootstrap/governor.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/engines/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      With levels, a second derivation binds the same values as the first and differs only in status, which gets
+      CI_CLASS_VERIFIED PASS only when every id of ci_read_in_run names an accepted ci_fetch record of this task with the
+      result read, at least one external CI class record has the task as subject and the evaluated commit as commit, none
+      of those is blocking, and each keeps its class against the facts of those answers only. A CI_CLASS_VERIFIED that
+      the values already hold is removed. Tests hold each way of getting no PASS.
+  - AC2: >-
+      With levels the command reads every named run again whatever the log holds, passes the ids of this run's read
+      answers, and the decision carries them as ci_read_in_run, the list possibly empty. The record checker accepts the key
+      as a list of non-empty strings only, and the replay takes the ids from the decision and gives the same record.
+  - AC3: >-
+      The policy reader reads the line p_cred only after levels and only in its one form; the inputs give the status
+      P-CRED PASS only from it.
+  - AC4: >-
+      Without levels nothing changes: every test that stood at the base passes, but the two messages of the argument check
+      that now name p_cred; no decision gets a new key.
+  - AC5: >-
+      The docstrings of evaluation_policy.py and eval_inputs.py say what the code does (the mends of DEF-0132's Log), and
+      the tests its Log names are in.
+  - AC6: >-
+      The whole suite, one module per run, passes in a clone; no added line holds CR, tab, a non-ASCII character, a token
+      or an address; bandit and pyflakes, as the workflow runs them, are clean; the CI of the task branch succeeds and
+      names TASK-366.
+  - AC7: >-
+      Known limits, stated at acceptance and not mended here: a program that calls evaluate_task directly passes its own
+      values and ids; the replay does not show that the answers were read in that run; a CI run started again keeps its
+      run id and an older job's result still counts; the reader reads one fixed repository (DEF-0271).
+  - AC8: >-
+      Reviews, stated at acceptance: a Haiku 5.5 review and a decision_agent_review. Each review brief asks by name
+      whether any code ends the process early, prints test-result lines, replaces the runner or writes files that a
+      later step reads (D-11784 (3)); the acceptance gives the counts of tests run and skipped.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
