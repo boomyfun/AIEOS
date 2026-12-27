@@ -88,6 +88,7 @@ TASK-364 is the second task accepted under version 3 of the rules; the compariso
 
 ## Running totals
 Items opened 0, closed as done 0, dropped 0. Accepted limits of this task 2 (L-A, L-B).
+Open items 73; items that block v0.1: 4 at the acceptance and 3 after D-11784. TASK-364 is the first accepted task of batch 35, whose running total of limits is 2. Owed in all 152 (the count of batch 34) against 73 open, so the roadmap orders the tasks. Entries: the line on DEF-0162 counts, because point (v) is a new finding; the line on DEF-0030 does not, because it records progress and a point already recorded under D-11778.
 
 ## The landing
 By D-11783: one push of the two commits to main, from 4ddc25d83ac9bea78e07a9c450340d122cd3969f to 06d515efe60bc7be28506829adcac4f8faed1153, a fast-forward, no force; the local main followed by fast-forward. Main's CI at that commit: aieos-checks run 52156954889 and aieos-native run 52156954886, completed, success; the read by script ended "mismatches: 0" (75 of 75 checks), five replay test lines end "ok", and the pinned Resume Check line holds RC-11 PASS. The 27 named steps ran in the order of the workflow, none without success, start times never backwards. Tests run and skipped: unit_test 4922 run, 1 skipped; integration_test 334 run, 0 skipped; property_test 258 run, 0 skipped. AC5's part on main: met: the run succeeded, G0 names no task there, the base tests step says "no task" from the output of G0 task detection, SEC-001 and SEC-002 count 0 and the rule steps report 0 findings.

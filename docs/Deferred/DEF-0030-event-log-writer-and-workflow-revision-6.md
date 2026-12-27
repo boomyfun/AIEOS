@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41), D-313 Q4 and C5: TASK-007 takes shape (P), a pure module that returns the bytes to append and opens no file, because the CI workflow's deterministic_rule step refuses any file write in src/ and tests/ and any string in src/ that names the project-state directory ("no core writer exists yet").
 - Decision group: A for the later task's contents; B for the workflow's revision 6 (the owner's act: A61; constitution SEC-003).
 - Blocks v0.1: no (2026-12-28, D-11778: the stale-evidence trigger and the re-verify scheduler of master-plan.md :187 are built and called, and the other points that blocked are done; see the last Log line. Before: yes, as master-plan.md :187 still says)
-- Scheduled in: M8: what is still carried goes by its kind to the next CI workflow revision or the clean-up task; one real aieos main-run reading of main before the M8 exit (D-11778, D-11784)
+- Scheduled in: M8: what is still carried goes by its kind to the next CI workflow revision or the clean-up task; one real aieos main-run reading of main before the M8 exit (D-11778, D-11784); the one-paragraph trailer reading, its own design, before the M8 exit review, in M8 by point (6) (f) for a concrete wrong result: .github/workflows/aieos-checks.yml :517 (and :1212, :1466, :2709) takes a message of one paragraph that holds an AIEOS-Task line as naming the task, where git reads no trailer
 
 ## What
 - The single file writer of the event log (constitution INV-004: "inside the core only the single writer's module opens files in the directory for writing"; spec 1 §4; spec 2 §3 and §6), its tests, and the local store of leases and sessions (spec 1 §5.2 and §8; spec 2 §3, SQLite), which TASK-007's AC6 takes as a lease the caller gives.

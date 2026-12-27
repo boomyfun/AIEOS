@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41, A51), D-8092 (F4), D-8096 and D-8099 (C2)
 - Decision group: A (a change of the step under .github/ is its own decision under DM A66)
 - Blocks v0.1: no (2026-12-28, D-11784: the conditions of D-11753 (8) are met, see the last Log line; what stays is stated there and in point (c) of What. Before: yes, raised 2026-12-25 by D-11489)
-- Scheduled in: M8, the CI workflow revision task (each change its own A66 decision), before the M8 exit review
+- Scheduled in: M8, the next clean-up task (point (v)), before the M8 exit review; in M8 by master plan section 6 point (6) (f) for a concrete gap: tests/integration/test_ci_step_forms.py :102-103 checks that the base tests step has an env key and not its values, so a change of those values passes the tests
 
 ## What
 The step "GOV-003 base tests (failing tests are reported only)" of .github/workflows/aieos-checks.yml (:2285-:2318 at b0f7dc422dde876f6ee260ff2021a2030c603241) fails the job on a broken run, but three kinds of partly broken run still end with 0: (a) a test group that ends without its "Ran N tests" line is not noticed while another group runs, because the loop ignores each group's exit (:2310-:2312) and only the summed count is checked (:2313, :2316); (b) a group that is present and runs "Ran 0 tests" is not noticed while another group runs, for the same reason; (c) the counts come from logs (../gov003_*.log) that the code under test can write, so a change could print a "Ran N tests" line of its own. The workflow's revision 36 paragraph (:193) names (a) only.
@@ -16,7 +16,7 @@ If this is not done: a later task's base tests can partly fail to run while the 
 TASK-185's AC4 and AC6 state the step's form and name limit (a); changing them would have needed a new contract decision inside a critical-risk task (D-8092, D-8096).
 
 ## Resume when
-The landing of TASK-342: the design reading of this item comes directly after it (D-11489). Also the next change of the base-tests step.
+The next clean-up task (point (v)); also the next change of the base-tests step or of tests/integration/test_ci_step_forms.py (D-11784; the landing of TASK-342, named here before, has passed).
 
 ## Depends on
 none. Related: DEF-0161 (the same step's time), DEF-0107 point 5.
