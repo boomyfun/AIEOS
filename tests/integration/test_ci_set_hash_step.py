@@ -10,7 +10,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NAME = 'conformance set hash (every push)'
 BEFORE = 'OPS-002 owner-kept paths'
-AFTER = 'INV-010 replay'
+AFTER = 'G0 scope (V0)'
 
 CODE = r"""import hashlib
 import json
@@ -116,7 +116,7 @@ def code_lines():
 class SetHashStep(unittest.TestCase):
 
     def test_it_stands_once_between_the_owner_kept_step_and_the_replay_step(self):
-        """TASK-222 AC1: the step stands once, directly after the owner-kept paths step and directly before the replay
+        """TASK-222 AC1: the step stands once, directly after the owner-kept paths step and directly before the scope
         step."""
         names = [n for n, _ in steps()]
         self.assertEqual(names.count(NAME), 1)

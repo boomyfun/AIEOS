@@ -10,7 +10,7 @@ SEC_001 = "SEC-001 secret scan (tip tree; every commit's message, file names and
 SEC_002 = "SEC-002 pattern rules (every commit's added lines)"
 
 # SEC-001 is pinned whole, by the SHA-256 of the text after its name line.
-SEC_001_SHA256 = '8f6a0c6a6f6d591a6fb9e50116f81af7ac1106d611420dad4860f12a3468e31c'
+SEC_001_SHA256 = 'cc230a4d5405d035f6cb0e0ac65460c59d791d9a03bc5b2a14d51e6208c980bc'
 
 # The lines of the collect step that SEC-001 rests on: the awk program that its self-test also runs, and the raw commit
 # that it also counts.

@@ -10,7 +10,7 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NAME = 'real git file modes (every push)'
 BEFORE = 'INV-010 replay'
-AFTER = 'G0 scope (V0)'
+AFTER = 'conformance candidate run (advisory; the base inputs with the head\'s governor files)'
 
 CODE = r"""import os
 import subprocess
@@ -111,7 +111,7 @@ def code_lines():
 class RealGitStep(unittest.TestCase):
 
     def test_it_stands_once_between_the_replay_step_and_the_scope_step(self):
-        """TASK-251 AC1: the step stands once, directly after the replay step and directly before the scope step, and so
+        """TASK-251 AC1: the step stands once, directly after the replay step and directly before the candidate run, and so
         after the step that compares the evaluator lists."""
         names = [n for n, _ in steps()]
         self.assertEqual(names.count(NAME), 1)

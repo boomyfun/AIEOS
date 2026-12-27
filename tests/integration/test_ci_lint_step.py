@@ -68,15 +68,15 @@ class AC1Form(unittest.TestCase):
 
     def test_the_step_stands_once_between_the_bandit_step_and_the_last_step(self):
         """TASK-124 AC1 and TASK-124 AC2: the lint step exists exactly once, directly after the bandit step, and the
-        step that follows it is the last step of the job."""
+        step that follows it is the replay step, the first that runs code of the pushed commit."""
         wf = workflow()
         all_steps = steps(wf)
         found = lint_step(wf)
         self.assertEqual(len(found), 1)
         i = found[0][0]
         self.assertEqual(all_steps[i - 1][0], BANDIT_NAME)
-        self.assertEqual(all_steps[i + 1][0], LAST_NAME)
-        self.assertEqual(i + 2, len(all_steps))
+        self.assertEqual(all_steps[i + 1][0], 'INV-010 replay')
+        self.assertEqual(all_steps[-1][0], LAST_NAME)
 
     def test_the_step_has_the_condition_no_working_directory_and_the_fixed_lines(self):
         """TASK-124 AC1: the step has the key `if: ${{ !cancelled() }}`, no `working-directory`, begins its run text

@@ -93,21 +93,21 @@ class ListsStep(unittest.TestCase):
 class BaseTestsStep(unittest.TestCase):
 
     def test_the_step_does_not_ignore_its_failure_and_has_its_limit(self):
-        """TASK-185 AC4 and TASK-185 AC5: the step's keys are name, if, working-directory, timeout-minutes and run; no
+        """TASK-185 AC4 and TASK-185 AC5: the step's keys are name, if, working-directory, env, timeout-minutes and run; no
         key lets its failure be ignored; its script begins with set -eu, so an unguarded command that fails ends it with
         an error; its limit is 8 minutes."""
         text = step(BASE_NAME)
         self.assertEqual(code_lines(text)[0], 'set -eu')
         self.assertEqual([ln for ln in code_lines(text) if re.match(r'\s*set\s', ln)], ['set -eu'])
         keys = re.findall(r'(?m)^        ([A-Za-z_-]+):', text)
-        self.assertEqual(keys, ['if', 'working-directory', 'timeout-minutes', 'run'])
+        self.assertEqual(keys, ['if', 'working-directory', 'env', 'timeout-minutes', 'run'])
         self.assertIn('\n        timeout-minutes: 8\n', '\n' + text)
 
     def test_each_broken_run_line_exits_one(self):
         """TASK-185 AC4: the line for a missing base commit, the four setup-failure lines and the zero-tests line each
         exit with 1."""
         lines = code_lines(step(BASE_NAME))
-        marks = ['no base commit in task.json', 'setup failed: worktree', 'setup failed: archive',
+        marks = ['no base commit from G0 detect', 'setup failed: worktree', 'setup failed: archive',
                  'setup failed: extract', 'setup failed: import', 'zero tests ran', 'group did not run: $g']
         for mark in marks:
             with self.subTest(mark=mark):
@@ -123,7 +123,7 @@ class BaseTestsStep(unittest.TestCase):
         self.assertEqual([rest for rest in after if rest not in (' 0', ' 1')], [])
         zero = [ln for ln in lines if re.search(r'\bexit 0\b', ln)]
         self.assertEqual(len(zero), 2)
-        self.assertIn('"task": null', zero[0])
+        self.assertIn('"${TASK:-}" = none', zero[0])
         self.assertEqual(zero[1], 'exit 0')
         self.assertEqual(lines[-1], 'exit 0')
         self.assertEqual([ln for ln in lines if '$FAILED' in ln and 'exit' in ln], [])
