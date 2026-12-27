@@ -1,0 +1,203 @@
+# Task contract TASK-359 (row T7 of master plan section 8, the general mend of DEF-0105 point (c); session a8e50aac-87a1-4948-a7ea-3f7e99a12969, 2026-12-27; the next free id after docs/tasks/TASK-358.yaml).
+# Authority: DEF-0105; specification 2 revision 47 (section 10a); D-11707 (5); D-11709; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and its hash and the forbidden list are filled by machine (make_c.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: evaluation_sources.py, after the three refusals of a traces_to entry's form: each entry that is a text and no id is cut at its first "#" and read by base_files.read_file at the EVALUATED commit, through the same seam read; where it gives no file, the evaluation refuses with the reason intent, the detail naming the entry and base_files' finding. NOTHING IS ADDED TO THE PROVENANCE: the manifests of the recorded acceptance records hold the provenance, and the replay compares it (decision_replay.py). The text of such a file is not used. An entry that is an id is read as before, at policy_ref. An entry that is no text is left to eval_inputs, which refuses it. The module docstring is changed where it becomes untrue: the order of the checks, and the sentence that no other entry that is no id is opened for being traced.
+# TESTS: new tests in tests/unit/test_evaluation_sources.py; in tests/unit/test_base_inputs.py one test that the compile refuses a traces_to path into the intent folder (TASK-358, R1 2); in tests/unit/test_reconcile_values.py the stand-in's folder test honours the commit (TASK-358, R2 W6).
+# EXISTING TESTS THAT CHANGE (run in a scratch clone with the new check): the fixtures of test_evaluation_sources.py trace docs/a.md, which their task commits do not hold, so the three builders (scenario, intent_scenario, the run_with of TASK358TracedProfiles) and the commit of the union test put it there; test_an_ordinary_path_is_evaluated_as_before gives the evaluated commit docs/REQ-1.md, takes "docs/a.md#part" in place of "E:/x/docs/a.md", and the absolute path moves to a refusal test. No other expected value changes.
+# OUT OF SCOPE: eval_inputs.py, governor.py, every engine; the compile (it refuses a missing traced file already, by its read at the base); the sentences of launcher.py above _run_trace_ok, which DEF-0105 carries (the module is not changed by this task); the docstrings of resume_log_inputs.py and reconcile_values.py and the W points of L-E (accepted limits of TASK-358: words only); the specifications; the workflow.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'evaluation_sources|load_sources|traces_to'; 8 files, sha256 de060ab24be7a292cd56a49b918ca84bcd781a7d145d85dcdbc97f5dd70380c8; 1 of them open. DEF-0105: taken in part: the general mend of point (c); it stays open.
+# MEASURED BEFORE THIS CONTRACT (scratch, read only): of 1130 traces_to entries in 355 contracts at main, none an id, 1124 are read by base_files.read_file and 6 are not: the two entries of each of TASK-132, TASK-133 and TASK-134, a path followed by a part in parentheses. No acceptance record of .aieos/events.jsonl is of those tasks. For its four acceptance records load_sources with the new check gives the same whole answer as at main.
+# BATCH (point (6) (c)): DEF-0105 stays open (its other links); this task closes no item.
+# SIZE (rule 15): outside tests 1 file, about 15 changed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: high (docs/specs/risk-rules-gov-aieos.md rule R3: src/** and tests/** match). owner_kept_act is false: no write-set path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the high evidence profile (an other_model_review and a separate decision_agent_review bound to the evaluated commit), by its own decision; never a governor result. The change touches the evaluator: no auto-accept (GOV-003, INV-011).
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new src; a base test may fail only if this contract changes it; the failing list is computed by a local run at the code commit and stated in the code-commit request; any other failing base test is a stop.
+# KNOWN LIMITS: (1) a task that removes or renames a file it traces is refused; (2) a file whose path has a space or a character outside ASCII, that is not UTF-8 text, is a symbolic link or passes the reader's size limits cannot be traced; (3) a committed file of any name the reader takes is an ordinary file, so a writing of an id that is also the name of a committed file is read as that file; (4) the check is of existence: the file's bytes are bound only by intent_versions, where the contract names them; (5) a contract with a part in parentheses after a path (TASK-132 to TASK-134) would be refused if evaluated again.
+task: TASK-359
+contract_version: v1
+task_type: implementation
+objective: >-
+  An evaluation refuses a task whose traces_to holds an entry that is no id and names no file at the evaluated commit,
+  so that a mistaken writing of an id or of a path is not passed over without a word.
+traces_to:
+  - docs/Deferred/DEF-0105-the-zero-friction-paths-open-links.md
+input_state:
+  base_commit: e583573443f838470d9371752b1d225cd96c2d16
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0105-the-zero-friction-paths-open-links.md: 08080e5897668239e749d88be60631d52ffe250a1e4796dc809ee53b06ab04b4
+    docs/specs/spec-02-aieos-file-format.md: db42225c85321ca22fac6fbe9b798fc00c0e6768cdb77bfaebcd7cce22fd9c94
+    docs/specs/spec-04-verification-and-evidence.md: e8034bd5d8f41a171fc1c794c8e0d1c3adbc695d6549f89ebd0a19af1ad6edfb
+write_set:
+  paths:
+    - src/aieos_bootstrap/evaluation_sources.py
+    - tests/unit/test_evaluation_sources.py
+    - tests/unit/test_base_inputs.py
+    - tests/unit/test_reconcile_values.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0105-the-zero-friction-paths-open-links.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/intent_files.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+  - src/aieos_runtime/**
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_bootstrap/__init__.py
+  - src/aieos_bootstrap/ac_coverage.py
+  - src/aieos_bootstrap/ac_tests.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/adapter_declaration.py
+  - src/aieos_bootstrap/autonomy.py
+  - src/aieos_bootstrap/base_files.py
+  - src/aieos_bootstrap/base_inputs.py
+  - src/aieos_bootstrap/capture_submit.py
+  - src/aieos_bootstrap/ci_evidence.py
+  - src/aieos_bootstrap/ci_read.py
+  - src/aieos_bootstrap/claude_code.py
+  - src/aieos_bootstrap/claude_code_channel.py
+  - src/aieos_bootstrap/claude_code_hook.py
+  - src/aieos_bootstrap/claude_code_pretool_hook.py
+  - src/aieos_bootstrap/claude_code_read_hook.py
+  - src/aieos_bootstrap/claude_code_reads.py
+  - src/aieos_bootstrap/claude_code_shell_allow.py
+  - src/aieos_bootstrap/claude_code_store.py
+  - src/aieos_bootstrap/cli.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/context_compiler.py
+  - src/aieos_bootstrap/contract_path.py
+  - src/aieos_bootstrap/decision_replay.py
+  - src/aieos_bootstrap/decision_replay_texts.py
+  - src/aieos_bootstrap/defer_command.py
+  - src/aieos_bootstrap/deferred_flow.py
+  - src/aieos_bootstrap/deferred_item_record.py
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/drift.py
+  - src/aieos_bootstrap/eval_inputs.py
+  - src/aieos_bootstrap/evaluate_command.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/evaluation_derive.py
+  - src/aieos_bootstrap/evaluation_intake.py
+  - src/aieos_bootstrap/evaluation_policy.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/execution.py
+  - src/aieos_bootstrap/flow_limit.py
+  - src/aieos_bootstrap/gate_records.py
+  - src/aieos_bootstrap/gitread.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/handoff_file.py
+  - src/aieos_bootstrap/held_acceptance_record.py
+  - src/aieos_bootstrap/held_decision_record.py
+  - src/aieos_bootstrap/intent_files.py
+  - src/aieos_bootstrap/intent_map.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/listed_change_check.py
+  - src/aieos_bootstrap/main_run.py
+  - src/aieos_bootstrap/mcp_server.py
+  - src/aieos_bootstrap/metrics_report.py
+  - src/aieos_bootstrap/read_set_record.py
+  - src/aieos_bootstrap/reconcile.py
+  - src/aieos_bootstrap/reconcile_values.py
+  - src/aieos_bootstrap/records.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/resume_inputs.py
+  - src/aieos_bootstrap/resume_log_inputs.py
+  - src/aieos_bootstrap/reverify.py
+  - src/aieos_bootstrap/scope_drift.py
+  - src/aieos_bootstrap/scope_reconcile.py
+  - src/aieos_bootstrap/scope_review.py
+  - src/aieos_bootstrap/session_violation.py
+  - src/aieos_bootstrap/stale.py
+  - src/aieos_bootstrap/stale_trigger.py
+  - src/aieos_bootstrap/startup.py
+  - src/aieos_bootstrap/status_flow.py
+  - src/aieos_bootstrap/submit.py
+  - src/aieos_bootstrap/t0.py
+  - src/aieos_bootstrap/task_contract.py
+  - src/aieos_bootstrap/verification_records.py
+  - src/aieos_bootstrap/violation.py
+  - src/aieos_bootstrap/writer.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      A traces_to entry that is no id and that, cut at its first "#", base_files.read_file does not read at the
+      evaluated commit refuses with the reason intent, with or without intent_versions; there is a test for a missing
+      file, a folder, a pattern, a writing of an id (REQ_1, REQ-1/), a file:/// and a ~/ writing, a name with a space,
+      an empty part before "#", and a file that stands at policy_ref only.
+  - AC2: >-
+      An entry that names a file of the evaluated commit is accepted, with a "#" part or without, and also when the file
+      stands at the evaluated commit only; the provenance, the sources and the changed paths of an accepted answer are
+      what they are without the check; a test shows that the provenance holds no entry of such a file.
+  - AC3: >-
+      The existing tests change only as the contract's EXISTING TESTS line says; the docstring of evaluation_sources.py
+      says what the code does, and no other entry that is no id is said to be unopened.
+  - AC4: >-
+      The new test of test_base_inputs.py fails when the compile's refusal of a path into the intent folder is removed;
+      the stand-in of test_reconcile_values.py answers its folder test by the commit, and the module's tests pass.
+  - AC5: >-
+      Every new test passes, and each test of the new check fails without the change; each mutant that drops the refusal,
+      reads at policy_ref instead, leaves the "#" part on or adds a provenance entry is killed by a named test; the
+      figures are stated in the code-commit request.
+  - AC6: >-
+      The diff is read whole by the decision agent; it changes only paths of the write set.
+  - AC7: >-
+      Scope and suite, by machine at the code commit (rule 17): each changed path's SHA-256, size, line count and numstat
+      against the base; no added line holds a CR, a tab or a non-ASCII character; deterministic_rule and OPS-003 report 0
+      findings. The whole suite passes, one module per run, in a clone at the code commit, its counts stated.
+  - AC8: >-
+      CI of the task branch: aieos-checks and aieos-native succeed; the unit, integration and property steps are OK; the
+      INV-010 replay step passes; the rule steps report 0 findings; OPS-002 reports 0 of the changed paths owner-kept; the
+      GOV-003 base tests step reports no failing test outside the test files of the write set; the INV-010 step's totals
+      line shows failed: 0. The expected shape is written before the push.
+  - AC9: >-
+      Reviews and limits, stated at acceptance: a Haiku 5.5 reviewer and a separate decision_agent_review, bound to the
+      evaluated commit, each finding classed B, U or W: whether an entry that names no file of the evaluated commit can
+      still be accepted; whether a file that should be accepted is refused; whether a recorded decision can replay
+      differently; whether each test checks what its name says; whether each docstring says what the code does. DEF-0105
+      gets a dated Log line; each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [src/aieos_bootstrap/evaluation_sources.py, tests/unit/test_evaluation_sources.py, tests/unit/test_base_inputs.py, tests/unit/test_reconcile_values.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-008, INV-009, INV-010, INV-011, GOV-001, GOV-002, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied, including (assurance-model.md section 5) an other_model_review and a separate decision_agent_review, both bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
