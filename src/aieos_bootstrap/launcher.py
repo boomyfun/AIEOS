@@ -92,13 +92,14 @@ the grant):
    follows holds for start's default callees only: a caller can replace the trigger, recover, the git reader,
    the log reader and the log appender through the trigger=, recover=, read=, read_log= and append= arguments
    of start. A policy that cannot be read or that the policy reader refuses, a policy with no articles list or an
-   empty one (reconcile_values.py :108-:120; stale_trigger.py :173-:175), a decision matrix that cannot be read,
+   empty one (reconcile_values.py :109-:121; stale_trigger.py :173-:175), a decision matrix that cannot be read,
    an intent file that exists but cannot be read or
    decoded, an intent file whose path holds, above the file, a part that is not a folder, an intent file whose result
    from the matrix is form, revisions, entity or argument (stale_trigger._intent_failures, stale_trigger.py
-   :113-:131), an intent path out of the path-name form (reconcile_values.py :195-:197 with stale_trigger.py
-   :129), an id key whose file a rule of specification 2 section 10a refuses, or a trigger that cannot
-   reconcile, refuses every start until a decision or the head changes. An
+   :113-:131), an intent path out of the path-name form (reconcile_values.py :202-:204 with stale_trigger.py
+   :129), an id key whose file a rule of specification 2 section 10a refuses (a specification that names a
+   requirement which cannot be read or is refused included), or a trigger that cannot reconcile, refuses every start
+   until a decision or the head changes. An
    intent file that is missing with a path in the path-name form, or that no row of the matrix names (the
    reason no_row), refuses nothing:
    values_at leaves its entity out and it stays uncovered, and what then reaches stale.stale through reconcile
@@ -110,7 +111,7 @@ the grant):
    reads and bytes bounds are counted afresh in each run_trigger call, so whether they are crossed depends on
    the head and the log, and a start is refused at each head and log where they are crossed; values_at's
    max_tasks (default 1000, at most 10000: stale_trigger._argument_findings, stale_trigger.py :107-:109, and
-   reconcile_values._arguments, reconcile_values.py :90-:91) refuses every start once the log holds more DONE
+   reconcile_values._arguments, reconcile_values.py :91-:92) refuses every start once the log holds more DONE
    tasks than it; since the log is only appended to, only a larger max_tasks lifts that, which for the default
    call is a change of the code (and, above 10000 DONE tasks, of both argument checks), not a decision;
    crossing reconcile's max_commits refuses nothing: its walk stops there, and a task whose accepted commit it
@@ -374,8 +375,8 @@ that text: a matrix not read or a refusal of the mapper refuses with reason "tra
 made that names a file the matrix gives no version. With no trace the contract is made as before. Step argument takes
 at most 100 distinct entries of a write path's form whose first character is an ASCII letter, digit or "_", without "#",
 not a REQ, SPEC or ADR id and not beginning "owner_kept_act" in any letter case. It writes the contract through
-writer.write_contract before any
-append, then appends the intent's claim and task.drafted through writer.append_event; the claim names who stated the
+writer.write_contract before any append, then appends the intent's
+claim and task.drafted through writer.append_event; the claim names who stated the
 intent, as approval_act's records do, with decision_ref for decision_agent (r3). run_task reads the caller's
 clock once, an exception to "reads no clock" above. Since task TASK-104 it refuses with reason "intent", before
 writer.write_contract, exactly when eventlog.append, given the log read at step "log", would answer "conflict" for the

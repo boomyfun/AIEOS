@@ -323,6 +323,21 @@ class V5IntentCurrent(unittest.TestCase):
         from aieos_bootstrap import stale_trigger
         self.assertEqual(stale_trigger._intent_failures(got['uncovered']), details[:1])
 
+    def test_a_specification_key_needs_the_requirements_it_names(self):
+        """TASK-357 AC2: a specification whose named requirement is absent or refused is left out with one uncovered
+        entry, and both refuse a start (stale_trigger, step "values")."""
+        spec = '---\nid: SPEC-1\nversion: v1\ntitle: S\ntraces_to: [REQ-1]\n---\n'
+        key, req = '.aieos/intent/specs/SPEC-1.md', '.aieos/intent/requirements/REQ-1.md'
+        good = '---\nid: REQ-1\nversion: v2\ntitle: T\n---\n'
+        from aieos_bootstrap import stale_trigger
+        for named, want in ((good, {'SPEC-1': 'v1'}), (None, {}), ('no front matter\n', {})):
+            table = files(**{key: spec} if named is None else {key: spec, req: named})
+            got, _ = produce(one_done(), table, {TASK: contract(versions={'SPEC-1': 'v1'})})
+            self.assertEqual(got['values']['tasks'][TASK]['intent_current'], want)
+            details = [u['detail'] for u in got['uncovered']]
+            self.assertEqual(len(details), 0 if want else 1, details)
+            self.assertEqual(stale_trigger._intent_failures(got['uncovered']), details)
+
     def test_an_unreadable_matrix_leaves_intent_current_empty(self):
         """TASK-283 AC5: when the decision matrix cannot be read, one entry with ref intent_current is
         given and the task's intent_current is empty."""

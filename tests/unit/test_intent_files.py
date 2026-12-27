@@ -24,6 +24,15 @@ def reader(files, seen=None):
     return read_text
 
 
+def named(files, seen=None):
+    """The reader of version_of over a dict of files."""
+    def read_text(path):
+        if seen is not None:
+            seen.append(path)
+        return (files[path], None) if path in files else (None, path + ' is missing')
+    return read_text
+
+
 def contract(traces, versions=None):
     out = {'traces_to': list(traces)}
     if versions is not None:
@@ -35,15 +44,47 @@ class VersionOf(unittest.TestCase):
     def test_the_version_or_one_finding(self):
         """TASK-357 AC5: version_of gives (version, None) for a file in form and (None, one finding) for a file that
         section 10a refuses; the finding does not end " is missing", which is how an absent file is told apart."""
-        self.assertEqual(intent_files.version_of('REQ-1', REQ), ('v2', None))
-        self.assertEqual(intent_files.version_of('SPEC-1.2', SPEC), ('v1', None))
-        self.assertEqual(intent_files.version_of('ADR-3', ADR), ('v4', None))
+        self.assertEqual(intent_files.version_of('REQ-1', REQ, named(FILES)), ('v2', None))
+        self.assertEqual(intent_files.version_of('SPEC-1.2', SPEC, named(FILES)), ('v1', None))
+        self.assertEqual(intent_files.version_of('ADR-3', ADR, named(FILES)), ('v4', None))
         for ident, text in (('REQ-1', ''), ('REQ-2', REQ), ('REQ-1', REQ.replace('v2', '2')), ('ADR-3', REQ),
                             ('REQ-1', REQ.replace('title: A rule', 'title: A rule\nx is missing'))):
-            version, finding = intent_files.version_of(ident, text)
+            version, finding = intent_files.version_of(ident, text, named(FILES))
             self.assertIsNone(version, (ident, text))
             self.assertTrue(finding.startswith(intent_files.path_of(ident) + ': '), finding)
             self.assertFalse(finding.endswith(' is missing'), finding)
+
+
+class VersionOfASpecification(unittest.TestCase):
+    SPEC = SPEC.replace('[REQ-1]', '[REQ-1, REQ-2]')
+    PATHS = [BASE + 'requirements/REQ-1.md', BASE + 'requirements/REQ-2.md']
+    GOOD = {PATHS[0]: REQ, PATHS[1]: REQ.replace('id: REQ-1', 'id: REQ-2')}
+
+    def test_each_requirement_it_names_is_read_and_checked(self):
+        """TASK-357 AC5 (D-11688): a specification has a version only when every requirement it names is read and
+        is not refused; the finding never ends " is missing"."""
+        seen = []
+        self.assertEqual(intent_files.version_of('SPEC-1.2', self.SPEC, named(self.GOOD, seen)), ('v1', None))
+        self.assertEqual(seen, self.PATHS)
+        for files in ({self.PATHS[0]: REQ}, dict(self.GOOD, **{self.PATHS[1]: REQ})):
+            version, finding = intent_files.version_of('SPEC-1.2', self.SPEC, named(files))
+            self.assertIsNone(version)
+            self.assertTrue(finding.startswith(BASE + 'specs/SPEC-1.2.md: a requirement it names '), finding)
+            self.assertIn(self.PATHS[1], finding)
+            self.assertFalse(finding.endswith(' is missing'), finding)
+
+    def test_an_empty_list_and_another_kind_read_nothing(self):
+        seen = []
+        empty = SPEC.replace('[REQ-1]', '[]')
+        self.assertEqual(intent_files.version_of('SPEC-1.2', empty, named({}, seen)), ('v1', None))
+        self.assertEqual(intent_files.version_of('REQ-1', REQ, named({}, seen)), ('v2', None))
+        self.assertEqual(seen, [])
+
+    def test_a_text_that_is_no_id_gives_a_finding(self):
+        for ident in ('x', 'docs/a.md', None):
+            version, finding = intent_files.version_of(ident, '---\nid: x\n---\n', named({}))
+            self.assertIsNone(version)
+            self.assertIn(' is no id', finding)
 
 
 class Forms(unittest.TestCase):

@@ -28,10 +28,10 @@ The readers, each this task's choice where TASK-088's contract says so:
   other {used: 0, reported: false}, since no source reads a runtime's reports.
 - intent_current: for each entity of input_state.intent_versions at the commit. An entity that is an id (REQ, SPEC or
   ADR; intent_files) gives the version in the front matter of the file it names, and a file that a rule of
-  specification 2 section 10a refuses fails closed. Any other entity is read as a repository path and gives the
-  SHA-256 hex of the file's bytes (base_files.read_file's text encoded as UTF-8); one that is not a path in
-  base_files' name form fails closed. Either way the value is null when the file is not in its folder's listing
-  (base_inputs.paths_under).
+  specification 2 section 10a refuses fails closed, a specification that names a requirement which cannot be read
+  or is refused included. Any other entity is read as a repository path and gives the SHA-256 hex of the file's
+  bytes (base_files.read_file's text encoded as UTF-8); one that is not a path in base_files' name form fails closed.
+  Either way the value is null when the entity's own file is not in its folder's listing (base_inputs.paths_under).
 - articles: the constitution at the commit, one entry per heading "### <ID> · " in file order, {id, scope,
   applicability, violated: null}; scope the article's "Scope: " prose as a str, to the first ". " or the line's end
   ("" when there is none), which the Resume Check reads as a scope that cannot be evaluated, so every article whose
@@ -148,6 +148,12 @@ def _path_form(path):
         base_files._NAME.fullmatch(n) is not None and n not in ('.', '..') for n in names)
 
 
+def _text(repo, commit, path, read):
+    """(text, None), or (None, why), of the file at commit, the form intent_files.version_of reads through."""
+    got, found = base_files.read_file(repo, commit, path, read)
+    return (got['text'], None) if found is None else (None, found[0])
+
+
 def _intent_current(repo, commit, read, entities):
     out = {}
     for entity in entities:
@@ -163,7 +169,7 @@ def _intent_current(repo, commit, read, entities):
         if intent_files.kind_of(entity) is None:
             out[entity] = hashlib.sha256(text.encode('utf-8')).hexdigest()
             continue
-        out[entity], finding = intent_files.version_of(entity, text)
+        out[entity], finding = intent_files.version_of(entity, text, lambda p: _text(repo, commit, p, read))
         if finding is not None:
             raise _Stop(['intent_versions: ' + finding])
     return out

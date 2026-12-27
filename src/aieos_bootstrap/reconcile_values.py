@@ -28,7 +28,8 @@ facts are:
 A task whose contract is refused, or whose read_set or input_state is out of form, is left out of
 values with one uncovered entry, and its entities' entries are not given. An entity whose file
 cannot be read, a path whose hash no decision-matrix row names, or an id whose file a rule of
-specification 2 section 10a refuses, is left out of intent_current with one uncovered entry.
+specification 2 section 10a refuses (a specification that names a requirement which cannot be read or is
+refused included), is left out of intent_current with one uncovered entry.
 When the decision matrix cannot be read, one entry with ref "intent_current" is
 given and every task's intent_current is {}. Nothing is guessed.
 
@@ -161,12 +162,18 @@ def _hash_at(repo, commit, path, read):
     return hashlib.sha256(got['text'].encode('utf-8')).hexdigest(), None
 
 
+def _text(repo, commit, path, read):
+    """(text, None), or (None, why), of the file at commit, the form intent_files.version_of reads through."""
+    got, found = base_files.read_file(repo, commit, path, read)
+    return (got['text'], None) if found is None else (None, found[0])
+
+
 def _version_at(repo, commit, ident, read):
     """The version in the file an id names at commit: (version, None), or (None, why)."""
-    got, found = base_files.read_file(repo, commit, intent_files.path_of(ident), read)
-    if found is not None:
-        return None, found[0]
-    return intent_files.version_of(ident, got['text'])
+    text, why = _text(repo, commit, intent_files.path_of(ident), read)
+    if why is not None:
+        return None, why
+    return intent_files.version_of(ident, text, lambda p: _text(repo, commit, p, read))
 
 
 def _intents(repo, commit, contract, matrix, read, task_id, uncovered):

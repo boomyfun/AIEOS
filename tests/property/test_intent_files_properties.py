@@ -55,7 +55,7 @@ class Properties(unittest.TestCase):
         for _ in range(RUNS * 2):
             at = rng.randrange(len(good))
             text = good[:at] + noise(rng, 3) + good[at + rng.randint(0, 3):]
-            version, finding = intent_files.version_of('ADR-1', text)
+            version, finding = intent_files.version_of('ADR-1', text, lambda path: (None, path + ' is missing'))
             self.assertNotEqual(version is None, finding is None, repr(text))
             outcomes.add(version is None)
             if finding is not None:

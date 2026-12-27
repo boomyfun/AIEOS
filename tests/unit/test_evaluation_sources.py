@@ -1274,6 +1274,29 @@ class TASK357TheIdKeys(Base):
             a = self.refused(load(g, p, e), 'intent')
             self.assertIn(word, a)
 
+    def test_a_specification_key_needs_the_requirements_it_names(self):
+        spec = '---\nid: SPEC-1\nversion: v1\ntitle: S\ntraces_to: [REQ-1]\n---\n'
+        key = '.aieos/intent/specs/SPEC-1.md'
+        g, p, e = intent_scenario(traced={key: spec, REQ_PATH: REQ_FILE}, dm='no rows\n',
+                                  state=entities_state({'REQ-1': 'v2', 'SPEC-1': 'v1'}))
+        a = load(g, p, e)
+        self.assertEqual(a['sources']['intent_versions'], {'REQ-1': 'v2', 'SPEC-1': 'v1'}, a['findings'])
+        self.assertEqual([x['path'] for x in a['provenance'] if x.get('path') in (key, REQ_PATH)], [REQ_PATH, key])
+        for traced in ({key: spec}, {key: spec, REQ_PATH: 'x\n'}):
+            g, p, e = intent_scenario(traced=traced, dm='no rows\n', state=entities_state({'SPEC-1': 'v1'}))
+            self.assertIn('a requirement it names', self.refused(load(g, p, e), 'intent'))
+
+    def test_an_id_key_and_its_requirements_are_read_at_the_policy_ref(self):
+        spec = '---\nid: SPEC-1\nversion: v1\ntitle: S\ntraces_to: [REQ-1]\n---\n'
+        key = '.aieos/intent/specs/SPEC-1.md'
+        g, p, e = intent_scenario(traced={key: spec, REQ_PATH: REQ_FILE}, dm='no rows\n',
+                                  state=entities_state({'SPEC-1': 'v1'}),
+                                  evaluated={key: spec.replace('v1', 'v9'), REQ_PATH: 'x\n'})
+        a = load(g, p, e)
+        self.assertEqual(a['sources']['intent_versions'], {'SPEC-1': 'v1'}, a['findings'])
+        self.assertEqual([(x['path'], x['commit']) for x in a['provenance'] if x.get('path') in (key, REQ_PATH)],
+                         [(key, p), (REQ_PATH, p)])
+
     def test_a_traced_id_is_refused_with_or_without_intent_versions(self):
         for entry in ('REQ-1', 'SPEC-1', 'SPEC-1.2', 'ADR-1'):
             for state in ('', entities_state({'docs/a.md': sha('alpha\n')})):

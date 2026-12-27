@@ -1586,7 +1586,8 @@ class TASK163Trace(unittest.TestCase):
     def test_the_trace_argument_refusals(self):
         """TASK-098 AC2 as TASK-163 AC3 adds to it: a trace out of form is refused at "argument" with nothing read,
         written or appended."""
-        entries = ('.x/a', '/a', './a', '-a', 'a#b', 'ADR-1', 'REQ-1', 'SPEC-1', 'SPEC-1.2', 'owner_kept_act', 'OWNER_Kept_Act/a.md',
+        entries = ('.x/a', '/a', './a', '-a', 'a#b', 'ADR-1', 'REQ-1', 'SPEC-1', 'SPEC-1.2', 'owner_kept_act',
+                   'OWNER_Kept_Act/a.md',
                    writer.STATE_DIR + '/a', 'a/../b', 'a/', 'a b', 'a.', '', 3, None)
         bad = ['docs/t.md', None, {'docs/t.md'}, ('docs/t.md', 'docs/t.md'), ['f%d' % i for i in range(101)]]
         for trace in bad + [('docs/t.md', e) for e in entries]:

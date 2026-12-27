@@ -6,11 +6,14 @@ intent_versions key of one of these forms is an id; any other is a path and is n
 
 read(contract, read_text) returns (traced, adrs, findings). traced is {id: text} for the requirement and specification
 ids of traces_to, adrs is {id: text} for the ADR ids among the keys of input_state.intent_versions. With any finding
-both maps are empty. The module opens no file and starts no process: every text comes from read_text(path), which gives
-the text of the file at the commit its caller names and raises for a file it cannot give; that exception is not caught
-here. A requirement named only by a traced specification is read and checked and is in neither map.
+both maps are empty. The module opens no file and starts no process: every text is given by its caller, or comes from
+a reader the caller passes, which reads at the commit the caller names. The reader of read(contract, read_text) gives
+the text of a file and raises for a file it cannot give; that exception is not caught here. A requirement named only
+by a traced specification is read and checked and is in neither map.
 
-version_of(ident, text) is for a reader that wants the version alone: (version, None), or (None, one finding).
+version_of(ident, text, read_text) is for a reader that wants the version alone: (version, None), or (None, one
+finding). Its read_text(path) gives (text, None), or (None, why) for a file it cannot give; each requirement that a
+specification names is read through it and checked.
 
 The front matter is the lines between two "---" lines, the first being the file's first line. Each is "key: value";
 traces_to is a list in square brackets on its line; evidence_profile is the key alone, followed by one line for each
@@ -128,12 +131,27 @@ def parse(text, ident):
     return out
 
 
-def version_of(ident, text):
-    """The version in the front matter of the file an id names: (version, None), or (None, one finding)."""
+def version_of(ident, text, read_text):
+    """The version in the front matter of the file an id names: (version, None), or (None, one finding). A
+    specification's version is given only when each requirement it names can be read through read_text and is not
+    refused (specification 2 section 10a). The finding for a named requirement ends ")", so that a specification that
+    is there is never taken for a missing file. A finding, never an exception, is what a text that is no id gives."""
+    if kind_of(ident) is None:
+        return None, 'contract: %r is no id' % (ident,)
     try:
-        return parse(text, ident)['version'], None
+        meta = parse(text, ident)
     except _Refused as refused:
         return None, str(refused)
+    for requirement in meta.get('traces_to', ()):
+        named, why = read_text(path_of(requirement))
+        if why is None:
+            try:
+                parse(named, requirement)
+                continue
+            except _Refused as refused:
+                why = str(refused)
+        return None, '%s: a requirement it names cannot be read or is refused (%s)' % (path_of(ident), why)
+    return meta['version'], None
 
 
 def _versions(contract):

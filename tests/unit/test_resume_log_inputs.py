@@ -368,8 +368,8 @@ class TASK088AC4Intents(Base):
                          hashlib.sha256(changed.encode('utf-8')).hexdigest())
 
     def test_an_id_key_gives_the_version_of_its_file_or_null(self):
-        """TASK-357 AC1 (beside TASK-088 AC4): an id key gives the version in the file it names at the commit and null when that file is
-        absent, beside a path key read as before."""
+        """TASK-357 AC1 (beside TASK-088 AC4): an id key gives the version in the file it names at the
+        commit and null when that file is absent, beside a path key read as before."""
         files = {'.aieos/intent/requirements/REQ-1.md': '---\nid: REQ-1\nversion: v2\ntitle: T\n---\n',
                  '.aieos/intent/decisions/ADR-3.md': '---\nid: ADR-3\nversion: v4\ntitle: T\n---\n'}
         iv = (('REQ-1', 'v1'), ('ADR-3', 'v4'), ('SPEC-9', 'v1'), ('docs/specs/s.md', 'x'))
@@ -385,6 +385,21 @@ class TASK088AC4Intents(Base):
             self.assertIsNone(out)
             self.assertEqual(len(findings), 1)
             self.assertIn('intent_versions: .aieos/intent/requirements/REQ-1.md: ', findings[0])
+
+    def test_a_specification_key_needs_the_requirements_it_names(self):
+        """TASK-357 AC1 (beside TASK-088 AC4): a specification gives its version when the requirement it names is in
+        form; an absent and a refused requirement give findings, not null."""
+        spec = '---\nid: SPEC-1\nversion: v1\ntitle: S\ntraces_to: [REQ-1]\n---\n'
+        key, req = '.aieos/intent/specs/SPEC-1.md', '.aieos/intent/requirements/REQ-1.md'
+        good = '---\nid: REQ-1\nversion: v2\ntitle: T\n---\n'
+        repo, base, head = world(iv=(('SPEC-1', 'v1'),), files={key: spec, req: good})
+        self.assertEqual(self.good(run(repo, head))['intent_current'], {'SPEC-1': 'v1'})
+        for files in ({key: spec}, {key: spec, req: 'no front matter\n'}):
+            repo, base, head = world(iv=(('SPEC-1', 'v1'),), files=files)
+            out, findings = run(repo, head)
+            self.assertIsNone(out)
+            self.assertEqual(len(findings), 1)
+            self.assertIn('intent_versions: %s: a requirement it names ' % key, findings[0])
 
     def test_an_entity_out_of_form_fails_closed(self):
         """TASK-088 AC4: an entity out of base_files' path form gives findings."""
