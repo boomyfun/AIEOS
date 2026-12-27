@@ -1,0 +1,116 @@
+# Task contract TASK-364 (task O: DEF-0162, the order of the steps of the CI workflow; session a8e50aac-87a1-4948-a7ea-3f7e99a12969, 2026-12-28; the next free id after docs/tasks/TASK-363.yaml).
+# Authority: DEF-0162; D-11753 (rulings (5) to (8)); D-11768 (finding F2); D-11778, which approves this contract.
+# The base commit, the intent_versions value and the search result are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 6 paths. .github/workflows/aieos-checks.yml:
+# W1 a paragraph "# Revision 56" before "name:".
+# W2 the order of the steps. Every step that only checks stands before every step that runs code of the pushed commit. The new order: fetch, G0 detect, collect, SEC-001, SEC-002, SEC-003, GOV-003 paths, GOV-003 lists, OPS-002, set hash, G0 scope, base run, deterministic_rule, the three verdict steps, OPS-003, static_security_analysis, lint; then INV-010 replay, real git file modes, candidate run, G1 build, unit_test, integration_test, property_test, GOV-003 base tests. Among the steps that run pushed code the order of today is kept: the two that block on their own verdict first, then the advisory candidate run, then the build and the tests, and the base tests last. Each moved step block is byte-identical apart from the lines W3 to W5 name.
+# W3 G0 detect (both copies, which a test holds equal) gets "id: g0" on the detect step and writes "task" and "base" to GITHUB_OUTPUT; the GOV-003 base tests step takes "no task" and the base commit from those two values and no longer from ../task.json, which code of the pushed commit can write.
+# W4 SEC-001 fails when the collect step did not succeed (D-11768 F2).
+# W5 the comments that the new order would make or keep untrue: the header's "right after it" and, in both copies of the base and candidate script, "It runs right after the base run, so that its inputs are read before any other step runs code from the pushed commits."
+# tests/integration: test_ci_real_git_step.py, test_ci_set_hash_step.py and test_ci_lint_step.py (the neighbours of three steps), test_ci_step_forms.py (the keys and two lines of the base tests step), test_ci_secret_scan.py (the SHA-256 of SEC-001). The tests compare text only.
+# THE FOUR OTHER STEPS OF D-11753 (7) (G1 build, unit_test, integration_test, property_test) still take "no task" from ../task.json, for one reason each shares: the evaluation refuses a "no task" line for each of them (TASK-344), and code of the pushed commit can already end each with 0 without doing its work (a planted module for G1; ending the process for a test step), so moving their input adds no protection.
+# os._exit (D-11753 (8)): the rule step is not changed to refuse it; it is an accident filter and not a containment, and the list it reads is not part of this task.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the head; the base forms of the five test files pin the old order and lines, so seven tests are expected to fail: test_the_step_stands_once_between_the_bandit_step_and_the_last_step (test_ci_lint_step.py), test_it_stands_once_between_the_replay_step_and_the_scope_step (test_ci_real_git_step.py), test_the_secret_scan_is_this_text (test_ci_secret_scan.py), test_it_stands_once_between_the_owner_kept_step_and_the_replay_step (test_ci_set_hash_step.py), test_each_broken_run_line_exits_one, test_no_task_and_failing_tests_still_exit_zero and test_the_step_does_not_ignore_its_failure_and_has_its_limit (test_ci_step_forms.py); any other failing base test is a stop.
+# COMMITS on the task branch: first the workflow commit, under its own A66 decision on its exact diff, bound by the file's SHA-256; then the test commit. Every commit carries the line "AIEOS-Task: TASK-364". Both reach the task branch in one push.
+# OUT OF SCOPE: every src file; every pattern and list of a rule; the runner's image, permissions, secrets, tokens and triggers.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'aieos-checks[.]yml|base tests|DEF-0162'; 52 files, sha256 ac532279bbeff1e591e62c1dd44f804e66e630da97638054f195e408d8a13e6a; 14 of them open. DEF-0162: taken in part: the order and the input of the base tests; not taken: counts that the code under test cannot write (no design gives one). DEF-0030: taken in part: the collect-step point of TASK-363. DEF-0024, DEF-0031, DEF-0101, DEF-0115, DEF-0121, DEF-0137, DEF-0139, DEF-0148, DEF-0155, DEF-0168, DEF-0211, DEF-0213: not taken (2): none of their open points is the order of the steps or the input of the base tests step.
+# BATCH (point (6) (c)): DEF-0162 blocks v0.1; whether it still does after the landing is ruled then (D-11753 (8)); this task closes no item.
+# SIZE (rule 15): outside tests 1 file, 1099 changed lines by git's patience count (566 added, 533 removed; the default count is larger), above the limit of 500 because a half move leaves a half order (D-11753 (7)). Tests: 5 files, 12 added and 12 removed.
+# CHANGE CLASS: critical_cr, risk critical (docs/specs/risk-rules-gov-aieos.md rule R9: .github/**). owner_kept_act is false: no write access, secret, token or setting, and no pin value is added or changed.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review.
+# LOOSENS: no check gets a weaker verdict. One change of reach: the real git file modes step has no condition, so it now also does not run when one of the check steps moved before it failed; the job is red then in any case.
+# KNOWN LIMITS: (1) the steps that run pushed code share one runner, so one of them can change what a later one reads or reports, through files, GITHUB_ENV or GITHUB_PATH; (2) the counts of the test steps and of the base tests come from logs that the code under test writes; (3) the candidate run reads its inputs after pushed code has run (advisory, and already so today); (4) the new output of G0 detect is shown on the runner only by the CI of the task branch; (5) the new failure of SEC-001 is not tried on the runner.
+task: TASK-364
+contract_version: v1
+task_type: implementation
+objective: >-
+  Code of a pushed commit can no longer silence a step of the CI workflow that only checks, because every such step
+  runs before it, and the base tests no longer take their base commit from a file that such code can write.
+traces_to:
+  - docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md
+input_state:
+  base_commit: be0004961a01d6bfcc55ef524983d2d40004ef7b
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md: 2ee51f9a9b1a45fc16974caacf776a8bd4d7083f965279264ec1730e4ea282d7
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_lint_step.py
+    - tests/integration/test_ci_real_git_step.py
+    - tests/integration/test_ci_secret_scan.py
+    - tests/integration/test_ci_set_hash_step.py
+    - tests/integration/test_ci_step_forms.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md
+    - docs/pre-genesis/constitution.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_g0_detect_copies.py
+    - tests/integration/test_ci_main_steps.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - tests/conformance/**
+  - tests/property/**
+  - tests/unit/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of the workflow holds only W1 to W5 and is read by the decision agent. By machine: the step blocks of the
+      new file, taken apart at their name lines, are the blocks of the base in the order of W2, and every line that
+      differs is one that W1 and W3 to W5 name. No pattern or list of a rule and no pin, permission, secret or trigger
+      is changed or added.
+  - AC2: >-
+      In scratch, with the text of G0 detect cut from the new workflow: with no task it writes "task=none" and an empty
+      base; for a task it writes the task id and the parent of the contract commit. With the base tests step's lines:
+      "task=none" ends it with 0, an empty or short base ends it with 1, a full base runs it, and a ../task.json that
+      says otherwise changes neither.
+  - AC3: >-
+      In scratch, the new SEC-001 fails when COLLECT is anything but "success" and passes a clean repository when it is.
+  - AC4: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab or a non-ASCII character, a token or an address; the whole suite, one module per run, in a clone, passes.
+  - AC5: >-
+      CI of the task branch at the test commit: aieos-checks and aieos-native succeed; G0 names TASK-364; the steps run
+      in the order of W2; the rule steps report 0 findings; SEC-001 and SEC-002 count 0; the GOV-003 base tests step
+      names the base commit of the contract and reports no failing test outside the seven named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds, with its task steps saying what
+      they say for a push with no task.
+  - AC6: >-
+      Reviews and limits, stated at acceptance: a way-2 review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. DEF-0162 gets a dated Log line, and the limit of
+      D-11753 (8) is written there in plain words.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_lint_step.py, tests/integration/test_ci_real_git_step.py, tests/integration/test_ci_secret_scan.py, tests/integration/test_ci_set_hash_step.py, tests/integration/test_ci_step_forms.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
