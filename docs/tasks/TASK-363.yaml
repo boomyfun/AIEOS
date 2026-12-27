@@ -1,0 +1,122 @@
+# Task contract TASK-363 (DEF-0030: the rest of the secret and pattern steps of the CI workflow; session a8e50aac-87a1-4948-a7ea-3f7e99a12969, 2026-12-27; the next free id after docs/tasks/TASK-362.yaml).
+# TASK-363 supersedes TASK-362 (docs/tasks/TASK-362.yaml, added by commit 1d9e0f2fd19673ebe0bfcc24872974802d997899), which stays on main as superseded and never run: no task commit was made. The reasons: W2 changes the collect step, and two test files outside its write set pin lines of that step (tests/integration/test_ci_verdict_steps.py and tests/integration/test_ci_path_names.py); and its AC5 asked for a test that runs the self-test, which deterministic_rule refuses in a file under tests. A later version cannot widen a write set, because G0 reads only the commit that adds the contract (L-0019). Besides what follows from these reasons, only the failure cases of AC3, the size estimate and the wording of W3 differ from TASK-362.
+# Authority: DEF-0030; D-11752; D-11753; D-11754; D-11755; D-11764, which approves this contract.
+# The base commit, the intent_versions value, the search result and its hash are filled by machine; the rest is made from the text of TASK-362 (make_c3.py).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 4 paths. .github/workflows/aieos-checks.yml:
+# W1 a paragraph "# Revision 55" after the one of revision 54.
+# W2 collect step: each commit's raw object is also written (git cat-file commit, "$C.raw"); "$C.msg" stays. The awk program of the added lines is written to a file that SEC-001's self-test also runs.
+# W3 SEC-001: the raw commit is counted beside the message. A file that holds a zero byte (a blob of the tip, a raw commit, added lines) gets two more counts: with its zero bytes removed and without the boundary, for the patterns with a distinctive start (the three GitHub forms, AKIA, xox, the private key line, and "sk-" followed by "ant-", "proj-" or "svcacct-"); and, for every "sk-", a byte pattern run by python3 -I that reads the token and its left neighbour as 2-byte or 4-byte characters in both byte orders.
+# W4 SEC-001 and SEC-002: a failing command fails the step: the exit status of grep and of tr is judged each by itself (PIPESTATUS) and passed out of the counting function; the list of zero-byte files is created first; every blob of the tip is checked present (git ls-tree -r into git cat-file --batch-check; a submodule entry would be reported missing, none exists); a git grep that ends above 1, a git ls-tree or git cat-file that ends with anything but 0, and a python3 run that ends in an error fail the step.
+# W5 SEC-001 starts with a self-test: a small repository built under the runner's folder with made-up tokens put together at run time, read by the same functions and the same awk program as the real scan. Cases: a UTF-16 file with a token is found, one with an "sk-" token is found; a token directly after a byte that is not UTF-8, in a file without a zero byte, is found by git grep; an added line with a zero byte passes the awk program and is found; a clean file is not found. No token appears in the log.
+# tests/integration/test_ci_secret_scan.py: the pinned lines of the two steps are brought up to date; SEC-001 is pinned whole, and so is the collect line that writes the awk program. The tests compare text only.
+# tests/integration/test_ci_verdict_steps.py and tests/integration/test_ci_path_names.py, for W2 only: in the first the SHA-256 of the whole collect step and the awk line of ADDED, in the second the awk line of READS; nothing else in them changes.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the head; the base forms of the three test files pin old lines, so four tests are expected to fail: test_the_lines_of_the_secret_scan_stand_in_order and test_the_lines_of_the_pattern_rules_stand_in_order (test_ci_secret_scan.py), test_a_failing_diff_fails_the_step (test_ci_verdict_steps.py) and test_the_names_and_added_lines_are_read_by_these_lines (test_ci_path_names.py); any other failing base test is a stop; the failing list is measured at the code commit.
+# COMMITS on the task branch: first the workflow commit, under its own A66 decision on its exact diff, bound by the file's SHA-256; then the test commit. Every commit carries the line "AIEOS-Task: TASK-363". Both reach the task branch in one push.
+# OUT OF SCOPE: every src file; the patterns of the tip's git grep line and of SEC-002; the other steps; permissions, secrets, tokens and triggers of the workflow.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'aieos-checks[.]yml|SEC-00[12]|secret scan|secret pattern'; 56 files, sha256 0ba656d408dc00e2d3ed862d0ce935e9527271e81041b624a0a73eda67b9ee50; 16 of them open. DEF-0020: not taken (2): its open points are follow-ups of CR-002. DEF-0024: not taken (2): its point on SEC-002 and commit messages rests on the concept-governed article; its other open points change no line of these steps. DEF-0030: taken in part: points (m), (n), (q) and the author and committer names of (r); not taken: (c), (d), (h), (o) and the symlink part of (r) (3), (i), (k) and (l) (4); it stays open. DEF-0031: not taken (2) and (4): a Genesis amendment and sentences that ride with later revisions. DEF-0101: not taken (3): its open points lie in the launcher. DEF-0115: not taken (3): its remaining point is a change of the fetch in src. DEF-0121: not taken (2): the owed change needs the reversal of DM A82 by the owner. DEF-0137: not taken (4): its loader for older records comes before the first governor change. DEF-0139: not taken (2): its SEC-002 point is concept-governed. DEF-0148: not taken (3): none of its options is chosen. DEF-0155: not taken (3): its points are of the deterministic_rule step. DEF-0162: not taken (3): the step order is the task after this one (D-11753). DEF-0168: not taken (3): a control question with no design. DEF-0178: not taken (3): what a launched session is given. DEF-0211: not taken (5): its second point needs a design of its own. DEF-0213: not taken (3): waits on a read-only design decision.
+# BATCH (point (6) (c)): DEF-0030 blocks v0.1 and stays open; this task closes no item.
+# SIZE (rule 15): outside tests 1 file, about 190 changed lines (an estimate; the scratch draft has 143 added and 40 removed). Limits 8 files and 500 lines.
+# CHANGE CLASS: critical_cr, risk critical (docs/specs/risk-rules-gov-aieos.md rule R9: .github/**). owner_kept_act is false: no write access, secret, token or setting, and no pin value is added.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review.
+# LOOSENS NOTHING: each change adds a reading or a failure; no pattern, list or boundary of an existing count is changed.
+# KNOWN LIMITS: (1) an "sk-" token of none of the three forms named in W3 is read as part of a word, as in plain text, when it stands in UTF-16 or UTF-32 text directly after a letter, digit or "_" of the same width and byte order, or after a length word with the same bytes; (2) compressed, encrypted or encoded text is not read; (3) the target of a symlink in the tip and a file name with a line break are not handled; (4) a binary file can now turn SEC-001 red where the run passed; (5) grep, awk, python3 and the self-test are shown on the runner only by the CI of the task branch.
+task: TASK-363
+contract_version: v1
+task_type: implementation
+objective: >-
+  A secret is not passed by SEC-001 because it stands in an author or committer name, after a zero byte of a commit
+  message, after a character of UTF-16 or UTF-32 text that is not ASCII, or because a reading of the step failed.
+traces_to:
+  - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+input_state:
+  base_commit: dbc14f90204d2f50b48d1b79eae5ad1fa03a86f0
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md: 5368ee8afdc63743e3d0837cc26badac845cb01fc97d611757c886012beec193
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_secret_scan.py
+    - tests/integration/test_ci_path_names.py
+    - tests/integration/test_ci_verdict_steps.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0030-event-log-writer-and-workflow-revision-6.md
+    - docs/pre-genesis/constitution.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_verdict_steps.py
+    - tests/integration/test_ci_step_forms.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - tests/conformance/**
+  - tests/property/**
+  - tests/unit/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of the workflow holds only W1 to W5 and is read whole by the decision agent. No pattern or list of an
+      existing count and no pin, permission, secret or trigger is changed, and none of the last four is added.
+  - AC2: >-
+      In scratch, with the steps cut by machine from the base workflow and the new one side by side: each of these makes
+      the new SEC-001 fail: a token after U+3000 and after a length word in UTF-16 and in UTF-32, in both byte orders; an
+      "sk-" token of the project form and one of 24 characters in each of the four encodings; an "sk-" token of each of
+      the three forms of W3 directly after the 2-byte length word 6C 00 in UTF-16LE; a token in an author name
+      and in a committer name; a token after a zero byte of a commit message; a token in the message of a commit with an
+      encoding header. What the base does with each is stated. A clean repository passes both.
+  - AC3: >-
+      In scratch, each failing tool turns the new step red: grep, tr, python3, git ls-tree with exit 1, the listing, a
+      list that cannot be written, a missing blob of the tip, and each set-up command of the self-test (its git init
+      and its change of folder among them), after which the checked-out tree and its HEAD are unchanged; for SEC-002
+      a failing grep and a failing tr.
+  - AC4: >-
+      In scratch, both steps count 0 over the tip and the last 8 commits of main with the change, as on the base.
+  - AC5: >-
+      The new test fails on the base workflow and passes on the new one. Mutants that drop the reading of the raw commit,
+      the passing out of the exit status, the judging of each command of a pipe, each case of the self-test, the byte
+      pattern of "sk-", the count without boundary and the failure of SEC-002 are each killed. No committed test
+      runs the self-test, because deterministic_rule refuses a process call in a file under tests; in scratch the
+      steps cut from the workflow are run with each case of the self-test broken in turn, and each turns the step red.
+  - AC6: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab or a non-ASCII character, a token or an address; the whole suite, one module per run, in a clone, passes.
+  - AC7: >-
+      CI of the task branch at the test commit: aieos-checks and aieos-native succeed; G0 names TASK-363; SEC-001 and
+      SEC-002 count 0; the rule steps report 0 findings; the GOV-003 base tests step reports no failing test outside
+      the four named under BASE TESTS; the expected shape is written before the push. CI of main after the landing shows the same.
+  - AC8: >-
+      Reviews and limits, stated at acceptance: a way-2 review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. DEF-0030 gets a dated Log line.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [.github/workflows/aieos-checks.yml, tests/integration/test_ci_secret_scan.py, tests/integration/test_ci_path_names.py, tests/integration/test_ci_verdict_steps.py]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, INV-002, INV-003, INV-007, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
