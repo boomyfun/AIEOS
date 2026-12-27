@@ -9,7 +9,7 @@
 # added on main by its own commit; the task steps judge only such
 # commits, and from revision 50 on eight of them also judge the pushed commit of main (DEF-0030).
 # Revision 3 adds: the conformance base run (the runner, the frozen set, the fixtures, the bound scenario file
-# and the records, all from the base) and, right after it, the candidate run (the same base inputs with only the head's
+# and the records, all from the base) and, after it, the candidate run (the same base inputs with only the head's
 # governor files), each written as one annotation; the conformance inputs and the records on GOV-003's list; the pinned
 # governor in one place, the job's AIEOS_PINNED_GOVERNOR; and deterministic_rule for module aliases, `from os import`,
 # `.replace(...)` with one argument or only the keyword target (Path.replace) and `.chmod`/`.lchmod`.
@@ -403,6 +403,14 @@
 # an added line with a zero byte and a clean file: the other widths and byte order, a file with a byte order mark, the
 # count of a text without a zero byte, the raw commit, a missing object, a failing command and SEC-002 are not tried
 # there.
+# Revision 56 (task O; DEF-0162; decision D-11753 and the ones that approve its exact diffs, the decision agent's own
+# decisions under DM A66) orders the steps: every step that only checks now stands before every step that runs code of
+# the pushed commits. INV-010 replay, real git file modes, the candidate run, G1 build and the three test steps follow
+# lint; G0 scope and the conformance base run no longer stand behind pushed code. The base tests step takes "no task"
+# and its base commit from the G0 detect step and not from ../task.json. SEC-001 also fails when the collect step did
+# not succeed. It grants no write access, no secret and no token. Limits: the steps that run pushed code share one
+# runner, so one of them can still change what a later one does or reports; a check step that fails now also skips the
+# file-mode step, which has no condition; the candidate run reads its inputs after pushed code has run.
 name: aieos-checks
 
 on:
@@ -480,6 +488,7 @@ jobs:
           printf '%s\n' "$BEFORE" > before.txt
 
       - name: G0 task detection (the contract commit on main)
+        id: g0
         if: ${{ !cancelled() }}
         working-directory: work
         shell: python3 {0}
@@ -572,6 +581,13 @@ jobs:
               return any(pattern_re(p).match(path) for p in pats)
 
 
+          def output(task, base):
+              # revision 56: the base tests step takes these two values from this step, not from ../task.json
+              if os.environ.get('GITHUB_OUTPUT'):
+                  with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='ascii') as handle:
+                      handle.write('task=%s\nbase=%s\n' % (task, base))
+
+
           def detect():
               # every pushed commit that main does not hold; a task is named by the trailer of any of them, so a commit without
               # the trailer on top of task commits cannot hide them (scope then fails that commit)
@@ -580,6 +596,7 @@ jobs:
               if not ids:
                   json.dump({'task': None}, open('../task.json', 'w'))
                   open('../range-base.txt', 'w').write('')
+                  output('none', '')
                   print('G0 detect: no task (no pushed commit outside main carries an AIEOS-Task trailer; commits outside main: %d)' % len(ahead))
                   return 0
               if len(ids) != 1 or 'MANY' in ids:
@@ -620,6 +637,7 @@ jobs:
               open('../range-base.txt', 'w').write('\n'.join(reversed(ahead)) + '\n')
               print('G0 detect: task', tid, 'contract commit', c, 'base', parents[0])
               print('G0 contract sha256', sha)
+              output(tid, parents[0])
               return 0
 
 
@@ -721,6 +739,8 @@ jobs:
       - name: SEC-001 secret scan (tip tree; every commit's message, file names and added lines)
         if: ${{ !cancelled() }}
         working-directory: work
+        env:
+          COLLECT: ${{ steps.collect.outcome }}
         run: |
           set -uo pipefail
           B='(^|[^A-Za-z0-9_])'
@@ -856,6 +876,7 @@ jobs:
           echo "SEC-001 tip tree files with a secret pattern: $T; pushed commits with a hit: $H" | tee -a "$GITHUB_STEP_SUMMARY"
           [ -n "$F" ] && printf '%s\n' "$F" | sed -E 's/^HEAD://' | tee -a "$GITHUB_STEP_SUMMARY"
           [ -n "$L" ] && printf '%s' "$L" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$COLLECT" = success ] || { echo "SEC-001: the collect step did not succeed, so commits may be unread" | tee -a "$GITHUB_STEP_SUMMARY"; BAD=1; }
           [ "$T" = 0 ] && [ "$H" = 0 ] && [ "$BAD" = 0 ]
 
       - name: SEC-002 pattern rules (every commit's added lines)
@@ -1162,147 +1183,6 @@ jobs:
               fail('%s has SHA-256 %s, the set binds %s' % (SCENARIOS, got, bound))
           print('conformance set hash: equal, ' + got)
 
-      - name: INV-010 replay
-        if: ${{ !cancelled() }}
-        working-directory: work
-        shell: python3 {0}
-        run: |
-          # AIEOS CI: replay (INV-010) (D-181 P4; revision 21: TASK-139, accepted at decision D-6342, and its A66 step; revision 31). Standard library only. Run in the checkout of the pushed commit, on every push.
-          # It runs the replay entry of the checked tree, src/aieos_bootstrap/decision_replay.py, as erratum E1.7 of TASK-139 sets: PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [--governor-pin <sha256>] [<accepted engine sha256> ...],
-          # with the job's AIEOS_PINNED_RESUME_CHECK as the first accepted engine and AIEOS_PINNED_RESUME_CHECK_PREVIOUS as the second only when it is set. Each value of AIEOS_HISTORICAL_RESUME_CHECKS is given as --historical-engine (DEF-0210; decision D-10443; its own A66 decision): a byte-identical copy of an older Resume Check, checked by the entry. The entry recomputes every decision.execution record of the tree, a record of the violation path excepted (below), with the Resume
-          # Check pinned by those values and fails on any difference, on a dirty or filter-configured tree and on any log it cannot read. A decision.acceptance record is recomputed only when AIEOS_PINNED_GOVERNOR is not empty, which the step then gives as --governor-pin; without it each such record fails (revision 31, which loosens this check once more). With no decision record it passes, unless a pin is out of form, the engine gate fails or the historical gate fails.
-          # THE EXCEPTION (TASK-141): a decision.execution record that violation_path_record recognises (the form the violation path writes: the decision and recorder of violation.py, no head_commit, an event_id that is its refers_to followed by /decision, and an earlier violation.detected line whose event_id is that refers_to, for the same task) is reported "NOT REPLAYED: violation-path record", is counted apart and does not fail the step. With no accepted engine, or in a file that is not in the writer's form, it fails like any other. Limit: a forged pair of such lines is accepted by this exception, because nothing recomputes the record.
-          # This step no longer fails on a decision record as such: it fails on a record that does not replay, a recognised record of the violation path excepted (revision 21 says so plainly: a loosening of this check). The entry and its reader modules run from the tree under check,
-          # not from a base: GOV-003 does not hold for them (decision D-6332), and only the engine is tied to the record by its hash and to the pin, and, from revision 31, the governor of a decision.acceptance record is tied to the record by its ruleset_version and to AIEOS_PINNED_GOVERNOR by its hash. Before the entry runs, this step refuses a runner older than Python 3.11 (the -P flag)
-          # and a src folder that holds a top-level name that a standard-library module has, or sitecustomize or usercustomize, because PYTHONPATH=src would then shadow it (decision D-6335 C4, B3). B2 is closed for the
-          # command line that this step runs (task TASK-187): the engine is also hashed as the interpreter compiles it, and unless those bytes have the checked engine's SHA-256 they do not run. Not watched: calls made in process without watch, the engine's imports, the entry's own modules, and a module of another form put in the engine's place after the status read (such a module runs before the entry refuses it).
-          import os
-          import subprocess
-          import sys
-
-          # task TASK-291 (DEF-0210): each value of AIEOS_HISTORICAL_RESUME_CHECKS is given as --historical-engine, after the governor pin
-          HISTORICAL = [v for v in os.environ.get('AIEOS_HISTORICAL_RESUME_CHECKS', '').split() if v]
-          PINS = [v for v in (os.environ.get('AIEOS_PINNED_RESUME_CHECK', ''), os.environ.get('AIEOS_PINNED_RESUME_CHECK_PREVIOUS', '')) if v]
-          GOVERNOR = os.environ.get('AIEOS_PINNED_GOVERNOR', '')
-
-
-          def main():
-              if sys.version_info < (3, 11):
-                  print('replay FAIL: the runner Python is older than 3.11, which the -P flag needs')
-                  return 1
-              clash = sorted(n for n in os.listdir('src') if n.split('.')[0] in sys.stdlib_module_names or n.split('.')[0] in ('sitecustomize', 'usercustomize'))
-              if clash:
-                  print('replay FAIL: a top-level name under src shadows a standard-library module under PYTHONPATH=src: %s' % ', '.join(clash))
-                  return 1
-              print('replay: running the entry with %d accepted engine pin(s); python %d.%d' % (len(PINS), sys.version_info[0], sys.version_info[1]), flush=True)
-              print('replay: governor pin given: %s' % ('yes' if GOVERNOR else 'no'), flush=True)
-              env = dict(os.environ, PYTHONPATH='src')
-              flags = ['--governor-pin', GOVERNOR] if GOVERNOR else []
-              for value in HISTORICAL:
-                  flags += ['--historical-engine', value]
-              return subprocess.run([sys.executable, '-B', '-P', '-m', 'aieos_bootstrap.decision_replay', os.getcwd()] + flags + PINS, env=env).returncode
-
-
-          if __name__ == '__main__':
-              sys.exit(main())
-
-      - name: real git file modes (every push)
-        working-directory: work
-        shell: python3 {0}
-        run: |
-          # AIEOS CI: DEF-0166 point 3 (revision 48). On every push: the checkout's own file-mode check of the changed
-          # paths (aieos_bootstrap.evaluation._changed_paths with gitread.run), run over a repository that git itself
-          # holds: it is made in a temporary folder from objects written with "git hash-object --literally", with no
-          # work tree file. Nothing is written in the checkout.
-          import os
-          import subprocess
-          import sys
-          import tempfile
-
-          sys.dont_write_bytecode = True
-          sys.path.insert(0, os.path.join(os.getcwd(), 'src'))
-
-          from aieos_bootstrap import evaluation
-          from aieos_bootstrap import gitread
-
-          ENV = dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
-          WHO = b'author A <a> 1700000000 +0000\ncommitter A <a> 1700000000 +0000\n\nstep\n'
-          FOLDER = b'40000'
-          NOT_REGULAR = "the path %r of commit %s is not a regular file on the new side (mode %s)"
-          NOT_A_TREE = "object %s is read as a tree but its type is %r"
-          passed = []
-
-
-          def fail(why):
-              print('::error::real git file modes: ' + why)
-              raise SystemExit(1)
-
-
-          def git(repo, args, data=b''):
-              done = subprocess.run(['git', '-C', repo] + args, input=data, capture_output=True, env=ENV)
-              if done.returncode != 0:
-                  fail('git %s ended with %d' % (args[0], done.returncode))
-              return done.stdout
-
-
-          def put(repo, kind, data):
-              out = git(repo, ['hash-object', '-w', '--literally', '-t', kind, '--stdin'], data)
-              return out.decode('ascii').strip()
-
-
-          def tree(repo, entries):
-              ordered = sorted(entries, key=lambda e: e[1] + (b'/' if e[0] == FOLDER else b''))
-              data = b''.join(mode + b' ' + name + b'\0' + bytes.fromhex(ident) for mode, name, ident in ordered)
-              return put(repo, 'tree', data)
-
-
-          def commit(repo, root, parent=None):
-              head = b'tree ' + root.encode('ascii') + b'\n'
-              if parent is not None:
-                  head += b'parent ' + parent.encode('ascii') + b'\n'
-              return put(repo, 'commit', head + WHO)
-
-
-          def check(repo, case, head, want_paths=None, want_words=None):
-              try:
-                  got = evaluation._changed_paths(gitread.run, repo, [head])
-              except evaluation._Stop as stop:
-                  text = ' '.join(stop.findings)
-                  if want_words is None or stop.reason != 'git' or want_words not in text:
-                      fail('%s: refused (%s): %s' % (case, stop.reason, text))
-              else:
-                  if got != want_paths:
-                      fail('%s: listed %r' % (case, got))
-              passed.append(case)
-
-
-          with tempfile.TemporaryDirectory() as repo:
-              git(repo, ['init', '-q'])
-              blob = put(repo, 'blob', b'x\n')
-              odd = (b'100644', b'\xff\xfe', blob)
-              base = commit(repo, tree(repo, [odd]))
-              inner = tree(repo, [(b'100644', b'f', blob)])
-              names = ['a b', 'back\\slash', 'café', 'quo"te', 'tab\tname']
-              plain = [(b'100644', name.encode('utf-8'), blob) for name in names] + [(FOLDER, b'dir', inner), odd]
-              check(repo, 'names that git quotes, and a folder', commit(repo, tree(repo, plain), base),
-                    want_paths=sorted(names + ['dir/f']))
-              link = commit(repo, tree(repo, [(b'120000', b'link', blob), odd]), base)
-              check(repo, 'a symlink', link, want_words=NOT_REGULAR % ('link', link, '120000'))
-              sub = commit(repo, tree(repo, [(b'160000', b'sub', base), odd]), base)
-              check(repo, 'a gitlink', sub, want_words=NOT_REGULAR % ('sub', sub, '160000'))
-              other = commit(repo, inner)
-              if git(repo, ['cat-file', 'tree', other]) != git(repo, ['cat-file', 'tree', inner]):
-                  fail('git no longer follows a commit id when it is asked for a tree')
-              named = commit(repo, tree(repo, [(FOLDER, b'dir', other), odd]), base)
-              check(repo, 'a folder entry that names a commit', named, want_words=NOT_A_TREE % (other, b'commit\n'))
-              about = b'\ntype commit\ntag t\ntagger A <a> 1700000000 +0000\n\nt\n'
-              tag = put(repo, 'tag', b'object ' + other.encode('ascii') + about)
-              tagged = commit(repo, tree(repo, [(FOLDER, b'dir', tag), odd]), base)
-              check(repo, 'a folder entry that names a tag', tagged, want_words=NOT_A_TREE % (tag, b'tag\n'))
-          if len(passed) != 5:
-              fail('%d cases ran, not 5' % len(passed))
-          print('real git file modes: 5 cases as expected')
-
       - name: G0 scope (V0)
         if: ${{ !cancelled() }}
         working-directory: work
@@ -1396,6 +1276,13 @@ jobs:
               return any(pattern_re(p).match(path) for p in pats)
 
 
+          def output(task, base):
+              # revision 56: the base tests step takes these two values from this step, not from ../task.json
+              if os.environ.get('GITHUB_OUTPUT'):
+                  with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='ascii') as handle:
+                      handle.write('task=%s\nbase=%s\n' % (task, base))
+
+
           def detect():
               # every pushed commit that main does not hold; a task is named by the trailer of any of them, so a commit without
               # the trailer on top of task commits cannot hide them (scope then fails that commit)
@@ -1404,6 +1291,7 @@ jobs:
               if not ids:
                   json.dump({'task': None}, open('../task.json', 'w'))
                   open('../range-base.txt', 'w').write('')
+                  output('none', '')
                   print('G0 detect: no task (no pushed commit outside main carries an AIEOS-Task trailer; commits outside main: %d)' % len(ahead))
                   return 0
               if len(ids) != 1 or 'MANY' in ids:
@@ -1444,6 +1332,7 @@ jobs:
               open('../range-base.txt', 'w').write('\n'.join(reversed(ahead)) + '\n')
               print('G0 detect: task', tid, 'contract commit', c, 'base', parents[0])
               print('G0 contract sha256', sha)
+              output(tid, parents[0])
               return 0
 
 
@@ -1524,8 +1413,8 @@ jobs:
           #   candidate: on a branch other than main, for a task whose commits change a file of GOVERNOR_FILES, the same base
           #              inputs with only the head's governor files put in their place (../conformance-candidate). It is a
           #              candidate run, advisory (DM A29; governor-spec section 10), never the pinned governor's run; it reports
-          #              and does not fail on its outcome. It runs right after the base run, so that its inputs are read before
-          #              any other step runs code from the pushed commits. Limits: the candidate governor runs in the runner's
+          #              and does not fail on its outcome. It runs after the replay and file-mode steps, which run pushed code, so
+          #              its inputs are read after that code; it decides nothing. Limits: the candidate governor runs in the runner's
           #              process and as the same user as the step, so it can change what the runner prints, write to the step's
           #              log directly, and decide whether this step passes or fails; a governor that prints to standard output or
           #              exits early gives no run record and fails this step; a governor that imports a module that only the head
@@ -1838,391 +1727,6 @@ jobs:
           if __name__ == '__main__':
               args = sys.argv[1:] or os.environ.get('AIEOS_ARGS', '').split()
               sys.exit(main(args[0]))
-
-      - name: conformance candidate run (advisory; the base inputs with the head's governor files)
-        if: ${{ !cancelled() }}
-        working-directory: work
-        shell: python3 {0}
-        env:
-          AIEOS_ARGS: candidate
-        run: |
-          # AIEOS CI: the conformance runs (V1) of revision 3 (DM A62; decisions D-217 C5 and D-218), with the changes of
-          # revision 4 (decision D-236 C2: the re-check's F1, F5 (b), F5 (c) and F7). Standard library only. Run in the checkout
-          # of the pushed commit, after G0 detect, which wrote ../task.json. Modes (argument, or the environment variable
-          # AIEOS_ARGS):
-          #   base:      the runner of TASK-003 runs from the base over the base, extracted from Git into ../conformance-base. The
-          #              base and the run's task: for a push to main, the tip that main held before the push (../before.txt, the
-          #              first step's record of the push; revision 4, F5 (c): as governor-spec section 7 takes the pinned
-          #              governor from the base, the runner and its inputs never come from the pushed commits on main), which
-          #              must be a commit id, not all zeros, and an ancestor of the pushed commit (GITHUB_SHA), else the step
-          #              fails, on every push to main, with a task or not, because F5 (b) needs that tip; and the task named by
-          #              the one AIEOS-Task trailer line of the pushed head commit, with no run when it has none or more than
-          #              one, except that a push whose commits change the runner or a file of GOVERNOR_FILES must have exactly
-          #              one such line, else the step fails (revision 4, F5 (b)), and, with a version pinned, must leave the
-          #              governor file with the pinned SHA-256, else the step fails (as revision 3's run on the pushed commit
-          #              did); for any other branch, main as the first step fetched it (refs/remotes/origin/main) and the task
-          #              that G0 detect found, with no run when there is none. On main the run is therefore the base's, and the
-          #              pushed governor file is not run there: only its hash is compared with the pin; when it came through a
-          #              task branch it was run there as a candidate. Limits: the trailer is read from the head commit only, so
-          #              an earlier commit of the push may belong to another task; the notice names the base and the pushed
-          #              head. The runner, the frozen set, the fixtures, the bound scenario file, the records and the records
-          #              module, and the governor if one exists, all come from the base. Whether a governor exists is decided
-          #              from the base tree. With no governor version pinned (the job's
-          #              AIEOS_PINNED_GOVERNOR is empty) the step reports and does not fail on the run's outcome; with one pinned,
-          #              the base's governor file and the run's governor identity must have that SHA-256 and the outcome must be
-          #              pass. This step runs before any step that runs code from the pushed commits.
-          #              From revision 34, with AIEOS_PINNED_GOVERNOR_PREVIOUS set, the base run also accepts that version under the rule of the job's comment.
-          #   candidate: on a branch other than main, for a task whose commits change a file of GOVERNOR_FILES, the same base
-          #              inputs with only the head's governor files put in their place (../conformance-candidate). It is a
-          #              candidate run, advisory (DM A29; governor-spec section 10), never the pinned governor's run; it reports
-          #              and does not fail on its outcome. It runs right after the base run, so that its inputs are read before
-          #              any other step runs code from the pushed commits. Limits: the candidate governor runs in the runner's
-          #              process and as the same user as the step, so it can change what the runner prints, write to the step's
-          #              log directly, and decide whether this step passes or fails; a governor that prints to standard output or
-          #              exits early gives no run record and fails this step; a governor that imports a module that only the head
-          #              has fails to load (the runner's FAILED), because only GOVERNOR_FILES come from the head; the record line
-          #              names the head commit, and only the annotation says it is a candidate run. Its run counts only together
-          #              with the reviews and the deterministic rules (which refuse the forms they list; an accident filter, not a
-          #              containment), never alone. The later steps also run code from the pushed commits and can change what
-          #              any later step prints, including annotations (DM A29).
-          #   Both modes fail the step when the runner gives no run record: exit 2, a crash, a timeout, or output that is not one
-          #   record with its text and checked values (outcome, counts, governor identity, commit, task, scenario ids and results).
-          #   Both modes also fail it (revision 4, F7) when the run names a governor identity that is neither none nor the SHA-256
-          #   of the governor file the step put in place (the base's in base mode, the head's in candidate mode); the runner names
-          #   none when the governor is absent or fails to load, which stays report-only as in revision 3, and a pinned base run
-          #   then still fails at the pin comparison. And (revision 4, F1) when, after the runner has ended, any of these differs
-          #   from what it was just before the runner started: the files ../task.json, ../range-base.txt, ../commits.txt,
-          #   ../changed-paths.txt and ../before.txt, the files named by GITHUB_ENV and GITHUB_PATH (through which a step can set
-          #   the environment and the search path of the steps after it), and the commits of HEAD and refs/remotes/origin/main.
-          #   Limits: only these are watched (not, for example, the git directory of the checkout, its configuration or replace
-          #   refs, the working tree, or GITHUB_OUTPUT, GITHUB_STATE and GITHUB_STEP_SUMMARY); the check detects and does not undo,
-          #   so a changed file stays in place and the later steps run on it, and only this step's failure shows it; a detached
-          #   grandchild of the runner that writes after the runner has ended escapes the check.
-          #   The result is one annotation (a notice) per run, built only from checked values; the runner's raw output is printed
-          #   only between stop-commands markers with a random token, opened before the runner starts and closed in every case;
-          #   every annotation value is escaped (%, CR, LF).
-          #   Revision 5 (decision D-311 C3): the Resume Check file (RESUME_CHECK_FILE) is put in place from the base in both
-          #   modes; its SHA-256 is in the notice; the step fails when the run record's resume_check (present only when a
-          #   Resume Check scenario has a fixture) names another path or a SHA-256 other than none or that file's; on main a
-          #   push that changes it is treated as one that changes the runner (exactly one task), and, with a version pinned in
-          #   AIEOS_PINNED_RESUME_CHECK, must leave it at that version; and a base run with a version pinned fails unless the
-          #   base's file and the run's resume_check both have that SHA-256. Empty, it changes no outcome.
-          import hashlib
-          import json
-          import os
-          import re
-          import secrets
-          import subprocess
-          import sys
-
-          RUNNER = 'src/aieos_bootstrap/conformance.py'
-          GOVERNOR_FILES = ['src/aieos_bootstrap/governor.py']
-          PINNED = os.environ.get('AIEOS_PINNED_GOVERNOR', '')
-          PREV_GOV = os.environ.get('AIEOS_PINNED_GOVERNOR_PREVIOUS', '')
-          RESUME_CHECK_FILE = 'src/aieos_bootstrap/resume_check.py'
-          PINNED_RC = os.environ.get('AIEOS_PINNED_RESUME_CHECK', '')
-          PREV_RC = os.environ.get('AIEOS_PINNED_RESUME_CHECK_PREVIOUS', '')
-          HEX = re.compile(r'[0-9a-f]{64}')
-          COMMIT_ID = re.compile(r'[0-9a-f]{40}')
-          WATCHED = ['../task.json', '../range-base.txt', '../commits.txt', '../changed-paths.txt', '../before.txt']
-          TRAILER = re.compile(r'^AIEOS-Task: (TASK-[0-9]+)$', re.M)
-          SCENARIO = re.compile(r'[A-Z]{2,5}-[0-9]{2,3}')
-          RESULTS = ('PASS', 'FAIL', 'NOT_RUN')
-          MAX_RESULTS = 64
-          MAX_OUT = 4 * 1024 * 1024
-          SHOW = 256 * 1024
-
-
-          def git(*a):
-              return subprocess.run(['git', '-c', 'core.quotepath=false'] + list(a), capture_output=True, check=True).stdout
-
-
-          def blob(commit, path):
-              p = subprocess.run(['git', 'show', commit + ':' + path], capture_output=True)
-              return p.stdout if p.returncode == 0 else None
-
-
-          def esc(s):
-              return s.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
-
-
-          def extract(commit, dest):
-              os.makedirs(dest)
-              subprocess.run(['tar', '-x', '-f', '-', '-C', dest], input=git('archive', '--format=tar', commit), check=True)
-
-
-          def snapshot():
-              # Revision 4 (the re-check's F1): only these files and refs, taken just before the runner starts and compared after
-              # it ends; a file that cannot be read is recorded as absent. It detects; it does not undo.
-              seen = {}
-              for p in WATCHED + [os.environ[k] for k in ('GITHUB_ENV', 'GITHUB_PATH') if os.environ.get(k)]:
-                  try:
-                      with open(p, 'rb') as f:
-                          seen[p] = hashlib.sha256(f.read()).hexdigest()
-                  except OSError:
-                      seen[p] = 'absent'
-              seen['HEAD refs/remotes/origin/main'] = git('rev-parse', 'HEAD', 'refs/remotes/origin/main').decode().split()
-              return seen
-
-
-          def run_runner(root, commit, task):
-              # The stop-commands block opens before the runner starts, so a child that never learns the token cannot end it, and
-              # it is closed in every case. The output shown is cut at SHOW bytes per stream; a timeout gives no run record.
-              env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'PYTHONPATH': os.path.join(root, 'src'),
-                     'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONIOENCODING': 'utf-8', 'LANG': 'C.UTF-8'}
-              token = secrets.token_hex(16)
-              print('::stop-commands::' + token)
-              sys.stdout.flush()
-              rc, out = None, b''
-              try:
-                  try:
-                      p = subprocess.run([sys.executable, os.path.join(root, RUNNER), root, commit, task], capture_output=True,
-                                         env=env, cwd=root, timeout=300)
-                  except subprocess.TimeoutExpired:
-                      print('runner timed out after 300 seconds')
-                  else:
-                      rc, out = p.returncode, p.stdout
-                      print('runner exit %d' % rc)
-                      for data in (p.stdout, p.stderr):
-                          sys.stdout.write(data[:SHOW].decode('utf-8', 'replace'))
-                          if len(data) > SHOW:
-                              print('\n[%d more bytes not shown]' % (len(data) - SHOW))
-                      print('')
-              finally:
-                  print('::' + token + '::')
-                  sys.stdout.flush()
-              return rc, out
-
-
-          def valid(value, record, commit, task):
-              # Every value that is printed or compared is checked here first: a candidate governor runs in the runner's process
-              # and can print a record of its own, so nothing from the output is trusted by its form alone (way-2 review, F1).
-              results = value.get('results')
-              gid = value.get('governor_identity')
-              return (record.get('outcome') in ('pass', 'fail') and isinstance(value.get('counts'), bool)
-                      and (gid is None or (isinstance(gid, str) and HEX.fullmatch(gid) is not None))
-                      and value.get('commit') == commit and record.get('commit') == commit and record.get('subject') == task
-                      and isinstance(results, list) and 0 < len(results) <= MAX_RESULTS
-                      and all(isinstance(r, dict) and isinstance(r.get('id'), str) and SCENARIO.fullmatch(r['id']) is not None
-                              and r.get('result') in RESULTS for r in results))
-
-
-          def parse(out, commit, task):
-              # The runner prints the run record's text (canonical JSON, ending with LF) and then its record (one JSON line). A
-              # CRLF from a Windows dry run is read as LF; the JSON text holds no raw CR.
-              if len(out) > MAX_OUT:
-                  return None
-              out = out.replace(b'\r\n', b'\n')
-              if not out.endswith(b'\n'):
-                  return None
-              body = out[:-1]
-              i = body.rfind(b'\n')
-              if i < 0:
-                  return None
-              text, last = body[:i + 1], body[i + 1:]
-              try:
-                  value = json.loads(text.decode('utf-8'))
-                  record = json.loads(last.decode('utf-8'))
-              except ValueError:
-                  return None
-              if not (isinstance(value, dict) and isinstance(record, dict) and isinstance(value.get('results'), list)):
-                  return None
-              digest = hashlib.sha256(text).hexdigest()
-              if record.get('refers_to') != digest or record.get('record_id') != 'conformance-run-' + digest:
-                  return None
-              if not valid(value, record, commit, task):
-                  return None
-              return value, record
-
-
-          def annotate(kind, title, msg):
-              print('::%s title=%s::%s' % (kind, title, esc(msg)))
-
-
-          def fail(title, msg):
-              annotate('error', title, msg)
-              print(title + ' FAIL: ' + msg)
-              return 1
-
-
-          def main(mode):
-              title = 'conformance %s run' % mode
-              head = git('rev-parse', 'HEAD').decode().strip()
-              on_main = os.environ.get('GITHUB_REF') == 'refs/heads/main'
-              if on_main:
-                  if mode == 'candidate':
-                      print('conformance candidate run: a push to main; no candidate run')
-                      return 0
-                  if os.environ.get('GITHUB_SHA') != head:
-                      return fail(title, 'the checkout is not the pushed commit')
-                  named = TRAILER.findall(git('log', '-1', '--format=%B', head).decode('utf-8', 'replace'))
-                  try:
-                      with open('../before.txt', encoding='utf-8') as f:
-                          before = f.read().strip()
-                  except OSError:
-                      before = ''
-                  ancestor = COMMIT_ID.fullmatch(before) is not None and before != '0' * 40 and subprocess.run(
-                      ['git', 'merge-base', '--is-ancestor', before, head], capture_output=True).returncode == 0
-                  if not ancestor:
-                      shown = before if COMMIT_ID.fullmatch(before) else 'unreadable or not a commit id'
-                      return fail(title, 'the tip main held before the push (%s) is not a commit id that is an ancestor of the '
-                                         'pushed commit' % shown)
-                  touched = git('diff', '--name-only', before, head, '--', RUNNER, *GOVERNOR_FILES,
-                                RESUME_CHECK_FILE).decode('utf-8', 'replace')
-                  touched = touched.split()
-                  if touched and len(named) != 1:
-                      return fail(title, 'the push changes %s and its head commit has %d trailer lines' % (
-                          ', '.join(touched), len(named)))
-                  pushed_gov = blob(head, GOVERNOR_FILES[0])
-                  pushed_sha = hashlib.sha256(pushed_gov).hexdigest() if pushed_gov is not None else 'absent'
-                  if PINNED and GOVERNOR_FILES[0] in touched and pushed_sha != PINNED:
-                      return fail(title, 'the push leaves the governor file %s, not the pinned version %s' % (pushed_sha, PINNED))
-                  pushed_rc = blob(head, RESUME_CHECK_FILE)
-                  pushed_rc_sha = hashlib.sha256(pushed_rc).hexdigest() if pushed_rc is not None else 'absent'
-                  if PINNED_RC and RESUME_CHECK_FILE in touched and pushed_rc_sha != PINNED_RC:
-                      return fail(title, 'the push leaves the Resume Check file %s, not the pinned version %s' % (
-                          pushed_rc_sha, PINNED_RC))
-                  if len(named) != 1:
-                      print('conformance base run: a push to main whose head commit has %d trailer lines; no run' % len(named))
-                      return 0
-                  task, base = named[0], before
-              else:
-                  task = json.load(open('../task.json'))['task']
-                  if task is None:
-                      print('conformance %s run: no task' % mode)
-                      return 0
-                  base = git('rev-parse', 'refs/remotes/origin/main').decode().strip()
-              gov = blob(base, GOVERNOR_FILES[0])
-              runner_blob = blob(base, RUNNER)
-              runner_sha = hashlib.sha256(runner_blob).hexdigest() if runner_blob is not None else None
-              gov_sha = hashlib.sha256(gov).hexdigest() if gov is not None else 'absent'
-              rc_file = blob(base, RESUME_CHECK_FILE)
-              rc_sha = hashlib.sha256(rc_file).hexdigest() if rc_file is not None else 'absent'
-              head_rc = blob(head, RESUME_CHECK_FILE)
-              head_rc_sha = hashlib.sha256(head_rc).hexdigest() if head_rc is not None else 'absent'
-              rc_ok = {PINNED_RC}
-              if HEX.fullmatch(PREV_RC) and rc_sha == PREV_RC and head_rc_sha == PINNED_RC:
-                  rc_ok.add(PREV_RC)
-              head_pin = blob(head, GOVERNOR_FILES[0])
-              head_pin_sha = hashlib.sha256(head_pin).hexdigest() if head_pin is not None else 'absent'
-              if mode == 'base':
-                  root, commit, note = os.path.abspath('../conformance-base'), base, 'base %s' % base
-                  if on_main:
-                      note = 'base %s (the tip main held before the push of %s)' % (base, head)
-                  extract(base, root)
-              else:
-                  changed = [f for f in GOVERNOR_FILES if blob('HEAD', f) != blob(base, f)]
-                  if not changed:
-                      print('conformance candidate run: no governor file changed by the pushed commits; no candidate run')
-                      return 0
-                  root, commit = os.path.abspath('../conformance-candidate'), head
-                  extract(base, root)
-                  for f in GOVERNOR_FILES:
-                      data, target = blob('HEAD', f), os.path.join(root, f)
-                      inside = os.path.realpath(os.path.dirname(target)).startswith(os.path.realpath(root) + os.sep)
-                      if os.path.islink(target) or not inside:
-                          return fail(title, 'the place of a governor file in the base is a link or outside the tree: %s' % f)
-                      if data is None:
-                          if os.path.exists(target):
-                              os.remove(target)
-                      else:
-                          with open(target, 'wb') as w:
-                              w.write(data)
-                  note = 'candidate: the inputs of base %s with the governor files of %s (%s); advisory' % (base, head, ', '.join(changed))
-              if mode == 'base':
-                  placed = gov_sha if gov is not None else None
-              else:
-                  head_gov = blob('HEAD', GOVERNOR_FILES[0])
-                  placed = hashlib.sha256(head_gov).hexdigest() if head_gov is not None else None
-              watched = snapshot()
-              rc, out = run_runner(root, commit, task)
-              moved = sorted(k for k, v in snapshot().items() if watched.get(k) != v)
-              if moved:
-                  return fail(title, 'changed while the runner ran: %s; %s' % (', '.join(moved), note))
-              parsed = parse(out, commit, task)
-              if rc not in (0, 1) or parsed is None:
-                  return fail(title, 'no run record (runner exit %s); %s' % (rc, note))
-              value, record = parsed
-              if (rc == 0) != (record['outcome'] == 'pass'):
-                  return fail(title, 'runner exit %d and outcome %s disagree; %s' % (rc, record['outcome'], note))
-              if not (isinstance(value.get('runner'), dict) and value['runner'].get('sha256') == runner_sha):
-                  return fail(title, 'the run record does not name the base runner; %s' % note)
-              if value.get('governor_identity') not in (placed, None):
-                  return fail(title, 'the run names governor %s, not the governor file put in place (%s); %s' % (
-                      value['governor_identity'], placed or 'none', note))
-              rc_run = value.get('resume_check')
-              rc_placed = rc_sha if rc_file is not None else None
-              if rc_run is not None and not (isinstance(rc_run, dict) and rc_run.get('path') == RESUME_CHECK_FILE
-                                             and 'sha256' in rc_run and rc_run['sha256'] in (None, rc_placed)):
-                  return fail(title, 'the run names a Resume Check other than the file put in place (%s); %s' % (
-                      rc_placed or 'none', note))
-              rc_named = 'not used' if rc_run is None else (rc_run.get('sha256') or 'none')
-              results = ', '.join('%s %s' % (r['id'], r['result']) for r in value['results'])
-              report_only = mode == 'candidate' or not PINNED
-              msg = ('outcome %s; counts %s; record %s; commit %s; task %s; governor %s; base governor file %s; resume check %s; '
-                     'base resume check file %s; %s; %s; %s; results: %s') % (
-                  record['outcome'], value['counts'], record['record_id'], commit, task, value['governor_identity'],
-                  gov_sha, rc_named, rc_sha, note, 'report only' if report_only else 'pinned governor %s' % PINNED,
-                  'pinned resume check %s' % PINNED_RC if PINNED_RC else 'no resume check pinned', results)
-              annotate('notice', title, msg)
-              print('%s: outcome %s, record %s' % (title, record['outcome'], record['record_id']))
-              if mode == 'base' and gov is None and any(r['result'] == 'PASS' for r in value['results']):
-                  return fail(title, 'a PASS with no governor in the base')
-              if mode == 'base' and PINNED_RC and (rc_sha not in rc_ok or rc_named not in rc_ok):
-                  return fail(title, 'the base Resume Check (file %s, run %s) is not an accepted version (%s)' % (
-                      rc_sha, rc_named, ', '.join(sorted(rc_ok))))
-              if report_only:
-                  return 0
-              if HEX.fullmatch(PREV_GOV) and gov_sha == PREV_GOV and head_pin_sha == PINNED and value['governor_identity'] == PREV_GOV:
-                  if record['outcome'] != 'pass':
-                      return fail(title, 'outcome %s with the previous pinned governor' % record['outcome'])
-                  print('%s: pass with the previous pinned governor %s' % (title, PREV_GOV))
-                  return 0
-              if gov_sha != PINNED or value['governor_identity'] != PINNED:
-                  return fail(title, 'the base governor (file %s, run %s) is not the pinned version %s' % (
-                      gov_sha, value['governor_identity'], PINNED))
-              if record['outcome'] != 'pass':
-                  return fail(title, 'outcome %s with the pinned governor' % record['outcome'])
-              return 0
-
-
-          if __name__ == '__main__':
-              args = sys.argv[1:] or os.environ.get('AIEOS_ARGS', '').split()
-              sys.exit(main(args[0]))
-
-      - name: G1 build
-        if: ${{ !cancelled() }}
-        working-directory: work
-        run: |
-          set -euo pipefail
-          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "G1 build: no task"; exit 0; fi
-          python3 --version
-          python3 -m compileall -q src tests
-          echo "G1 build: compiled src and tests"
-
-      - name: unit_test
-        if: ${{ !cancelled() }}
-        working-directory: work
-        run: |
-          set -euo pipefail
-          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "unit_test: no task"; exit 0; fi
-          PYTHONPATH=src python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
-
-      - name: integration_test
-        if: ${{ !cancelled() }}
-        working-directory: work
-        run: |
-          set -euo pipefail
-          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "integration_test: no task"; exit 0; fi
-          PYTHONPATH=src python3 -m unittest discover -s tests/integration -p 'test_*.py' -v
-
-      - name: property_test
-        if: ${{ !cancelled() }}
-        working-directory: work
-        run: |
-          set -euo pipefail
-          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "property_test: no task"; exit 0; fi
-          PYTHONPATH=src python3 -m unittest discover -s tests/property -p 'test_*.py' -v
 
       - name: deterministic_rule (INV-001, INV-002, INV-004)
         id: det
@@ -2975,23 +2479,552 @@ jobs:
           cd "$A"
           "$A/venv/bin/pyflakes" "$GITHUB_WORKSPACE/work/src" "$GITHUB_WORKSPACE/work/tests"
 
+      - name: INV-010 replay
+        if: ${{ !cancelled() }}
+        working-directory: work
+        shell: python3 {0}
+        run: |
+          # AIEOS CI: replay (INV-010) (D-181 P4; revision 21: TASK-139, accepted at decision D-6342, and its A66 step; revision 31). Standard library only. Run in the checkout of the pushed commit, on every push.
+          # It runs the replay entry of the checked tree, src/aieos_bootstrap/decision_replay.py, as erratum E1.7 of TASK-139 sets: PYTHONPATH=src python -B -P -m aieos_bootstrap.decision_replay <repo> [--governor-pin <sha256>] [<accepted engine sha256> ...],
+          # with the job's AIEOS_PINNED_RESUME_CHECK as the first accepted engine and AIEOS_PINNED_RESUME_CHECK_PREVIOUS as the second only when it is set. Each value of AIEOS_HISTORICAL_RESUME_CHECKS is given as --historical-engine (DEF-0210; decision D-10443; its own A66 decision): a byte-identical copy of an older Resume Check, checked by the entry. The entry recomputes every decision.execution record of the tree, a record of the violation path excepted (below), with the Resume
+          # Check pinned by those values and fails on any difference, on a dirty or filter-configured tree and on any log it cannot read. A decision.acceptance record is recomputed only when AIEOS_PINNED_GOVERNOR is not empty, which the step then gives as --governor-pin; without it each such record fails (revision 31, which loosens this check once more). With no decision record it passes, unless a pin is out of form, the engine gate fails or the historical gate fails.
+          # THE EXCEPTION (TASK-141): a decision.execution record that violation_path_record recognises (the form the violation path writes: the decision and recorder of violation.py, no head_commit, an event_id that is its refers_to followed by /decision, and an earlier violation.detected line whose event_id is that refers_to, for the same task) is reported "NOT REPLAYED: violation-path record", is counted apart and does not fail the step. With no accepted engine, or in a file that is not in the writer's form, it fails like any other. Limit: a forged pair of such lines is accepted by this exception, because nothing recomputes the record.
+          # This step no longer fails on a decision record as such: it fails on a record that does not replay, a recognised record of the violation path excepted (revision 21 says so plainly: a loosening of this check). The entry and its reader modules run from the tree under check,
+          # not from a base: GOV-003 does not hold for them (decision D-6332), and only the engine is tied to the record by its hash and to the pin, and, from revision 31, the governor of a decision.acceptance record is tied to the record by its ruleset_version and to AIEOS_PINNED_GOVERNOR by its hash. Before the entry runs, this step refuses a runner older than Python 3.11 (the -P flag)
+          # and a src folder that holds a top-level name that a standard-library module has, or sitecustomize or usercustomize, because PYTHONPATH=src would then shadow it (decision D-6335 C4, B3). B2 is closed for the
+          # command line that this step runs (task TASK-187): the engine is also hashed as the interpreter compiles it, and unless those bytes have the checked engine's SHA-256 they do not run. Not watched: calls made in process without watch, the engine's imports, the entry's own modules, and a module of another form put in the engine's place after the status read (such a module runs before the entry refuses it).
+          import os
+          import subprocess
+          import sys
+
+          # task TASK-291 (DEF-0210): each value of AIEOS_HISTORICAL_RESUME_CHECKS is given as --historical-engine, after the governor pin
+          HISTORICAL = [v for v in os.environ.get('AIEOS_HISTORICAL_RESUME_CHECKS', '').split() if v]
+          PINS = [v for v in (os.environ.get('AIEOS_PINNED_RESUME_CHECK', ''), os.environ.get('AIEOS_PINNED_RESUME_CHECK_PREVIOUS', '')) if v]
+          GOVERNOR = os.environ.get('AIEOS_PINNED_GOVERNOR', '')
+
+
+          def main():
+              if sys.version_info < (3, 11):
+                  print('replay FAIL: the runner Python is older than 3.11, which the -P flag needs')
+                  return 1
+              clash = sorted(n for n in os.listdir('src') if n.split('.')[0] in sys.stdlib_module_names or n.split('.')[0] in ('sitecustomize', 'usercustomize'))
+              if clash:
+                  print('replay FAIL: a top-level name under src shadows a standard-library module under PYTHONPATH=src: %s' % ', '.join(clash))
+                  return 1
+              print('replay: running the entry with %d accepted engine pin(s); python %d.%d' % (len(PINS), sys.version_info[0], sys.version_info[1]), flush=True)
+              print('replay: governor pin given: %s' % ('yes' if GOVERNOR else 'no'), flush=True)
+              env = dict(os.environ, PYTHONPATH='src')
+              flags = ['--governor-pin', GOVERNOR] if GOVERNOR else []
+              for value in HISTORICAL:
+                  flags += ['--historical-engine', value]
+              return subprocess.run([sys.executable, '-B', '-P', '-m', 'aieos_bootstrap.decision_replay', os.getcwd()] + flags + PINS, env=env).returncode
+
+
+          if __name__ == '__main__':
+              sys.exit(main())
+
+      - name: real git file modes (every push)
+        working-directory: work
+        shell: python3 {0}
+        run: |
+          # AIEOS CI: DEF-0166 point 3 (revision 48). On every push: the checkout's own file-mode check of the changed
+          # paths (aieos_bootstrap.evaluation._changed_paths with gitread.run), run over a repository that git itself
+          # holds: it is made in a temporary folder from objects written with "git hash-object --literally", with no
+          # work tree file. Nothing is written in the checkout.
+          import os
+          import subprocess
+          import sys
+          import tempfile
+
+          sys.dont_write_bytecode = True
+          sys.path.insert(0, os.path.join(os.getcwd(), 'src'))
+
+          from aieos_bootstrap import evaluation
+          from aieos_bootstrap import gitread
+
+          ENV = dict(os.environ, GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull)
+          WHO = b'author A <a> 1700000000 +0000\ncommitter A <a> 1700000000 +0000\n\nstep\n'
+          FOLDER = b'40000'
+          NOT_REGULAR = "the path %r of commit %s is not a regular file on the new side (mode %s)"
+          NOT_A_TREE = "object %s is read as a tree but its type is %r"
+          passed = []
+
+
+          def fail(why):
+              print('::error::real git file modes: ' + why)
+              raise SystemExit(1)
+
+
+          def git(repo, args, data=b''):
+              done = subprocess.run(['git', '-C', repo] + args, input=data, capture_output=True, env=ENV)
+              if done.returncode != 0:
+                  fail('git %s ended with %d' % (args[0], done.returncode))
+              return done.stdout
+
+
+          def put(repo, kind, data):
+              out = git(repo, ['hash-object', '-w', '--literally', '-t', kind, '--stdin'], data)
+              return out.decode('ascii').strip()
+
+
+          def tree(repo, entries):
+              ordered = sorted(entries, key=lambda e: e[1] + (b'/' if e[0] == FOLDER else b''))
+              data = b''.join(mode + b' ' + name + b'\0' + bytes.fromhex(ident) for mode, name, ident in ordered)
+              return put(repo, 'tree', data)
+
+
+          def commit(repo, root, parent=None):
+              head = b'tree ' + root.encode('ascii') + b'\n'
+              if parent is not None:
+                  head += b'parent ' + parent.encode('ascii') + b'\n'
+              return put(repo, 'commit', head + WHO)
+
+
+          def check(repo, case, head, want_paths=None, want_words=None):
+              try:
+                  got = evaluation._changed_paths(gitread.run, repo, [head])
+              except evaluation._Stop as stop:
+                  text = ' '.join(stop.findings)
+                  if want_words is None or stop.reason != 'git' or want_words not in text:
+                      fail('%s: refused (%s): %s' % (case, stop.reason, text))
+              else:
+                  if got != want_paths:
+                      fail('%s: listed %r' % (case, got))
+              passed.append(case)
+
+
+          with tempfile.TemporaryDirectory() as repo:
+              git(repo, ['init', '-q'])
+              blob = put(repo, 'blob', b'x\n')
+              odd = (b'100644', b'\xff\xfe', blob)
+              base = commit(repo, tree(repo, [odd]))
+              inner = tree(repo, [(b'100644', b'f', blob)])
+              names = ['a b', 'back\\slash', 'café', 'quo"te', 'tab\tname']
+              plain = [(b'100644', name.encode('utf-8'), blob) for name in names] + [(FOLDER, b'dir', inner), odd]
+              check(repo, 'names that git quotes, and a folder', commit(repo, tree(repo, plain), base),
+                    want_paths=sorted(names + ['dir/f']))
+              link = commit(repo, tree(repo, [(b'120000', b'link', blob), odd]), base)
+              check(repo, 'a symlink', link, want_words=NOT_REGULAR % ('link', link, '120000'))
+              sub = commit(repo, tree(repo, [(b'160000', b'sub', base), odd]), base)
+              check(repo, 'a gitlink', sub, want_words=NOT_REGULAR % ('sub', sub, '160000'))
+              other = commit(repo, inner)
+              if git(repo, ['cat-file', 'tree', other]) != git(repo, ['cat-file', 'tree', inner]):
+                  fail('git no longer follows a commit id when it is asked for a tree')
+              named = commit(repo, tree(repo, [(FOLDER, b'dir', other), odd]), base)
+              check(repo, 'a folder entry that names a commit', named, want_words=NOT_A_TREE % (other, b'commit\n'))
+              about = b'\ntype commit\ntag t\ntagger A <a> 1700000000 +0000\n\nt\n'
+              tag = put(repo, 'tag', b'object ' + other.encode('ascii') + about)
+              tagged = commit(repo, tree(repo, [(FOLDER, b'dir', tag), odd]), base)
+              check(repo, 'a folder entry that names a tag', tagged, want_words=NOT_A_TREE % (tag, b'tag\n'))
+          if len(passed) != 5:
+              fail('%d cases ran, not 5' % len(passed))
+          print('real git file modes: 5 cases as expected')
+
+      - name: conformance candidate run (advisory; the base inputs with the head's governor files)
+        if: ${{ !cancelled() }}
+        working-directory: work
+        shell: python3 {0}
+        env:
+          AIEOS_ARGS: candidate
+        run: |
+          # AIEOS CI: the conformance runs (V1) of revision 3 (DM A62; decisions D-217 C5 and D-218), with the changes of
+          # revision 4 (decision D-236 C2: the re-check's F1, F5 (b), F5 (c) and F7). Standard library only. Run in the checkout
+          # of the pushed commit, after G0 detect, which wrote ../task.json. Modes (argument, or the environment variable
+          # AIEOS_ARGS):
+          #   base:      the runner of TASK-003 runs from the base over the base, extracted from Git into ../conformance-base. The
+          #              base and the run's task: for a push to main, the tip that main held before the push (../before.txt, the
+          #              first step's record of the push; revision 4, F5 (c): as governor-spec section 7 takes the pinned
+          #              governor from the base, the runner and its inputs never come from the pushed commits on main), which
+          #              must be a commit id, not all zeros, and an ancestor of the pushed commit (GITHUB_SHA), else the step
+          #              fails, on every push to main, with a task or not, because F5 (b) needs that tip; and the task named by
+          #              the one AIEOS-Task trailer line of the pushed head commit, with no run when it has none or more than
+          #              one, except that a push whose commits change the runner or a file of GOVERNOR_FILES must have exactly
+          #              one such line, else the step fails (revision 4, F5 (b)), and, with a version pinned, must leave the
+          #              governor file with the pinned SHA-256, else the step fails (as revision 3's run on the pushed commit
+          #              did); for any other branch, main as the first step fetched it (refs/remotes/origin/main) and the task
+          #              that G0 detect found, with no run when there is none. On main the run is therefore the base's, and the
+          #              pushed governor file is not run there: only its hash is compared with the pin; when it came through a
+          #              task branch it was run there as a candidate. Limits: the trailer is read from the head commit only, so
+          #              an earlier commit of the push may belong to another task; the notice names the base and the pushed
+          #              head. The runner, the frozen set, the fixtures, the bound scenario file, the records and the records
+          #              module, and the governor if one exists, all come from the base. Whether a governor exists is decided
+          #              from the base tree. With no governor version pinned (the job's
+          #              AIEOS_PINNED_GOVERNOR is empty) the step reports and does not fail on the run's outcome; with one pinned,
+          #              the base's governor file and the run's governor identity must have that SHA-256 and the outcome must be
+          #              pass. This step runs before any step that runs code from the pushed commits.
+          #              From revision 34, with AIEOS_PINNED_GOVERNOR_PREVIOUS set, the base run also accepts that version under the rule of the job's comment.
+          #   candidate: on a branch other than main, for a task whose commits change a file of GOVERNOR_FILES, the same base
+          #              inputs with only the head's governor files put in their place (../conformance-candidate). It is a
+          #              candidate run, advisory (DM A29; governor-spec section 10), never the pinned governor's run; it reports
+          #              and does not fail on its outcome. It runs after the replay and file-mode steps, which run pushed code, so
+          #              its inputs are read after that code; it decides nothing. Limits: the candidate governor runs in the runner's
+          #              process and as the same user as the step, so it can change what the runner prints, write to the step's
+          #              log directly, and decide whether this step passes or fails; a governor that prints to standard output or
+          #              exits early gives no run record and fails this step; a governor that imports a module that only the head
+          #              has fails to load (the runner's FAILED), because only GOVERNOR_FILES come from the head; the record line
+          #              names the head commit, and only the annotation says it is a candidate run. Its run counts only together
+          #              with the reviews and the deterministic rules (which refuse the forms they list; an accident filter, not a
+          #              containment), never alone. The later steps also run code from the pushed commits and can change what
+          #              any later step prints, including annotations (DM A29).
+          #   Both modes fail the step when the runner gives no run record: exit 2, a crash, a timeout, or output that is not one
+          #   record with its text and checked values (outcome, counts, governor identity, commit, task, scenario ids and results).
+          #   Both modes also fail it (revision 4, F7) when the run names a governor identity that is neither none nor the SHA-256
+          #   of the governor file the step put in place (the base's in base mode, the head's in candidate mode); the runner names
+          #   none when the governor is absent or fails to load, which stays report-only as in revision 3, and a pinned base run
+          #   then still fails at the pin comparison. And (revision 4, F1) when, after the runner has ended, any of these differs
+          #   from what it was just before the runner started: the files ../task.json, ../range-base.txt, ../commits.txt,
+          #   ../changed-paths.txt and ../before.txt, the files named by GITHUB_ENV and GITHUB_PATH (through which a step can set
+          #   the environment and the search path of the steps after it), and the commits of HEAD and refs/remotes/origin/main.
+          #   Limits: only these are watched (not, for example, the git directory of the checkout, its configuration or replace
+          #   refs, the working tree, or GITHUB_OUTPUT, GITHUB_STATE and GITHUB_STEP_SUMMARY); the check detects and does not undo,
+          #   so a changed file stays in place and the later steps run on it, and only this step's failure shows it; a detached
+          #   grandchild of the runner that writes after the runner has ended escapes the check.
+          #   The result is one annotation (a notice) per run, built only from checked values; the runner's raw output is printed
+          #   only between stop-commands markers with a random token, opened before the runner starts and closed in every case;
+          #   every annotation value is escaped (%, CR, LF).
+          #   Revision 5 (decision D-311 C3): the Resume Check file (RESUME_CHECK_FILE) is put in place from the base in both
+          #   modes; its SHA-256 is in the notice; the step fails when the run record's resume_check (present only when a
+          #   Resume Check scenario has a fixture) names another path or a SHA-256 other than none or that file's; on main a
+          #   push that changes it is treated as one that changes the runner (exactly one task), and, with a version pinned in
+          #   AIEOS_PINNED_RESUME_CHECK, must leave it at that version; and a base run with a version pinned fails unless the
+          #   base's file and the run's resume_check both have that SHA-256. Empty, it changes no outcome.
+          import hashlib
+          import json
+          import os
+          import re
+          import secrets
+          import subprocess
+          import sys
+
+          RUNNER = 'src/aieos_bootstrap/conformance.py'
+          GOVERNOR_FILES = ['src/aieos_bootstrap/governor.py']
+          PINNED = os.environ.get('AIEOS_PINNED_GOVERNOR', '')
+          PREV_GOV = os.environ.get('AIEOS_PINNED_GOVERNOR_PREVIOUS', '')
+          RESUME_CHECK_FILE = 'src/aieos_bootstrap/resume_check.py'
+          PINNED_RC = os.environ.get('AIEOS_PINNED_RESUME_CHECK', '')
+          PREV_RC = os.environ.get('AIEOS_PINNED_RESUME_CHECK_PREVIOUS', '')
+          HEX = re.compile(r'[0-9a-f]{64}')
+          COMMIT_ID = re.compile(r'[0-9a-f]{40}')
+          WATCHED = ['../task.json', '../range-base.txt', '../commits.txt', '../changed-paths.txt', '../before.txt']
+          TRAILER = re.compile(r'^AIEOS-Task: (TASK-[0-9]+)$', re.M)
+          SCENARIO = re.compile(r'[A-Z]{2,5}-[0-9]{2,3}')
+          RESULTS = ('PASS', 'FAIL', 'NOT_RUN')
+          MAX_RESULTS = 64
+          MAX_OUT = 4 * 1024 * 1024
+          SHOW = 256 * 1024
+
+
+          def git(*a):
+              return subprocess.run(['git', '-c', 'core.quotepath=false'] + list(a), capture_output=True, check=True).stdout
+
+
+          def blob(commit, path):
+              p = subprocess.run(['git', 'show', commit + ':' + path], capture_output=True)
+              return p.stdout if p.returncode == 0 else None
+
+
+          def esc(s):
+              return s.replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+
+
+          def extract(commit, dest):
+              os.makedirs(dest)
+              subprocess.run(['tar', '-x', '-f', '-', '-C', dest], input=git('archive', '--format=tar', commit), check=True)
+
+
+          def snapshot():
+              # Revision 4 (the re-check's F1): only these files and refs, taken just before the runner starts and compared after
+              # it ends; a file that cannot be read is recorded as absent. It detects; it does not undo.
+              seen = {}
+              for p in WATCHED + [os.environ[k] for k in ('GITHUB_ENV', 'GITHUB_PATH') if os.environ.get(k)]:
+                  try:
+                      with open(p, 'rb') as f:
+                          seen[p] = hashlib.sha256(f.read()).hexdigest()
+                  except OSError:
+                      seen[p] = 'absent'
+              seen['HEAD refs/remotes/origin/main'] = git('rev-parse', 'HEAD', 'refs/remotes/origin/main').decode().split()
+              return seen
+
+
+          def run_runner(root, commit, task):
+              # The stop-commands block opens before the runner starts, so a child that never learns the token cannot end it, and
+              # it is closed in every case. The output shown is cut at SHOW bytes per stream; a timeout gives no run record.
+              env = {'PATH': os.environ.get('PATH', '/usr/bin:/bin'), 'PYTHONPATH': os.path.join(root, 'src'),
+                     'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONIOENCODING': 'utf-8', 'LANG': 'C.UTF-8'}
+              token = secrets.token_hex(16)
+              print('::stop-commands::' + token)
+              sys.stdout.flush()
+              rc, out = None, b''
+              try:
+                  try:
+                      p = subprocess.run([sys.executable, os.path.join(root, RUNNER), root, commit, task], capture_output=True,
+                                         env=env, cwd=root, timeout=300)
+                  except subprocess.TimeoutExpired:
+                      print('runner timed out after 300 seconds')
+                  else:
+                      rc, out = p.returncode, p.stdout
+                      print('runner exit %d' % rc)
+                      for data in (p.stdout, p.stderr):
+                          sys.stdout.write(data[:SHOW].decode('utf-8', 'replace'))
+                          if len(data) > SHOW:
+                              print('\n[%d more bytes not shown]' % (len(data) - SHOW))
+                      print('')
+              finally:
+                  print('::' + token + '::')
+                  sys.stdout.flush()
+              return rc, out
+
+
+          def valid(value, record, commit, task):
+              # Every value that is printed or compared is checked here first: a candidate governor runs in the runner's process
+              # and can print a record of its own, so nothing from the output is trusted by its form alone (way-2 review, F1).
+              results = value.get('results')
+              gid = value.get('governor_identity')
+              return (record.get('outcome') in ('pass', 'fail') and isinstance(value.get('counts'), bool)
+                      and (gid is None or (isinstance(gid, str) and HEX.fullmatch(gid) is not None))
+                      and value.get('commit') == commit and record.get('commit') == commit and record.get('subject') == task
+                      and isinstance(results, list) and 0 < len(results) <= MAX_RESULTS
+                      and all(isinstance(r, dict) and isinstance(r.get('id'), str) and SCENARIO.fullmatch(r['id']) is not None
+                              and r.get('result') in RESULTS for r in results))
+
+
+          def parse(out, commit, task):
+              # The runner prints the run record's text (canonical JSON, ending with LF) and then its record (one JSON line). A
+              # CRLF from a Windows dry run is read as LF; the JSON text holds no raw CR.
+              if len(out) > MAX_OUT:
+                  return None
+              out = out.replace(b'\r\n', b'\n')
+              if not out.endswith(b'\n'):
+                  return None
+              body = out[:-1]
+              i = body.rfind(b'\n')
+              if i < 0:
+                  return None
+              text, last = body[:i + 1], body[i + 1:]
+              try:
+                  value = json.loads(text.decode('utf-8'))
+                  record = json.loads(last.decode('utf-8'))
+              except ValueError:
+                  return None
+              if not (isinstance(value, dict) and isinstance(record, dict) and isinstance(value.get('results'), list)):
+                  return None
+              digest = hashlib.sha256(text).hexdigest()
+              if record.get('refers_to') != digest or record.get('record_id') != 'conformance-run-' + digest:
+                  return None
+              if not valid(value, record, commit, task):
+                  return None
+              return value, record
+
+
+          def annotate(kind, title, msg):
+              print('::%s title=%s::%s' % (kind, title, esc(msg)))
+
+
+          def fail(title, msg):
+              annotate('error', title, msg)
+              print(title + ' FAIL: ' + msg)
+              return 1
+
+
+          def main(mode):
+              title = 'conformance %s run' % mode
+              head = git('rev-parse', 'HEAD').decode().strip()
+              on_main = os.environ.get('GITHUB_REF') == 'refs/heads/main'
+              if on_main:
+                  if mode == 'candidate':
+                      print('conformance candidate run: a push to main; no candidate run')
+                      return 0
+                  if os.environ.get('GITHUB_SHA') != head:
+                      return fail(title, 'the checkout is not the pushed commit')
+                  named = TRAILER.findall(git('log', '-1', '--format=%B', head).decode('utf-8', 'replace'))
+                  try:
+                      with open('../before.txt', encoding='utf-8') as f:
+                          before = f.read().strip()
+                  except OSError:
+                      before = ''
+                  ancestor = COMMIT_ID.fullmatch(before) is not None and before != '0' * 40 and subprocess.run(
+                      ['git', 'merge-base', '--is-ancestor', before, head], capture_output=True).returncode == 0
+                  if not ancestor:
+                      shown = before if COMMIT_ID.fullmatch(before) else 'unreadable or not a commit id'
+                      return fail(title, 'the tip main held before the push (%s) is not a commit id that is an ancestor of the '
+                                         'pushed commit' % shown)
+                  touched = git('diff', '--name-only', before, head, '--', RUNNER, *GOVERNOR_FILES,
+                                RESUME_CHECK_FILE).decode('utf-8', 'replace')
+                  touched = touched.split()
+                  if touched and len(named) != 1:
+                      return fail(title, 'the push changes %s and its head commit has %d trailer lines' % (
+                          ', '.join(touched), len(named)))
+                  pushed_gov = blob(head, GOVERNOR_FILES[0])
+                  pushed_sha = hashlib.sha256(pushed_gov).hexdigest() if pushed_gov is not None else 'absent'
+                  if PINNED and GOVERNOR_FILES[0] in touched and pushed_sha != PINNED:
+                      return fail(title, 'the push leaves the governor file %s, not the pinned version %s' % (pushed_sha, PINNED))
+                  pushed_rc = blob(head, RESUME_CHECK_FILE)
+                  pushed_rc_sha = hashlib.sha256(pushed_rc).hexdigest() if pushed_rc is not None else 'absent'
+                  if PINNED_RC and RESUME_CHECK_FILE in touched and pushed_rc_sha != PINNED_RC:
+                      return fail(title, 'the push leaves the Resume Check file %s, not the pinned version %s' % (
+                          pushed_rc_sha, PINNED_RC))
+                  if len(named) != 1:
+                      print('conformance base run: a push to main whose head commit has %d trailer lines; no run' % len(named))
+                      return 0
+                  task, base = named[0], before
+              else:
+                  task = json.load(open('../task.json'))['task']
+                  if task is None:
+                      print('conformance %s run: no task' % mode)
+                      return 0
+                  base = git('rev-parse', 'refs/remotes/origin/main').decode().strip()
+              gov = blob(base, GOVERNOR_FILES[0])
+              runner_blob = blob(base, RUNNER)
+              runner_sha = hashlib.sha256(runner_blob).hexdigest() if runner_blob is not None else None
+              gov_sha = hashlib.sha256(gov).hexdigest() if gov is not None else 'absent'
+              rc_file = blob(base, RESUME_CHECK_FILE)
+              rc_sha = hashlib.sha256(rc_file).hexdigest() if rc_file is not None else 'absent'
+              head_rc = blob(head, RESUME_CHECK_FILE)
+              head_rc_sha = hashlib.sha256(head_rc).hexdigest() if head_rc is not None else 'absent'
+              rc_ok = {PINNED_RC}
+              if HEX.fullmatch(PREV_RC) and rc_sha == PREV_RC and head_rc_sha == PINNED_RC:
+                  rc_ok.add(PREV_RC)
+              head_pin = blob(head, GOVERNOR_FILES[0])
+              head_pin_sha = hashlib.sha256(head_pin).hexdigest() if head_pin is not None else 'absent'
+              if mode == 'base':
+                  root, commit, note = os.path.abspath('../conformance-base'), base, 'base %s' % base
+                  if on_main:
+                      note = 'base %s (the tip main held before the push of %s)' % (base, head)
+                  extract(base, root)
+              else:
+                  changed = [f for f in GOVERNOR_FILES if blob('HEAD', f) != blob(base, f)]
+                  if not changed:
+                      print('conformance candidate run: no governor file changed by the pushed commits; no candidate run')
+                      return 0
+                  root, commit = os.path.abspath('../conformance-candidate'), head
+                  extract(base, root)
+                  for f in GOVERNOR_FILES:
+                      data, target = blob('HEAD', f), os.path.join(root, f)
+                      inside = os.path.realpath(os.path.dirname(target)).startswith(os.path.realpath(root) + os.sep)
+                      if os.path.islink(target) or not inside:
+                          return fail(title, 'the place of a governor file in the base is a link or outside the tree: %s' % f)
+                      if data is None:
+                          if os.path.exists(target):
+                              os.remove(target)
+                      else:
+                          with open(target, 'wb') as w:
+                              w.write(data)
+                  note = 'candidate: the inputs of base %s with the governor files of %s (%s); advisory' % (base, head, ', '.join(changed))
+              if mode == 'base':
+                  placed = gov_sha if gov is not None else None
+              else:
+                  head_gov = blob('HEAD', GOVERNOR_FILES[0])
+                  placed = hashlib.sha256(head_gov).hexdigest() if head_gov is not None else None
+              watched = snapshot()
+              rc, out = run_runner(root, commit, task)
+              moved = sorted(k for k, v in snapshot().items() if watched.get(k) != v)
+              if moved:
+                  return fail(title, 'changed while the runner ran: %s; %s' % (', '.join(moved), note))
+              parsed = parse(out, commit, task)
+              if rc not in (0, 1) or parsed is None:
+                  return fail(title, 'no run record (runner exit %s); %s' % (rc, note))
+              value, record = parsed
+              if (rc == 0) != (record['outcome'] == 'pass'):
+                  return fail(title, 'runner exit %d and outcome %s disagree; %s' % (rc, record['outcome'], note))
+              if not (isinstance(value.get('runner'), dict) and value['runner'].get('sha256') == runner_sha):
+                  return fail(title, 'the run record does not name the base runner; %s' % note)
+              if value.get('governor_identity') not in (placed, None):
+                  return fail(title, 'the run names governor %s, not the governor file put in place (%s); %s' % (
+                      value['governor_identity'], placed or 'none', note))
+              rc_run = value.get('resume_check')
+              rc_placed = rc_sha if rc_file is not None else None
+              if rc_run is not None and not (isinstance(rc_run, dict) and rc_run.get('path') == RESUME_CHECK_FILE
+                                             and 'sha256' in rc_run and rc_run['sha256'] in (None, rc_placed)):
+                  return fail(title, 'the run names a Resume Check other than the file put in place (%s); %s' % (
+                      rc_placed or 'none', note))
+              rc_named = 'not used' if rc_run is None else (rc_run.get('sha256') or 'none')
+              results = ', '.join('%s %s' % (r['id'], r['result']) for r in value['results'])
+              report_only = mode == 'candidate' or not PINNED
+              msg = ('outcome %s; counts %s; record %s; commit %s; task %s; governor %s; base governor file %s; resume check %s; '
+                     'base resume check file %s; %s; %s; %s; results: %s') % (
+                  record['outcome'], value['counts'], record['record_id'], commit, task, value['governor_identity'],
+                  gov_sha, rc_named, rc_sha, note, 'report only' if report_only else 'pinned governor %s' % PINNED,
+                  'pinned resume check %s' % PINNED_RC if PINNED_RC else 'no resume check pinned', results)
+              annotate('notice', title, msg)
+              print('%s: outcome %s, record %s' % (title, record['outcome'], record['record_id']))
+              if mode == 'base' and gov is None and any(r['result'] == 'PASS' for r in value['results']):
+                  return fail(title, 'a PASS with no governor in the base')
+              if mode == 'base' and PINNED_RC and (rc_sha not in rc_ok or rc_named not in rc_ok):
+                  return fail(title, 'the base Resume Check (file %s, run %s) is not an accepted version (%s)' % (
+                      rc_sha, rc_named, ', '.join(sorted(rc_ok))))
+              if report_only:
+                  return 0
+              if HEX.fullmatch(PREV_GOV) and gov_sha == PREV_GOV and head_pin_sha == PINNED and value['governor_identity'] == PREV_GOV:
+                  if record['outcome'] != 'pass':
+                      return fail(title, 'outcome %s with the previous pinned governor' % record['outcome'])
+                  print('%s: pass with the previous pinned governor %s' % (title, PREV_GOV))
+                  return 0
+              if gov_sha != PINNED or value['governor_identity'] != PINNED:
+                  return fail(title, 'the base governor (file %s, run %s) is not the pinned version %s' % (
+                      gov_sha, value['governor_identity'], PINNED))
+              if record['outcome'] != 'pass':
+                  return fail(title, 'outcome %s with the pinned governor' % record['outcome'])
+              return 0
+
+
+          if __name__ == '__main__':
+              args = sys.argv[1:] or os.environ.get('AIEOS_ARGS', '').split()
+              sys.exit(main(args[0]))
+
+      - name: G1 build
+        if: ${{ !cancelled() }}
+        working-directory: work
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "G1 build: no task"; exit 0; fi
+          python3 --version
+          python3 -m compileall -q src tests
+          echo "G1 build: compiled src and tests"
+
+      - name: unit_test
+        if: ${{ !cancelled() }}
+        working-directory: work
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "unit_test: no task"; exit 0; fi
+          PYTHONPATH=src python3 -m unittest discover -s tests/unit -p 'test_*.py' -v
+
+      - name: integration_test
+        if: ${{ !cancelled() }}
+        working-directory: work
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "integration_test: no task"; exit 0; fi
+          PYTHONPATH=src python3 -m unittest discover -s tests/integration -p 'test_*.py' -v
+
+      - name: property_test
+        if: ${{ !cancelled() }}
+        working-directory: work
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF:-}" != refs/heads/main ] && grep -q '"task": null' ../task.json; then echo "property_test: no task"; exit 0; fi
+          PYTHONPATH=src python3 -m unittest discover -s tests/property -p 'test_*.py' -v
+
       - name: GOV-003 base tests (failing tests are reported only)
         if: ${{ !cancelled() }}
         working-directory: work
+        env:
+          TASK: ${{ steps.g0.outputs.task }}
+          BASE_COMMIT: ${{ steps.g0.outputs.base }}
         timeout-minutes: 8
         run: |
           # AIEOS CI: DEF-0107 point 7: the base's tests against the change. Failing tests are reported only: it prints one summary line and the
           # names of the failing tests; failing tests do not fail it, but from revision 43 a test group that the base holds and that ran no test or printed no summary line does. A merged tree is made as a git worktree of the pushed commit whose tests/
-          # are replaced by the tests/ of the task's base commit (task.json), so the base's tests run against the change's src,
+          # are replaced by the tests/ of the task's base commit (from the G0 detect step), so the base's tests run against the change's src,
           # docs and fixtures and have git access. Same-lineage evidence; it does not judge tests the change adds. A failed
           # setup command prints "setup failed" and a run of zero tests prints "zero tests ran"; each fails the step and the job.
           # The counts come from logs that the code under test can write; tests the change adds and a group missing from the base are
           # not counted; an unexpected error in the unguarded commands fails the step and the job, and so does the step's
           # own time limit.
           set -eu
-          if grep -q '"task": null' ../task.json; then echo "GOV-003 base tests: no task"; exit 0; fi
-          BASE=$(sed -n 's/.*"base_commit": "\([0-9a-f]\{40\}\)".*/\1/p' ../task.json)
-          if [ "${#BASE}" != 40 ]; then echo "GOV-003 base tests: no base commit in task.json"; exit 1; fi
+          if [ "${TASK:-}" = none ]; then echo "GOV-003 base tests: no task"; exit 0; fi
+          BASE=${BASE_COMMIT:-}
+          if [ "${#BASE}" != 40 ]; then echo "GOV-003 base tests: no base commit from G0 detect"; exit 1; fi
           HEADSHA=$(git rev-parse HEAD)
           if ! git worktree add -q --detach ../merged "$HEADSHA"; then echo "GOV-003 base tests: setup failed: worktree"; exit 1; fi
           rm -rf ../merged/tests
