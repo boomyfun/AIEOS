@@ -4,7 +4,7 @@
 - Opened: 2026-10-29 (session ea6ea0a3; M7's exit review, decisions D-3323, D-3324)
 - Deferred by: decision agent (A41, A51), at M7's exit (`docs/plan/m7-exit-review.md` §3)
 - Decision group: A (self-build tasks after M7; launching and real use stay the owner's, DM A51 item (4))
-- Blocks v0.1: yes (concept lines 938 and 940: the .aieos/ format and the zero-friction path are in the v0.1 list; the loop has never run end to end, master-plan.md :160)
+- Blocks v0.1: yes (concept lines 938 and 940: the .aieos/ format and the zero-friction path are in the v0.1 list; the loop has never run end to end, master-plan.md :182)
 - Scheduled in: M8, the zero-friction path task (enforcement of the state-file rule, the texts that predate A73, the requirement and ADR readers), before the M8 exit review
 
 ## What
