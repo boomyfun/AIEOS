@@ -99,7 +99,8 @@ under the watch, its load is watched and seen once; a failure fails every decisi
 names the governor, told once after the records when no line printed it. The governor gate above takes the value of
 --governor-pin in every case. A record whose ruleset_version names a flag value other than the pin, whose copy passed, takes that value
 for the ruleset check, the sources and the manifest check, and derive_inputs and evaluate of its copy; every other module
-is the checked tree's. The module decision_replay_texts takes no copy and refuses such a record; a checkout of a commit that
+is the checked tree's. Where a logged decision.acceptance holds ci_read_in_run, the replay gives its list to evaluate_task
+(task TASK-366). The module decision_replay_texts takes no copy and refuses such a record; a checkout of a commit that
 holds that governor is the way. The CI gives no --historical-governor, so a change of the governor pin without the flag in
 the same commit fails the older records. What is said above of when the governor may be imported holds for the acceptance
 replay only: the replay of a

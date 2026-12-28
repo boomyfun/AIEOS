@@ -260,7 +260,8 @@ def _held_steps(run_id, task_id, payloads):
 
 
 def _refetch(task_id, ci_records, payloads, recorder, fetch, read_ids=None):
-    """The re-fetch between steps 6 and 7: (the ci_fetch records to append, the findings)."""
+    """The re-fetch between steps 6 and 7: (the ci_fetch records to append, the findings). A list given as read_ids makes
+    every named run be read and receives the record id of each "read" answer."""
     appending, notes = [], []
     named = _named_steps(ci_records)
     for run_id in sorted(named, key=lambda r: (len(r), r)):

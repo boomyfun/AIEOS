@@ -262,19 +262,19 @@ def gate_record(rid='r-gate', **changes):
     return r
 
 
-def answered(head=cid(3), result='read'):
-    """The answer of one read of run 47, the form of ci_read's."""
+def answered(head=cid(3), result='read', run_id=47):
+    """The answer of one read of a run, the form of ci_read's."""
     if result != 'read':
         return dict(REFUSED)
     return {'result': 'read', 'reason': None, 'run': {
-        'id': 47, 'head_sha': head, 'head_branch': 'task/' + TASK, 'event': 'push',
+        'id': run_id,'head_sha': head, 'head_branch': 'task/' + TASK, 'event': 'push',
         'path': '.github/workflows/aieos-checks.yml', 'run_attempt': 1, 'status': 'completed', 'conclusion': 'success'},
         'jobs': [{'id': 91, 'name': 'checks', 'conclusion': 'success',
                   'steps': [{'number': 3, 'name': 'G1 build', 'conclusion': 'success'}]}]}
 
 
-def fetched(head=cid(3), result='read'):
-    value = ci_read.fetch_value(47, answered(head, result))
+def fetched(head=cid(3), result='read', run_id=47):
+    value = ci_read.fetch_value(run_id, answered(head, result, run_id))
     return {'record_id': ci_read.fetch_record_id(value), 'fact_kind': 'observation',
             'source_class': 'deterministic_tool_local', 'recorder': REC, 'subject': TASK,
             'evidence_type': 'ci_fetch', 'ci_fetch': value}
@@ -283,12 +283,13 @@ def fetched(head=cid(3), result='read'):
 ANSWER = answered()
 
 
-def judged(logged, ids, levels=True, **record_changes):
+def judged(logged, ids, levels=True, status=STATUS, stand_id=None, extra=(), gate=True, **record_changes):
     """One evaluate_task call over a log holding the ci_fetch records of logged; (out, the statuses the governor was
-    given, the decision payload)."""
+    given, the decision payload). stand_id is the _record_id of the stand-in governor; gate False leaves the external CI
+    record out of the log."""
     log = approved(Log(), chash=hashlib.sha256(CI_CONTRACT).hexdigest())
     submitted(log, cid(3))
-    for n, payload in enumerate(list(logged) + [gate_record(**record_changes)]):
+    for n, payload in enumerate(list(logged) + ([gate_record(**record_changes)] if gate else [])):
         log.add('record.added', payload, 'held-%d' % n)
     seen = []
 
@@ -296,10 +297,12 @@ def judged(logged, ids, levels=True, **record_changes):
         seen.append(given.get('status'))
         return governor.derive_inputs(given)
 
-    gov = types.SimpleNamespace(derive_inputs=derive_inputs, evaluate=governor.evaluate)
-    more = {'levels': {}, 'status': dict(STATUS)} if levels else {'status': dict(STATUS)}
-    out = run(log, contract_bytes=CI_CONTRACT, values=values(**more),
-                 gov=gov, ci_read_in_run=ids)[0]
+    # the stand-in governor: only what evaluate_task takes from gov
+    gov = types.SimpleNamespace(derive_inputs=derive_inputs, evaluate=governor.evaluate,
+                                _record_id=stand_id or governor._record_id)
+    more = dict({'levels': {}} if levels else {}, status=copy.copy(status))
+    out = run(log, contract_bytes=CI_CONTRACT, values=values(**more), extra_records=list(extra),
+              gov=gov, ci_read_in_run=ids)[0]
     decisions = [a[2] for a in log.appends if a[1].startswith('decision.')]
     LAST['log'] = log.log
     return out, seen, (decisions[-1] if decisions else None)
@@ -335,7 +338,14 @@ class TheLoggedDecision(unittest.TestCase):
         answer = fetched()
         judged([answer], [answer['record_id']])
         self.assertEqual(replayed(lambda payload: payload.pop('ci_read_in_run')),
-                         ['record: the recomputed record differs from the logged one at: ci_read_in_run'])
+                         ['record: the recomputed record differs from the logged one at: ci_read_in_run, '
+                          'record_id'])
+
+    def test_the_replay_of_a_decision_whose_list_alone_was_changed_names_the_record_id(self):
+        answer = fetched()
+        judged([answer], [answer['record_id']])
+        self.assertEqual(replayed(lambda payload: payload.update(ci_read_in_run=[answer['record_id'], 'x'])),
+                         ['record: the recomputed record differs from the logged one at: record_id'])
 
     def test_a_key_that_is_not_a_list_of_texts_is_out_of_form(self):
         answer = fetched()
@@ -358,33 +368,100 @@ class TheSecondDerivation(unittest.TestCase):
         answer = fetched()
         for ids, named in ((None, []), ([], []), (['no-such-record'], ['no-such-record'])):
             out, seen, decision = judged([answer], ids)
+            self.assertEqual(out['result'], 'evaluated', out['findings'])
             self.assertEqual(seen, [{'P-CRED': 'PASS'}], (ids, out['findings']))
             self.assertEqual(decision.get('ci_read_in_run'), named)
 
     def test_only_the_named_answers_are_the_facts(self):
         """A logged answer that this run did not read does not carry the record; neither does a named refused answer."""
         other, mine, refused = fetched(), fetched(head=cid(2)), fetched(result='refused')
-        for logged, ids in (([other, mine], [mine['record_id']]), ([other, refused], [refused['record_id']])):
-            self.assertEqual(judged(logged, ids)[1], [{'P-CRED': 'PASS'}], ids)
-        # one good id beside an unknown one; the log itself refuses another task's answer under this task's event
-        self.assertEqual(judged([other], [other['record_id'], 'no-such-record'])[1], [{'P-CRED': 'PASS'}])
+        another = fetched(run_id=48)
+        # the third: a read answer of another run is named while the unnamed one would carry the record
+        for logged, ids in (([other, mine], [mine['record_id']]), ([other, refused], [refused['record_id']]),
+                            ([other, another], [another['record_id']]),
+                            ([other], [other['record_id'], 'no-such-record'])):  # one good id beside an unknown one
+            out, seen, _ = judged(logged, ids)
+            self.assertEqual((out['result'], seen), ('evaluated', [{'P-CRED': 'PASS'}]), (ids, out['findings']))
 
     def test_a_blocking_record_or_one_the_check_lowers_gives_no_status(self):
         answer = fetched()
         for changes in ({'outcome': 'blocking', 'blocking_kind': 'other'}, {'ci_run': {'run_id': '47', 'job_id': '92', 'step': '3'}},
                         {'commit': cid(2)}):
-            self.assertEqual(judged([answer], [answer['record_id']], **changes)[1], [{'P-CRED': 'PASS'}], changes)
+            out, seen, _ = judged([answer], [answer['record_id']], **changes)
+            self.assertEqual((out['result'], seen), ('evaluated', [{'P-CRED': 'PASS'}]), (changes, out['findings']))
+
+    def test_no_external_record_of_the_log_gives_no_status(self):
+        """An id of another kind of record; a CI record given only through extra_records; no external CI record."""
+        answer = fetched()
+        for ids, more in ((['r-gate'], {}), ([answer['record_id']], {'gate': False, 'extra': [gate_record()]}),
+                          ([answer['record_id']], {'gate': False})):
+            out, seen, _ = judged([answer], ids, **more)
+            self.assertEqual((out['result'], seen), ('evaluated', [{'P-CRED': 'PASS'}]), (more, out['findings']))
+
+    def test_a_status_that_is_no_dict_gives_no_p_cred_in_the_second_derivation(self):
+        answer = fetched()
+        _, seen, _ = judged([answer], [answer['record_id']], status=[('P-CRED', 'PASS')])
+        self.assertEqual(seen[-1], {'CI_CLASS_VERIFIED': 'PASS'})
+
+    def test_the_record_id_is_made_by_the_governor_given(self):
+        answer = fetched()
+        decision = judged([answer], [answer['record_id']], stand_id=lambda record: 'decision-' + 'e' * 64)[2]
+        self.assertEqual(decision['record_id'], 'decision-' + 'e' * 64)
+
+    def test_a_named_answer_whose_id_is_not_the_digest_of_its_value_gives_no_status(self):
+        answer = fetched()
+        forged = dict(answer, record_id=answer['record_id'].rsplit('-', 1)[0] + '-' + '0' * 64)
+        self.assertEqual(judged([answer, forged], [answer['record_id'], forged['record_id']])[1], [{'P-CRED': 'PASS'}])
+
+    def test_the_record_id_of_the_decision_covers_the_named_answers(self):
+        answer = fetched()
+        with_it, without = (judged([answer], ids)[2] for ids in ([answer['record_id']], ['no-such-record']))
+        self.assertEqual(with_it['record_id'], governor._record_id(with_it))
+        self.assertNotEqual(with_it['record_id'], without['record_id'])
 
     def test_without_levels_nothing_changes(self):
         answer = fetched()
         out, seen, decision = judged([answer], [answer['record_id']], levels=False)
-        self.assertEqual(seen, [{'P-CRED': 'PASS'}])
+        self.assertEqual(seen, [STATUS])
         self.assertNotIn('ci_read_in_run', decision)
 
     def test_ids_of_another_shape_refuse(self):
         for ids in ('x', ('x',), [1], ['']):
             out = run(ci_read_in_run=ids)[0]
             self.assertEqual((out['result'], out['reason']), ('refused', 'argument'), ids)
+
+
+class TheCommand(unittest.TestCase):
+    def test_with_levels_a_covered_run_is_read_again_and_its_id_reaches_evaluate_task(self):
+        answer = fetched()
+        payload, given = gate_record(), []
+        made = {'refusal': None, 'evidence': {'uncovered': [], 'ci': {}}, 'ci_records': [], 'declared': DECLARED,
+                'values': {'levels': {}}}
+        made['evidence']['already_in_log'] = [payload['record_id']]
+
+        def evaluate_task(*args, **kw):
+            given.append(kw.get('ci_read_in_run'))
+            return dict(dict.fromkeys(evaluation.RESULT_KEYS), result='evaluated', findings=[])
+
+        events = ('h', None, None, cid(3), None, [payload, answer])
+        loaded = {'result': 'present', 'provenance': {}, 'changed_paths': [], 'sources': {}}
+        stand = {(evaluation, '_task_events'): events, (evaluate_command, '_contract'): ({}, 's', b'c'),
+                 (evaluate_command, '_ci'): ([], {}), (evaluate_command, '_policy_ref'): cid(1),
+                 (evaluate_command.evaluation_sources, 'load_sources'): loaded,
+                 (evaluate_command, '_same_contract'): True, (evaluate_command, '_tree'): {},
+                 (evaluate_command.eval_inputs, 'eval_inputs'): made,
+                 (evaluate_command.evaluation_intake, 'manifest'):
+                     {'result': 'present', 'sha256': 'm', 'text': 't', 'record': {}},
+                 (evaluate_command, '_records_to_append'): [], (evaluate_command, '_append_all'): None}
+        patches = [mock.patch.object(owner, name, lambda *a, value=value, **k: value)
+                   for (owner, name), value in stand.items()]
+        patches.append(mock.patch.object(evaluation, 'evaluate_task', evaluate_task))
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        out = evaluate_command.evaluate(FS_ROOT, REPO, TASK, '', REC, NOW, read=Repo(chain()),
+                                        read_log=lambda root: b'', fetch=lambda run_id: answered())
+        self.assertEqual((out['result'], given), ('evaluated', [[answer['record_id']]]), out['findings'])
 
 
 class TheRefetch(unittest.TestCase):

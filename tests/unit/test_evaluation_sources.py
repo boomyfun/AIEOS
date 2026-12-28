@@ -1712,8 +1712,8 @@ class TASK359NamedEntries(Base):
 
 
 class TASK365TheLevelsOfThePolicy(Base):
-    """From a policy text through load_sources, the values of eval_inputs and the governor to row 4. Nothing in the
-    self-build supplies a status: the test gives the status values itself, and the evidence profile and the plan that
+    """From a policy text through load_sources, the values of eval_inputs and the governor to row 4. The repository's
+    policy holds no levels and no p_cred line: the test gives the status values itself, and the evidence profile and the plan that
     decide the other half of row 4 are replaced by the pair that two gate records satisfy. The applicable articles are
     emptied."""
 
@@ -1751,7 +1751,7 @@ class TASK365TheLevelsOfThePolicy(Base):
                                                        ('g1', 'G1', 'build', 'functional'))]
         return governor.evaluate(request, inputs, records)
 
-    def test_row_4_needs_the_status_that_nothing_supplies(self):
+    def test_row_4_needs_both_statuses(self):
         sources, values = self.values_of(dict(REAL, **{POLICY: self.policy()}))
         self.assertEqual(sources['level_version'],
                          'levels:low=L2/CHG-0001,medium=L1,high=L1,critical=L1:' + sources['policy_version'])
@@ -1766,6 +1766,12 @@ class TASK365TheLevelsOfThePolicy(Base):
         self.assertEqual(values['levels']['low'], {'level': 'L1'})
         out = self.decide(dict(values, status={'P-CRED': 'PASS', 'CI_CLASS_VERIFIED': 'PASS'}))
         self.assertEqual((out['decision'], out['table_row']), ('NEEDS_REVIEW', 5), out)
+
+    def test_the_p_cred_line_reaches_the_values_through_load_sources(self):
+        line = 'p_cred: {result: PASS, record: docs/measurements/made-up.md}\n'
+        sources, values = self.values_of(dict(REAL, **{POLICY: self.policy().replace(self.TWO, self.TWO + line)}))
+        self.assertEqual(sources['p_cred'], {'result': 'PASS', 'record': 'docs/measurements/made-up.md'})
+        self.assertEqual(values['status'], {'P-CRED': 'PASS'})
 
     def test_the_policy_of_the_repository_holds_no_levels(self):
         sources, values = self.values_of(dict(REAL))

@@ -1,7 +1,7 @@
 """The reader of the evaluation policy file (task TASK-153; BT3c-1 of DEF-0152 item 1; decisions D-6873 to D-6877): a pure
 function that reads the TEXT of docs/specs/evaluation-policy-gov-aieos.md (the caller reads it at the pinned policy_ref
 through the Git object store, as claude_code_shell_allow.read_policy_text does) and returns the six sources that the file
-would give, and levels where the file holds that key, in the governor's form, for eval_inputs. It opens no file, starts no process, reads no clock, no environment and no
+would give, and levels and p_cred where the file holds them, in the governor's form, for eval_inputs. It opens no file, starts no process, reads no clock, no environment and no
 network, and never raises an Exception. It does not check that the values are the decided policy (the content of the file
 is BT3c-2's, and for owner_kept_rules, delegation and auto_accept the owner's): it checks the FORM.
 
@@ -15,8 +15,9 @@ order low, medium, high, critical, each "  <risk>: L1" or "  <risk>: {level: L2,
 <scalar>}", where neither of the two may hold a comma or a brace, quoted or not (reason value). No other level can be
 written, "gap" and "[]" are not forms of it, and a text without the key gives no
 levels source. After levels, and only where levels stands, one line may stand (task TASK-366; DEF-0132): "p_cred: {result: PASS,
-record: <scalar>}", the statement that the measurement P-CRED passed, with the name of its dated record, which no code reads; the
-value is the owner's and a text without the line gives no p_cred source. A key line is "<key>: gap"
+record: <scalar>}", the statement that the measurement P-CRED passed, with the name of its dated record, which no code opens; the
+value is the owner's and a text without the line gives no p_cred source. The name may hold no comma or brace,
+quoted or not. A key line is "<key>: gap"
 (the open-gap marker: the source is None), or "<key>: []" (the empty list, for owner_kept_rules, articles and
 requirement_profiles), or "delegation: true" / "delegation: false", or "<key>:" followed by lines of the forms below, two
 spaces of indent per level, one or more of them:
@@ -35,7 +36,7 @@ yes, no, on, off, null. A quoted text is always a text. The booleans of delegati
 and false; there a number-like token is reason scalar and any other value is reason value. The reader never reads a number.
 
 On present: result "present", sources a dict with exactly the six keys (each in the governor's form or None for a key marked
-gap), and the key levels only where the text holds it (a dict from each of the four classes to {level} or {level,
+gap), the key p_cred only where the text holds its line, and the key levels only where the text holds it (a dict from each of the four classes to {level} or {level,
 change_request, metrics}), findings []. Governor forms: owner_kept_rules a list of {match: [texts]}; articles a list of {id, scope,
 evidence_required}; default_profiles a dict from risk to a list of {dimension, evidence_types}; requirement_profiles a list
 of {id, add: [{dimension, evidence_types}]}; delegation a bool; auto_accept a dict from risk to bool. On any departure:
