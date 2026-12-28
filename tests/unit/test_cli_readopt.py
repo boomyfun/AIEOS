@@ -25,11 +25,11 @@ def answer(result, reason=None, findings=(), count=None):
 
 class Readopt(unittest.TestCase):
 
-    def call(self, argv, shown=None, adopted=None, environ=None):
+    def call(self, argv, shown=None, adopted=None, environ=None, clock=cli._clock):
         sink = io.StringIO()
         with mock.patch.object(startup, 'readopt_view', return_value=shown) as show, \
                 mock.patch.object(startup, 'readopt', return_value=adopted) as adopt:
-            code = cli.main(argv, sink, environ or {}, cli._clock)
+            code = cli.main(argv, sink, environ or {}, clock)
         return code, sink.getvalue(), show, adopt
 
     def test_the_display_of_each_state(self):
@@ -62,12 +62,12 @@ class Readopt(unittest.TestCase):
     def test_the_arguments_of_the_adoption(self):
         """TASK-369 AC2: with --adopt the core's re-adoption is called once with the absolute root, the recorder, the
         clock's time and the SHA-256 given; the display is not asked."""
-        code, out, show, adopt = self.call(ADOPT, adopted=answer('done', count=1))
+        now = cli._clock()
+        code, out, show, adopt = self.call(ADOPT, adopted=answer('done', count=1), clock=lambda: now)
         self.assertEqual((code, out), (0, 'adopted: 1 task.submitted line(s), not verified\n'))
         show.assert_not_called()
         self.assertEqual(adopt.call_count, 1)
-        self.assertEqual(adopt.call_args[0][:2], (ROOT, 'aieos cli readopt'))
-        self.assertEqual(len(adopt.call_args[0]), 3)
+        self.assertEqual(adopt.call_args[0], (ROOT, 'aieos cli readopt', now))
         self.assertEqual(adopt.call_args[1], {'expected': SHA})
 
     def test_nothing_to_adopt_exits_0(self):
@@ -123,7 +123,9 @@ class Readopt(unittest.TestCase):
         for argv in (['readopt'], ['readopt', 'x', '--root', 'r'], SHOW + ['--adopt'], SHOW + ['--adopt', 'a' * 63],
                      SHOW + ['--adopt', 'A' * 64], SHOW + ['--adopt', SHA + '\n'], ADOPT + ['--adopt', SHA],
                      SHOW + ['--repo', 'p'], SHOW + ['--by', 'D-1'], SHOW + ['--fencing-token', 'e:1'],
-                     ['status', '--root', 'r', '--adopt', SHA]):
+                     SHOW + ['--root', 'r'], SHOW + ['--json', '--json'], ['status', '--root', 'r', '--adopt', SHA],
+                     ['scope-review', 'c' * 40, '--root', 'r', '--repo', 'p', '--adopt', SHA],
+                     ['evaluate', 'TASK-1', '--root', 'r', '--repo', 'p', '--adopt', SHA]):
             with self.subTest(argv=argv):
                 code, out, show, adopt = self.call(argv, view('covered'), answer('nothing'))
                 self.assertEqual((code, out), (2, cli.USAGE))

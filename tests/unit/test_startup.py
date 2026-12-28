@@ -1165,7 +1165,7 @@ class TASK300Watermark(unittest.TestCase):
     def test_the_findings_of_a_refused_start_name_the_command(self):
         """TASK-369 AC4: both findings of step 0 that refuse a start name aieos readopt."""
         for text in (startup._REFUSED_WATERMARK, startup._MALFORMED_WATERMARK):
-            self.assertTrue(text.endswith('; aieos readopt shows the state'))
+            self.assertTrue(text.endswith('; see aieos readopt'))
 
     def test_the_log_is_adopted_once_before_any_append_of_this_start(self):
         """TASK-301: the adopted bytes are the log as read, not the log after this start's appends."""

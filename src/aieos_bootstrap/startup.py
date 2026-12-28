@@ -85,11 +85,15 @@ Limits (AC13):
   (7) the re-adoption is the act of the command ``aieos readopt`` (cli.py; specification 7 section 3; task TASK-369);
       the lines it takes are not verified;
   (8) a COMMIT or a read of the store that fails after the line is written raises, with the line standing;
-  (9) step 0 and ``readopt`` read the log and the watermark in two steps, and step 0 reads a missing row and sets it
+  (9) step 0, ``readopt`` and ``readopt_view`` read the log and the watermark in two steps, so the view can show a log
+      as not covered that an append has just lengthened; step 0 reads a missing row and sets it
       in two transactions, so an append between them can make them refuse a log that is not cut (they fail closed) or
       leave the watermark at the shorter log that was read;
   (10) an unreadable line makes recovery and ``readopt`` refuse the log until it is repaired by hand, and a malformed
-      watermark row refuses every start until ``readopt`` replaces it.
+      watermark row refuses every start until ``readopt`` replaces it;
+  (11) a stop of the process after the append of ``readopt`` leaves its record in the log and the watermark unchanged,
+      and so does a change of the log that its second read finds; a change after that read is not seen by it: the
+      watermark is then that of the log it read, and the next start checks the log against it.
 - The release (task TASK-299): a line at or before the watermark needs no submission row, a line adopted unverified too,
   so it releases its lease; a lease whose line names nothing is not released at start and expires by its own expiry.
 """
@@ -113,9 +117,9 @@ RESULT_KEYS = frozenset({'result', 'reason', 'findings', 'appended', 'released',
 READOPT_KEYS = frozenset({'result', 'reason', 'findings', 'count'})
 READOPT_VIEW_KEYS = frozenset({'state', 'count', 'length', 'sha256'})
 _REFUSED_WATERMARK = ('log: step 0: the log does not begin with the bytes of the watermark, so it was cut or changed '
-                      'below it; nothing is appended, released or expired; aieos readopt shows the state')
+                      'below it; nothing is appended, released or expired; see aieos readopt')
 _MALFORMED_WATERMARK = ('log: step 0: the watermark row is malformed, so the log cannot be checked against it; '
-                        'nothing is appended, released or expired; aieos readopt shows the state')
+                        'nothing is appended, released or expired; see aieos readopt')
 _NO_STORE = 'step 0: no local store exists, so the log is not checked against a watermark'
 _ADOPTED = ('step 0: the store held no watermark; the present log is adopted as the watermark, with %d task.submitted '
             'lines, which are not verified')
@@ -303,7 +307,8 @@ def _readopt_state(root, log, mark_state):
 def readopt_view(root, read_log=None, mark_state=None):
     """What ``readopt`` would meet, with nothing written (task TASK-369; specification 7 section 3): a mapping with
     READOPT_VIEW_KEYS, the state and the count of _readopt_state, the log's length in bytes and its SHA-256, all of the
-    log as read once. An exception of a read reaches the caller."""
+    log as read once. writer.watermark_state takes the store's write lock for its read. An exception of a read, that
+    of a store that stays locked included, reaches the caller."""
     log = (writer.read_log if read_log is None else read_log)(root)
     state, count = _readopt_state(root, log, writer.watermark_state if mark_state is None else mark_state)
     return {'state': state, 'count': count, 'length': len(log), 'sha256': writer.log_id(log)}
@@ -317,10 +322,11 @@ def readopt(root, recorder, now, read_log=None, append=None, mark_state=None, se
     whose subject states the act and the number of task.submitted lines the old watermark did not cover (all of them
     when the log was refused). ``expected`` (task TASK-369), when given, is the SHA-256 of the log the caller was shown:
     another log is refused with reason "changed" before the append, and so is, by the writer's guard, a log that
-    changed since it was read here. The watermark is set only when the log read after that append is the checked log
-    followed by exactly that record line. Returns a mapping with READOPT_KEYS: result "done", "nothing" (the watermark
-    covers the log and nothing holds it back) or "refused" with reason "argument", "no_watermark" (no store or no row),
-    "log" (a damaged log), "changed" or "store"; count is that number for "done", else None. When the record was
+    changed between its read here and that guard. The watermark is set only when the log read after that append is the
+    checked log followed by exactly one line with the record's event_id (its other keys are not compared). Returns a
+    mapping with READOPT_KEYS: result "done", "nothing" (the watermark covers the log and nothing holds it back) or
+    "refused" with reason "argument", "no_watermark" (no store or no row), "log" (a damaged log), "changed" or
+    "store"; count is that number for "done", else None. When the record was
     appended and the watermark was not set, the record stands. An exception of an injected function becomes a result."""
     read_log = writer.read_log if read_log is None else read_log
     append = writer.append_event if append is None else append

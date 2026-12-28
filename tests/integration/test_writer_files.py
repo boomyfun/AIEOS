@@ -1553,7 +1553,6 @@ class TASK300WatermarkFiles(unittest.TestCase):
                     self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
                     self.assertEqual(r['findings'][-1], startup._REFUSED_WATERMARK)
 
-
     def test_the_command_takes_a_cut_log_as_it_stands(self):
         """TASK-369 AC5: over real files. A cut log refuses the start; readopt shows the state and writes nothing;
         another SHA-256 and a log changed between the core's read and its append write nothing; the SHA-256 shown
@@ -1600,9 +1599,14 @@ class TASK300WatermarkFiles(unittest.TestCase):
             copy(cut, other)
             r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
             self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
+            with open(writer.store_path(root), 'rb') as f:
+                store = f.read()
             code, shown = call(root)
             self.assertEqual((code, shown), (0, {'state': 'not_covered', 'count': 0, 'length': len(cut),
                                                  'sha256': hashlib.sha256(cut).hexdigest()}))
+            with open(writer.store_path(root), 'rb') as f:
+                self.assertEqual(f.read(), store)
+            self.assertEqual((writer.read_log(root), writer.read_watermark(root)), (cut, mark))
             self.assertEqual(call(root, '--adopt', 'f' * 64)[0], 1)
             self.assertEqual((writer.read_log(root), writer.read_watermark(root)), (cut, mark))
             r = startup.readopt(other, REC, T0, read_log=late, expected=shown['sha256'])
@@ -1971,7 +1975,7 @@ class TASK315RealStoreTrigger(unittest.TestCase):
     def test_a_log_cut_inside_its_last_line_stops_at_the_real_recover_before_the_trigger(self):
         """TASK-315 AC2 through the real start with the REAL recover (no recover stand-in; the review point R2 p4):
         startup.recover reads the log before the trigger does and refuses with reason "log" on recovery.reconcile's
-        "log: " findings (startup.py :474-:476); launcher.start maps that refusal to reason "recover" with the first
+        "log: " findings (startup.py :480-:482); launcher.start maps that refusal to reason "recover" with the first
         finding "recover: result 'refused', reason 'log'" (launcher.py :874-:875), before step 3b4 runs, so no
         stale_trigger finding exists and a spy on the trigger is never called (DEF-0251 (x), kills m6); the finding
         of the torn line is pinned (DEF-0251 (ix), kills m5); the log bytes are the same after start and no lease is
@@ -1997,7 +2001,7 @@ class TASK315RealStoreTrigger(unittest.TestCase):
             self.assertFalse(any(f.startswith('stale_trigger') for f in out['findings']), out['findings'])
             self.assertEqual(calls, [])
             self.assertEqual((out['environment'], out['fencing_token']), (None, None))
-            self.assertEqual(dump(root), tables)  # a torn log adopts no watermark (startup.py :453-:455)
+            self.assertEqual(dump(root), tables)  # a torn log adopts no watermark (startup.py :459-:461)
             self.assertEqual(writer.held_leases(root), [])
             self.assertEqual(read(writer.log_path(root)), before)
 

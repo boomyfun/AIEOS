@@ -22,9 +22,11 @@ follow an append: a retry then answers as the log stands.
 readopt (task TASK-369; DEF-0235; specification 7 revision 46 section 3): argv is readopt, --root and, at most once
 each, --adopt (64 lowercase hex characters, the SHA-256 of the event log) and --json; any other flag is a usage error.
 It refuses (exit 1) inside a runtime, with --adopt or without. Without --adopt it prints what startup.readopt_view
-gives and writes nothing; with it it calls startup.readopt once with the clock's time, the recorder READOPT_RECORDER
-and that value as expected. A refusal with reason "store" may follow the append of the act's record, which its
-finding then says; the log is then another one, and a repeat needs its SHA-256.
+gives (of a missing store, a missing row or a damaged log only that, as one finding with exit 1) and writes nothing;
+with it it calls startup.readopt once with the clock's time, the recorder READOPT_RECORDER and that value as expected.
+A refusal with reason "store" may follow the append of the act's record, which its
+finding then says; the log is then another one, and a repeat needs its SHA-256. An output that cannot be written gives
+exit 1 although the adoption stands.
 
 accept (task TASK-242; DEF-0176; specification 7 revision 24 section 3): argv is accept, the task, --root, --by (a
 decision id of ASCII letters, digits and "-"), each once, and --json; any other flag, --fencing-token and --class among
@@ -71,7 +73,8 @@ What it does:
   --reviews <path> (optional, once; task TASK-166); accept takes its task as argv[1] and also takes
   --by <decision id> (required, once) and no --class (task TASK-244). done is also a command of COMMANDS (above): it
   takes its task as argv[1] and only --root and --json (task TASK-312). main-run takes a run id as argv[1], --root and
-  --repo (each required, once) and --json (task TASK-349). scope-review takes the flags named above (task TASK-354).
+  --repo (each required, once) and --json (task TASK-349). scope-review takes the flags named above (task TASK-354),
+  and so does readopt, a command of COMMANDS with no positional argument (task TASK-369).
   Anything else gives exit 2 and USAGE, with neither the clock nor a command's callee called.
 - tasks calls the clock once, then execution.list_tasks(root, now) once, looked up at each call. A list gives exit 0
   and one line "<task> <state> <contract_hash> lease=<lease>" per item (or "no task may be taken"), or under --json
@@ -317,6 +320,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  --root <path>  the project root (required)\n'
          '  --repo <path>  the Git repository (evaluate, main-run and scope-review; required)\n'
          '  --reviews <path> the reviews file (evaluate only; at most once)\n'
+         '  --adopt <SHA-256> the SHA-256 of the log that readopt showed (readopt only; at most once)\n'
          '  --class <c>    who acts, decision_agent or human_authority, as the caller states it (not checked)\n'
          '  --by <who>     the decision id (decision_agent) or the name (human_authority); accept and scope-review '
          'take a decision id\n'
@@ -372,7 +376,7 @@ MAIN_RUN_OUT_OF_FORM = 'main-run: record gave an answer out of form'
 MAIN_RUN_RECORDER = 'aieos cli main-run'
 SCOPE_REVIEW_RUNTIME_REFUSAL = 'scope-review: refused inside a runtime (it writes; specification 7 section 3)'
 SCOPE_REVIEW_OUT_OF_FORM = 'scope-review: review gave an answer out of form'
-READOPT_RUNTIME_REFUSAL = 'readopt: refused inside a runtime (it writes; specification 7 section 3)'
+READOPT_RUNTIME_REFUSAL = 'readopt: refused inside a runtime (with --adopt it writes; specification 7 section 3)'
 READOPT_OUT_OF_FORM = 'readopt: the core gave an answer out of form'
 READOPT_RECORDER = 'aieos cli readopt'
 READOPT_STATES = {'covered': 'the watermark covers the log and nothing holds it back',
