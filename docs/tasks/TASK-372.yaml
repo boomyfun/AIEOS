@@ -1,0 +1,100 @@
+# Task contract TASK-372 (a test that every deferred item that is not closed carries its fields: master plan section 6 points (5) (d) and (6) (e); session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-29; the next free id after docs/tasks/TASK-371.yaml).
+# Authority: docs/plan/master-plan.md section 6 point (5) (d) (revision 9, 2026-11-06) and section 4, M8 ("also scheduled before the M8 exit review"); D-11884 (1) and (2); the decision that approves this contract.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 1 new test file. It holds the rule on the fields of docs/Deferred as one function (AC1), the test over the real folder (AC2) and the broken samples (AC3).
+# NOT IN THIS TASK: any file under .github/, src/ and docs/. The step unit_test of the workflow runs on every push to main, so the test is a check in CI without a change there. The sentences of the master plan that call the check not built are brought up to date after the landing (D-11884 (4)); the states of the items are their own decision (D-11884 (3)).
+# RULE 23: git grep -l -E 'test_deferred_fields|fields check|[Dd]eferral rule|unit_test' -- 'docs/Deferred/DEF-*.md' at the base: 12 files, sha256 of that list 066749ea9767a8db7fa4b942014ce25e77e2a8da898ec53edb8bd27e83c00758; 4 of them open. DEF-0030: not taken (5): it names the CI steps in a Log line of TASK-340; no step changes. DEF-0115: not taken (3): what the steps do for a task commit pushed straight to main needs a design; no step changes. DEF-0133: not taken (4): it names the deferral rule for its own state, which the M8 exit review gives. DEF-0162: not taken (3): its open points are about counts that the code under test can write; this test is one more that they would hold for.
+# TOUCH LIST (point (6) (b)): the write set is one new file, which no item names (the search above holds its name).
+# BATCH (point (6) (c)): the fourth task of batch 36; it closes no item.
+# SIZE (rule 15): outside tests 0 files. Tests: 1 file, 110 added and 0 removed lines in the trial.
+# CHANGE CLASS: the evaluator changes (GOV-003: tests/unit/**), risk high, declared above the class of the path (rule R2, tests/**: medium), as TASK-371. No path is owner-kept by the workflow's list (OPS-002); owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high.
+# LOOSENS: nothing. No test, step or file that stands is changed.
+# KNOWN LIMITS: (1) on main the test reports after the push and stops nothing; a commit that touches docs/Deferred is tried with it before the push (D-11884 (2) e), which is a rule of the self-build and no check; (2) it does not judge whether a reason is true, or whether a task or milestone that is named exists or is still to come; (3) a push of another branch that names no task runs no unit test; (4) an item that is closed, by the first word of its status, is not held to the other fields, since the older closed items do not have them; (5) a push that changes this test together with an item is not refused; the review of the exact diff stands against that; (6) it reads docs/Deferred of this repository only; the product's deferred items are records of the event log and have their own readers (deferred_items.py, deferred_flow.py).
+task: TASK-372
+contract_version: v1
+task_type: implementation
+objective: >-
+  A deferred item that is not closed and lacks a field, or has it twice or empty, or blocks v0.1 without a task or
+  milestone, or has an unknown status, makes a test fail in the CI of every push to main.
+traces_to:
+  - docs/plan/master-plan.md
+input_state:
+  base_commit: 57ebfdd04f671896e783b0d6c9761fd4cf468ea5
+  depends_on: []
+  intent_versions:
+    docs/plan/master-plan.md: 902df7213e6169edf64edac842a1052445e07d9e5440e63ecd279de9459c11be
+write_set:
+  paths:
+    - tests/unit/test_deferred_fields.py
+read_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - docs/Deferred/**
+    - docs/plan/master-plan.md
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      One function of the test file holds the whole rule and gives the faults of one item's text. The fields are read in
+      the header, above the first line that begins with "## ". There is exactly one Status line. An item is closed when the
+      first word of its status is done, dropped or closed; when it is open, resumed or waiting-owner, the field rules hold,
+      also with a note after the word; any other word is a fault. The field rules: exactly one "Blocks v0.1" that begins
+      with yes or no; exactly one "Scheduled in" that is not empty, and with yes does not begin with none or not scheduled;
+      a part "Resume when" with text.
+  - AC2: >-
+      One test applies the function to every docs/Deferred/DEF-*.md, names each item with a fault, and fails when it finds
+      no file. README.md, which holds the template, is not read as an item.
+  - AC3: >-
+      Broken samples in memory, each made from one good sample by one change, are each refused with the fault that belongs
+      to them: each field missing, twice and empty; a field below the header only; an answer that is neither yes nor no; yes
+      with none, and with not scheduled; an unknown status; a word that only begins as a known one; an open item with a note
+      and a missing field; "Resume when" missing and empty. The good sample and a closed item without fields pass.
+  - AC4: >-
+      The acceptance shows, from a scratch clone at the accepted commit: the number of files and of items under the field
+      rules; that the test passes on the real folder; that each open item without its Status, Blocks, Scheduled or Resume
+      line is refused; and that the folder test fails over an empty folder and over one with a broken item.
+  - AC5: >-
+      No file outside the write set changes; every test that stood at the base passes in the whole suite, one module per
+      run, in a clone; no added line holds CR, tab, a non-ASCII character, a token or an address; bandit and pyflakes, as
+      the workflow runs them, are clean; the CI of the task branch succeeds and names TASK-372, and its log shows the new
+      module among the tests that ran.
+  - AC6: >-
+      Reviews, stated at acceptance: a Haiku 5.5 review and a decision_agent_review. Each review brief asks by name
+      whether any code ends the process early, prints test-result lines, replaces the runner or writes files that a
+      later step reads (D-11784 (3)); the acceptance gives the counts of tests run and skipped, and the known limits.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 2h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
