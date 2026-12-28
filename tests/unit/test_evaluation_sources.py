@@ -1714,7 +1714,8 @@ class TASK359NamedEntries(Base):
 class TASK365TheLevelsOfThePolicy(Base):
     """From a policy text through load_sources, the values of eval_inputs and the governor to row 4. Nothing in the
     self-build supplies a status: the test gives the status values itself, and the evidence profile and the plan that
-    decide the other half of row 4 are replaced by the pair that two gate records satisfy."""
+    decide the other half of row 4 are replaced by the pair that two gate records satisfy. The applicable articles are
+    emptied."""
 
     TWO = ('levels:\n  low: {level: L2, change_request: CHG-0001, metrics: docs/m.md}\n'
            '  medium: L1\n  high: L1\n  critical: L1\n')
@@ -1758,6 +1759,13 @@ class TASK365TheLevelsOfThePolicy(Base):
         self.assertEqual((out['decision'], out['table_row']), ('NEEDS_REVIEW', 5), out)
         out = self.decide(dict(values, status={'P-CRED': 'PASS', 'CI_CLASS_VERIFIED': 'PASS'}))
         self.assertEqual((out['decision'], out['next_task_state'], out['table_row']), ('ACCEPT', 'ACCEPTED', 4), out)
+
+    def test_four_classes_at_l1_stay_at_row_5_with_both_statuses(self):
+        text = self.policy().replace(self.TWO, 'levels:\n  low: L1\n  medium: L1\n  high: L1\n  critical: L1\n')
+        _, values = self.values_of(dict(REAL, **{POLICY: text}))
+        self.assertEqual(values['levels']['low'], {'level': 'L1'})
+        out = self.decide(dict(values, status={'P-CRED': 'PASS', 'CI_CLASS_VERIFIED': 'PASS'}))
+        self.assertEqual((out['decision'], out['table_row']), ('NEEDS_REVIEW', 5), out)
 
     def test_the_policy_of_the_repository_holds_no_levels(self):
         sources, values = self.values_of(dict(REAL))

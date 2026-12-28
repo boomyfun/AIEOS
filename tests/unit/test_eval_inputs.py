@@ -253,7 +253,7 @@ class AC1TheModule(unittest.TestCase):
             ('changed_paths is not a non-empty list of non-empty texts', dict(changed_paths=[])),
             ('changed_paths is not a non-empty list of non-empty texts', dict(changed_paths=['a', ''])),
             ('runs is not a list', dict(runs=None)),
-            ('sources is not a dict with its twelve keys and at most levels beside them', dict(sources=[])),
+            ('sources is not a dict with its twelve keys and at most levels and p_cred beside them', dict(sources=[])),
             ('log_payloads is not a list of dicts', dict(log_payloads=None)),
             ('log_payloads is not a list of dicts', dict(log_payloads=['x'])),
             ('recorder is not a non-empty text', dict(recorder='')), ('recorder is not a non-empty text', dict(recorder=None)),
@@ -298,7 +298,7 @@ class AC2TheGaps(unittest.TestCase):
         self.assertEqual(refusal(out), ('gap', 'open gaps: ' + ', '.join(GAPS)))
 
     def test_a_missing_key_and_an_extra_key_are_arguments(self):
-        want = ('argument', 'sources is not a dict with its twelve keys and at most levels beside them')
+        want = ('argument', 'sources is not a dict with its twelve keys and at most levels and p_cred beside them')
         s = good_sources()
         del s['delegation']
         self.assertEqual(refusal(call(sources=s)), want)
@@ -823,6 +823,19 @@ class TASK365TheLevelsSource(unittest.TestCase):
         self.assertNotIn('levels', call()['values'])
         self.assertEqual(refusal(call(sources=good_sources(levels=None))), ('argument', 'levels is not a dict'))
         self.assertEqual(refusal(call(sources=good_sources(status={})))[0], 'argument')
+
+
+class ThePCredStatus(unittest.TestCase):
+    def test_the_inputs_give_the_status_only_from_the_source(self):
+        levels, p_cred = {'low': 'L1'}, {'result': 'PASS', 'record': 'x'}
+        both = eval_inputs._assemble(good_contract(), ['src/x.py'], good_sources(levels=levels, p_cred=p_cred))
+        self.assertEqual(both[1]['status'], {'P-CRED': 'PASS'})
+        for more in ({}, {'levels': levels}):
+            self.assertNotIn('status', eval_inputs._assemble(good_contract(), ['src/x.py'], good_sources(**more))[1])
+        for bad in ({'p_cred': p_cred}, {'levels': levels, 'p_cred': 'PASS'},
+                    {'levels': levels, 'p_cred': {'result': 'FAIL'}}):
+            refused = eval_inputs._assemble(good_contract(), ['src/x.py'], good_sources(**bad))[3]
+            self.assertEqual(refused, ('argument', 'p_cred is not a PASS beside levels'), bad)
 
 
 if __name__ == '__main__':

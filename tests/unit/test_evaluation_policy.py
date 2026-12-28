@@ -666,6 +666,54 @@ class TASK365TheLevels(unittest.TestCase):
             self.assertEqual(reason(make(GOOD_LINES + lines)), 'key', lines)
         self.assertEqual(reason(make(LEVEL_LINES + GOOD_LINES)), 'key')
 
+    def block(self, medium, low='  low: L1'):
+        return make(GOOD_LINES + ['levels:', low, medium, '  high: L1', '  critical: L1'])
+
+    def test_a_change_request_that_is_not_a_text_scalar_refuses(self):
+        for word in ('12', 'true', 'null'):
+            line = '  medium: {level: L2, change_request: %s, metrics: docs/m.md}' % word
+            self.assertEqual(reason(self.block(line)), 'scalar', word)
+
+    def test_a_quoted_comma_or_brace_is_refused_as_a_value(self):
+        for word in ("'a,b'", "'a{b'", "'a}b'"):
+            line = '  medium: {level: L2, change_request: %s, metrics: docs/m.md}' % word
+            self.assertEqual(reason(self.block(line)), 'value', word)
+            line = '  medium: {level: L2, change_request: CHG-1, metrics: %s}' % word
+            self.assertEqual(reason(self.block(line)), 'value', word)
+
+    def test_a_colon_and_a_quoted_change_request_are_read_as_texts(self):
+        for word, text in (('CHG:0001', 'CHG:0001'), ("'CHG 0001'", 'CHG 0001')):
+            line = '  medium: {level: L2, change_request: %s, metrics: docs/m.md}' % word
+            out = read(self.block(line))
+            self.assertEqual(out['result'], 'present', out)
+            self.assertEqual(out['sources']['levels']['medium']['change_request'], text)
+
+    def test_blank_and_comment_lines_may_stand_inside_levels(self):
+        lines = ['levels:', '', '  # low stays', '  low: L1', L2_LINE, '', '  high: L1', '# the last', '  critical: L1']
+        out = read(make(GOOD_LINES + lines))
+        self.assertEqual(out['result'], 'present', out)
+        self.assertEqual(out['sources']['levels'], read(make(GOOD_LINES + LEVEL_LINES))['sources']['levels'])
+
+    def test_a_commented_out_class_line_refuses(self):
+        self.assertEqual(reason(self.block('#' + L2_LINE)), 'value')
+
+
+P_CRED = 'p_cred: {result: PASS, record: docs/measurements/made-up.md}'
+
+
+class ThePCredLine(unittest.TestCase):
+    def test_the_line_after_levels_is_read(self):
+        out = read(make(GOOD_LINES + LEVEL_LINES + [P_CRED]))
+        self.assertEqual(out['sources']['p_cred'], {'result': 'PASS', 'record': 'docs/measurements/made-up.md'},
+                         out['findings'])
+        self.assertNotIn('p_cred', read(make(GOOD_LINES + LEVEL_LINES))['sources'])
+
+    def test_any_other_form_or_place_refuses(self):
+        for tail in (['p_cred: {result: PASS, record: x}'], LEVEL_LINES + ['p_cred: PASS'],
+                     LEVEL_LINES + ['p_cred: {result: FAIL, record: x}'], LEVEL_LINES + [P_CRED, P_CRED],
+                     LEVEL_LINES + ['p_cred: {result: PASS, record: 1}']):
+            self.assertNotEqual(read(make(GOOD_LINES + tail))['result'], 'present', tail)
+
 
 if __name__ == '__main__':
     unittest.main()

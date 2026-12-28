@@ -20,11 +20,11 @@ the values and that refusal have one definition (task TASK-167; DEF-0137).
 
 The checks, in order: (1) the arguments; (2) policy_path: a task whose changed paths include one of the five policy
 source files is refused (a task cannot edit the rules that evaluate it); (3) the gaps: ``sources`` is a dict with exactly
-the twelve keys intent_versions, owner_kept_rules, articles, default_profiles, requirement_profiles,
+the twelve keys (and at most levels and p_cred beside them, see below) intent_versions, owner_kept_rules, articles, default_profiles, requirement_profiles,
 evidence_comparison, delegation, auto_accept, level_version, ruleset_version, policy_version and risk_rules; a value
 that is None is an OPEN GAP (one further key, levels, may stand beside the twelve: it is passed to the governor as the
-value levels only when it stands, it is never a gap, and no status value is passed, so the autonomy input that the
-governor then derives is False, task TASK-365), and any open gap gives ONE refusal, reason gap, whose detail names every open gap in that
+value levels only when it stands, it is never a gap; p_cred may stand only beside levels, and the value status
+{P-CRED: PASS} is passed only where it stands, task TASK-366; no other status is passed, task TASK-365), and any open gap gives ONE refusal, reason gap, whose detail names every open gap in that
 order; the answer is never a partial mapping and a fail-closed value is never passed on; no value is typed into the
 module, and fixture values in the tests are not policy; (4) retries: the text of contract autonomy budgets retries,
 one to three decimal digits with no sign, no space and no leading zero (except 0), 0 to 100; this departs from D-6827
@@ -169,8 +169,8 @@ def _argument_error(task_id, evaluated_commit, policy_ref, contract, contract_sh
         return 'changed_paths is not a non-empty list of non-empty texts'
     if not isinstance(runs, list):
         return 'runs is not a list'
-    if not isinstance(sources, dict) or set(sources) - {'levels'} != set(_GAPS):
-        return 'sources is not a dict with its twelve keys and at most levels beside them'
+    if not isinstance(sources, dict) or set(sources) - {'levels', 'p_cred'} != set(_GAPS):
+        return 'sources is not a dict with its twelve keys and at most levels and p_cred beside them'
     if not isinstance(log_payloads, list) or not all(isinstance(p, dict) for p in log_payloads):
         return 'log_payloads is not a list of dicts'
     if not _text(recorder):
@@ -277,6 +277,9 @@ def _assemble(contract, changed_paths, sources):
         return None, None, None, ('argument', 'auto_accept is not a dict')
     if 'levels' in sources and not isinstance(sources['levels'], dict):
         return None, None, None, ('argument', 'levels is not a dict')
+    if 'p_cred' in sources and not ('levels' in sources and isinstance(sources['p_cred'], dict)
+                                    and sources['p_cred'].get('result') == 'PASS'):
+        return None, None, None, ('argument', 'p_cred is not a PASS beside levels')
     reqs = sources['requirement_profiles']
     if not isinstance(reqs, list):
         return None, None, None, ('argument', 'requirement_profiles is not a list')
@@ -299,6 +302,8 @@ def _assemble(contract, changed_paths, sources):
         'auto_accept': copies['auto_accept'], 'policy_version': copies['policy_version'],
         'level_version': copies['level_version'], 'ruleset_version': copies['ruleset_version']}
     values.update(levels)
+    if 'p_cred' in sources:
+        values['status'] = {'P-CRED': 'PASS'}
     declared = {'intent_versions': copies['intent_versions'], 'retries': retries}
     return declared, values, plan_entries, None
 

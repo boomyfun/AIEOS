@@ -295,7 +295,7 @@ def _lowered(record):
     return {k: v for k, v in dict(record, source_class='agent_declared').items() if k not in ('ci_run', 'held_acceptance')}
 
 
-def _channel(events, task_id, contract_bytes, payloads, kept):
+def _channel(events, task_id, contract_bytes, payloads, kept, standing=None):
     """The derived-channel check between the kept records and the governor (specification 2 section 10 point 11; DEF-0051):
     (the records the governor reads, the findings). Records of the log are judged with the log's facts; a record that came
     from extra_records is judged with no event envelope, so it never takes one of the log. A lowered record counts as
@@ -307,7 +307,7 @@ def _channel(events, task_id, contract_bytes, payloads, kept):
     notes += ['channel: ' + f for f in built['findings']]
     from_log = {id(p) for p in payloads}
     groups = ([r for r in kept if id(r) in from_log], [r for r in kept if id(r) not in from_log])
-    standing = {}
+    standing = {} if standing is None else standing
     for records_of, facts in zip(groups, (built['facts'], dict(built['facts'], events=[]))):
         if not records_of:
             continue
@@ -736,6 +736,26 @@ def _kept(payloads, extra_records):
     return kept, found, hidden
 
 
+def _ci_verified(events, task_id, contract_bytes, commit, payloads, kept, ids):
+    """True only when every id of ids names a kept "read" ci_fetch record of the task in the log, at least one kept
+    record of the external CI class has the task as subject and the evaluated commit as commit, none of those is
+    blocking, and each keeps its class against the facts of those answers only (specification 7 section 3; task
+    TASK-366)."""
+    wanted = set(ids)
+    logged = {id(p) for p in payloads}
+    held = {r['record_id'] for r in kept if id(r) in logged and 'ci_fetch' in r and r.get('subject') == task_id
+            and r['ci_fetch'].get('result') == 'read'}
+    target = [r for r in kept if r.get('source_class') == records.CI_RUN_SOURCE and r.get('subject') == task_id
+              and r.get('commit') == commit]
+    if not wanted <= held or not target or any(r.get('outcome') == 'blocking' for r in target):
+        return False
+    strict = [e for e in events if not (e.get('type') == 'record.added' and 'ci_fetch' in e['payload']
+                                        and e['payload'].get('record_id') not in wanted)]
+    standing = {}
+    _channel(strict, task_id, contract_bytes, payloads, kept, standing)
+    return all(standing.get(r['record_id'], {}).get('standing') == records.CI_RUN_SOURCE for r in target)
+
+
 def event_id_of(task_id, setter, record_ids):
     """AC8 (decision D-633 (f)): the SHA-256 hex digest of "evaluation", the task id, the state-setting event's
     event_id and the kept record ids, sorted, joined by LF."""
@@ -912,10 +932,13 @@ def _check_state_paths(paths):
 
 
 def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_records, recorder, now,
-                  max_commits=1000, read=None, read_log=None, append=None, gov=None):
+                  max_commits=1000, read=None, read_log=None, append=None, gov=None, ci_read_in_run=None):
     """Evaluate one task (TASK-027 AC1 to AC11); returns a mapping with RESULT_KEYS. gov (task TASK-345; DEF-0137), when
     given, is a module whose derive_inputs and evaluate are used in place of the governor's; only decision_replay.py passes
-    it, to replay a record of an older governor."""
+    it, to replay a record of an older governor. ci_read_in_run (task TASK-366) is the list of the record ids of the CI
+    answers read in this run: evaluate_command.py passes the ones it read and decision_replay.py the ones the decision
+    names. Where the values hold levels, None counts as the empty list and the decision always holds the key; without
+    levels the argument is not used."""
     gov = governor if gov is None else gov
     read = gitread.run if read is None else read
     read_log = writer.read_log if read_log is None else read_log
@@ -926,6 +949,9 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
                                    now, max_commits)
     except Exception as exc:  # AC11: an argument whose own methods raise
         found = ['argument: checking the arguments raised %s' % type(exc).__name__]
+    if ci_read_in_run is not None and not (type(ci_read_in_run) is list
+                                           and all(type(i) is str and i for i in ci_read_in_run)):
+        found = list(found) + ['argument: ci_read_in_run is not a list of non-empty str']
     if found:
         return _result('refused', 'argument', found)
 
@@ -950,7 +976,11 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
             raise _Stop('values', ['values: changed_paths differ from the task\'s change: computed %r, given %r'
                                    % (paths, given)])
         try:
-            inputs = gov.derive_inputs(_bind_owner_kept(dict(values, changed_paths=list(paths)), contract_bytes))
+            bound = _bind_owner_kept(dict(values, changed_paths=list(paths)), contract_bytes)
+            status = bound.get('status')
+            if type(status) is dict and 'CI_CLASS_VERIFIED' in status:  # only this module gives it (TASK-366)
+                bound = dict(bound, status={k: v for k, v in status.items() if k != 'CI_CLASS_VERIFIED'})
+            inputs = gov.derive_inputs(bound)
         except Exception as exc:  # AC6
             raise _Stop('values', ['values: derive_inputs raised %s: %s' % (type(exc).__name__, exc)])
         request = {'task_id': task_id, 'task_content_hash': content_hash, 'evaluated_commit': commit,
@@ -962,10 +992,16 @@ def evaluate_task(root, repo, task_id, contract_bytes, declared, values, extra_r
             raise _Stop('records', left_out + hidden)
         judged, notes = _channel(events, task_id, contract_bytes, payloads, kept)
         left_out = left_out + notes
+        ids = sorted(set(ci_read_in_run or ())) if 'levels' in bound else None
+        if ids is not None and _ci_verified(events, task_id, contract_bytes, commit, payloads, kept, ids):
+            status = dict(bound.get('status') or {}, CI_CLASS_VERIFIED='PASS')
+            inputs = gov.derive_inputs(dict(bound, status=status))
         try:
             record = gov.evaluate(request, inputs, judged)
         except Exception as exc:  # AC7
             raise _Stop('governor', left_out + ['governor: evaluate raised %s' % type(exc).__name__])
+        if ids is not None:
+            record = dict(record, ci_read_in_run=ids)
         event_id = event_id_of(task_id, setter, [r['record_id'] for r in kept])
         decision = record.get('decision')
         nxt = record.get('next_task_state')

@@ -142,7 +142,7 @@ EXECUTION_DECISIONS = frozenset({
 ACCEPTANCE_KEYS = frozenset({
     'task_content_hash', 'evaluated_commit', 'intent_versions', 'next_task_state', 'table_row', 'profile_used',
     'missing_gates', 'blocking', 'failed_gates', 'reverify', 'approval_record', 'policy_version', 'level_version',
-    'governor_identity', 'ruleset_version', 'scenario_set_hash', 'uncovered', 'rests_on_ai'})
+    'governor_identity', 'ruleset_version', 'scenario_set_hash', 'uncovered', 'rests_on_ai', 'ci_read_in_run'})
 PROFILE_KEYS = frozenset({'dimension', 'required', 'satisfied_by', 'missing_types'})
 # The keys of specification 3 section 9's execution decision record besides the record keys, decision and error
 # (TASK-011 AC1), and the order of section 7 in which fired outcomes are listed (TASK-011 AC2).
@@ -605,10 +605,16 @@ def check_decision(event_type, payload, where='payload'):
             findings.append(Finding('6.4:fact_kind', '%s fact_kind is not interpretation' % where))
         if 'next_task_state' in payload and not _in(STATE_NAMES, payload['next_task_state']):
             findings.append(Finding('6.4:next_task_state', '%s next_task_state is not a state name of section 2' % where))
+        if 'ci_read_in_run' in payload and not _is_ids(payload['ci_read_in_run']):
+            findings.append(Finding('6.4:ci_read_in_run', '%s ci_read_in_run is not a list of non-empty strings' % where))
         if 'profile_used' in payload and not _is_profile(payload['profile_used']):
             findings.append(Finding('6.4:profile_used', '%s profile_used is not a list of objects with exactly '
                                     'dimension, required, satisfied_by and missing_types' % where))
     return findings
+
+
+def _is_ids(value):
+    return isinstance(value, list) and all(_is_str(item) for item in value)
 
 
 def _is_profile(value):

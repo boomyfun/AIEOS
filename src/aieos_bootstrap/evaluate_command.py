@@ -38,7 +38,8 @@ names the text's SHA-256. Between steps 6 and 7 the CI runs that the CI records 
 records and those it found in the log already) name in their ci_run are read again from the CI service (task TASK-200;
 DEF-0051; specification 7 section 3, revision 17), each run id once, through fetch (default ci_read.read_run, looked up
 at each call), unless the log's well-formed "read" ci_fetch answers of the task for that run already hold every job id
-and step number named, each with a non-null conclusion. The manifest and review conflicts refuse before any request. A run
+and step number named, each with a non-null conclusion; where the policy holds levels, every named run is read again whatever the log holds,
+and the record ids of the "read" answers go to evaluate_task as ci_read_in_run (task TASK-366). The manifest and review conflicts refuse before any request. A run
 that cannot be read (a refused answer, a reader that raises) is a finding, never a refusal. Each
 answer, read or refused, becomes a ci_fetch record that is appended in step 7 first, unless the log holds its record_id.
 No standing is computed from these records here (a later task, TASK-201, applies the check). (7) The records to append
@@ -258,7 +259,7 @@ def _held_steps(run_id, task_id, payloads):
     return held
 
 
-def _refetch(task_id, ci_records, payloads, recorder, fetch):
+def _refetch(task_id, ci_records, payloads, recorder, fetch, read_ids=None):
     """The re-fetch between steps 6 and 7: (the ci_fetch records to append, the findings)."""
     appending, notes = [], []
     named = _named_steps(ci_records)
@@ -266,7 +267,7 @@ def _refetch(task_id, ci_records, payloads, recorder, fetch):
         if not _RUN_ID.fullmatch(run_id) or not int(run_id) < 2 ** 63:
             notes.append('ci_fetch: the run id %r is out of form; the run is not read' % run_id)
             continue
-        if named[run_id] <= _held_steps(run_id, task_id, payloads):
+        if read_ids is None and named[run_id] <= _held_steps(run_id, task_id, payloads):
             continue
         try:
             value = ci_read.fetch_value(int(run_id), fetch(int(run_id)))
@@ -281,6 +282,8 @@ def _refetch(task_id, ci_records, payloads, recorder, fetch):
         if records.check_record(record):
             notes.append('ci_fetch: the answer of run %s is not in the form of a record; it is not appended' % run_id)
             continue
+        if read_ids is not None and value['result'] == 'read':
+            read_ids.append(record['record_id'])
         if not any(p.get('record_id') == record['record_id'] for p in payloads):
             appending.append(record)
     return appending, notes
@@ -313,10 +316,13 @@ def _append_all(root, task_id, records, log, recorder, now, append, appended):
         appended.append(record['record_id'])
 
 
-def _decide(root, repo, task_id, contract_bytes, made, recorder, now, read):
+def _decide(root, repo, task_id, contract_bytes, made, recorder, now, read, read_ids=None):
     """Step 8: evaluate_task's answer, "evaluated" or "duplicate"; any other answer refuses."""
-    answer = evaluation.evaluate_task(root, repo, task_id, contract_bytes, made['declared'], made['values'], [],
-                                      recorder, now, read=read)
+    given = (root, repo, task_id, contract_bytes, made['declared'], made['values'], [], recorder, now)
+    if read_ids is None:
+        answer = evaluation.evaluate_task(*given, read=read)
+    else:
+        answer = evaluation.evaluate_task(*given, read=read, ci_read_in_run=read_ids)
     if not (isinstance(answer, dict) and set(answer) == evaluation.RESULT_KEYS
             and answer['result'] in ('evaluated', 'duplicate', 'refused') and isinstance(answer['findings'], list)
             and all(isinstance(f, str) for f in answer['findings'])):
@@ -387,11 +393,12 @@ def evaluate(root, repo, task_id, ci_text, recorder, now, read=None, read_log=No
         already = made['evidence'].get('already_in_log') or []
         named = list(made['ci_records']) + [p for p in payloads if p.get('record_id') in already]
         batch = _records_to_append(before, manifest['record'], payloads)  # a conflict refuses before any request
-        fetched, notes = _refetch(task_id, named, payloads, recorder, fetch)
+        read_ids = [] if 'levels' in made['values'] else None  # with levels every run is read again (TASK-366)
+        fetched, notes = _refetch(task_id, named, payloads, recorder, fetch, read_ids)
         batch = fetched + batch
         _append_all(root, task_id, batch, log, recorder, now, append, out['appended'])
         step = 'evaluate'
-        answer = _decide(root, repo, task_id, contract_bytes, made, recorder, now, read)
+        answer = _decide(root, repo, task_id, contract_bytes, made, recorder, now, read, read_ids)
         out['result'], out['findings'] = answer['result'], list(answer['findings'])
         for key in ('event_id', 'decision', 'next_task_state'):
             out[key] = answer[key]

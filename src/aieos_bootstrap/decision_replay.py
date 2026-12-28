@@ -955,6 +955,8 @@ def _replay_acceptance(repo, log_bytes, index, governor_pin, checked_commit, rea
 
         now = datetime.datetime.strptime(event['appended_at'], '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=datetime.timezone.utc)
         more = {} if older is None else {'gov': governors[older]}
+        if 'ci_read_in_run' in payload:  # the answers the decision names (specification 7 section 3; TASK-366)
+            more['ci_read_in_run'] = payload['ci_read_in_run']
         out = evaluation.evaluate_task(repo, repo, task_id, contract_bytes, declared, values, [], payload.get('recorder'),
                                        now, read=git, read_log=lambda _root: cut_log, append=capture, **more)
         if out['result'] != 'evaluated' or len(calls) != 1:

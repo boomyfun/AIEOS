@@ -8,12 +8,15 @@ is BT3c-2's, and for owner_kept_rules, delegation and auto_accept the owner's): 
 ``read_evaluation_policy(text)`` returns a mapping with exactly the keys result, sources and findings. The text must hold
 the heading line "## 3. The sources" followed by one fenced block that starts with the line "```yaml" and ends with the
 line "```" (the convention of scope_reconcile._block); only that block is read. Inside the block every line is blank, a
-comment (its first non-space character is #) or part of one of six keys, exactly once each, in this order:
+comment (its first non-space character is #) or part of one of six keys (or of levels and p_cred, below). The six stand exactly once each, in this order:
 owner_kept_rules, articles, default_profiles, requirement_profiles, delegation, auto_accept. After them one further key,
 levels, may stand (task TASK-365; DEF-0132 step 3): the line "levels:" and then exactly one line per risk class, in the
 order low, medium, high, critical, each "  <risk>: L1" or "  <risk>: {level: L2, change_request: <scalar>, metrics:
-<scalar>}". No other level can be written, "gap" and "[]" are not forms of it, and a text without the key gives no
-levels source. A key line is "<key>: gap"
+<scalar>}", where neither of the two may hold a comma or a brace, quoted or not (reason value). No other level can be
+written, "gap" and "[]" are not forms of it, and a text without the key gives no
+levels source. After levels, and only where levels stands, one line may stand (task TASK-366; DEF-0132): "p_cred: {result: PASS,
+record: <scalar>}", the statement that the measurement P-CRED passed, with the name of its dated record, which no code reads; the
+value is the owner's and a text without the line gives no p_cred source. A key line is "<key>: gap"
 (the open-gap marker: the source is None), or "<key>: []" (the empty list, for owner_kept_rules, articles and
 requirement_profiles), or "delegation: true" / "delegation: false", or "<key>:" followed by lines of the forms below, two
 spaces of indent per level, one or more of them:
@@ -43,7 +46,7 @@ heading found twice), then the lines of the block from the top: line (a line not
 spaces, a comment after a value, a list without the ", " separator), key (an unknown, repeated, missing or out-of-order
 key), value (a value outside the form of its key, an empty list where an item is needed, an empty block, a risk class not
 in the closed set or out of order), scalar (a number-like or non-text scalar), duplicate (a repeated id, a repeated risk or
-a repeated item in one list). line is the 1-based line number in the whole text, or None for argument and block. Among
+a repeated item in one list; under levels a repeated class is reason value, not duplicate). line is the 1-based line number in the whole text, or None for argument and block. Among
 the departures inside the block the finding is the one on the lowest line of the text (D-6884 M1), and on the same line a
 line departure comes first; each names the line where it is (a repeated id, rule, risk or requirement: the line of the
 second occurrence; a risk with no entry: its risk line; an id with no "add:", or an "add:" with no entry: the id line or
@@ -360,6 +363,13 @@ def _structure(items, close_no):
             sub.append(items[pos])
             pos += 1
         sources['levels'] = _levels(sub, n0)
+        if pos < len(items) and items[pos][1].startswith('p_cred:'):
+            n, l = items[pos]
+            m = re.fullmatch(r'p_cred: \{result: PASS, record: ([^,{}]+)\}', l)
+            if m is None:
+                raise _Departure('value', n, 'p_cred is {result: PASS, record: X}')
+            sources['p_cred'] = {'result': 'PASS', 'record': _scalar(m.group(1), n)}
+            pos += 1
     if pos != len(items):
         n, l = items[pos]
         m = _KEYLINE.fullmatch(l)

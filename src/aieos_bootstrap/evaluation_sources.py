@@ -334,6 +334,7 @@ def _load(repo, policy_ref, evaluated_commit, task_id, ci_logs, read, max_commit
         raise _Refuse('policy', 'policy: %s line %s' % (finding['reason'], line))
     policy_version, risk_rules = _risk_sources(risk_text)
     levels = parsed['sources'].get('levels')
+    p_cred = parsed['sources'].get('p_cred')
     level = evaluation_derive.level_version(policy_version, levels)
     if level['value'] is None:
         raise _Refuse('rules', level['findings'][0]['detail'])
@@ -368,6 +369,8 @@ def _load(repo, policy_ref, evaluated_commit, task_id, ci_logs, read, max_commit
     ordered = {key: sources[key] for key in _SOURCES}
     if levels is not None:
         ordered['levels'] = levels
+    if p_cred is not None:
+        ordered['p_cred'] = p_cred
     return {'result': 'present', 'sources': ordered, 'changed_paths': paths, 'provenance': provenance, 'findings': []}
 
 
