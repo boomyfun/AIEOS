@@ -1,0 +1,108 @@
+# Task contract TASK-367 (T10c: the two tests due before any class is raised above L1; session a8e50aac-87a1-4948-a7ea-3f7e99a12969, 2026-12-28; the next free id after docs/tasks/TASK-366.yaml).
+# Authority: DEF-0194's Log of 2026-12-28 (D-11804); D-11808 (scheduled in M8, before the M8 exit review).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 2 test files. Test 1: `aieos evaluate` on the repository's policy with three changes made in memory (auto_accept of low true, which is the owner's value and false today; low at L2; a p_cred line) reaches row 4 with the profile the governor derives; with auto_accept of low left at false it does not accept. Test 2: one lowered external CI record among two gives no CI_CLASS_VERIFIED.
+# NOT IN THIS TASK: any file under src/; any class raised; the policy file; any specification; the workflow.
+# RULE 23: git grep -l -e test_ci_verified -e test_evaluation_sources -e _ci_verified -e 'row 4' -e 'row-4' -e p_cred -e CI_CLASS_VERIFIED -e held_decision -- docs/Deferred at the base: 11 files, sha256 of that list 3c48891eacda43d77a924a07f92946c62beba9bed42f5f299b93dc2aff03b92a; 6 of them open. DEF-0194: taken (its two tests). DEF-0165: taken in part (of its Log line of D-11804, "no test goes from the command to the status with a newly read answer"); its other test points not taken (5): none would close the item. DEF-0030, DEF-0163, DEF-0185, DEF-0271: not taken (5): none names a test this task adds, and the task closes none.
+# BATCH (point (6) (c)): DEF-0194 no longer blocks v0.1 (D-11808); this task closes no item.
+# SIZE (rule 15): outside tests 0 files. Tests: 2 files, 124 added and 2 removed lines in the trial.
+# CHANGE CLASS: the evaluator changes (GOV-003: tests/unit/**), risk high (rule R3 as tests/**). owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high.
+# LOOSENS: nothing.
+task: TASK-367
+contract_version: v1
+task_type: implementation
+objective: >-
+  Tests show what the command does at level L2 with the repository's own evidence profile, and that every external CI
+  record of the evaluated commit must keep its class.
+traces_to:
+  - docs/Deferred/DEF-0194-the-open-list-of-auto-accept-is-fixed-in-the-product-code-to-four-record-folders.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+input_state:
+  base_commit: 824bf526dbeb4f80d5b50b0a9b79dc219ec6c861
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0194-the-open-list-of-auto-accept-is-fixed-in-the-product-code-to-four-record-folders.md: 9d720f6ef19b4eeda4e01f99a38745696f7cbdbf2b8cc48b3ea8cde06f3062a1
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 995d5cfe6d05ed378e6f19a327dfa2fd3a707f1ce00651f49003f2fb8716608c
+write_set:
+  paths:
+    - tests/unit/test_ci_verified.py
+    - tests/unit/test_evaluation_sources.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0194-the-open-list-of-auto-accept-is-fixed-in-the-product-code-to-four-record-folders.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/derived_channel.py
+    - src/aieos_bootstrap/derived_facts.py
+    - src/aieos_bootstrap/evaluate_command.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/governor.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      A test runs evaluate_command.evaluate for a change to one record under docs/History, with the repository's policy
+      text changed in memory in three places only: auto_accept of low turned to true, levels added with low at L2, and a
+      p_cred line added. It replaces neither the evidence profile, nor the plan, nor the articles, nor the governor, nor
+      the channel check; its stand-ins are Git in memory (with a made-up matrix row, task contract and traced document),
+      the CI intake, the reader of the CI run and the event log. It asserts ACCEPT, ACCEPTED, table row 4, the six
+      dimensions of the profile and one id in ci_read_in_run. Two more runs of the same command do not accept: without a
+      reviews text INSUFFICIENT_EVIDENCE at row 3; with the reviews and auto_accept of low left at false, as the
+      repository holds it, NEEDS_REVIEW at row 5.
+  - AC2: >-
+      A test holds two external CI records of the evaluated commit. With both kept the second derivation gets
+      CI_CLASS_VERIFIED PASS; with one lowered it does not. The acceptance states that the test fails when "all" is turned
+      into "any" in evaluation.py _ci_verified, run in a scratch clone at the accepted commit.
+  - AC3: >-
+      If the command cannot reach row 4 under AC1's terms, the task does not work around it: the worker reports it, no
+      product code and no stand-in is changed to get the result, and DEF-0194's line on blocking v0.1 comes back to the
+      decision agent.
+  - AC4: >-
+      No file outside the write set changes; every test that stood at the base passes; the whole suite, one module per
+      run, passes in a clone; no added line holds CR, tab, a non-ASCII character, a token or an address; bandit and
+      pyflakes, as the workflow runs them, are clean; the CI of the task branch succeeds and names TASK-367.
+  - AC5: >-
+      Known limits, stated at acceptance: the held decision and the reviews of the test are made up, and nothing shows that
+      a review happened; row 4 is reached with decision-agent reviews standing for the three human reviews and with two
+      model reviews, without an approval record; no real CI run is read; the repository's policy holds auto_accept false
+      for every class (the owner's value), no level and no p_cred line; no value of it is changed and no class is raised.
+  - AC6: >-
+      Reviews, stated at acceptance: a Haiku 5.5 review and a decision_agent_review. Each review brief asks by name
+      whether any code ends the process early, prints test-result lines, replaces the runner or writes files that a
+      later step reads (D-11784 (3)); the acceptance gives the counts of tests run and skipped.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 2h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2]}
+  - {gate: G3, check: constitution, args: [AC3, AC4, AC5, AC6, INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
