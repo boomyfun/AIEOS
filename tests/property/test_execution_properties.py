@@ -117,12 +117,16 @@ class World:
     def held(self, root, task_id):
         return dict(self.lease) if self.lease else None
 
+    def session_held(self, root, session_id, now):
+        return writer.StoreResult('done', 'rows', value={'ended': False, 'leases': [dict(self.lease)]})
+
     def check(self, inputs, code_sha256):
         return self.rec
 
     def run(self, inp):
         return execution.execute(ROOT, TASK, inp, CODE, REQ, REC, NOW, read_log=self.read_log, append=self.append,
-                                 grant=self.grant, release=self.release, held=self.held, check=self.check)
+                                 grant=self.grant, release=self.release, held=self.held, check=self.check,
+                                 session_held=self.session_held)
 
 
 def worlds(seed):

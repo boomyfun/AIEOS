@@ -94,6 +94,7 @@ class World:
     def __init__(self, log=None, lease=None, rec=None):
         self.log = log if log is not None else approved_log()
         self.lease = lease
+        self.owner = REQ['session_id']
         self.rec = rec if rec is not None else record('CONTINUE')
         self.calls = []
         self.grant_answer = None
@@ -135,6 +136,11 @@ class World:
         self.calls.append(('held_lease', (root, task_id), {}))
         return self.lease
 
+    def session_held(self, root, session_id, now):
+        self.calls.append(('session_leases', (root, session_id, now), {}))
+        own = [self.lease] if self.lease and session_id == self.owner else []
+        return writer.StoreResult('done', 'rows', value={'ended': False, 'leases': own})
+
     def check(self, inputs, code_sha256):
         self.calls.append(('check', (inputs, code_sha256), {}))
         return self.rec
@@ -149,7 +155,7 @@ class World:
         return execution.execute(args['root'], args['task_id'], args['inputs'], args['code_sha256'],
                                  args['grant_request'], args['recorder'], args['now'], read_log=self.read_log,
                                  append=self.append, grant=self.grant, release=self.release, held=self.held,
-                                 check=self.check)
+                                 check=self.check, session_held=self.session_held)
 
     def inputs(self, state=None, **over):
         inp = {'task_id': TASK, 'log_seq': self.log.seq,
@@ -210,14 +216,19 @@ class R1Arguments(unittest.TestCase):
             r = execution.execute(ROOT, TASK, w.inputs(), CODE, REQ, REC, NOW)
         self.assertEqual(r['result'], 'decided')
         self.assertEqual(w.names(), ['read_log', 'held_lease', 'check', 'append_event', 'grant_lease'])
+        w = in_progress(record('CONTINUE'))
+        with mock.patch.object(writer, 'session_leases', w.session_held):
+            r = execution.execute(ROOT, TASK, w.inputs(), CODE, REQ, REC, NOW, read_log=w.read_log, append=w.append,
+                                  held=w.held, check=w.check)
+        self.assertEqual((r['result'], w.names()[2]), ('decided', 'session_leases'))
 
     def test_every_stand_in_call_binds_to_the_real_signature(self):
         """TASK-032 AC1 (decision D-687 M3): every call the stand-ins record binds to the real function's signature,
-        for read_log, append_event, grant_lease, release_lease_token and held_lease, and the check's to
+        for read_log, append_event, grant_lease, release_lease_token, held_lease and session_leases, and the check's to
         resume_check.check."""
         real = {'read_log': writer.read_log, 'append_event': writer.append_event, 'grant_lease': writer.grant_lease,
                 'release_lease_token': writer.release_lease_token, 'held_lease': writer.held_lease,
-                'check': resume_check.check}
+                'session_leases': writer.session_leases, 'check': resume_check.check}
         seen = set()
         for w in (World(), in_progress(record('BLOCKED', effect_for('BLOCKED')))):
             w.run()
@@ -298,7 +309,7 @@ class R2Projection(unittest.TestCase):
         w = in_progress(record('CONTINUE'))
         r = w.run()
         self.assertEqual(r['result'], 'decided')
-        self.assertEqual(w.calls[2][1][0]['task_state'], 'IN_PROGRESS')
+        self.assertEqual(w.calls[3][1][0]['task_state'], 'IN_PROGRESS')
         w = in_progress(record('CONTINUE'))
         self.assertEqual(w.run(inputs=w.inputs(state='READY'))['reason'], 'inputs')
 
@@ -367,7 +378,7 @@ class R4Record(unittest.TestCase):
             w = in_progress(rec)
             r = w.run()
             self.assertEqual((r['result'], r['reason']), ('refused', 'check'), rec)
-            self.assertEqual(w.names(), ['read_log', 'held_lease', 'check'], rec)
+            self.assertEqual(w.names(), ['read_log', 'held_lease', 'session_leases', 'check'], rec)
 
     def test_a_raising_check_is_refused(self):
         """TASK-032 AC4, AC9: a check that raises gives "check" and nothing is appended."""
@@ -396,9 +407,9 @@ class R5Release(unittest.TestCase):
             r = w.run()
             self.assertEqual(r['result'], 'decided', decision)
             names = w.names()
-            self.assertEqual(names[3], 'release_lease_token', decision)
-            self.assertEqual(w.calls[3][1], (ROOT, TASK, TOKEN), decision)
-            self.assertTrue(all(n == 'append_event' for n in names[4:]) and len(names) > 4, decision)
+            self.assertEqual(names[4], 'release_lease_token', decision)
+            self.assertEqual(w.calls[4][1], (ROOT, TASK, TOKEN), decision)
+            self.assertTrue(all(n == 'append_event' for n in names[5:]) and len(names) > 5, decision)
             self.assertEqual(r['released'], HELD, decision)
             self.assertIsNone(r['lease'], decision)
             self.assertIsNone(w.lease, decision)
@@ -514,13 +525,43 @@ class R7Lease(unittest.TestCase):
         self.assertIn('lease: grant_lease refused it (session)', r['findings'])
 
     def test_a_kept_lease_on_in_progress(self):
-        """TASK-032 AC7: on CONTINUE or CONTINUE_WITH for a task IN_PROGRESS the held lease is kept and given, and no
-        store function but held_lease is called."""
+        """TASK-032 AC7: on CONTINUE or CONTINUE_WITH for a task IN_PROGRESS the held lease is kept and given to the
+        session that holds it, and no store function but held_lease and session_leases is called."""
         for decision in ('CONTINUE', 'CONTINUE_WITH'):
             w = in_progress(record(decision))
             r = w.run()
             self.assertEqual((r['result'], r['lease'], r['released']), ('decided', HELD, None))
-            self.assertEqual(w.names(), ['read_log', 'held_lease', 'check', 'append_event'])
+            self.assertEqual(w.names(), ['read_log', 'held_lease', 'session_leases', 'check', 'append_event'])
+
+    def test_another_sessions_lease_stops_every_decision(self):
+        """TASK-368 AC2: a task IN_PROGRESS under a lease that is not one of the request's session is refused with
+        reason "lease" before the check, a release or an append, whatever the check would decide."""
+        for decision in DECISIONS:
+            w = in_progress(record(decision, effect_for(decision)))
+            w.owner = 'session-2'
+            before = w.log.data
+            r = w.run()
+            self.assertEqual((r['result'], r['reason'], r['decision'], r['lease'], r['released']),
+                             ('refused', 'lease', None, None, None), decision)
+            self.assertEqual(r['findings'], ['lease: the lease held on TASK-100 is not one of the session session-1; '
+                                             'only the session that holds it goes on'])
+            self.assertEqual(w.names(), ['read_log', 'held_lease', 'session_leases'], decision)
+            self.assertEqual((w.lease, w.log.data), (HELD, before), decision)
+
+    def test_a_lease_of_the_session_must_be_the_held_one(self):
+        """TASK-368 AC2: the session's lease on another task or with another token, a refused answer, an answer out of
+        form and a raise each give "lease" before the check."""
+        rows = [[dict(HELD, task_id=OTHER_TASK)], [dict(HELD, fencing_token={'epoch': 'e1', 'counter': 3})], [{}]]
+        answers = [writer.StoreResult('done', 'rows', value={'ended': False, 'leases': own}) for own in rows]
+        answers += [writer.StoreResult('refused', 'session', ['no session with this id']), None,
+                    writer.StoreResult('done', 'rows')]
+        for answer in answers + ['raise']:
+            w = in_progress(record('CONTINUE'))
+            w.session_held = mock.Mock(side_effect=OSError('gone')) if answer == 'raise' else mock.Mock(
+                return_value=answer)
+            r = w.run()
+            self.assertEqual((r['result'], r['reason']), ('refused', 'lease'), answer)
+            self.assertEqual(w.names(), ['read_log', 'held_lease'], answer)
 
     def test_no_store_call_for_any_other_decision_from_ready_or_rework(self):
         """TASK-032 AC7: from READY or REWORK no other outcome calls a store function, and no lease exists after."""
@@ -574,7 +615,7 @@ class R11ReviewEdges(unittest.TestCase):
             w = in_progress(rec)
             r = w.run()
             self.assertEqual((r['result'], r['reason']), ('refused', 'check'), rec)
-            self.assertEqual(w.names(), ['read_log', 'held_lease', 'check'], rec)
+            self.assertEqual(w.names(), ['read_log', 'held_lease', 'session_leases', 'check'], rec)
             self.assertEqual(w.lease, HELD)
 
     def test_an_events_duplicate_through_execute(self):
@@ -753,7 +794,7 @@ class R10Purity(unittest.TestCase):
 
     def test_the_docstring_states_the_limits(self):
         """TASK-032 AC10, AC11: the docstring names what the module does not do, DEF-0030, point (i), DEF-0055 P6
-        and the kept lease's unchecked holder."""
+        and what is compared of the kept lease."""
         doc = ' '.join(ast.get_docstring(ast.parse(_module())).split())
         for words in ('What it does not do', 'DEF-0030', 'Point (i)', 'DEF-0055 P6', 'decision D-687 M4',
                       'it gathers no Resume Check input', 'no task.unblocked', 'expires no lease',

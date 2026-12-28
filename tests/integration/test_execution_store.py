@@ -59,6 +59,7 @@ class Store:
     def __init__(self, sessions=(('session-1', 'agent-1'),)):
         self.sessions = dict(sessions)
         self.leases = {}
+        self.owner = {}
         self.counter = 0
 
     def grant(self, root, task_id, task_state, holder, session_id, now, expires_at):
@@ -73,6 +74,7 @@ class Store:
         self.counter += 1
         self.leases[task_id] = {'task_id': task_id, 'fencing_token': {'epoch': 'e1', 'counter': self.counter},
                                 'expires_at': expires_at}
+        self.owner[task_id] = session_id
         return writer.StoreResult('done', value=dict(self.leases[task_id]))
 
     def release(self, root, task_id, fencing_token):
@@ -87,6 +89,12 @@ class Store:
     def held(self, root, task_id):
         lease = self.leases.get(task_id)
         return dict(lease) if lease else None
+
+    def session_held(self, root, session_id, now):
+        if session_id not in self.sessions:
+            return writer.StoreResult('refused', 'session', ['no session with this id'])
+        own = [dict(self.leases[t]) for t, s in self.owner.items() if s == session_id and t in self.leases]
+        return writer.StoreResult('done', 'rows', value={'ended': False, 'leases': own})
 
 
 def inputs(mem, task_state, **over):
@@ -132,13 +140,14 @@ def approved():
 
 def run(mem, store, inp, request=REQ):
     return execution.execute(ROOT, TASK, inp, CODE, request, REC, NOW, read_log=mem.read_log, append=mem.append,
-                             grant=store.grant, release=store.release, held=store.held)
+                             grant=store.grant, release=store.release, held=store.held,
+                             session_held=store.session_held)
 
 
 class EndToEnd(unittest.TestCase):
-    def test_continue_grants_then_a_new_session_keeps_the_lease(self):
+    def test_continue_grants_then_the_same_session_keeps_the_lease(self):
         """TASK-032 AC2, AC3, AC6, AC7, AC9: CONTINUE on a READY task appends the record and grants the lease; the
-        next session's Resume Check on the task, now IN_PROGRESS, appends a new record and keeps the lease."""
+        same session's next Resume Check on the task, now IN_PROGRESS, appends a new record and keeps the lease."""
         mem, store = approved(), Store()
         r = run(mem, store, inputs(mem, 'READY'))
         self.assertEqual((r['result'], r['decision'], r['appended']), ('decided', 'CONTINUE', [r['record_id']]))
@@ -150,6 +159,22 @@ class EndToEnd(unittest.TestCase):
         self.assertNotEqual(r['record_id'], first)
         self.assertEqual(mem.types()[-2:], ['decision.execution', 'decision.execution'])
         self.assertEqual(list(records.check_log(mem.log).findings()), [])
+
+    def test_another_session_neither_keeps_nor_releases_the_lease(self):
+        """TASK-368 AC2: with the real check, a second session on the task IN_PROGRESS is refused with "lease" when the
+        check would give CONTINUE, BLOCKED or REPLAN; nothing is appended and the first session's lease stands."""
+        replan = {'commits': [{'id': COMMIT, 'paths': [{'path': 'src/app/api/policy.py', 'change': 'modified'}],
+                               'submitted': False}],
+                  'symbols': [{'interface': 'load_policy', 'base': 'F', 'head': 'G'}]}
+        for decision, over in (('CONTINUE', {}), ('BLOCKED', {'dependencies': {}}), ('REPLAN', replan)):
+            mem, store = approved(), Store(sessions=(('session-1', 'agent-1'), ('session-2', 'agent-2')))
+            lease = run(mem, store, inputs(mem, 'READY'))['lease']
+            before = mem.log
+            inp = inputs(mem, 'IN_PROGRESS', **over)
+            r = run(mem, store, inp, dict(REQ, holder='agent-2', session_id='session-2'))
+            self.assertEqual((r['result'], r['reason'], r['lease'], r['released']), ('refused', 'lease', None, None))
+            self.assertEqual((mem.log, store.leases), (before, {TASK: lease}))
+            self.assertEqual(run(mem, store, inp)['decision'], decision)
 
     def test_blocked_from_in_progress_releases_first(self):
         """TASK-032 AC5, AC6, AC7: BLOCKED on a task IN_PROGRESS releases the lease, then appends the record and

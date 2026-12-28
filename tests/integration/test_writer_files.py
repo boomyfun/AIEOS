@@ -13,8 +13,8 @@ import tempfile
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import (base_files, base_inputs, eventlog, evaluate_command, evaluation_sources, gitread,
-                             handoff_file, launcher, read_set_record, reconcile_values, records, recovery,
+from aieos_bootstrap import (adapter, base_files, base_inputs, eventlog, evaluate_command, evaluation_sources, execution,
+                             gitread, handoff_file, launcher, read_set_record, reconcile_values, records, recovery,
                              resume_inputs, startup, submit, violation, writer)
 
 
@@ -2107,6 +2107,42 @@ class DoneRealWriterFiles(unittest.TestCase):
             self.assertEqual(len(lines), 2)
             self.assertTrue(lines[1].startswith('finding: changed'), lines)
             self.assertEqual(read(writer.log_path(root)), before + outside.line)
+
+
+class TASK368TheSessionsLease(unittest.TestCase):
+    TASK, LATER = 'TASK-100', T0 + datetime.timedelta(hours=1)
+
+    def args(self, root, state, record_id):
+        """Inputs that agree with the log, and a stand-in check whose record gives CONTINUE."""
+        seq = records.check_log(writer.read_log(root)).lines[-1].event['seq']
+        inputs = {'task_id': self.TASK, 'log_seq': seq, 'task_state': state, 'approved_contract_hash': H64}
+        record = {'record_id': record_id, 'fact_kind': 'interpretation', 'source_class': 'deterministic_tool_local',
+                  'recorder': REC, 'subject': self.TASK, 'decision': 'CONTINUE', 'uncovered': [], 'state_effect': []}
+        return inputs, mock.Mock(return_value=record)
+
+    def test_a_second_session_gets_no_token_and_the_first_keeps_its_lease(self):
+        """TASK-368 AC3: over the real log and store, adapter.start of a second session on a task that another session
+        holds is refused by the core with "lease" before the check, and gives no fencing token; the lease and the log
+        are unchanged, and execute for the session that holds the lease keeps it."""
+        with tempfile.TemporaryDirectory() as root:
+            writer.open_store(root)
+            contract = {'contract_version': 'v1', 'contract_hash': H64}
+            for kind, payload in (('drafted', contract), ('approved', dict(contract, approval_record='a-1'))):
+                done = writer.append_event(root, 'task.' + kind, payload, kind + '-1', T0, REC, task_id=self.TASK)
+                self.assertEqual(done.result, 'appended', done.findings)
+            inputs, check = self.args(root, 'READY', 'rec-1')
+            first = adapter.start(root, self.TASK, 's-A', 'agent A', inputs, H64, self.LATER, REC, T0, check=check)
+            held, log = writer.held_lease(root, self.TASK), writer.read_log(root)
+            self.assertEqual((first['result'], first['fencing_token']), ('done', held['fencing_token']))
+            inputs, check = self.args(root, 'IN_PROGRESS', 'rec-2')
+            second = adapter.start(root, self.TASK, 's-B', 'agent B', inputs, H64, self.LATER, REC, T0, check=check)
+            self.assertEqual((second['result'], second['reason'], second['core']['reason'], second['fencing_token']),
+                             ('refused', 'core', 'lease', None))
+            check.assert_not_called()
+            self.assertEqual((writer.held_lease(root, self.TASK), writer.read_log(root)), (held, log))
+            request = {'holder': 'agent A', 'session_id': 's-A', 'expires_at': self.LATER}
+            again = execution.execute(root, self.TASK, inputs, H64, request, REC, T0, check=check)
+            self.assertEqual((again['result'], again['lease'], again['released']), ('decided', held, None))
 
 
 if __name__ == '__main__':

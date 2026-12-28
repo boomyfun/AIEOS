@@ -16,6 +16,7 @@ from unittest import mock
 from aieos_bootstrap import base_inputs
 from aieos_bootstrap import evaluation
 from aieos_bootstrap import eventlog
+from aieos_bootstrap import execution
 from aieos_bootstrap import gitread
 from aieos_bootstrap import governor
 from aieos_bootstrap import held_acceptance_record
@@ -351,6 +352,22 @@ class R2State(unittest.TestCase):
         log.add('decision.acceptance', dict(payload, record_id='rv-1', next_task_state='IN_REVIEW', decision='NEEDS_REVIEW'), 'rv-1')
         state = evaluation._task_events(log.read_log, FS_ROOT, TASK)
         self.assertEqual((state[1], state[4]), ('IN_REVIEW', 1))
+
+    def test_two_rework_decisions_in_a_row_count_twice(self):
+        """TASK-368 AC1: each decision.acceptance with next_task_state REWORK counts as one retry, also when no other
+        state stands between two of them, as execution.rework_count counts; the state is still set by the first."""
+        log, other = base_log(), base_log()
+        run(other)
+        payload = dict(other.appends[0][2], next_task_state='REWORK', decision='NEEDS_REWORK')
+        for rid in ('rw-1', 'rw-2'):
+            log.add('decision.acceptance', dict(payload, record_id=rid), rid)
+        with self.assertRaises(evaluation._Stop) as stopped:
+            evaluation._task_events(log.read_log, FS_ROOT, TASK)
+        self.assertIn('the task is in REWORK', stopped.exception.findings[0])
+        submitted(log, cid(3), 'submitted-2')
+        state = evaluation._task_events(log.read_log, FS_ROOT, TASK)
+        self.assertEqual((state[1], state[2], state[4]), ('VERIFYING', 'submitted-2', 2))
+        self.assertEqual(execution.rework_count(log.log, TASK), (2, None))
 
 
 class R3Contract(unittest.TestCase):

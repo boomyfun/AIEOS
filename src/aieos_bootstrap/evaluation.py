@@ -148,8 +148,9 @@ Limits (AC13):
   (fail closed). With no base_commit key line only the commit that ended the walk is read.
 - State transitions are not checked: the state is the last state-setting event's, so a log that the writer let
   through out of the state machine's order (for example a decision with next_task_state IN_REVIEW after one with
-  REWORK and no new submission) is evaluated on the last submission's commit. By erratum E1, two REWORK decisions with
-  no other state between them count once in the retries used.
+  REWORK and no new submission) is evaluated on the last submission's commit. By erratum E1 a decision that keeps the
+  state sets neither the state nor its event; the retries used still count every REWORK decision, as
+  execution.rework_count does (task TASK-368).
 - The event id does not cover declared, values or ci_read_in_run: a rerun over the same state-setting event and records
   whose computed record differs (other declared, values or policy, or with levels other answers read) is refused with
   reason "store" by the writer's conflict; only an equal record gives "duplicate".
@@ -375,10 +376,10 @@ def _task_events(read_log, root, task_id, seen=None):
             state, setter, commit = 'VERIFYING', e['event_id'], e['payload']['commit']
         elif kind == EVENT_TYPE:
             nxt = e['payload'].get('next_task_state')
+            if nxt == 'REWORK':
+                used += 1  # every such decision counts (specification 1 section 5.1; task TASK-368)
             if isinstance(nxt, str) and nxt != state:  # erratum E1 to AC2 (decision D-636)
                 state, setter = nxt, e['event_id']
-                if nxt == 'REWORK':
-                    used += 1
         elif kind.startswith('task.'):
             raise _Stop('state', ['state: %s after the last task.approved leaves a state this path does not '
                                   'evaluate' % kind])

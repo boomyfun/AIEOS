@@ -1160,7 +1160,8 @@ class TASK086AC9TaskView(Base):
         r = execution.execute(ROOT, TASK, dict(held, task_id=TASK), 'c' * 64,
                               {'holder': 'h', 'session_id': 's', 'expires_at': LATER}, REC, NOW,
                               read_log=lambda root: log.data, held=lambda r, t: LEASE,
-                              check=mock.Mock(side_effect=RuntimeError('x')))
+                              check=mock.Mock(side_effect=RuntimeError('x')),
+                              session_held=lambda r, s, n: writer.StoreResult('done', 'rows', value={'leases': [LEASE]}))
         self.assertEqual(r['reason'], 'check')
 
 

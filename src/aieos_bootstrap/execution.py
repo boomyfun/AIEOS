@@ -14,7 +14,10 @@ session start of specification 3 section 1, in a later milestone). In order:
    next_task_state, task.stale STALE, task.done DONE, task.replanned DRAFT; another task.* type is refused (decision
    D-687 M1). The store's held lease, read once through writer.held_lease, makes a READY or REWORK task IN_PROGRESS
    when it has not expired (specification 1 section 5.1); an expired held lease, or one held on a task in another
-   state, is refused. Only READY, REWORK and IN_PROGRESS go on.
+   state, is refused. Only READY, REWORK and IN_PROGRESS go on. A task IN_PROGRESS goes on only for the session that
+   holds the lease (task TASK-368; specification 3 section 1, "a lease it still holds", read as the session's): the
+   held lease must be one of the leases writer.session_leases gives for grant_request's session_id, else the call is
+   refused with reason "lease" before the check, a release or an append, whatever the check would decide.
 3. The inputs agree with the log (AC3): the inputs' task_state, log_seq and approved_contract_hash must equal the
    projected state, the seq of the log's last line and the contract_hash of the task's last task.approved, so that no
    decision on a stale view of the log is recorded.
@@ -38,9 +41,9 @@ session start of specification 3 section 1, in a later milestone). In order:
 The result (AC9) is a mapping with exactly the keys of RESULT_KEYS. An exception raised by a called function is
 caught and becomes a result with the step's reason; none escapes.
 
-``read_log``, ``append``, ``grant``, ``release``, ``held`` and ``check`` default, at call time, to writer.read_log,
-writer.append_event, writer.grant_lease, writer.release_lease_token, writer.held_lease and resume_check.check; tests
-pass stand-ins.
+``read_log``, ``append``, ``grant``, ``release``, ``held``, ``check`` and ``session_held`` default, at call time, to
+writer.read_log, writer.append_event, writer.grant_lease, writer.release_lease_token, writer.held_lease,
+resume_check.check and writer.session_leases; tests pass stand-ins.
 
 ``list_tasks(root, now, read_log=None, held_leases=None)`` (task TASK-084; specification 6 section 1, specification 7
 section 3, specification 1 section 5) gives the tasks that may be taken, as a core function, not an MCP tool: every
@@ -108,9 +111,10 @@ requirement on a recreated store's epoch); it calls no governor and accepts noth
 
 Limits (AC10):
 - The projection does not check transitions against specification 1's state machine (DEF-0055 P6).
-- On CONTINUE or CONTINUE_WITH for a task IN_PROGRESS, the lease kept is the store's held lease; whether
-  grant_request's holder and session_id are the ones holding it is not checked, since writer.held_lease gives no
-  holder (specification 3 section 1, "a lease it still holds"; carried to the caller, decision D-687 M4).
+- For a task IN_PROGRESS only grant_request's session_id is compared with the lease; its holder is not, since
+  writer.grant_lease ties a session to one holder at the grant (decision D-687 M4; task TASK-368). The held lease and
+  the session's leases are read in two transactions, so a change between them can refuse a session that holds the
+  lease.
 - One run at a time: the log is read, then appended to, with no check that it is unchanged since; the store's own
   transaction is the only lock, as the writer's limit.
 - A crash, or a refused or raising append or grant, between the release, the appends and the grant leaves a released
@@ -118,8 +122,8 @@ Limits (AC10):
   decision.execution and its conflict.detected without its task.blocked). The next Resume Check decides again under
   a new log_seq and appends a new record and its whole effect under new ids; the earlier partial effect stays in the
   log, which is append-only (review R4).
-- It starts no process, opens no file except through read_log, append, grant, release and held, reads no clock and no
-  environment, and builds no event-log line itself (INV-001 to INV-004).
+- It starts no process, opens no file except through read_log, append, grant, release, held and session_held, reads
+  no clock and no environment, and builds no event-log line itself (INV-001 to INV-004).
 
 ``status_report(root, now, read_log=None)`` (task TASK-093; specification 7 section 3 :31) gives the project's status
 for ``aieos status``: it reads the log once through read_log (defaulting, at call time, to writer.read_log), checks it
@@ -278,6 +282,19 @@ def _state(held, root, task_id, log_state, now):
     return state, lease
 
 
+def _own_lease(session_held, root, session_id, lease, now):
+    """Why the held lease is not one of the session's own, as a list of findings; empty when it is (task TASK-368)."""
+    r = session_held(root, session_id, now)
+    failure = _store_failure('session_leases', r)
+    if failure:
+        return failure
+    if any((own['task_id'], own['fencing_token']) == (lease['task_id'], lease['fencing_token'])
+           for own in r.value['leases']):
+        return []
+    return ['lease: the lease held on %s is not one of the session %s; only the session that holds it goes on'
+            % (lease['task_id'], session_id)]
+
+
 def _agree(inputs, state, last_seq, contract_hash):
     """AC3: each difference between the inputs and the log, as a finding."""
     found = []
@@ -332,7 +349,7 @@ def _store_failure(name, r):
 
 
 def execute(root, task_id, inputs, code_sha256, grant_request, recorder, now, read_log=None, append=None, grant=None,
-            release=None, held=None, check=None):
+            release=None, held=None, check=None, session_held=None):
     """Run the Resume Check for one task and apply its decision (TASK-032 AC1 to AC9); returns a mapping with
     RESULT_KEYS."""
     read_log = writer.read_log if read_log is None else read_log
@@ -341,6 +358,7 @@ def execute(root, task_id, inputs, code_sha256, grant_request, recorder, now, re
     release = writer.release_lease_token if release is None else release
     held = writer.held_lease if held is None else held
     check = resume_check.check if check is None else check
+    session_held = writer.session_leases if session_held is None else session_held
 
     try:
         found = _argument_findings(root, task_id, inputs, code_sha256, grant_request, recorder, now)
@@ -356,6 +374,10 @@ def execute(root, task_id, inputs, code_sha256, grant_request, recorder, now, re
         log_state, contract_hash = _project(lines, task_id)
         step = 'lease'
         state, lease = _state(held, root, task_id, log_state, now)
+        if state == 'IN_PROGRESS':
+            found = _own_lease(session_held, root, grant_request['session_id'], lease, now)
+            if found:
+                raise _Stop('lease', found)
         step = 'inputs'
         found = _agree(inputs, state, lines[-1].event['seq'], contract_hash)
         if found:
