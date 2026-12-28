@@ -5,7 +5,7 @@
 - Deferred by: owner ("Tôi không yêu cầu thêm một blind pass khác vendor ở bước này.", transcript :2107). The words came in a pasted block written as the trust root's decision (see the source notes in the session History).
 - Decision group: B (A6 is an owner decision; decision agent group B, items 6 and 7)
 - Blocks v0.1: no (gov-AIEOS settled by the owner at A59, A60 and F14; CR-001 E10 stays open only for AIEOS projects)
-- Scheduled in: none
+- Scheduled in: v0.2 or later (concept section 16): settled for the self-build (A59, A60), open only for AIEOS projects (CR-001 E10); the matter itself stays the owner's
 
 ## What
 - **The conflict.** Concept §9.2 (line 703) requires `ai_review (cross-model)` in the default profile for high-risk tasks. A6 says only Claude Code builds AIEOS. B18 (4) records a possible conflict for the self-build, including what "cross-model" means. The REG-0-lite closure record says to decide it at A14 step 6.
@@ -34,3 +34,4 @@ Nothing.
 - 2026-10-08 (session 5822a9d1): the owner answered "1 có" (:1433) to the question of decision D-170 on the exact texts of the Genesis amendment to version 2; CR-001 E10 has its text for gov-AIEOS, added by commit 4645125 and ratified as recorded in DM rows A60 and F14: the cross-model entry of high and critical tasks is met only by both a review on a Claude model other than the implementer's and the decision agent's own review. For AIEOS projects E10 stays open, so the status stays open. Decision files D-169 to D-172.
 - 2026-10-08 (session 0b380044): DM rows B3 and B4 got dated notes (revision 38) naming the pair that meets the cross-model entry of high and critical tasks of gov-AIEOS; the risk rules revision 2 and the Master Plan revision 2 carry it (DM F15, F17). For AIEOS projects E10 stays open, so the status stays open. Decision files D-175 to D-177.
 - 2026-11-06 (session ce14b08a; triage decision D-5143 C3, pass D decision D-5256): read in full; the Resume-when event (A14 step 6) was met on 2026-10-07, decision matrix line 109 saying that step 6 is done (D-5256); the owner answered at A47, A59 and A60 (Log); what stays open is CR-001 E10 for AIEOS projects, a concept erratum and so the owner's (A22 as D-5256 read it). State: open; Blocks v0.1: no (gov-AIEOS settled by the owner at A59, A60 and F14; CR-001 E10 stays open only for AIEOS projects); Scheduled in: none.
+- 2026-12-29 (session 4f6b121c; decided by: decision agent (A41, A51), D-11884 (3) and D-11894): read whole for the M8 exit review; "Scheduled in" is changed (it read "none"). Status, Blocks v0.1 and Resume when are unchanged.

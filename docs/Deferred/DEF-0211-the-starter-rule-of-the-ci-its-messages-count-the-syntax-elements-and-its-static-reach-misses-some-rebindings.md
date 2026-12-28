@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41, A51), D-10251 and the decision that approves the records commit
 - Decision group: A (a change of the CI workflow's starter rule is its own A66 decision)
 - Blocks v0.1: no (the rule only adds to the unit tests and the review; a runtime rebinding needs code in src, which the review and the CI gate G0 see; none can make a check give a wrong result today)
-- Scheduled in: the next CI revision that changes the starter rule (.github/workflows/aieos-checks.yml, check_starter)
+- Scheduled in: v0.2 or later (concept section 16), with the next CI revision that changes the starter rule (.github/workflows/aieos-checks.yml, check_starter): messages and static reach only
 
 ## What
 - The starter rule of revision 49 reports 'must take one list of exactly 14 elements (revision 20)': 14 is the count of syntax elements (the starred DISALLOWED_TOOLS counts once), while the runtime list has 18; its label says revision 20 on a count that revision 49 changed; and the element-mismatch message ends '(revision 20)' for every kind, the starred one included (aieos-checks.yml :2094, :2104-2105).
@@ -25,3 +25,4 @@ Grep of docs/Deferred (check_starter, STARTER_ARGS, starter rule, revision 20, 1
 
 ## Log
 - 2026-12-12: opened (docs/runs/TASK-286-acceptance.md, D-10251).
+- 2026-12-29 (session 4f6b121c; decided by: decision agent (A41, A51), D-11884 (3) and D-11894): read whole for the M8 exit review; "Scheduled in" is changed (it read "the next CI revision that changes the starter rule (.github/workflows/aieos-checks.yml, check_starter)"). Status, Blocks v0.1 and Resume when are unchanged.

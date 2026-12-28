@@ -4,7 +4,7 @@
 - Opened: 2026-12-28
 - Deferred by: decision agent (A41, A51), D-11795 (7) and D-11796 (4)
 - Blocks v0.1: no (the master plan measures v0.1 on the self-build, docs/plan/master-plan.md:17-18, and says at :143 that it does not cover AIEOS projects; the limit fails closed: for another repository no CI answer of that repository can be read, so `CI_CLASS_VERIFIED` is never `PASS` and no automatic acceptance follows (by reading, not run))
-- Scheduled in: the M8 exit review, which gives it its state and tells the owner the limit in plain words
+- Scheduled in: v0.2 or later (concept section 16), a candidate for the first work of v0.2: only the self-build can be evaluated, a limit that the exit review tells the owner
 
 ## What
 `ci_read.py` reads one fixed GitHub repository, and `aieos evaluate` loads the sources of gov-AIEOS only (specification 7 section 3: "a product project's sources are not specified here"). So for another project the evaluation cannot be run as built.
@@ -24,3 +24,4 @@ DEF-0132. Related: DEF-0030.
 
 ## Log
 - 2026-12-28 (session a8e50aac; decided by: decision agent (A41, A51), D-11795 (7) and D-11796 (4)): opened. Searches of docs/Deferred run before it: the pattern "(ci_read|evaluat)...(product project|another repository|one repository|fixed repository)" in either order and the pattern "gov-AIEOS's sources|sources of gov-AIEOS|product project's sources|sources.*product project" matched nothing; "ci_read|product project's sources|for a product project" matched DEF-0051 (done) and DEF-0115 (another subject). DEF-0030 holds the two points named under What in the words "a product project's source of the policy", which these patterns did not find.
+- 2026-12-29 (session 4f6b121c; decided by: decision agent (A41, A51), D-11884 (3) and D-11894): read whole for the M8 exit review; "Scheduled in" is changed (it read "the M8 exit review, which gives it its state and tells the owner the limit in plain words"). Status, Blocks v0.1 and Resume when are unchanged.

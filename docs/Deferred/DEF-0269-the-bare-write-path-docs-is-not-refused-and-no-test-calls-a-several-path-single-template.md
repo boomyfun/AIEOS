@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41, A51), D-11568 and D-11569
 - Decision group: A (code in src and a test)
 - Blocks v0.1: no (the entry covers only files named exactly docs; the repository has none; main behaved the same before TASK-347)
-- Scheduled in: the next task that changes _run_kept_path or _run_contract in src/aieos_bootstrap/launcher.py
+- Scheduled in: v0.2 or later (concept section 16), with the next task that changes _run_kept_path or _run_contract in src/aieos_bootstrap/launcher.py: the repository has no such file
 
 ## What
 Under this repository's own risk rules the write path `docs`, without a folder, is classed low and _run_kept_path does not refuse it, so `aieos run` can write a single task for it that ends owner_kept_act: false. The entry covers files named exactly docs in any folder, also under .github/, .claude/ and the measurements folder. The root of the case: governor.matches lets a trailing "**" take no name, the matcher of the write set (conformance.path_matches) does not.
@@ -26,3 +26,4 @@ Grep over docs/Deferred, pattern `_run_kept_path|_run_contract|path_matches|gove
 
 ## Log
 - 2026-12-26: opened (D-11569).
+- 2026-12-29 (session 4f6b121c; decided by: decision agent (A41, A51), D-11884 (3) and D-11894): read whole for the M8 exit review; "Scheduled in" is changed (it read "the next task that changes _run_kept_path or _run_contract in src/aieos_bootstrap/launcher.py"). Status, Blocks v0.1 and Resume when are unchanged.

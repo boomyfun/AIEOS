@@ -5,7 +5,7 @@
 - Deferred by: Claude (proposal, not a decision). MP changes were left until measurement planning (:4439).
 - Decision group: B. Any change to the measurement protocol is group B, item 4. P6 is a section P row, item 6.
 - Blocks v0.1: no (no measurement is planned; depends on DEF-0004)
-- Scheduled in: none
+- Scheduled in: v0.2 or later (concept section 16), only if the owner raises it (A46, D-038): it matters only before a measurement (DEF-0004); the matter itself stays the owner's
 
 ## What
 These MP changes were drafted in CS-3 v1, which was never executed. CS-3 v2 changed only the DM. Line numbers refer to MP revision 3.
@@ -40,3 +40,4 @@ When measurement planning starts (DEF-0004).
 - 2026-10-07 (session 883bb3d9): with the signing key dropped (DM A49) and AI approval for the AIEOS self-build (DM A51), these MP texts no longer match: the third pass condition of §1.4 (owner signing material, A23, C14), the C14 parts of P-CRED and P-GH, and the owner gates of the target configuration (the owner-only merge gate R1, CODEOWNERS owner review). They wait for measurement planning, with no MP edit now; Claude does not raise them (decision file D-038). Decision files D-072, D-073.
 - 2026-11-06 (session ce14b08a; triage decision D-5143 C3, pass D decision D-5256): read in full; the Resume-when event (measurement planning starts, DEF-0004) is not met; the owner's words of 2026-10-06 and decision file D-038 stand and Claude does not raise this item; the open points are those listed in the Log of 2026-10-07 (session 2963e747) and 2026-10-07 (session 883bb3d9). State: open; Blocks v0.1: no (no measurement is planned; depends on DEF-0004); Scheduled in: none.
 - 2026-12-03 (session bd47a24b; decided by: decision agent (A41, A51), D-8316): a text difference recorded, no protocol edit proposed: measurement-protocol section 6 step 3 says "Owner configures rulesets" while DM A73 (2026-10-30) puts, for the self-build, the running of measurements and the repository's GitHub settings with the decision agent (read in DEF-0004 :45). The protocol is the owner's text and is not changed here. Status and Resume-when unchanged.
+- 2026-12-29 (session 4f6b121c; decided by: decision agent (A41, A51), D-11884 (3) and D-11894): read whole for the M8 exit review; "Scheduled in" is changed (it read "none"). Claude does not raise this item (D-038); the final report of v0.1 names it for information, with no question. Status, Blocks v0.1 and Resume when are unchanged.

@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41, A51), D-8269 C7, D-8274 C5, D-8276 (findings 2, 3, 7 and 8) and D-8279 R4 (one item, two parts)
 - Decision group: A for part A; part B belongs to a document the owner's yes bound (see What)
 - Blocks v0.1: no (every sentence at issue is true or openly scoped; no row, code path or fixture depends on them)
-- Scheduled in: none; with the next change of any of the files named in Resume when
+- Scheduled in: v0.2 or later (concept section 16), with the next change of any of the files named in Resume when: wording only; part B is in a document that the owner's yes bound, and that part stays the owner's
 
 ## What
 TASK-191 corrected two texts (docs/specs/conformance-files.md revision 13 and the module docstring of src/aieos_bootstrap/autonomy.py) in three commits, after three reviews. The points below were found and ruled "defer, no fourth commit" (D-8276); none is a defect of the landed text.
@@ -39,3 +39,4 @@ TASK-191; TASK-190; DEF-0132 (step 3 or any later change of the autonomy input).
 - 2026-12-28 (session a8e50aac; decided by: decision agent (A41, A51), D-11810): two points of governor-spec.md :51, a bound document, so both wait for the next Genesis amendment: it still says that nothing in the self-build supplies CI_CLASS_VERIFIED, while since TASK-366 the evaluation can supply it where the policy holds `levels`, which it does not today; and it says that the self-build's caller does not yet leave out symlinks and submodules, which TASK-192 did (DEF-0132). The line states too little and nothing is accepted wrongly. Status and Blocks v0.1 unchanged.
 - 2026-12-28 (session 4f6b121c; TASK-367, docs/runs/TASK-367-acceptance.md; decided by: decision agent (A41, A51), D-11821): answered: "no test goes from the command to the status with a newly read answer" (TASK-366 entry above) by TASK367TheCommandAtL2 in tests/unit/test_evaluation_sources.py. Two wording points of the new tests, for the clean-up task: "the code asks this of all the records" does not say what "this" is, and the class docstring speaks of three changes where the run with the switch off has two. Status unchanged.
 - 2026-12-28 (session 4f6b121c; TASK-370, docs/runs/TASK-370-acceptance.md; decided by: decision agent (A41, A51), D-11865 and D-11867): done by TASK-370: the words "these four" in records.py. The points in other files stay. Status and Blocks v0.1 are unchanged.
+- 2026-12-29 (session 4f6b121c; decided by: decision agent (A41, A51), D-11884 (3) and D-11894): read whole for the M8 exit review; "Scheduled in" is changed (it read "none; with the next change of any of the files named in Resume when"). Status, Blocks v0.1 and Resume when are unchanged.
