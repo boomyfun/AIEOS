@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41, A51), D-10742 and D-10750
 - Decision group: A (src/aieos_bootstrap/startup.py and a command of the product, class high)
 - Blocks v0.1: no (it fails closed: nothing is granted over a refused log)
-- Scheduled in: before the M8 exit review (point (6) (g), when unsure: with no readopt command, one way out is losing the local store, which reopens DEF-0213's condition (1))
+- Scheduled in: the first task of batch 36, before the M8 exit review: a command for the re-adoption, after its specification revision
 
 ## What
 startup.recover refuses a log cut or changed below its watermark and a malformed watermark row (startup.py limits (7) and (10)); since TASK-302 launcher.start runs it, so every `aieos launch` is then refused with reason "recover"; startup.readopt has no command. startup.py's limit (6) says no command of the product calls recover, which is now false.
@@ -31,3 +31,4 @@ docs/Deferred/DEF-0230-the-watermark-tests-and-texts-after-task-300.md:30
 - 2026-12-18 (session a8e50aac; TASK-308 accepted as built, D-10867; landed D-10868; decided by: decision agent (A41, A51), D-10867): not done. Its Resume-when was met by this write set (it holds src/aieos_bootstrap/startup.py) and it was not taken (rule 15, one function per task). Status, Blocks and Resume-when are unchanged.
 - 2026-12-19 (session a8e50aac; TASK-313 accepted as built, D-10990; decided by: decision agent (A41, A51), D-10990): its second sentence is done: limit (6) of src/aieos_bootstrap/startup.py (:83) now says that since task TASK-302 launcher.start calls recover. The rest stays open: no command re-adopts a refused log (startup.readopt has no command). Note: src/aieos_bootstrap/writer.py :131 still holds the stale sentence 'no command of the product calls startup.recover today, so the guard is inert until one does', outside TASK-313's write set. Status, Blocks and Resume-when are unchanged.
 - 2026-12-25 (session a8e50aac; TASK-346, docs/runs/TASK-346-acceptance.md; decided by: decision agent (A41, A51), D-11550 and D-11552): not taken by TASK-346, whose write set holds src/aieos_bootstrap/startup.py (the Resume when): it needs a new command (rule 23, reason 3). Status, Blocks and Resume when are unchanged.
+- 2026-12-28 (session 4f6b121c; decided by: decision agent (A41, A51), D-11831): the schedule is changed: the item fails closed but leaves a user no way on except losing the local store. No new finding; the item stays open.

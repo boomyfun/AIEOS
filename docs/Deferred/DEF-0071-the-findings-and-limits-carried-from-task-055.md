@@ -5,7 +5,7 @@
 - Deferred by: decision agent (A41), D-1053 (dispositions J1 to J8), D-1054 (its own review's residuals) and D-1055 (TASK-055's acceptance).
 - Decision group: A (limits of an accepted task).
 - Blocks v0.1: no (a non-blocking review finding or limit of an accepted task)
-- Scheduled in: M8, the verification-path fix task (ac_coverage, ac_tests, stale, drift, reconcile, execution, evaluation, verification_records, scope_reconcile), before the M8 exit review
+- Scheduled in: v0.2 or later (concept section 16): statements of behaviour that stays; no wrong result is named (master plan section 6 point (6) (f))
 
 ## What
 - **J4 (R2):** the rule keys on the outcome value 'fail'; records.py:350 admits only pass, fail and blocking today; a new outcome value would need this rule revisited.
@@ -22,3 +22,4 @@
 - 2026-10-16: opened (D-1053, D-1054, D-1055).
 - 2026-11-06 (session ce14b08a; triage decision D-5143 C3, pass A batch 3, decision D-5266): read in full; evaluation.py is unchanged since TASK-102 and `git log -S'OUTCOMES = frozenset' -- records.py` printed only 0ba0c8e (TASK-001), so the outcome set is unchanged and the event is not met; all of J4, J6, H5, the note of D-1054 and the limits remain (the Log has only the opening). State: open; Blocks v0.1: no (a non-blocking review finding or limit of an accepted task); Scheduled in: M8, the verification-path fix task (ac_coverage, ac_tests, stale, drift, reconcile, execution, evaluation, verification_records, scope_reconcile), before the M8 exit review.
 - 2026-12-25 (session a8e50aac; TASK-345, docs/runs/TASK-345-acceptance.md; decided by: decision agent (A41, A51), D-11539 and D-11541): not taken by TASK-345, which changed evaluation.py (the Resume when): J4, H5 and the limits are statements of behaviour that stays, so the item stays open whatever that task did.
+- 2026-12-28 (session 4f6b121c; decided by: decision agent (A41, A51), D-11831): moved from M8 to v0.2 or later: statements of behaviour that stays; no wrong result is named. No new finding; the item stays open.
