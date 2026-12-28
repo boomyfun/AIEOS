@@ -1,5 +1,5 @@
 """The bootstrap's command-line entry point and its commands, tasks, end, status, init, launch, approve, edit, reject,
-import, run and evaluate, decision record, main-run, and scope-review (tasks TASK-091, TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097,
+import, run and evaluate, decision record, main-run, scope-review and readopt (tasks TASK-091, TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097,
 TASK-098, TASK-162 and TASK-204; specification 7 revision 4, section 3 :26, :28, :29, :30, :31, :32, :33-35; section 4;
 section 5 :45, :48; section 10 points 4, 5, 6, 10, 11 and 15; specification 7 revision 14, section 3 :37-:46; specification 7
 revision 20, section 3).
@@ -18,6 +18,13 @@ flag, --class among them, is a usage error. It refuses (exit 1) inside a runtime
 once with the clock's time. Without --by it lists the open claims up to the commit and writes nothing; with --by it
 lists them and records the review on the caller's word (the decision id is not looked up). A refusal (exit 1) may
 follow an append: a retry then answers as the log stands.
+
+readopt (task TASK-369; DEF-0235; specification 7 revision 46 section 3): argv is readopt, --root and, at most once
+each, --adopt (64 lowercase hex characters, the SHA-256 of the event log) and --json; any other flag is a usage error.
+It refuses (exit 1) inside a runtime, with --adopt or without. Without --adopt it prints what startup.readopt_view
+gives and writes nothing; with it it calls startup.readopt once with the clock's time, the recorder READOPT_RECORDER
+and that value as expected. A refusal with reason "store" may follow the append of the act's record, which its
+finding then says; the log is then another one, and a repeat needs its SHA-256.
 
 accept (task TASK-242; DEF-0176; specification 7 revision 24 section 3): argv is accept, the task, --root, --by (a
 decision id of ASCII letters, digits and "-"), each once, and --json; any other flag, --fencing-token and --class among
@@ -221,7 +228,8 @@ What it does:
   also calls it after the parse; run also calls it after the parse; evaluate also calls it after the parse; decision
   record also calls it after the parse, before it reads its file; accept also calls it after the parse;
   done also calls it after the parse, before the clock; main-run also calls it after the parse, before the run is
-  read; scope-review also calls it after the parse, before the clock.
+  read; scope-review also calls it after the parse, before the clock; readopt also calls it after the parse, before
+  the log is read.
 
 Limits, stated: a determined agent can start a nested runtime with an environment it chooses (spec 5 :120); a root
 value beginning "--" cannot be given; a root that names no folder gives only list_tasks' "a step raised" finding; a
@@ -249,11 +257,12 @@ from aieos_bootstrap import launcher
 from aieos_bootstrap import main_run
 from aieos_bootstrap import mcp_server
 from aieos_bootstrap import scope_review
+from aieos_bootstrap import startup
 from aieos_bootstrap import status_flow
 
 RUNTIME_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
 COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept',
-            'done', 'main-run', 'scope-review', 'defer', 'import', 'run', 'evaluate')
+            'done', 'main-run', 'scope-review', 'readopt', 'defer', 'import', 'run', 'evaluate')
 USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli end <session> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli status --root <path> [--json]\n'
@@ -278,6 +287,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli main-run <run id> --root <path> --repo <path> [--json]\n'
          '       python -m aieos_bootstrap.cli scope-review <commit> --root <path> --repo <path> '
          '[--by <decision id>] [--json]\n'
+         '       python -m aieos_bootstrap.cli readopt --root <path> [--adopt <SHA-256 of the log>] [--json]\n'
          '       python -m aieos_bootstrap.cli defer open <item> --root <path> --title <text> --why <text> '
          '--resume-when <text> --resolve-in <text> --blocks-release <true|false> [--path <path>]... [--json]\n'
          '       python -m aieos_bootstrap.cli defer limit <item> --root <path> --title <text> --why <text> '
@@ -302,12 +312,14 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  done <task>    record that an accepted task is done (ACCEPTED to DONE; no fencing token)\n'
          '  main-run <run id> record the failed rules of one CI run of main\n'
          '  scope-review <commit> list the open claims of scope drift up to a commit, and with --by close them\n'
+         '  readopt        show whether the store covers the event log, and with --adopt take the log as shown\n'
          '  defer <sub>    the deferred items of the project: open, limit, drop, close and list\n'
          '  --root <path>  the project root (required)\n'
          '  --repo <path>  the Git repository (evaluate, main-run and scope-review; required)\n'
          '  --reviews <path> the reviews file (evaluate only; at most once)\n'
          '  --class <c>    who acts, decision_agent or human_authority, as the caller states it (not checked)\n'
-         '  --by <who>     the decision id (decision_agent) or the name (human_authority)\n'
+         '  --by <who>     the decision id (decision_agent) or the name (human_authority); accept and scope-review '
+         'take a decision id\n'
          '  --note <text>  the edit note (edit only)\n'
          '  --write <path> a file the run task may change (run only; any number of times)\n'
          '  --trace <path> a file the run task traces to (run only; any number of times)\n'
@@ -360,6 +372,16 @@ MAIN_RUN_OUT_OF_FORM = 'main-run: record gave an answer out of form'
 MAIN_RUN_RECORDER = 'aieos cli main-run'
 SCOPE_REVIEW_RUNTIME_REFUSAL = 'scope-review: refused inside a runtime (it writes; specification 7 section 3)'
 SCOPE_REVIEW_OUT_OF_FORM = 'scope-review: review gave an answer out of form'
+READOPT_RUNTIME_REFUSAL = 'readopt: refused inside a runtime (it writes; specification 7 section 3)'
+READOPT_OUT_OF_FORM = 'readopt: the core gave an answer out of form'
+READOPT_RECORDER = 'aieos cli readopt'
+READOPT_STATES = {'covered': 'the watermark covers the log and nothing holds it back',
+                  'held_back': 'a task.submitted line without its submission row holds the watermark back',
+                  'not_covered': 'the log does not begin with the bytes of the watermark',
+                  'malformed': 'the watermark row is out of form'}
+READOPT_REFUSED = {'no_store': 'the project has no store',
+                   'no_row': 'the store holds no watermark row; the next start adopts the log, unless it is damaged',
+                   'damaged': 'the log is damaged; it is mended by hand first'}
 _APPROVAL_EVENTS = {'approve': 2, 'edit': 1, 'reject': 1}
 IMPORT_RUNTIME_REFUSAL = ('import: refused inside a runtime (it writes; specification 7 :34 names end and launch, and '
                           'import is refused for the same reason)')
@@ -400,7 +422,8 @@ def _parse(argv):
     in the note's place; write is run's
     --write paths, a tuple, () for every other command; owner_kept_act is None, or the text false when run was given
     --owner-kept-act false (once, with --class decision_agent only; it is kept out of the required flags); for
-    evaluate, main-run and scope-review, --repo is in the note's place (and scope-review's --by is who); trace is run's --trace paths, a tuple, () for every other command;
+    evaluate, main-run and scope-review, --repo is in the note's place (and scope-review's --by is who), for
+    readopt its --adopt, or None; trace is run's --trace paths, a tuple, () for every other command;
     reviews is evaluate's --reviews path, or None."""
     if type(argv) is not list or not argv or any(type(a) is not str for a in argv):
         return None
@@ -442,6 +465,8 @@ def _parse(argv):
         allowed = ('--repo',)
     elif command == 'scope-review':
         allowed = ('--repo', '--by')
+    elif command == 'readopt':
+        allowed = ('--adopt',)
     elif command == 'decision':
         allowed = _DECISION_FLAGS
     elif command == 'accept':
@@ -476,10 +501,12 @@ def _parse(argv):
             as_json, i = True, i + 1
         else:
             return None
-    optional = {'--reviews', '--by'} if command == 'scope-review' else {'--reviews'}
+    optional = {'--reviews', '--by'} if command == 'scope-review' else {'--reviews', '--adopt'}
     if root is None or set(values) - optional != set(allowed) - optional:
         return None
     if command == 'scope-review' and '--by' in values and re.fullmatch(DECISION_ID, values['--by']) is None:
+        return None
+    if '--adopt' in values and re.fullmatch(r'[0-9a-f]{64}', values['--adopt']) is None:
         return None
     if (command in APPROVAL_COMMANDS or command == 'run') and values['--class'] not in launcher.APPROVAL_CLASSES:
         return None
@@ -495,6 +522,8 @@ def _parse(argv):
         note = intent
     elif command in ('evaluate', 'main-run', 'scope-review'):
         note = values.get('--repo')
+    elif command == 'readopt':
+        note = values.get('--adopt')
     else:
         note = values.get('--note')
     return (command, session, root, as_json, values.get('--class'), values.get('--by'), note, tuple(write), kept,
@@ -1188,6 +1217,41 @@ def _scope_review(commit, root, repo, decision_id, as_json, environ, clock):
     return 0, ''.join(line + '\n' for line in lines)
 
 
+def _readopt(root, adopt, as_json, environ, clock):
+    """(the exit code, the whole output) of readopt (task TASK-369)."""
+    if in_runtime(environ):
+        return 1, _findings([READOPT_RUNTIME_REFUSAL], as_json)
+    root = str(pathlib.Path(root).absolute())
+    try:
+        if adopt is None:
+            answer = startup.readopt_view(root)
+        else:
+            answer = startup.readopt(root, READOPT_RECORDER, clock(), expected=adopt)
+    except Exception as exc:
+        return 1, _findings(['readopt: a step raised %s' % type(exc).__name__], as_json)
+    if adopt is None:
+        if not (isinstance(answer, dict) and set(answer) == startup.READOPT_VIEW_KEYS
+                and answer['state'] in tuple(READOPT_STATES) + tuple(READOPT_REFUSED)):
+            return 1, _findings([READOPT_OUT_OF_FORM], as_json)
+        if answer['state'] in READOPT_REFUSED:
+            return 1, _findings(['readopt: refused: %s' % READOPT_REFUSED[answer['state']]], as_json)
+        lines = ['state: %s' % READOPT_STATES[answer['state']], 'log: %d bytes' % answer['length'],
+                 'sha256: %s' % answer['sha256']]
+        if answer['count'] is not None:
+            lines.append('would adopt: %d task.submitted line(s), not verified' % answer['count'])
+    else:
+        if not (isinstance(answer, dict) and set(answer) == startup.READOPT_KEYS and _str_list(answer['findings'])
+                and answer['result'] in ('done', 'nothing', 'refused')):
+            return 1, _findings([READOPT_OUT_OF_FORM], as_json)
+        if answer['result'] == 'refused':
+            return 1, _findings(['readopt: refused %s' % answer['reason']] + answer['findings'], as_json)
+        lines = ['adopted: %d task.submitted line(s), not verified' % answer['count']
+                 if answer['result'] == 'done' else 'nothing to adopt: %s' % READOPT_STATES['covered']]
+    if as_json:
+        return 0, json.dumps(answer, sort_keys=True) + '\n'
+    return 0, ''.join(line + '\n' for line in lines)
+
+
 def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None,
          work_order=None):
     """(the exit code, the whole output)."""
@@ -1244,6 +1308,11 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
             return _scope_review(session, root, note, who, as_json, environ, clock)
         except Exception as exc:
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
+    if command == 'readopt':
+        try:
+            return _readopt(root, note, as_json, environ, clock)
+        except Exception as exc:
+            return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command == 'main-run':
         try:
             return _main_run(session, root, note, as_json, environ, clock)
@@ -1283,7 +1352,7 @@ def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None,
          work_order=None):
     """Run one command; return 0, 1 or 2; never raise an Exception. environ is read by end, init, launch, approve,
     edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record,
-    scope-review, done and main-run in the same
+    scope-review, readopt, done and main-run in the same
     way; defer passes it to defer_command.run, which reads it for open, limit, drop and close; tasks and status do not read it. stdin is None unless a caller passes one, and only evaluate reads it; the
     entry line passes sys.stdin. starter is None unless a caller passes one; the entry line passes the starter of src/aieos_runtime. capture and restore (task
     TASK-148) are None unless a caller passes them; the entry line passes the two functions of

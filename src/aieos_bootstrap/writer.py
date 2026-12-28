@@ -128,14 +128,14 @@ Known limits (task TASK-300):
     task.submitted line without its row names nothing and releases no lease at start (task TASK-299);
 (5) appends between the creation of a store and its first recovery set no watermark, and step 0 then adopts the whole
     log, reported;
-(6) no command of the product calls startup.recover today, so the guard is inert until one does;
-(7) the re-adoption has no command;
+(6) launcher.start calls startup.recover at each start past its checks (task TASK-302), so the guard works there;
+(7) the re-adoption is the act of the command aieos readopt (task TASK-369); the lines it takes are not verified;
 (8) a COMMIT or a read of the store that fails after the line is written raises, with the line standing;
 (9) recovery's step 0 and startup.readopt read the log and the watermark in two steps, and step 0 reads a missing row
     and sets it in two transactions, so an append between them can make them refuse a log that is not cut (they fail
     closed) or leave the watermark at the shorter log that was read;
 (10) an unreadable line makes recovery and startup.readopt refuse the log until it is repaired by hand, and a
-    malformed watermark row refuses every start until startup.readopt, which has no command, replaces it.
+    malformed watermark row refuses every start until startup.readopt replaces it.
 
 Readings of the specifications that the contract marks "(reading)" are noted where they are applied.
 """

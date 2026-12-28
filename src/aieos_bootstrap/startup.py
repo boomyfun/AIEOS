@@ -82,13 +82,14 @@ Limits (AC13):
       log, reported;
   (6) since task TASK-302 launcher.start calls recover once at each start past its HEAD, base and root checks, so the
       guard is in force there;
-  (7) the re-adoption has no command;
+  (7) the re-adoption is the act of the command ``aieos readopt`` (cli.py; specification 7 section 3; task TASK-369);
+      the lines it takes are not verified;
   (8) a COMMIT or a read of the store that fails after the line is written raises, with the line standing;
   (9) step 0 and ``readopt`` read the log and the watermark in two steps, and step 0 reads a missing row and sets it
       in two transactions, so an append between them can make them refuse a log that is not cut (they fail closed) or
       leave the watermark at the shorter log that was read;
   (10) an unreadable line makes recovery and ``readopt`` refuse the log until it is repaired by hand, and a malformed
-      watermark row refuses every start until ``readopt``, which has no command, replaces it.
+      watermark row refuses every start until ``readopt`` replaces it.
 - The release (task TASK-299): a line at or before the watermark needs no submission row, a line adopted unverified too,
   so it releases its lease; a lease whose line names nothing is not released at start and expires by its own expiry.
 """
@@ -110,10 +111,11 @@ DEFAULT_MAX_COMMITS = 10000
 MAX_COMMITS = 100000
 RESULT_KEYS = frozenset({'result', 'reason', 'findings', 'appended', 'released', 'expired', 'left_out'})
 READOPT_KEYS = frozenset({'result', 'reason', 'findings', 'count'})
+READOPT_VIEW_KEYS = frozenset({'state', 'count', 'length', 'sha256'})
 _REFUSED_WATERMARK = ('log: step 0: the log does not begin with the bytes of the watermark, so it was cut or changed '
-                      'below it; nothing is appended, released or expired')
+                      'below it; nothing is appended, released or expired; aieos readopt shows the state')
 _MALFORMED_WATERMARK = ('log: step 0: the watermark row is malformed, so the log cannot be checked against it; '
-                        'nothing is appended, released or expired')
+                        'nothing is appended, released or expired; aieos readopt shows the state')
 _NO_STORE = 'step 0: no local store exists, so the log is not checked against a watermark'
 _ADOPTED = ('step 0: the store held no watermark; the present log is adopted as the watermark, with %d task.submitted '
             'lines, which are not verified')
@@ -279,17 +281,47 @@ def _one_record_line(after, log, event_id):
     return isinstance(line, dict) and line.get('event_id') == event_id
 
 
-def readopt(root, recorder, now, read_log=None, append=None, mark_state=None, set_mark=None):
+def _readopt_state(root, log, mark_state):
+    """What a re-adoption of ``log`` meets, as (state, count): "no_store", "no_row" (no watermark row), "damaged" (the
+    log), "covered" (nothing to adopt), "held_back", "not_covered" (the log does not begin with the watermark's
+    bytes) or "malformed" (the row). count is the number of task.submitted lines the old watermark does not cover,
+    None for the first four."""
+    found = mark_state(root, log)
+    if found is None:
+        return 'no_store', None
+    if found['mark'] is None and not found['malformed']:
+        return 'no_row', None
+    if writer.log_damaged(log):
+        return 'damaged', None
+    if found['covers']:
+        if not found['held_back']:
+            return 'covered', None
+        return 'held_back', writer.submitted_count(log, found['mark']['length'])
+    return 'malformed' if found['malformed'] else 'not_covered', writer.submitted_count(log)
+
+
+def readopt_view(root, read_log=None, mark_state=None):
+    """What ``readopt`` would meet, with nothing written (task TASK-369; specification 7 section 3): a mapping with
+    READOPT_VIEW_KEYS, the state and the count of _readopt_state, the log's length in bytes and its SHA-256, all of the
+    log as read once. An exception of a read reaches the caller."""
+    log = (writer.read_log if read_log is None else read_log)(root)
+    state, count = _readopt_state(root, log, writer.watermark_state if mark_state is None else mark_state)
+    return {'state': state, 'count': count, 'length': len(log), 'sha256': writer.log_id(log)}
+
+
+def readopt(root, recorder, now, read_log=None, append=None, mark_state=None, set_mark=None, expected=None):
     """The explicit re-adoption of the watermark (task TASK-300; specification 1 revision 8 section 7 step 0); recover
     never calls it. It is allowed after a refusal of step 0 (the log does not begin with the watermark's bytes, or the
     row is malformed) or while a task.submitted line without its submission row holds the watermark back.
     ``mark_state`` reads the row and the held-back state in one transaction. It appends one record.added observation
     whose subject states the act and the number of task.submitted lines the old watermark did not cover (all of them
-    when the log was refused). The watermark is set only when the log read after that append is the checked log
+    when the log was refused). ``expected`` (task TASK-369), when given, is the SHA-256 of the log the caller was shown:
+    another log is refused with reason "changed" before the append, and so is, by the writer's guard, a log that
+    changed since it was read here. The watermark is set only when the log read after that append is the checked log
     followed by exactly that record line. Returns a mapping with READOPT_KEYS: result "done", "nothing" (the watermark
     covers the log and nothing holds it back) or "refused" with reason "argument", "no_watermark" (no store or no row),
-    "log" (a damaged log) or "store"; count is that number for "done", else None. When the record was appended and the
-    watermark was not set, the record stands. An exception of an injected function becomes a result."""
+    "log" (a damaged log), "changed" or "store"; count is that number for "done", else None. When the record was
+    appended and the watermark was not set, the record stands. An exception of an injected function becomes a result."""
     read_log = writer.read_log if read_log is None else read_log
     append = writer.append_event if append is None else append
     mark_state = writer.watermark_state if mark_state is None else mark_state
@@ -304,20 +336,27 @@ def readopt(root, recorder, now, read_log=None, append=None, mark_state=None, se
     standing = ''
     try:
         log = read_log(root)
-        found = mark_state(root, log)
-        if found is None or (found['mark'] is None and not found['malformed']):
-            return ended('refused', 'no_watermark', ['store: no store or no watermark row; recovery adopts it'])
-        if writer.log_damaged(log):
+        log_sha256 = writer.log_id(log)
+        if expected is not None and log_sha256 != expected:
+            return ended('refused', 'changed', ['log: not the log whose SHA-256 was given; nothing is written'])
+        state, count = _readopt_state(root, log, mark_state)
+        if state == 'no_store':
+            return ended('refused', 'no_watermark', ['store: no store, so there is no watermark'])
+        if state == 'no_row':
+            return ended('refused', 'no_watermark', ['store: no watermark row; the next start adopts the log, '
+                                                     'unless it is damaged'])
+        if state == 'damaged':
             return ended('refused', 'log', ['log: the log is damaged, so it is not adopted'])
-        covers = found['covers']
-        if covers and not found['held_back']:
+        if state == 'covered':
             return ended('nothing')
-        count = writer.submitted_count(log, found['mark']['length'] if covers else 0)
-        event_id = 'readopt-%s' % writer.log_id(log)
+        event_id = 'readopt-%s' % log_sha256
         record = {'record_id': event_id, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_local',
                   'recorder': recorder, 'subject': _READOPT_SUBJECT % count}
         standing = '; the record may stand and the watermark is unchanged'
-        outcome = _outcome(append(root, 'record.added', record, event_id, now, recorder))
+        answer = append(root, 'record.added', record, event_id, now, recorder, expected_log_sha256=log_sha256)
+        outcome = _outcome(answer)
+        if outcome == 'refused' and getattr(answer, 'reason', None) == 'changed':
+            return ended('refused', 'changed', ['log: the log changed after it was read; nothing is written'])
         if outcome != 'appended':
             return ended('refused', 'store', ['store: the writer gave %r for the re-adoption record' % outcome])
         standing = '; the record stands and the watermark is unchanged'
@@ -396,7 +435,8 @@ def recover(root, repo, recorder, now, head=None, max_commits=DEFAULT_MAX_COMMIT
         rows = submissions(root)
     except Exception as exc:  # AC10
         return ended('refused', 'store', ['store: reading the submission rows raised %s' % type(exc).__name__])
-    # Step 0 (task TASK-300): the watermark, before reconcile and before any append of this start.
+    # Step 0 (task TASK-300): the watermark, before reconcile and before any append of this function (a
+    # start of the launcher can append before it calls this function).
     adopting = ''  # says that an adoption row may have been written when step 0 raises after set_mark is called
     try:
         found = mark_state(root, given)

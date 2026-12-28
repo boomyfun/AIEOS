@@ -4,6 +4,7 @@ bytes and the store's held leases, and expiry."""
 
 import datetime
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -13,9 +14,9 @@ import tempfile
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import (adapter, base_files, base_inputs, eventlog, evaluate_command, evaluation_sources, execution,
-                             gitread, handoff_file, launcher, read_set_record, reconcile_values, records, recovery,
-                             resume_inputs, startup, submit, violation, writer)
+from aieos_bootstrap import (adapter, base_files, base_inputs, cli, eventlog, evaluate_command, evaluation_sources,
+                             execution, gitread, handoff_file, launcher, read_set_record, reconcile_values,
+                             records, recovery, resume_inputs, startup, submit, violation, writer)
 
 
 # TASK-192: trees for the read stand-in of this module (a test module may import only the standard library and the own
@@ -1553,6 +1554,71 @@ class TASK300WatermarkFiles(unittest.TestCase):
                     self.assertEqual(r['findings'][-1], startup._REFUSED_WATERMARK)
 
 
+    def test_the_command_takes_a_cut_log_as_it_stands(self):
+        """TASK-369 AC5: over real files. A cut log refuses the start; readopt shows the state and writes nothing;
+        another SHA-256 and a log changed between the core's read and its append write nothing; the SHA-256 shown
+        adopts the log, and the next start goes on."""
+        def read(repo, args, *rest):
+            return {'exit': 0, 'out': self.COMMIT, 'err': b'', 'error': None}
+
+        def call(root, *argv):
+            sink = io.StringIO()
+            code = cli.main(['readopt', '--root', root, '--json'] + list(argv), sink, {}, lambda: T0)
+            return code, json.loads(sink.getvalue())
+
+        def copy(log, to):
+            writer.open_store(to)
+            source, target = sqlite3.connect(writer.store_path(whole)), sqlite3.connect(writer.store_path(to))
+            try:
+                source.backup(target)
+            finally:
+                target.close()
+                source.close()
+            with open(writer.log_path(to), 'ab') as f:
+                f.write(log)
+
+        def late(given):
+            log = writer.read_log(given)
+            with open(writer.log_path(given), 'ab') as f:
+                f.write(full[len(cut):])
+            return log
+
+        with tempfile.TemporaryDirectory() as whole, tempfile.TemporaryDirectory() as root, \
+                tempfile.TemporaryDirectory() as other:
+            tied_store(whole)
+            for n in (0, 1):
+                record = {'record_id': 'r%d' % n, 'fact_kind': 'observation', 'recorder': REC,
+                          'source_class': 'deterministic_tool_local', 'subject': 'subject %d' % n}
+                r = writer.append_event(whole, 'record.added', record, 'ev-%d' % n, T0, REC)
+                self.assertEqual(r.result, 'appended')
+            r = startup.recover(whole, whole, REC, T0, head='a' * 40, read=read)
+            self.assertEqual(r['result'], 'recovered', r['findings'])
+            self.assertEqual(call(whole)[1]['state'], 'covered')
+            full, mark = writer.read_log(whole), writer.read_watermark(whole)
+            cut = full[:full.index(b'\n') + 1]
+            copy(cut, root)
+            copy(cut, other)
+            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
+            self.assertEqual((r['result'], r['reason']), ('refused', 'log'))
+            code, shown = call(root)
+            self.assertEqual((code, shown), (0, {'state': 'not_covered', 'count': 0, 'length': len(cut),
+                                                 'sha256': hashlib.sha256(cut).hexdigest()}))
+            self.assertEqual(call(root, '--adopt', 'f' * 64)[0], 1)
+            self.assertEqual((writer.read_log(root), writer.read_watermark(root)), (cut, mark))
+            r = startup.readopt(other, REC, T0, read_log=late, expected=shown['sha256'])
+            self.assertEqual((r['result'], r['reason']), ('refused', 'changed'))
+            self.assertEqual((writer.read_log(other), writer.read_watermark(other)), (full, mark))
+            code, answer = call(root, '--adopt', shown['sha256'])
+            self.assertEqual((code, answer['result'], answer['count']), (0, 'done', 0))
+            after = writer.read_log(root)
+            self.assertTrue(after.startswith(cut))
+            added = json.loads(after[len(cut):].decode('utf-8'))
+            self.assertEqual((added['type'], added['payload']['recorder']), ('record.added', 'aieos cli readopt'))
+            self.assertEqual(writer.read_watermark(root),
+                             {'length': len(after), 'sha256': hashlib.sha256(after).hexdigest()})
+            r = startup.recover(root, root, REC, T0, head='a' * 40, read=read)
+            self.assertEqual(r['result'], 'recovered', r['findings'])
+
     def test_a_start_with_no_store(self):
         """TASK-301: over real files with no local store one finding says so, nothing is released or expired and no
         store is created."""
@@ -1905,8 +1971,8 @@ class TASK315RealStoreTrigger(unittest.TestCase):
     def test_a_log_cut_inside_its_last_line_stops_at_the_real_recover_before_the_trigger(self):
         """TASK-315 AC2 through the real start with the REAL recover (no recover stand-in; the review point R2 p4):
         startup.recover reads the log before the trigger does and refuses with reason "log" on recovery.reconcile's
-        "log: " findings (startup.py :434-:436); launcher.start maps that refusal to reason "recover" with the first
-        finding "recover: result 'refused', reason 'log'" (launcher.py :730, :759-:766), before step 3b4 runs, so no
+        "log: " findings (startup.py :474-:476); launcher.start maps that refusal to reason "recover" with the first
+        finding "recover: result 'refused', reason 'log'" (launcher.py :874-:875), before step 3b4 runs, so no
         stale_trigger finding exists and a spy on the trigger is never called (DEF-0251 (x), kills m6); the finding
         of the torn line is pinned (DEF-0251 (ix), kills m5); the log bytes are the same after start and no lease is
         held."""
@@ -1931,7 +1997,7 @@ class TASK315RealStoreTrigger(unittest.TestCase):
             self.assertFalse(any(f.startswith('stale_trigger') for f in out['findings']), out['findings'])
             self.assertEqual(calls, [])
             self.assertEqual((out['environment'], out['fencing_token']), (None, None))
-            self.assertEqual(dump(root), tables)  # a torn log adopts no watermark (startup.py :413-:415)
+            self.assertEqual(dump(root), tables)  # a torn log adopts no watermark (startup.py :453-:455)
             self.assertEqual(writer.held_leases(root), [])
             self.assertEqual(read(writer.log_path(root)), before)
 

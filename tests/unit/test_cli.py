@@ -348,7 +348,7 @@ class TASK091AC5Module(unittest.TestCase):
         and held_acceptance_record from aieos_bootstrap, as TASK-242 adds it, and defer_command from aieos_bootstrap, as
         TASK-263 adds it, and flow_limit, gitread and status_flow from aieos_bootstrap, as TASK-276 adds them,
         and done from aieos_bootstrap, as TASK-312 adds it, and mcp_server from aieos_bootstrap, as TASK-329 adds it,
-        and scope_review from aieos_bootstrap, as TASK-354 adds it."""
+        and scope_review from aieos_bootstrap, as TASK-354 adds it, and startup, as TASK-369 adds it."""
         names = set()
         for n in ast.walk(self.tree()):
             if isinstance(n, ast.Import):
@@ -363,6 +363,7 @@ class TASK091AC5Module(unittest.TestCase):
                                  'aieos_bootstrap.held_decision_record',
                                  'aieos_bootstrap.launcher', 'aieos_bootstrap.mcp_server',
                                  'aieos_bootstrap.scope_review',
+                                 'aieos_bootstrap.startup',
                                  'aieos_bootstrap.status_flow',
                                  'aieos_runtime.claude_starter',
                                  'aieos_runtime.task_capture'})

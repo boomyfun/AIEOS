@@ -115,6 +115,7 @@ class Store:
         self.release_gives = release_gives
         self.release_raises = release_raises
         self.calls = []
+        self.expected = []
 
     def read_log(self, root):
         self.calls.append(('read_log', root))
@@ -138,7 +139,9 @@ class Store:
         return {'mark': dict(self.mark), 'malformed': False,
                 'covers': writer.watermark_covers(self.mark, log), 'held_back': False}
 
-    def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None):
+    def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None,
+               expected_log_sha256=None):
+        self.expected.append(expected_log_sha256)
         self.calls.append(('append', event_type, payload, event_id, appended_at, recorder, task_id, fencing_token))
         if self.stop_after is not None and len([c for c in self.calls if c[0] == 'append']) > self.stop_after:
             raise RuntimeError('stopped')
@@ -1064,7 +1067,7 @@ class TASK300Watermark(unittest.TestCase):
         def refused(root, data):
             return Refused('no_store')
 
-        def raises(*args):
+        def raises(*args, **kw):
             raise RuntimeError('made-up')
 
         for name, append, set_mark, said, appends in (
@@ -1086,10 +1089,83 @@ class TASK300Watermark(unittest.TestCase):
         log = submitted_line(cid(2))
         store = Store(log=log)
         set_mark, seen = self.setter()
-        r = startup.readopt(FS_ROOT, REC, NOW, read_log=store.read_log, append=lambda *a: Refused('fence'),
+        r = startup.readopt(FS_ROOT, REC, NOW, read_log=store.read_log, append=lambda *a, **kw: Refused('fence'),
                             mark_state=state_of(mark_of(log + b'x')), set_mark=set_mark)
         self.assertEqual((r['result'], r['reason'], seen), ('refused', 'store', []))
         self.assertEqual(r['findings'], ["store: the writer gave 'refused' for the re-adoption record"])
+
+    def test_readopt_view_gives_each_state_and_writes_nothing(self):
+        """TASK-369 AC1: the state, the count, the length and the SHA-256 of the log as read once; nothing is
+        appended."""
+        log = submitted_line(cid(2))
+        for name, data, state, expected in (
+                ('no store', log, lambda root, given: None, ('no_store', None)),
+                ('no row', log, state_of(None), ('no_row', None)),
+                ('damaged', b'bad\n', state_of(mark_of(log)), ('damaged', None)),
+                ('covered', log, state_of(mark_of(log)), ('covered', None)),
+                ('held back', log, state_of(mark_of(b''), True), ('held_back', 1)),
+                ('not covered', log, state_of(mark_of(log + b'x')), ('not_covered', 1)),
+                ('malformed', log, state_of(None, False, True), ('malformed', 1))):
+            with self.subTest(name=name):
+                store = Store(log=data)
+                r = startup.readopt_view(FS_ROOT, read_log=store.read_log, mark_state=state)
+                self.assertEqual(set(r), startup.READOPT_VIEW_KEYS)
+                self.assertEqual((r['state'], r['count']), expected)
+                self.assertEqual((r['length'], r['sha256']), (len(data), hashlib.sha256(data).hexdigest()))
+                self.assertEqual(store.names(), ['read_log'])
+
+    def test_readopt_takes_only_the_log_whose_digest_was_given(self):
+        """TASK-369 AC2: another SHA-256 is refused before the append, also when nothing is to adopt; the right one is
+        adopted, and the append carries the SHA-256 of the log read, given or not."""
+        log = submitted_line(cid(2))
+        own = hashlib.sha256(log).hexdigest()
+        for name, expected, mark, wanted in (
+                ('another', 'f' * 64, mark_of(log + b'x'), ('refused', 'changed')),
+                ('another over a covered log', 'f' * 64, mark_of(log), ('refused', 'changed')),
+                ('its own', own, mark_of(log + b'x'), ('done', None)),
+                ('none given', None, mark_of(log + b'x'), ('done', None))):
+            with self.subTest(name=name):
+                store = Store(log=log)
+                set_mark, seen = self.setter()
+                r = startup.readopt(FS_ROOT, REC, NOW, read_log=store.read_log, append=store.append,
+                                    mark_state=state_of(mark), set_mark=set_mark, expected=expected)
+                self.assertEqual((r['result'], r['reason']), wanted)
+                done = wanted[0] == 'done'
+                self.assertEqual(store.expected, [own] if done else [])
+                self.assertEqual(seen, [store.log] if done else [])
+                self.assertEqual(store.log == log, not done)
+
+    def test_readopt_tells_a_missing_store_from_a_missing_row(self):
+        """TASK-369 AC2 and TASK-369 AC3: no store and no watermark row are refused, each with its own finding, and
+        nothing is written."""
+        log = submitted_line(cid(2))
+        for name, state, words in (
+                ('no store', lambda root, given: None, 'store: no store, so there is no watermark'),
+                ('no row', state_of(None),
+                 'store: no watermark row; the next start adopts the log, unless it is damaged')):
+            with self.subTest(name=name):
+                store = Store(log=log)
+                set_mark, seen = self.setter()
+                r = startup.readopt(FS_ROOT, REC, NOW, read_log=store.read_log, append=store.append,
+                                    mark_state=state, set_mark=set_mark)
+                self.assertEqual((r['result'], r['reason'], r['findings'], r['count']),
+                                 ('refused', 'no_watermark', [words], None))
+                self.assertEqual((store.appends(), seen), ([], []))
+
+    def test_readopt_says_when_the_writer_found_another_log(self):
+        """TASK-369 AC2: the writer's refusal "changed" gives the reason "changed" and no watermark."""
+        log = submitted_line(cid(2))
+        set_mark, seen = self.setter()
+        r = startup.readopt(FS_ROOT, REC, NOW, read_log=Store(log=log).read_log,
+                            append=lambda *a, **kw: Refused('changed'),
+                            mark_state=state_of(mark_of(log + b'x')), set_mark=set_mark)
+        self.assertEqual((r['result'], r['reason'], seen), ('refused', 'changed', []))
+        self.assertEqual(r['findings'], ['log: the log changed after it was read; nothing is written'])
+
+    def test_the_findings_of_a_refused_start_name_the_command(self):
+        """TASK-369 AC4: both findings of step 0 that refuse a start name aieos readopt."""
+        for text in (startup._REFUSED_WATERMARK, startup._MALFORMED_WATERMARK):
+            self.assertTrue(text.endswith('; aieos readopt shows the state'))
 
     def test_the_log_is_adopted_once_before_any_append_of_this_start(self):
         """TASK-301: the adopted bytes are the log as read, not the log after this start's appends."""
