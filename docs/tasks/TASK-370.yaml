@@ -1,0 +1,147 @@
+# Task contract TASK-370 (roadmap row T12, the code: the question at acceptance and the detail of the list of deferred items; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-28; the next free id after docs/tasks/TASK-369.yaml).
+# Authority: DM A83 (the owner: these controls belong in the first release; the design is delegated); D-11833 (both parts in v0.1; one contract when a measured draft fits the size limits); specification 7 revision 32 and specification 2 revision 35, which state both parts as not built; the decision that approves this contract.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit, the main on GitHub.
+# WHAT CHANGES: 12 paths. records.py: the record checker takes a second form of the value of held_acceptance, with open_items. held_acceptance_record.py: the recorder compares the reasons given with the open items that the task touches, refuses unless they are the same items, and writes the reasons. cli.py: the argument --open of aieos accept, and the usage text. defer_command.py: the flag --detail of aieos defer list. Tests: new cases in eight files; no new file.
+# TEXT POINTS TAKEN, in records.py: of DEF-0265 (its entry of 2026-12-26 on TASK-353) the sentence on what the value of ci_run gives, and the sentence on the hashes in the docstring of check_held_scope_review; of DEF-0165 (its entry of 2026-12-28) the words "these four". In the module docstring of cli, not in the trial measured below: the sentence on the flags of scope-review and readopt, of DEF-0265, its entry on TASK-369.
+# NOT IN THIS TASK: a check that a reason is true; an evaluation that asks for the key; a review of the whole list made by the machine; every specification ("not built" there is revised with the records of this task); the line citations of these modules in the specifications (a later documents commit); a real run of either command on this project.
+# RULE 23: git grep -l -E 'records\.py|held_acceptance|held-acceptance|cli\.py|defer_command|deferred_touch|aieos accept|aieos defer|defer list|test_acceptance_flow|test_acceptance_supplier|test_cli|test_defer_command|test_evaluation' -- docs/Deferred at the base: 55 files, sha256 of that list e1994797050e5e1b3c3e30f7c9b792318bbdd55b3ed55f1d1ea167df4d2e4eac; 20 of them open. No open item carries this work: DEF-0158 is closed. DEF-0165: taken in part (the text point above); its points in other files stay, so it stays open. DEF-0265: taken in part (the three text points above); its points in files outside the write set stay, so it stays open. DEF-0024: not taken (3): its points on the record checker and the governor need their own design; only the rule of held_acceptance changes here. DEF-0030: not taken (5): it names gate_records.py and verification_records.py only. DEF-0056: not taken (5): it is about the keys of a record, and no key of a record is added. DEF-0063: not taken (5): the record keys that the benchmark ports list do not change. DEF-0071: not taken (5): the set of outcomes does not change. DEF-0100: not taken (3): it cites records.py for a task id only; the input it lacks needs a design. DEF-0101: not taken (3): it names cli.py for the launch of a contract without a starter; what is left needs a design. DEF-0105: not taken (3): the state-file rule and the readers of requirements need a design. DEF-0115: not taken (5): it names gate_records.py and derived records of the CI, which do not change. DEF-0133: not taken (3): the evidence graph needs a design. DEF-0162: not taken (5): it names gate_records.py; its point (v) is the next task. DEF-0168: not taken (5): it names gate_records.py; the governor does not change. DEF-0173: not taken (5): it names verification_records.py, which does not change. DEF-0185: not taken (5): its condition is the evaluate command and the list of evidence-defining paths; neither changes. DEF-0194: not taken (3): it names a test file of the evaluation in its Log; the list it is about needs a design. DEF-0213: not taken (3): only a tamper-evident log closes its condition. DEF-0248: not taken (5): the done path does not change. DEF-0256: not taken (3): the touch reads no folder entry, as before; a write set cannot hold one.
+# BATCH (point (6) (c)): the second task of batch 36.
+# SIZE (rule 15): outside tests 4 files, 108 added and 41 removed lines in the trial. Tests: 8 files, 196 added and 10 removed lines.
+# CHANGE CLASS: the evaluator changes (GOV-003: src/aieos_bootstrap/** and tests/unit/**), risk high (rule R3 as src/** and tests/**). owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high.
+# LOOSENS: the record checker takes one more form of one value, in which open_items must be a non-empty object from item ids to non-empty texts. What an acceptance record counts for does not change: the evaluation reads neither form of the value beyond that check. The command itself refuses more than before.
+# KNOWN LIMITS: (1) a reason is the caller's statement and nothing checks that it is true, so any non-empty text passes, one of blanks too; (2) the items are those of the log at the call, so an item opened after the task's base counts; (3) the paths of an item are the caller's statement: an item with no path is never touched, and a broad pattern touches many items; (4) the evaluation does not ask for open_items, so a writer that does not use the command can leave it out; (5) for gov-AIEOS the files under docs/Deferred stay the list, and neither command reads them; (6) an approved contract whose write_set.paths is no list of texts is refused with the reason touch, and that finding can name no item (a reading of specification 7, which names only an item's paths there); (7) nothing makes anybody review the list.
+task: TASK-370
+contract_version: v1
+task_type: implementation
+objective: >-
+  A user who records an acceptance is asked about each open deferred item that the task touches and must say why it stays
+  open, and a user or an agent can read why each open item was deferred and which paths it names.
+traces_to:
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+  - docs/specs/spec-02-aieos-file-format.md
+input_state:
+  base_commit: dce6f2a28b13cf339bc0858d0db346d447541882
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0165-the-wording-points-left-after-task-191-conformance-files-notes-the-autonomy-docstring-and-the-governor-spec-prose.md: 95a3d60cf6b31d03574b50d41d4ce43d2372f80c9780d0c86b821dcc352a0492
+    docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md: f615a12a2923f6ed732a29409b3de973188d20ae813de4392d19e04040218ab8
+    docs/specs/spec-02-aieos-file-format.md: d78eb54b85816552413b157e928648fafb2a959fd0c8ddb2ed22a1bf786e9cf1
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 409a78ebc436c1b17401d1eddd700b40786358bdd337ff616903cd2ba5256271
+write_set:
+  paths:
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/defer_command.py
+    - src/aieos_bootstrap/held_acceptance_record.py
+    - src/aieos_bootstrap/records.py
+    - tests/integration/test_acceptance_flow.py
+    - tests/unit/test_acceptance_supplier.py
+    - tests/unit/test_cli_accept.py
+    - tests/unit/test_cli_defer.py
+    - tests/unit/test_defer_command.py
+    - tests/unit/test_evaluation.py
+    - tests/unit/test_held_acceptance_record.py
+    - tests/unit/test_records_held_acceptance.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0165-the-wording-points-left-after-task-191-conformance-files-notes-the-autonomy-docstring-and-the-governor-spec-prose.md
+    - docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/deferred_items.py
+    - src/aieos_bootstrap/deferred_touch.py
+    - src/aieos_bootstrap/derived_facts.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/deferred_items.py
+  - src/aieos_bootstrap/deferred_touch.py
+  - src/aieos_bootstrap/derived_channel.py
+  - src/aieos_bootstrap/derived_facts.py
+  - src/aieos_bootstrap/evaluation.py
+  - src/aieos_bootstrap/governor.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The record checker takes the value of held_acceptance in exactly two forms: task_content_hash alone, as before, and
+      task_content_hash with open_items, a non-empty object from "DEF-" followed by digits to non-empty strings. An empty
+      open_items, another type, another item id, an empty or non-text reason, a third key, or open_items alone gives the
+      finding 6.2:held_acceptance and raises nothing (specification 2 section 6.2, revision 35).
+  - AC2: >-
+      The recorder, after every refusal it makes before it builds the record,
+      reads the open items that the approved contract's write_set.paths
+      touch in the log it read. When it touches none, the record is the same as before. When it touches some and each has
+      its reason, the value holds open_items, each touched item's id with its reason, and every other key, the record_id
+      and the event_id are the same as without it (specification 7 section 3, revision 32, "The question at acceptance").
+  - AC3: >-
+      The recorder refuses with nothing appended: with the reason open_items when a touched item has no reason, when an
+      item named is not one that the task touches (a closed, dropped or unknown item, or any item when none is touched),
+      or when an item is named twice, with a finding for each such item; and with the reason touch when the touch raises,
+      the finding naming the item when an item's paths are the cause. The refusals that it makes before it
+      builds the record are told first.
+  - AC4: >-
+      aieos accept takes --open <item>=<reason> any number of times, splits it at the first "=" and hands the pairs to the
+      recorder. A refusal of AC3 is exit 1. No value, no "=", an item that is not "DEF-" and digits, an empty reason, a
+      reason that begins with "--", and --open with another command are exit 2 with nothing called. The usage text names
+      the argument.
+  - AC5: >-
+      No record that counted before stops counting: the supplier of acceptances gives the id of a record of either form.
+      One test over a log kept in memory, to which the real recorders add the decision, the item and the acceptance,
+      shows the refusal with the log unchanged, then
+      the acceptance with its reason, which moves the task to ACCEPTED through the derived-channel check and the governor.
+  - AC6: >-
+      aieos defer list --detail, the flag at most once and in any place, prints what defer list prints and, for each open
+      item, also the why and the paths of its opening: in the text form at the end of the item's line, written as the
+      other fields are; with --json as the keys why and paths. Without the flag the output is as it was. The exit codes
+      are those of list, a repeated --detail among the wrong forms; it writes nothing, reads no clock and is given inside
+      a runtime (specification 7 section 3, revision 32, "The detail of the list").
+  - AC7: >-
+      Of the tests that stood at the base, these change and no others: test_held_acceptance_record.py (the made contract
+      gains a write_set; the helpers take the new arguments), test_acceptance_flow.py
+      test_a_recorded_acceptance_moves_the_task_to_accepted_through_the_governor and test_evaluation.py
+      test_the_recorded_acceptance_carries_the_hash_the_next_evaluation_computes (the made contract gains a write_set),
+      test_cli_accept.py test_done and test_usage_names_the_command, test_cli_defer.py
+      test_usage_commands_and_docstring, and test_defer_command.py
+      test_a_wrong_form_gives_exit_2_and_nothing_is_read (more wrong forms).
+  - AC8: >-
+      The docstrings of the four modules say what the code does, and the four text points named above are
+      corrected. No file outside the write set changes; the whole suite,
+      one module per run, passes in a clone; no added line holds CR, tab, a non-ASCII character, a token or an address;
+      bandit and pyflakes, as the workflow runs them, are clean; the CI of the task branch succeeds and names TASK-370.
+  - AC9: >-
+      Reviews, stated at acceptance: a Haiku 5.5 review and a decision_agent_review. Each review brief asks by name
+      whether any code ends the process early, prints test-result lines, replaces the runner or writes files that a
+      later step reads (D-11784 (3)); the acceptance gives the counts of tests run and skipped, and the known limits.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC6]}
+  - {gate: G3, check: constitution, args: [AC7, AC8, AC9, INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
