@@ -1,0 +1,136 @@
+# Task contract TASK-368 (T11: P4 of DEF-0055 and P13 of DEF-0059; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-28; the next free id after docs/tasks/TASK-367.yaml).
+# Authority: D-11831 (2) (d) and (3); D-7487 (both kept in M8 as concrete wrong results).
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 8 paths. P4: the evaluation counts every decision.acceptance with next_task_state REWORK after the last approval as a retry used, as specification 1 section 5.1 and execution.rework_count do. P13: execution.execute lets a task IN_PROGRESS go on only for the session that holds its lease.
+# CHANGED CRITERIA OF ACCEPTED TASKS: erratum E1 to AC2 of TASK-027 keeps its rule on the state and its setter; its effect on the count ends. AC7 of TASK-032 (a held lease is kept on CONTINUE and CONTINUE_WITH, released on every other outcome) holds from now on only for the session that holds the lease.
+# THE READING: specification 3 section 1 says "a task that stays IN_PROGRESS under a lease it still holds"; "it" is read as the session (D-11831 (3)). That text is made clear at that specification's next revision.
+# NOT IN THIS TASK: writer.py, adapter.py, launcher.py, replay.py, conformance.py, resume_check.py, every specification, the workflow; a new read of the store.
+# RULE 23: git grep -l -E 'execution\.py|evaluation\.py|held_lease|session_leases|execution\.execute|rework_count|_task_events|test_execution|test_evaluation\.py|test_launcher\.py|test_writer_files|erratum E1' -- docs/Deferred at the base: 68 files, sha256 of that list 0b5ab7473b1c6658512d71811d34bca46c7278db035ab074acd33342eb6b93e7; 22 of them open. DEF-0055: taken in part (P4); P6, P8 and P9 not taken (3): a state projection, another event id. DEF-0059: taken in part (P13); its other four points not taken (3): each would change another criterion of TASK-032. DEF-0131: not taken (3): its commands need a design; this task touches execution.py for another reason. DEF-0157: not taken (3): recovery of a half-written effect; the new refusal stands before any append. DEF-0237: not taken (3): its point on check needs a design, though test_launcher.py and test_writer_files.py are in the write set. DEF-0265: not taken (5): text only; its points on test_execution.py and test_writer_files.py alone would not close it. DEF-0092: not taken (5): test, wording and list points; session_leases is used, not changed. DEF-0030, DEF-0071, DEF-0115, DEF-0137, DEF-0165, DEF-0190, DEF-0194, DEF-0213: not taken (5): each names a changed file for a point other than the retries used or the lease's session, and the task closes none. DEF-0084, DEF-0087: not taken (5): they name a read of the leases, which does not change. DEF-0248: not taken (5): its condition is the done path, which does not change. DEF-0042, DEF-0062, DEF-0063, DEF-0139: not related: their "erratum E1" is another task's; DEF-0139 also names test_writer_files.py, for the one test it skips.
+# BATCH (point (6) (c)): the fifth task of batch 35; both items have 'Blocks v0.1: no'; the rest of each gets its state at this task's acceptance.
+# SIZE (rule 15): outside tests 2 files, 37 added and 14 removed lines in the trial. Tests: 6 files, 144 added and 20 removed lines.
+# CHANGE CLASS: the evaluator changes (GOV-003: src/aieos_bootstrap/** and tests/unit/**), risk high (rule R3 as src/** and tests/**). owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high.
+# LOOSENS: nothing. More retries are counted, never fewer; more calls are refused, never fewer.
+task: TASK-368
+contract_version: v1
+task_type: implementation
+objective: >-
+  The evaluation counts every decision that sent the task to REWORK as a retry used, and a task in progress goes on only
+  for the session that holds its lease.
+traces_to:
+  - docs/Deferred/DEF-0055-the-review-findings-and-limits-carried-from-task-027.md
+  - docs/Deferred/DEF-0059-the-review-findings-and-limits-carried-from-task-032.md
+  - docs/specs/spec-01-state-and-event-model.md
+  - docs/specs/spec-03-resume-check-and-decision-engine.md
+input_state:
+  base_commit: bacb5b4c11ca26c5d7e34cf3f0ab45b635f04d80
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0055-the-review-findings-and-limits-carried-from-task-027.md: 507f563bf877e77fd450e97f185687d96ab6e270a1870da879786ca203250cc0
+    docs/Deferred/DEF-0059-the-review-findings-and-limits-carried-from-task-032.md: 361c17eae669822690adfab7e42b7fbc3adbc3bc41f49d92f3c90aba72951d21
+    docs/specs/spec-01-state-and-event-model.md: b40e284353dbac0bcb4783dc9e7f96dcd70c99db70dc6726b073b01c60dda0e0
+    docs/specs/spec-03-resume-check-and-decision-engine.md: dcb6ce7856d74717fab3f7c6a0b08fda38484d0729c3b99cffca93f400ae6dde
+write_set:
+  paths:
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/execution.py
+    - tests/integration/test_execution_store.py
+    - tests/integration/test_writer_files.py
+    - tests/property/test_execution_properties.py
+    - tests/unit/test_evaluation.py
+    - tests/unit/test_execution.py
+    - tests/unit/test_launcher.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0055-the-review-findings-and-limits-carried-from-task-027.md
+    - docs/Deferred/DEF-0059-the-review-findings-and-limits-carried-from-task-032.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - src/aieos_bootstrap/adapter.py
+    - src/aieos_bootstrap/conformance.py
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/replay.py
+    - src/aieos_bootstrap/writer.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/writer.py
+  - src/aieos_bootstrap/adapter.py
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/replay.py
+  - src/aieos_bootstrap/conformance.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/engines/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      evaluation._task_events counts every decision.acceptance with next_task_state REWORK after the task's last
+      task.approved, also when it keeps the state; the state and the event that set it are found as before. A test holds
+      two such decisions in a row and a new submission: 2 retries used, equal to execution.rework_count over the same log.
+  - AC2: >-
+      For a task IN_PROGRESS, execute reads the leases of grant_request's session once through writer.session_leases
+      (keyword session_held, its default taken at call time) and goes on only when one of them has the task and the
+      fencing token of the held lease. Otherwise, a refused, raising or malformed answer included, it gives "refused" with
+      reason "lease" before the check and before any release or append, whatever the check would decide; the held lease
+      stands and the log is unchanged. For a task in READY or REWORK the new read is not made.
+  - AC3: >-
+      A test over the writer's real log and store, in tests/integration/test_writer_files.py, where the workflow's rule
+      allows a temporary folder, shows both sides: a second session gets no token through adapter.start, and
+      execute for the session that holds the lease keeps it.
+  - AC4: >-
+      The acceptance states, from a run by script at the accepted commit: over the event log on main, the retries used,
+      the state and its setter of every task are the same before and after; the tests of decision_replay, replay and
+      conformance pass unchanged. replay.py and conformance.py reach execute only through adapter.start, whose
+      writer.start_session refuses an id that exists, so they never go on with a held task.
+  - AC5: >-
+      Of the tests that stood at the base, these change in what they assert, and no others: in tests/unit/test_execution.py
+      the order of the calls for a task IN_PROGRESS gains session_leases (test_a_kept_lease_on_in_progress, TASK-032 AC7,
+      and every other test of that order), and the tests of the defaults and of the signatures gain it too;
+      in tests/integration/test_execution_store.py
+      test_continue_grants_then_a_new_session_keeps_the_lease becomes
+      test_continue_grants_then_the_same_session_keeps_the_lease, with the same assertions. Every other change of a
+      standing test only adds the stand-in session_held or mends a docstring.
+  - AC6: >-
+      The docstrings of both modules say what the code does. No file outside the write set changes; the whole suite, one
+      module per run, passes in a clone; no added line holds CR, tab, a non-ASCII character, a token or an address; bandit
+      and pyflakes, as the workflow runs them, are clean; the CI of the task branch succeeds and names TASK-368.
+  - AC7: >-
+      Known limits, stated at acceptance and not mended here: the session is compared, not its holder, which the grant
+      ties to the session; the held lease and the session's leases are read in two transactions, so a change between them
+      can refuse the session that holds the lease; the session id is the caller's word; a log written outside the core
+      with two REWORK decisions in a row now replays an old acceptance record with another count.
+  - AC8: >-
+      Reviews, stated at acceptance: a Haiku 5.5 review and a decision_agent_review. Each review brief asks by name
+      whether any code ends the process early, prints test-result lines, replaces the runner or writes files that a
+      later step reads (D-11784 (3)); the acceptance gives the counts of tests run and skipped.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, AC7, AC8, INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
