@@ -1,7 +1,7 @@
 """Integration tests of the text of step forms of the workflow .github/workflows/aieos-checks.yml: the two pip install
 lines, the step that compares the two evaluator lists and the base-tests step (task TASK-185), the Collect step, and the
-G0 detect step's two outputs and the order of all steps (task TASK-371, DEF-0162 point (v)). They
-compare text only: they do not show that a line is reached, that the lists step refuses a given file when it runs, or
+G0 detect step's two outputs, the order of all steps and the hash of the whole file (task TASK-371, DEF-0162 point (v)).
+They compare text only: they do not show that a line is reached, that the lists step refuses a given file when it runs, or
 that a job fails on GitHub; that follows from the form of the step and from the reading of the exact diff (DM A66).
 A push that changes the workflow and this file together is not refused by them.
 Each test names its criteria in its own docstring."""
@@ -53,7 +53,7 @@ RUNNING = [  # the steps that run code of the pushed commit
     'property_test',
     BASE_NAME,
 ]
-DETECT_SHA256 = 'f392afa148fdefc1338b47aa0ebb2e74c75f78b404408a49716828575d825ed1'
+WORKFLOW_SHA256 = 'e9aa04656ccec527f95bd48f4b122596d27573fd5d2e93039d1ef94fabaaadda'  # of the whole workflow file
 OUTPUT_LINES = [
     'def output(task, base):',
     "    if os.environ.get('GITHUB_OUTPUT'):",
@@ -91,17 +91,18 @@ def step(name):
 
 
 def code_lines(text):
-    """The lines of a step's run block with their indentation removed, blank lines and comment lines left out."""
+    """The lines of a step's run block with their indentation removed, blank lines and comment lines left out. The
+    block ends here at a line of fewer than ten spaces and nothing else, which the runner would read on past."""
     m = re.search(r'(?m)^        run: \|\n((?:          .*\n|\n)*)', text)
     lines = [ln[10:] for ln in m.group(1).split('\n') if ln.startswith('          ')]
     return [ln for ln in lines if ln.strip() and not ln.startswith('#')]
 
 
 def form_lines(text):
-    """The lines of a step outside its run block, wherever they stand, with the indentation of its keys removed: its
-    keys, their values and the entries of its env."""
+    """The lines of a step outside its run block, wherever they stand, blank lines left out: its keys, their values and
+    the entries of its env. Eight leading spaces are removed; a line that begins with fewer stays whole."""
     form = re.sub(r'(?m)^        run: \|\n(?:          .*\n|\n)*', '        run: |\n', text)
-    return [ln[8:] for ln in form.split('\n') if ln.strip()]
+    return [re.sub('^ {8}', '', ln) for ln in form.split('\n') if ln.strip()]
 
 
 class PipInstallLines(unittest.TestCase):
@@ -201,7 +202,8 @@ class BaseTestsStep(unittest.TestCase):
     def test_its_two_values_come_from_the_outputs_of_detect_and_nothing_else_is_set(self):
         """TASK-371 AC1 (DEF-0162 point (v)): the lines outside the script are exactly these, so TASK and BASE_COMMIT are
         the two outputs of the step with the id g0, a fixed value such as none differs, and so does a further env key;
-        the script begins with the lines that read the two, so no line before them gives one another value."""
+        the script begins with the lines that read the two, so no line before them gives one another value. The
+        whole script is compared only by the hash of the whole file, in the test of the order of the steps."""
         self.assertEqual(form_lines(step(BASE_NAME)), [
             'if: ${{ !cancelled() }}', 'working-directory: work', 'env:', '  TASK: ${{ steps.g0.outputs.task }}',
             '  BASE_COMMIT: ${{ steps.g0.outputs.base }}', 'timeout-minutes: 8', 'run: |'])
@@ -215,8 +217,8 @@ class DetectStep(unittest.TestCase):
 
     def test_it_has_the_id_g0_and_runs_detect(self):
         """TASK-371 AC2 (DEF-0162 point (v)): the lines outside the script are exactly these, with the id g0 that the
-        base-tests step names and the one argument detect; no other step has that id; the last line of the script runs
-        the function of that argument."""
+        base-tests step names and the one argument detect; no other step has the line id: g0; the last line of the
+        script runs the function of that argument. Another spelling of the id is held only by the hash of the whole file."""
         self.assertEqual(form_lines(step(DETECT_NAME)), [
             'id: g0', 'if: ${{ !cancelled() }}', 'working-directory: work', 'shell: python3 {0}', 'env:',
             '  AIEOS_ARGS: detect', 'run: |'])
@@ -228,9 +230,8 @@ class DetectStep(unittest.TestCase):
     def test_it_writes_none_only_without_a_task_and_else_the_task_and_its_base(self):
         """TASK-371 AC3 (DEF-0162 point (v)): one function writes the two outputs; it is called twice, with none and an
         empty base where no pushed commit outside main names a task, and at the end of detect with the task and the
-        parent of its contract commit; those two names are bound once in detect. Last, the whole text of the step after the
-        line of its name, comments included, has the SHA-256 DETECT_SHA256: any other change of it, in trailer(), in git()
-        or by a second definition or binding of a name, differs too."""
+        parent of its contract commit; those two names are bound once in detect. The whole script is compared only by
+        the hash of the whole file, in the test of the order of the steps."""
         lines = [ln for ln in code_lines(step(DETECT_NAME)) if not ln.strip().startswith('#')]
         self.assertEqual(lines[lines.index(OUTPUT_LINES[0]):][:len(OUTPUT_LINES)], OUTPUT_LINES)
         self.assertEqual(sum('GITHUB_OUTPUT' in ln for ln in lines), 2)
@@ -241,26 +242,20 @@ class DetectStep(unittest.TestCase):
         self.assertEqual(body[-2:], ['    output(tid, parents[0])', '    return 0'])
         self.assertEqual([ln.strip() for ln in body if re.search(r'\b(tid|parents)\s*=[^=]', ln)],
                          ['tid = ids.pop()', "parents = git('log', '-1', '--format=%P', c).decode().split()"])
-        self.assertEqual(hashlib.sha256(step(DETECT_NAME).encode('utf-8')).hexdigest(), DETECT_SHA256)
 
 
 class OrderOfTheSteps(unittest.TestCase):
 
     def test_the_steps_are_these_in_this_order(self):
-        """TASK-371 AC4 (DEF-0162 point (v)): the workflow has one job, and its steps are exactly these in this order,
-        each with a name: a step added, removed, renamed or moved differs, so no step that runs code of the pushed
-        commit stands before one that only checks. After the line jobs: one line alone, that of the job, stands less than
-        four spaces in, so a second job with a quoted name differs too; and no line outside comments that is less than six
-        spaces in has the word defaults, a key that could give the steps another shell. The line steps: stands once
-        with the first step right after it. The workflow holds no character but the line feed, those from space to tilde
-        and the letter U+00E9, which one comment has: a lone carriage return or another line end, which these tests would not
-        see as one, is refused. The job's condition, its other keys and the trigger of the workflow are not compared."""
-        self.assertEqual(re.findall(r'[^\n -~\xe9]', workflow()), [])
-        self.assertEqual(workflow().count('\n    steps:\n      - name: '), 1)
+        """TASK-371 AC4 (DEF-0162 point (v)): read as text, the workflow has one job line and the names of its steps are
+        these in this order, so a step added, removed, renamed or moved in the form of today's steps is named here. Last,
+        the whole file has the SHA-256 WORKFLOW_SHA256: every other change of it differs too, whatever its form, in the
+        script of another step, in the env, the condition or another key of the job, in the trigger or in a comment. So
+        each change of the workflow also changes that one value here."""
         self.assertEqual(re.findall(r'(?m)^ {0,3}[^ #\n].*$', workflow().partition('\njobs:\n')[2]), ['  checks:'])
-        self.assertEqual([ln for ln in re.findall(r'(?m)^ {0,5}[^ #\n].*$', workflow()) if 'defaults' in ln], [])
         self.assertEqual([n for n, _ in steps()], CHECKING + RUNNING)
         self.assertEqual(len(re.findall(r'(?m)^      -', workflow())), len(CHECKING + RUNNING))
+        self.assertEqual(hashlib.sha256(workflow().encode('utf-8')).hexdigest(), WORKFLOW_SHA256)
 
 
 class CollectStep(unittest.TestCase):
