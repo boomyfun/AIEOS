@@ -1,6 +1,7 @@
 """Unit tests of aieos_bootstrap.evaluation_sources (TASK-158, BT3b-2c-1): the loader of the evaluation sources
 (load_sources), the pin of the governor hash (pinned_governor) and the JSON parser (parse_json); the six new entries of
-evaluation_policy.EVIDENCE_DEFINING_PATHS and their effect on evaluation_derive.evidence_comparison.
+evaluation_policy.EVIDENCE_DEFINING_PATHS and their effect on evaluation_derive.evidence_comparison; and
+evaluate_command.evaluate at level L2 (TASK-367).
 
 Every Git answer comes from a stand-in read over objects held in memory; the three files of the policy come from this
 repository's working tree through pathlib's read_bytes; no test here runs Git, writes a file or makes a temporary folder.
@@ -1787,9 +1788,9 @@ class TASK367TheCommandAtL2(Base):
     """D-11804: ``aieos evaluate`` reaches row 4 under the evidence profile that the governor derives from the
     repository's own policy text, changed in memory in three places: auto_accept of low turned to true (the switch is
     the owner's and is false in the repository), levels with low at L2, and a p_cred line. Stand-ins: Git in memory
-    (with a made-up matrix row, task contract and traced document), the CI intake, the reader of the CI run and the
-    event log. The held decision and the reviews are made up: nothing here shows that a review happened (the limits of
-    evaluation_intake and held_decision_record)."""
+    (with a made-up matrix row, traced document and task contract; the contract stands in its own commit below the
+    task's commit), the CI intake, the reader of the CI run and the event log. The held decision and the reviews are
+    made up: nothing here shows that a review happened (the limits of evaluation_intake and held_decision_record)."""
 
     NOW = datetime.datetime(2026, 11, 26, 12, 0, 0, tzinfo=datetime.timezone.utc)
     FENCE = {'epoch': 'e0', 'counter': 1}
@@ -1814,9 +1815,13 @@ class TASK367TheCommandAtL2(Base):
                     '  - {gate: G1, check: build}\n  - {gate: G1, check: lint}\ninput_state:\n  base_commit: %s\n'
                     '  intent_versions:\n    docs/a.md: %s\nautonomy:\n  budgets:\n    retries: 1\n'
                     % (TASK, base, sha(alpha)))
-        self.head = self.git.commit(self.git.tree_of(dict(files, **{CONTRACT_PATH: contract, 'docs/History/x.md': 'x'})),
-                                    parents=(base,), message=message_of())
-        self.git.diffs[self.head] = b'docs/History/x.md\x00'
+        held = dict(files, **{CONTRACT_PATH: contract})
+        final = dict(held, **{'docs/History/x.md': 'x'})
+        below = self.git.commit(self.git.tree_of(held), parents=(base,), message='contract\n')
+        self.head = self.git.commit(self.git.tree_of(final), parents=(below,), message=message_of())
+        for commit, old, new in ((below, files, held), (self.head, held, final)):  # each diff is computed, not typed
+            self.git.diffs[commit] = b''.join(p.encode('ascii') + b'\x00' for p in sorted(set(old) | set(new))
+                                              if old.get(p) != new.get(p))
         self.log = b''
         digest = hashlib.sha256(contract.encode('utf-8')).hexdigest()
         self.add('task.approved', {'contract_version': 'v1', 'contract_hash': digest, 'approval_record': 'rec-a'}, 'a1')
@@ -1828,7 +1833,7 @@ class TASK367TheCommandAtL2(Base):
             names += [n for n in steps if n not in names]
         steps = [{'name': n, 'conclusion': 'success', 'job_id': 91, 'number': i} for i, n in enumerate(names, 1)]
         said = 'checks\tG0 task detection (the contract commit on main)\t' + STAMP + ' '
-        output = ('##[endgroup]', 'G0 detect: task %s contract commit %s base %s' % (TASK, base, base),
+        output = ('##[endgroup]', 'G0 detect: task %s contract commit %s base %s' % (TASK, below, base),
                   'G0 contract sha256 ' + digest)
         self.run_of = {'run_id': 47, 'attempt': 1, 'head_sha': self.head, 'event': 'push', 'status': 'completed',
                        'head_branch': 'task/' + TASK, 'workflow_path': '.github/workflows/aieos-checks.yml',
@@ -1847,6 +1852,8 @@ class TASK367TheCommandAtL2(Base):
 
     def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None,
                expected_log_sha256=None):
+        if expected_log_sha256 is not None:
+            self.assertEqual(expected_log_sha256, hashlib.sha256(self.log).hexdigest())
         made = eventlog.append(self.log, event_type, payload, event_id, appended_at, task_id=task_id,
                                recorder=recorder, fencing_token=fencing_token)
         if made.result == 'appended':
@@ -1882,11 +1889,16 @@ class TASK367TheCommandAtL2(Base):
         self.assertEqual((out['decision'], out['next_task_state'], decision['table_row']), ('ACCEPT', 'ACCEPTED', 4))
         self.assertEqual([entry['dimension'] for entry in decision['profile_used']],
                          ['functional', 'GOV-004', 'GOV-005', 'SEC-002', 'OPS-002', 'OPS-003'])
+        payloads = [line.event['payload'] for line in records.check_log(self.log).lines]
+        self.assertEqual(decision['ci_read_in_run'], [p['record_id'] for p in payloads if 'ci_fetch' in p])
         self.assertEqual(len(decision['ci_read_in_run']), 1)
 
     def test_without_the_reviews_the_same_command_does_not_accept(self):
         out, decision = self.evaluate(reviews=False)
         self.assertEqual((out['decision'], decision['table_row']), ('INSUFFICIENT_EVIDENCE', 3))
+        missing = [kind for entry in decision['profile_used'] for kind in entry['missing_types']]
+        self.assertEqual((decision['missing_gates'], missing),
+                         ([], ['human_review', 'human_review', 'ai_review', 'human_review', 'ai_review']))
 
     def test_with_the_switch_left_off_the_same_command_does_not_accept(self):
         self.build('false')

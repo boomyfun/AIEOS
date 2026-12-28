@@ -399,7 +399,8 @@ class TheSecondDerivation(unittest.TestCase):
             self.assertEqual((out['result'], seen), ('evaluated', [{'P-CRED': 'PASS'}]), (more, out['findings']))
 
     def test_one_lowered_record_among_two_gives_no_status(self):
-        """D-11804: every external CI record of the evaluated commit must keep its class, not one of them."""
+        """The mixed case of D-11804 (2) and (4): the code asks this of all the records, so one that keeps its class is
+        not enough."""
         answer = fetched()
         for job, wanted in (('91', STATUS), ('92', {'P-CRED': 'PASS'})):
             other = gate_record('r-other', ci_run={'run_id': '47', 'job_id': job, 'step': '3'})
