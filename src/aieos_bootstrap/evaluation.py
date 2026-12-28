@@ -9,9 +9,9 @@ task in VERIFYING (after its task.submitted) or in IN_REVIEW (re-evaluation):
    last task.approved: the state (VERIFYING after a task.submitted; the next_task_state of a decision.acceptance, which
    sets nothing when it is absent, null or equal to the state already set: erratum E1 to AC2, decision D-636;
    specification 1 section 5.1, a decision that keeps the task IN_REVIEW changes nothing), the state-setting event,
-   the evaluated commit (the last task.submitted's commit) and the retries used (the decision.acceptance events that
-   sent the task to REWORK, specification 1 line 73). Any other "task." event after the approval leaves a state this
-   path does not evaluate, so it is a refusal.
+   the evaluated commit (the last task.submitted's commit) and the retries used (the decision.acceptance events with
+   next_task_state REWORK, also one that keeps it, specification 1 line 73). Any other "task." event after the approval
+   leaves a state this path does not evaluate, so it is a refusal.
 3. The contract (AC3): the caller's bytes must hash to the approved contract_hash; task_content_hash is the SHA-256 of
    those bytes, one LF and the evaluated commit id (specification 2 section 2).
 4. The task's commits (AC4, decisions D-633 point 5 and D-634): walked back from the evaluated commit through

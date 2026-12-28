@@ -4,8 +4,8 @@ Check (resume_check.check, TASK-008), as evaluation is the governor's.
 
 ``execute(root, task_id, inputs, code_sha256, grant_request, recorder, now)`` decides whether one task may go on. It is
 the function for the two parts of DEF-0030 left open at M3's exit (decision D-415 C3): the execution decision's state
-effect, appended through the writer, and the lease granted on CONTINUE; no module calls it yet (its caller is the
-session start of specification 3 section 1, in a later milestone). In order:
+effect, appended through the writer, and the lease granted on CONTINUE; its caller is adapter.start, the session
+start of specification 3 section 1. In order:
 
 1. Arguments (AC1): every argument is checked before anything is read; a wrong one gives a refusal result.
 2. The log and the task's state (AC2): the log is read once through writer.read_log and checked by records.check_log.
@@ -17,7 +17,9 @@ session start of specification 3 section 1, in a later milestone). In order:
    state, is refused. Only READY, REWORK and IN_PROGRESS go on. A task IN_PROGRESS goes on only for the session that
    holds the lease (task TASK-368; specification 3 section 1, "a lease it still holds", read as the session's): the
    held lease must be one of the leases writer.session_leases gives for grant_request's session_id, else the call is
-   refused with reason "lease" before the check, a release or an append, whatever the check would decide.
+   refused with reason "lease" before the check, a release or an append, whatever the check would decide. An answer
+   that is not {ended: a bool, leases: a list of leases in eventlog.LEASE_KEYS' form, each with a task_id of TASK-
+   followed by digits}, or one of an ended session, is refused in the same way.
 3. The inputs agree with the log (AC3): the inputs' task_state, log_seq and approved_contract_hash must equal the
    projected state, the seq of the log's last line and the contract_hash of the task's last task.approved, so that no
    decision on a stale view of the log is recorded.
@@ -33,10 +35,10 @@ session start of specification 3 section 1, in a later milestone). In order:
    record_id, then each event of its state_effect in its order under its stored event_id, through
    writer.append_event, with task_id the task and no fencing token. A second append of the same record or event gives
    "duplicate" (the writer's behaviour); a rerun of execute after any append that added a line is refused by step 3,
-   since the log's last seq has moved, and appends nothing (decision D-687 M2).
+   since the log's last seq has moved, or already by a refusal of step 2, and appends nothing (decision D-687 M2).
 7. The lease (AC7; specification 3 sections 1 and 10): on CONTINUE or CONTINUE_WITH for a task in READY or REWORK,
    writer.grant_lease once, after every append, with the holder, session and expiry of grant_request; for a task
-   IN_PROGRESS the held lease is kept. No other outcome grants a lease.
+   IN_PROGRESS the session's own held lease (step 2) is kept. No other outcome grants a lease.
 
 The result (AC9) is a mapping with exactly the keys of RESULT_KEYS. An exception raised by a called function is
 caught and becomes a result with the step's reason; none escapes.
@@ -88,8 +90,8 @@ Readings (the implementer's, not the contract's own words):
 - The argument check takes "now" and expires_at with any tzinfo whose offset is zero, as reconcile does.
 - The inputs are compared with the log (step 3) before a state other than READY, REWORK or IN_PROGRESS is refused, so
   that a rerun after any append is always refused with reason "inputs" (the log's last seq has moved), whatever
-  state the first run's events set (AC6, decision D-687 M2); a held lease that has expired, is malformed or is held
-  on a task the log has in another state is refused before that comparison.
+  state the first run's events set (AC6, decision D-687 M2); a held lease that has expired, is malformed, is
+  held on a task the log has in another state or is not the session's own is refused before that comparison.
 
 The limits of the Resume Check, appended as returned (AC8; scope note points (i) and (ii), decision D-683):
 - Point (i): specification 1 revision 2 (line 70) allows READY -> STALE when the Resume Check gives REPLAN on a READY
@@ -111,10 +113,12 @@ requirement on a recreated store's epoch); it calls no governor and accepts noth
 
 Limits (AC10):
 - The projection does not check transitions against specification 1's state machine (DEF-0055 P6).
-- For a task IN_PROGRESS only grant_request's session_id is compared with the lease; its holder is not, since
-  writer.grant_lease ties a session to one holder at the grant (decision D-687 M4; task TASK-368). The held lease and
-  the session's leases are read in two transactions, so a change between them can refuse a session that holds the
-  lease.
+- For a task IN_PROGRESS only grant_request's session_id, the caller's word, is compared with the lease; its holder is
+  not looked at, so a wrong holder with the right session goes on (decision D-687 M4; task TASK-368).
+- A session that holds the lease can be refused with reason "lease": the held lease and the session's leases are read
+  in two transactions, so a change between them can do it; and writer.session_leases refuses roots and stores that
+  writer.held_lease takes (a relative or UNC root, a store reached through a link, a store that a read-only
+  connection cannot read) and a session id that is no plain str, which step 1 takes.
 - One run at a time: the log is read, then appended to, with no check that it is unchanged since; the store's own
   transaction is the only lock, as the writer's limit.
 - A crash, or a refused or raising append or grant, between the release, the appends and the grant leaves a released
@@ -288,8 +292,17 @@ def _own_lease(session_held, root, session_id, lease, now):
     failure = _store_failure('session_leases', r)
     if failure:
         return failure
+    value = r.value
+    if not (isinstance(value, dict) and set(value) == {'ended', 'leases'} and type(value['ended']) is bool
+            and isinstance(value['leases'], list)
+            and all(isinstance(own, dict) and isinstance(own.get('task_id'), str)
+                    and _TASK.fullmatch(own['task_id']) is not None and _lease_form(own, own['task_id'])
+                    for own in value['leases'])):
+        return ['lease: session_leases gave a value that is not {ended: a bool, leases: a list of leases}']
+    if value['ended']:
+        return ['lease: the session %s has ended' % session_id]
     if any((own['task_id'], own['fencing_token']) == (lease['task_id'], lease['fencing_token'])
-           for own in r.value['leases']):
+           for own in value['leases']):
         return []
     return ['lease: the lease held on %s is not one of the session %s; only the session that holds it goes on'
             % (lease['task_id'], session_id)]

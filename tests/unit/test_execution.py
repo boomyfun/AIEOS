@@ -206,8 +206,8 @@ class R1Arguments(unittest.TestCase):
         self.assertEqual(w.calls, [])
 
     def test_the_defaults_are_bound_at_call_time(self):
-        """TASK-032 AC1: read_log, append, grant, release, held and check default, at call time, to the writer's
-        functions and resume_check.check."""
+        """TASK-032 AC1: read_log, append, grant, release, held, session_held and check default, at call time, to the
+        writer's functions and resume_check.check."""
         w = World()
         with mock.patch.object(writer, 'read_log', w.read_log), mock.patch.object(writer, 'append_event', w.append), \
                 mock.patch.object(writer, 'grant_lease', w.grant), \
@@ -550,11 +550,18 @@ class R7Lease(unittest.TestCase):
 
     def test_a_lease_of_the_session_must_be_the_held_one(self):
         """TASK-368 AC2: the session's lease on another task or with another token, a refused answer, an answer out of
-        form and a raise each give "lease" before the check."""
+        form (also one that holds the lease itself), an ended session and a raise each give "lease" before the check."""
         rows = [[dict(HELD, task_id=OTHER_TASK)], [dict(HELD, fencing_token={'epoch': 'e1', 'counter': 3})], [{}]]
         answers = [writer.StoreResult('done', 'rows', value={'ended': False, 'leases': own}) for own in rows]
-        answers += [writer.StoreResult('refused', 'session', ['no session with this id']), None,
+        answers += [writer.StoreResult('refused', 'session', ['no session with this id']), None, [HELD],
                     writer.StoreResult('done', 'rows')]
+        values = [{'leases': [HELD]}, {'ended': True, 'leases': [HELD]}, {'ended': 0, 'leases': [HELD]},
+                  {'ended': False, 'leases': [HELD], 'more': 1}, {'ended': False, 'leases': (HELD,)},
+                  {'ended': False, 'leases': [HELD, {}]}, {'ended': False, 'leases': [dict(HELD, more=1)]},
+                  {'ended': False, 'leases': [HELD, dict(HELD, task_id=None)]},
+                  {'ended': False, 'leases': [HELD, dict(HELD, task_id='x')]},
+                  {'ended': False, 'leases': [dict(HELD, fencing_token={'epoch': 'e1', 'counter': 4.0})]}, [HELD]]
+        answers += [writer.StoreResult('done', 'rows', value=value) for value in values]
         for answer in answers + ['raise']:
             w = in_progress(record('CONTINUE'))
             w.session_held = mock.Mock(side_effect=OSError('gone')) if answer == 'raise' else mock.Mock(
@@ -562,6 +569,10 @@ class R7Lease(unittest.TestCase):
             r = w.run()
             self.assertEqual((r['result'], r['reason']), ('refused', 'lease'), answer)
             self.assertEqual(w.names(), ['read_log', 'held_lease'], answer)
+        both = writer.StoreResult('done', 'rows', value={'ended': False, 'leases': [dict(HELD, task_id=OTHER_TASK), HELD]})
+        w = in_progress(record('CONTINUE'))
+        w.session_held = mock.Mock(return_value=both)
+        self.assertEqual((w.run()['result'], w.lease), ('decided', HELD))
 
     def test_no_store_call_for_any_other_decision_from_ready_or_rework(self):
         """TASK-032 AC7: from READY or REWORK no other outcome calls a store function, and no lease exists after."""

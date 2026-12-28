@@ -355,7 +355,7 @@ class R2State(unittest.TestCase):
 
     def test_two_rework_decisions_in_a_row_count_twice(self):
         """TASK-368 AC1: each decision.acceptance with next_task_state REWORK counts as one retry, also when no other
-        state stands between two of them, as execution.rework_count counts; the state is still set by the first."""
+        state stands between two of them, as execution.rework_count counts."""
         log, other = base_log(), base_log()
         run(other)
         payload = dict(other.appends[0][2], next_task_state='REWORK', decision='NEEDS_REWORK')
