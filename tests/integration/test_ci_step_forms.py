@@ -1,9 +1,12 @@
 """Integration tests of the text of step forms of the workflow .github/workflows/aieos-checks.yml: the two pip install
-lines, the step that compares the two evaluator lists and the base-tests step (task TASK-185), and the Collect step. They
+lines, the step that compares the two evaluator lists and the base-tests step (task TASK-185), the Collect step, and the
+G0 detect step's two outputs and the order of all steps (task TASK-371, DEF-0162 point (v)). They
 compare text only: they do not show that a line is reached, that the lists step refuses a given file when it runs, or
 that a job fails on GitHub; that follows from the form of the step and from the reading of the exact diff (DM A66).
+A push that changes the workflow and this file together is not refused by them.
 Each test names its criteria in its own docstring."""
 
+import hashlib
 import pathlib
 import re
 import unittest
@@ -18,6 +21,54 @@ INSTALL_LINE = ('"$A/venv/bin/pip" install --quiet --disable-pip-version-check -
 FOUND_LINE = 'found = re.findall(r"^ +EVALUATOR = (\\[[^\\]]*\\])$", text, re.M)'
 EQUAL_LINE = 'equal = len(values) == 2 and values[0] == values[1] and len(values[0]) > 0'
 EXIT_LINE = 'raise SystemExit(0 if equal else 1)'
+DETECT_NAME = 'G0 task detection (the contract commit on main)'
+CHECKING = [  # the steps that only check; they run before every step that runs code of the pushed commit
+    'Fetch the pushed commit, its history and main (no third-party action, no token)',
+    DETECT_NAME,
+    'Collect the pushed commits and their changed paths',
+    "SEC-001 secret scan (tip tree; every commit's message, file names and added lines)",
+    "SEC-002 pattern rules (every commit's added lines)",
+    'SEC-003 record (changes under .github/)',
+    PATHS_NAME,
+    LISTS_NAME,
+    OWNER_NAME,
+    'conformance set hash (every push)',
+    'G0 scope (V0)',
+    'conformance base run (V1; the runner, its inputs and any governor from the base)',
+    'deterministic_rule (INV-001, INV-002, INV-004)',
+    'INV-001 verdict',
+    'INV-002 verdict',
+    'INV-004 verdict',
+    'OPS-003 pattern rules',
+    'static_security_analysis (bandit, every package pinned by version and hash)',
+    'lint (pyflakes 4.0.3, pinned by version and hash)',
+]
+RUNNING = [  # the steps that run code of the pushed commit
+    'INV-010 replay',
+    'real git file modes (every push)',
+    "conformance candidate run (advisory; the base inputs with the head's governor files)",
+    'G1 build',
+    'unit_test',
+    'integration_test',
+    'property_test',
+    BASE_NAME,
+]
+DETECT_SHA256 = 'f392afa148fdefc1338b47aa0ebb2e74c75f78b404408a49716828575d825ed1'
+OUTPUT_LINES = [
+    'def output(task, base):',
+    "    if os.environ.get('GITHUB_OUTPUT'):",
+    "        with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='ascii') as handle:",
+    "            handle.write('task=%s\\nbase=%s\\n' % (task, base))",
+]
+NO_TASK_LINES = [
+    'def detect():',
+    "    ahead = git('rev-list', 'HEAD', '--not', 'refs/remotes/origin/main').decode().split()",
+    '    ids = set(trailer(x) for x in ahead) - {None}',
+    '    if not ids:',
+    "        json.dump({'task': None}, open('../task.json', 'w'))",
+    "        open('../range-base.txt', 'w').write('')",
+    "        output('none', '')",
+]
 
 
 def workflow():
@@ -44,6 +95,13 @@ def code_lines(text):
     m = re.search(r'(?m)^        run: \|\n((?:          .*\n|\n)*)', text)
     lines = [ln[10:] for ln in m.group(1).split('\n') if ln.startswith('          ')]
     return [ln for ln in lines if ln.strip() and not ln.startswith('#')]
+
+
+def form_lines(text):
+    """The lines of a step outside its run block, wherever they stand, with the indentation of its keys removed: its
+    keys, their values and the entries of its env."""
+    form = re.sub(r'(?m)^        run: \|\n(?:          .*\n|\n)*', '        run: |\n', text)
+    return [ln[8:] for ln in form.split('\n') if ln.strip()]
 
 
 class PipInstallLines(unittest.TestCase):
@@ -139,6 +197,70 @@ class BaseTestsStep(unittest.TestCase):
                          'if [ "$N" = 0 ]; then echo "GOV-003 base tests: group did not run: $g"; exit 1; fi')
         self.assertEqual(lines[i + 3], 'done')
         self.assertGreater(i, lines.index('if [ "$RUN" = 0 ]; then echo "GOV-003 base tests: zero tests ran"; exit 1; fi'))
+
+    def test_its_two_values_come_from_the_outputs_of_detect_and_nothing_else_is_set(self):
+        """TASK-371 AC1 (DEF-0162 point (v)): the lines outside the script are exactly these, so TASK and BASE_COMMIT are
+        the two outputs of the step with the id g0, a fixed value such as none differs, and so does a further env key;
+        the script begins with the lines that read the two, so no line before them gives one another value."""
+        self.assertEqual(form_lines(step(BASE_NAME)), [
+            'if: ${{ !cancelled() }}', 'working-directory: work', 'env:', '  TASK: ${{ steps.g0.outputs.task }}',
+            '  BASE_COMMIT: ${{ steps.g0.outputs.base }}', 'timeout-minutes: 8', 'run: |'])
+        self.assertEqual(code_lines(step(BASE_NAME))[:4], [
+            'set -eu', 'if [ "${TASK:-}" = none ]; then echo "GOV-003 base tests: no task"; exit 0; fi',
+            'BASE=${BASE_COMMIT:-}',
+            'if [ "${#BASE}" != 40 ]; then echo "GOV-003 base tests: no base commit from G0 detect"; exit 1; fi'])
+
+
+class DetectStep(unittest.TestCase):
+
+    def test_it_has_the_id_g0_and_runs_detect(self):
+        """TASK-371 AC2 (DEF-0162 point (v)): the lines outside the script are exactly these, with the id g0 that the
+        base-tests step names and the one argument detect; no other step has that id; the last line of the script runs
+        the function of that argument."""
+        self.assertEqual(form_lines(step(DETECT_NAME)), [
+            'id: g0', 'if: ${{ !cancelled() }}', 'working-directory: work', 'shell: python3 {0}', 'env:',
+            '  AIEOS_ARGS: detect', 'run: |'])
+        self.assertEqual([n for n, text in steps() if 'id: g0' in form_lines(text)], [DETECT_NAME])
+        self.assertEqual(code_lines(step(DETECT_NAME))[-2:], [
+            "    args = sys.argv[1:] or os.environ.get('AIEOS_ARGS', '').split()",
+            "    sys.exit({'detect': detect, 'scope': scope}[args[0]]())"])
+
+    def test_it_writes_none_only_without_a_task_and_else_the_task_and_its_base(self):
+        """TASK-371 AC3 (DEF-0162 point (v)): one function writes the two outputs; it is called twice, with none and an
+        empty base where no pushed commit outside main names a task, and at the end of detect with the task and the
+        parent of its contract commit; those two names are bound once in detect. Last, the whole text of the step after the
+        line of its name, comments included, has the SHA-256 DETECT_SHA256: any other change of it, in trailer(), in git()
+        or by a second definition or binding of a name, differs too."""
+        lines = [ln for ln in code_lines(step(DETECT_NAME)) if not ln.strip().startswith('#')]
+        self.assertEqual(lines[lines.index(OUTPUT_LINES[0]):][:len(OUTPUT_LINES)], OUTPUT_LINES)
+        self.assertEqual(sum('GITHUB_OUTPUT' in ln for ln in lines), 2)
+        body = lines[lines.index('def detect():'):lines.index('def scope():')]
+        self.assertEqual(body[:len(NO_TASK_LINES)], NO_TASK_LINES)
+        self.assertEqual([ln.strip() for ln in lines if re.search(r'\boutput\b', ln)],
+                         [OUTPUT_LINES[0], "output('none', '')", 'output(tid, parents[0])'])
+        self.assertEqual(body[-2:], ['    output(tid, parents[0])', '    return 0'])
+        self.assertEqual([ln.strip() for ln in body if re.search(r'\b(tid|parents)\s*=[^=]', ln)],
+                         ['tid = ids.pop()', "parents = git('log', '-1', '--format=%P', c).decode().split()"])
+        self.assertEqual(hashlib.sha256(step(DETECT_NAME).encode('utf-8')).hexdigest(), DETECT_SHA256)
+
+
+class OrderOfTheSteps(unittest.TestCase):
+
+    def test_the_steps_are_these_in_this_order(self):
+        """TASK-371 AC4 (DEF-0162 point (v)): the workflow has one job, and its steps are exactly these in this order,
+        each with a name: a step added, removed, renamed or moved differs, so no step that runs code of the pushed
+        commit stands before one that only checks. After the line jobs: one line alone, that of the job, stands less than
+        four spaces in, so a second job with a quoted name differs too; and no line outside comments that is less than six
+        spaces in has the word defaults, a key that could give the steps another shell. The line steps: stands once
+        with the first step right after it. The workflow holds no character but the line feed, those from space to tilde
+        and the letter U+00E9, which one comment has: a lone carriage return or another line end, which these tests would not
+        see as one, is refused. The job's condition, its other keys and the trigger of the workflow are not compared."""
+        self.assertEqual(re.findall(r'[^\n -~\xe9]', workflow()), [])
+        self.assertEqual(workflow().count('\n    steps:\n      - name: '), 1)
+        self.assertEqual(re.findall(r'(?m)^ {0,3}[^ #\n].*$', workflow().partition('\njobs:\n')[2]), ['  checks:'])
+        self.assertEqual([ln for ln in re.findall(r'(?m)^ {0,5}[^ #\n].*$', workflow()) if 'defaults' in ln], [])
+        self.assertEqual([n for n, _ in steps()], CHECKING + RUNNING)
+        self.assertEqual(len(re.findall(r'(?m)^      -', workflow())), len(CHECKING + RUNNING))
 
 
 class CollectStep(unittest.TestCase):
