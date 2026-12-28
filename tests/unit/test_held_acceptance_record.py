@@ -6,7 +6,9 @@ import datetime
 import hashlib
 import json
 import unittest
+from unittest import mock
 
+from aieos_bootstrap import deferred_items
 from aieos_bootstrap import evaluation
 from aieos_bootstrap import governor
 from aieos_bootstrap import held_acceptance_record as H
@@ -73,6 +75,8 @@ def log_of(items):
     for n, (kind, payload, more) in enumerate(items, 1):
         event = {'event_id': 'e%d' % n, 'type': kind, 'appended_at': '2026-12-07T07:00:00Z', 'seq': n,
                  'task_id': more.get('task', TASK), 'payload': payload}
+        if event['task_id'] is None:
+            del event['task_id']
         if 'fencing_token' in more:
             event['fencing_token'] = more['fencing_token']
         lines.append(json.dumps(event, separators=(',', ':')).encode('utf-8') + b'\n')
@@ -105,20 +109,40 @@ def head_ok(repo, args, timeout):
     return {'exit': 0, 'out': (HEAD + '\n').encode(), 'err': b'', 'error': None}
 
 
-def contract(owner_kept_act='false', digest=CONTRACT_HASH):
+def contract(owner_kept_act='false', digest=CONTRACT_HASH, write_set=('src/a/**', 'tests/t.py')):
     def contract_at(root, head, task_id):
-        value = {'contract_version': 'v1'}
+        value = {'contract_version': 'v1', 'write_set': {'paths': list(write_set)}}
         if owner_kept_act is not None:
             value['owner_kept_act'] = owner_kept_act
         return (value, digest), None
     return contract_at
 
 
-def run(items=None, did='D-1', log=None, read=head_ok, contract_at=None, append=None):
+def item(number, *paths, **value):
+    """The event that opens DEF-<number> with these paths; or, with action=..., the record of another action."""
+    did = 'DEF-%d' % number
+    if not value:
+        value = {'action': 'opened', 'title': 't', 'why': 'w', 'resume_when': 'r', 'resolve_in': 'M8',
+                 'blocks_release': False, 'paths': list(paths)}
+    end = 'ended' if value['action'] in ('closed', 'dropped') else 'opened'
+    record = {'record_id': 'deferred-%s-%s' % (did, end), 'fact_kind': 'claim', 'source_class': 'agent_declared',
+              'recorder': 'made up', 'subject': did, 'deferred_item': value}
+    if value['action'] == 'closed':
+        record['commit'] = COMMIT
+    return added(record, task=None)
+
+
+def closed(number, *paths):
+    """The events that open DEF-<number>, hold a passing record of the CI and close the item with it."""
+    proof = gates()[0]
+    return [item(number, *paths), added(proof), item(number, action='closed', evidence=proof['record_id'])]
+
+
+def run(items=None, did='D-1', log=None, read=head_ok, contract_at=None, append=None, **more):
     append = append or Append()
     data = log_of(good() if items is None else items) if log is None else log
     answer = H.record(ROOT, TASK, did, NOW, read=read, read_log=lambda root: data, append=append,
-                      contract_at=contract_at or contract())
+                      contract_at=contract_at or contract(), **more)
     return answer, append, data
 
 
@@ -238,6 +262,69 @@ class Refusals(unittest.TestCase):
         answer, _, _ = run(append=Append(_Refused()))
         self.assertEqual((answer['result'], answer['reason']), ('refused', 'append'))
         self.assertIn('changed: made up', answer['findings'])
+
+
+class TheQuestion(unittest.TestCase):
+    """TASK-370: the open deferred items that the task touches, and the reasons given for them."""
+    check = Refusals.check
+    OPEN = [item(1, 'src/a/x.py', 'docs/y.md'), item(2, 'docs/y.md'), item(3, 'tests/t.py')]
+
+    def test_a_reason_for_each_touched_item_is_recorded(self):
+        """TASK-370 AC2: the value holds each touched item with its reason, whatever the order given; every other key,
+        the record id and the event id are those of the record without items; the record checker finds nothing."""
+        plain = run()[1].calls[0][0]
+        answer, append, _ = run(good() + self.OPEN, open_items=(('DEF-3', 'later = x'), ('DEF-1', 'why')))
+        self.assertEqual((answer['result'], answer['findings']), ('done', []))
+        (args, _), = append.calls
+        self.assertEqual(records.check_record(args[2]), [])
+        self.assertEqual(args[2]['held_acceptance'],
+                         {'task_content_hash': DIGEST, 'open_items': {'DEF-1': 'why', 'DEF-3': 'later = x'}})
+        self.assertEqual(dict(args[2], held_acceptance=None), dict(plain[2], held_acceptance=None))
+        self.assertEqual(args[3], plain[3])
+
+    def test_no_touched_item_leaves_the_record_as_it_was(self):
+        """TASK-370 AC2: with no open item, an item of another path, one with no path, an accepted limit, a dropped or a
+        closed item the value is exactly task_content_hash and no reason is asked for."""
+        limit = item(5, action='accepted_limit', title='t', why='w', task='TASK-1', paths=['src/a/x.py'])
+        dropped = [item(6, 'src/a/x.py'), item(6, action='dropped', why='w')]
+        for items in ([], [item(2, 'docs/y.md')], [item(4)], [limit], dropped, closed(8, 'src/a/x.py')):
+            answer, append, _ = run(good() + items)
+            self.assertEqual(answer['result'], 'done', (items, answer))
+            self.assertEqual(append.calls[0][0][2]['held_acceptance'], {'task_content_hash': DIGEST}, items)
+
+    def test_the_items_named_must_be_the_items_touched(self):
+        """TASK-370 AC3: a touched item with no reason, an item not touched, not open or not known, an item named twice,
+        and any reason when no item is touched are refused as open_items, each wrong item named; nothing is appended."""
+        one, three = ('DEF-1', 'why'), ('DEF-3', 'why')
+        dropped = [item(6, 'src/a/x.py'), item(6, action='dropped', why='w')]
+        for items, given, wrong in ((self.OPEN, (), ['DEF-1', 'DEF-3']), (self.OPEN, (one,), ['DEF-3']),
+                                    (self.OPEN, (one, three, ('DEF-2', 'w')), ['DEF-2']),
+                                    (self.OPEN, (one, three, ('DEF-9', 'w')), ['DEF-9']),
+                                    (self.OPEN, (one, three, one), ['DEF-1']),
+                                    (self.OPEN, (one, ('DEF-9', 'w')), ['DEF-3', 'DEF-9']),
+                                    (dropped, (('DEF-6', 'w'),), ['DEF-6']), ([], (one,), ['DEF-1']),
+                                    (closed(8, 'src/a/x.py'), (('DEF-8', 'w'),), ['DEF-8'])):
+            answer = self.check('open_items', items=good() + items, open_items=given)
+            self.assertEqual(len(answer['findings']), len(wrong), (given, answer))
+            for finding, name in zip(answer['findings'], wrong):
+                self.assertIn(name, finding)
+
+    def test_the_earlier_refusals_come_first(self):
+        """TASK-370 AC3: a repeated record id and an owner_kept_act are told before the question is asked."""
+        first = {'record_id': 'held-acceptance-%s-D-1' % DIGEST, 'fact_kind': 'observation',
+                 'source_class': 'agent_declared', 'recorder': 'made up', 'subject': TASK}
+        self.check('repeated', items=good() + self.OPEN + [added(first)])
+        self.check('owner_kept_act', items=good() + self.OPEN, contract_at=contract(owner_kept_act='true'))
+
+    def test_a_touch_that_raises(self):
+        """TASK-370 AC3: an open item whose paths are out of form (the reader given one, since the record checker refuses
+        it before) is refused as touch, the item named; so is a contract with no list of write_set paths."""
+        read = {'items': {'DEF-7': {'state': 'open', 'opening': {'paths': [1]}}}}
+        with mock.patch.object(deferred_items, 'read_items', lambda events: read):
+            answer = self.check('touch')
+        self.assertEqual(len(answer['findings']), 1)
+        self.assertIn('DEF-7', answer['findings'][0])
+        self.check('touch', contract_at=lambda *a: (({'owner_kept_act': 'false'}, CONTRACT_HASH), None))
 
 
 if __name__ == '__main__':

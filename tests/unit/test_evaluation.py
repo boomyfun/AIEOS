@@ -1299,7 +1299,8 @@ class AcceptanceHash(unittest.TestCase):
         self.assertEqual(held['result'], 'done', held)
         got = held_acceptance_record.record(
             FS_ROOT, TASK, 'D-244', NOW, read=lambda *a: ok(b'd' * 40 + b'\n'), read_log=log.read_log,
-            append=guarded, contract_at=lambda *a: (({'owner_kept_act': 'false'}, CHASH), None))
+            append=guarded, contract_at=lambda *a: (({'owner_kept_act': 'false', 'write_set': {'paths': ['src/**']}}, CHASH),
+                                                    None))
         self.assertEqual(got['result'], 'done', got)
         seen = []
         real = governor.evaluate

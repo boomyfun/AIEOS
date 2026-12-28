@@ -71,6 +71,19 @@ class HeldAcceptance(unittest.TestCase):
                     {'task_content_hash': 1}, {'task_content_hash': None}):
             self.assertIn('6.2:held_acceptance', rules(rec(held_acceptance=bad)), repr(bad))
 
+    def test_open_items(self):
+        """TASK-370 AC1: open_items beside task_content_hash is of form when it is a non-empty object from DEF- and
+        digits to non-empty strings; any other value of it, and any third key, gives the finding and nothing raises."""
+        good = {'DEF-1': 'why', 'DEF-0158': 'x = y -- z'}
+        self.assertEqual(rules(rec(held_acceptance={'task_content_hash': SHA, 'open_items': good})), [])
+        for bad in ({}, None, [], ['DEF-1'], 'DEF-1', {'DEF-1': ''}, {'DEF-1': None}, {'DEF-1': 1}, {'DEF-1': ['why']},
+                    {'DEF-': 'why'}, {'def-1': 'why'}, {'TASK-1': 'why'}, {'DEF-1\n': 'why'}, {'DEF-\u0661': 'why'},
+                    {1: 'why'}, dict(good, **{'DEF-2': ''})):
+            found = rules(rec(held_acceptance={'task_content_hash': SHA, 'open_items': bad}))
+            self.assertEqual(found, ['6.2:held_acceptance'], repr(bad))
+        for value in ({'open_items': good}, {'task_content_hash': SHA, 'open_items': good, 'x': 1}):
+            self.assertIn('6.2:held_acceptance', rules(rec(held_acceptance=value)), value)
+
     def test_binding(self):
         """AC4: an approval_binding of another kind or hash, or of another form, gives the finding."""
         for binding in ({'kind': 'contract', 'hash': SHA}, {'kind': 'acceptance', 'hash': 'f' * 64},

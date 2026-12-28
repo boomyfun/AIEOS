@@ -4,13 +4,16 @@ the commands that write, open, limit, drop and close, and the one that reads, li
 environment itself, starts no process and makes no network call.
 
 ``run(argv, environ, clock, record=None, read_log=None)`` returns (the exit code, the whole output). argv starts with
-the sub-command: ``list --root <path> [--json]``, or ``open|limit|drop|close <item> --root <path> ...``. ``list`` writes
+the sub-command: ``list --root <path> [--detail] [--json]``,
+or ``open|limit|drop|close <item> --root <path> ...``. ``list`` writes
 nothing, so it does not refuse inside a runtime and does not read the clock: it reads the log by ``read_log`` (writer.read_log
 unless a caller passes another), refuses with exit 1 when that is not bytes or the record checker finds anything in the log,
 and otherwise prints, in the order of the items' opening records, the open items (id, title, resume_when, resolve_in,
 blocking or not), the accepted limits (id, title, task) and the dropped items (id, title, blocking or not), each item on one
 line (a caller's text is written as a JSON string, with U+0085, U+2028 and U+2029 also written as JSON escapes so that
-str.splitlines() cannot split it); closed items are not listed (``aieos status`` counts them). The findings of the
+str.splitlines() cannot split it); closed items are not listed (``aieos status`` counts them). With --detail (task
+TASK-370; DM A83; specification 7 revision 32) each open item also gives the why and the paths of its opening record,
+written the same way at the end of its line (the JSON keys why and paths); all else is as without it. The findings of the
 reader of deferred items are printed as ``finding:`` lines (the JSON key findings) and leave the
 exit code 0. A wrong form of ``list`` is exit 2 and the usage text, nothing read. The flags of the other sub-commands:
   open   --title --why --resume-when --resolve-in --blocks-release true|false  [--path <path>]...
@@ -48,7 +51,7 @@ USAGE = ('usage: defer open <item> --root <path> --title <text> --why <text> --r
          '[--json]\n'
          '       defer drop <item> --root <path> --why <text> [--json]\n'
          '       defer close <item> --root <path> --commit <sha> --evidence <record id> [--json]\n'
-         '       defer list --root <path> [--json]\n')
+         '       defer list --root <path> [--detail] [--json]\n')
 _ITEM = re.compile(r'DEF-[0-9]+')
 _TASK = re.compile(r'TASK-[0-9]+')
 # The flags of each sub-command: the once-only flags that it needs, and the flag that may repeat.
@@ -139,33 +142,38 @@ def _in_form(answer):
 
 
 def _parse_list(argv):
-    """(the root, as_json) for ``list --root <path> [--json]``, each flag once, a value not empty and not starting with
-    "--"; else None."""
+    """(the root, as_json, detail) for ``list --root <path> [--detail] [--json]``, each flag once, a value not empty and
+    not starting with "--"; else None."""
     if type(argv) is not list or any(type(a) is not str for a in argv) or argv[:1] != ['list']:
         return None
-    rest, root, as_json, i = argv[1:], None, False, 0
+    rest, root, as_json, detail, i = argv[1:], None, False, False, 0
     while i < len(rest):
         if rest[i] == '--json' and not as_json:
             as_json, i = True, i + 1
+        elif rest[i] == '--detail' and not detail:
+            detail, i = True, i + 1
         elif rest[i] == '--root' and root is None and i + 1 < len(rest) and rest[i + 1] and not rest[i + 1].startswith('--'):
             root, i = rest[i + 1], i + 2
         else:
             return None
-    return None if root is None else (root, as_json)
+    return None if root is None else (root, as_json, detail)
 
 
 def _line(item, *parts):
     return '  %s  %s\n' % (item, '  '.join(parts))
 
 
-def _render(answer, as_json):
-    """The listing of one reader answer: open items, accepted limits and dropped items, in the reader's order."""
+def _render(answer, as_json, detail):
+    """The listing of one reader answer: open items, accepted limits and dropped items, in the reader's order; with
+    detail, each open item with the why and the paths of its opening."""
     shown = {'open': [], 'accepted_limit': [], 'dropped': []}
     for item, entry in answer['items'].items():
         opening, state = entry['opening'], entry['state']
         if state == 'open':
             shown[state].append({'id': item, 'title': opening['title'], 'resume_when': opening['resume_when'],
                                  'resolve_in': opening['resolve_in'], 'blocks_release': opening['blocks_release']})
+            if detail:
+                shown[state][-1].update(why=opening['why'], paths=opening['paths'])
         elif state == 'accepted_limit':
             shown[state].append({'id': item, 'title': opening['title'], 'task': opening['task']})
         elif state == 'dropped':
@@ -184,8 +192,9 @@ def _render(answer, as_json):
 
     out = 'open (%d)\n' % len(shown['open'])
     for e in shown['open']:
+        more = ['why: ' + text(e['why']), 'paths: ' + text(e['paths'])] if detail else []
         out += _line(e['id'], text(e['title']), 'resume_when: ' + text(e['resume_when']),
-                     'resolve_in: ' + text(e['resolve_in']), blocking(e['blocks_release']))
+                     'resolve_in: ' + text(e['resolve_in']), blocking(e['blocks_release']), *more)
     out += 'accepted limits (%d)\n' % len(shown['accepted_limit'])
     for e in shown['accepted_limit']:
         out += _line(e['id'], text(e['title']), 'task: ' + text(e['task']))
@@ -200,7 +209,7 @@ def _list(argv, read_log):
     parsed = _parse_list(argv)
     if parsed is None:
         return 2, USAGE
-    root, as_json = parsed
+    root, as_json, detail = parsed
     log = read_log(root)
     if not isinstance(log, bytes):
         return 1, _findings(['log: read_log gave %s, not bytes' % type(log).__name__], as_json)
@@ -208,7 +217,7 @@ def _list(argv, read_log):
     found = ['log: line %d: %s' % (n, f) for n, f in report.findings()]
     if found:
         return 1, _findings(found, as_json)
-    return 0, _render(deferred_items.read_items([line.event for line in report.lines]), as_json)
+    return 0, _render(deferred_items.read_items([line.event for line in report.lines]), as_json, detail)
 
 
 def run(argv, environ, clock, record=None, read_log=None):

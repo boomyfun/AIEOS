@@ -72,8 +72,8 @@ Limits (TASK-001 AC7):
   (so check_record no longer refuses it as an unknown key) and its form rule: when present, a mapping of exactly run_id,
   job_id and step, each a non-empty string that UTF-8 can encode, allowed only on a record whose source_class is
   deterministic_tool_external_ci. The finding is "6.2:ci_run" for any other form and for any other class. The value is the
-  writer's statement of the CI step that its record rests on, recorded and not checked here; no value of it gives or takes
-  a class or any standing (specification 2 section 6.2); a record without it is as well formed as before.
+  writer's statement of the CI step that its record rests on, recorded and not checked here; what the evaluation does with
+  it is rule (E) of specification 2 section 10 point 11; a record without it is as well formed as before.
 - The scope review record (task TASK-353; specification 2 section 6.2, revision 42): the record key
   held_scope_review and the approval_binding kind scope_review, allowed only together; check_held_scope_review states
   the form, and its findings are "6.2:held_scope_review". It is form only: neither the binding's hash is computed from
@@ -596,7 +596,7 @@ def check_decision(event_type, payload, where='payload'):
         findings.append(Finding('6.4:subject', '%s subject is not a task id (reading: TASK- followed by digits)' % where))
     if acceptance:
         # Of the acceptance keys only decision is required (reading: section 6.4 does not say which keys a result
-        # with an error carries); these four are checked for form when they are present.
+        # with an error carries); those below are checked for form when they are present.
         if 'task_content_hash' in payload and not _matches(_HASH, payload['task_content_hash']):
             findings.append(Finding('6.4:task_content_hash', '%s task_content_hash is not 64 lowercase hex digits' % where))
         if 'evaluated_commit' in payload and not _matches(_COMMIT, payload['evaluated_commit']):
@@ -1020,20 +1020,29 @@ def check_held_decision(record, where='record'):
     return findings
 
 
-# The held_acceptance record of specification 2 revision 23, section 6.2 (task TASK-240; DEF-0176).
-HELD_ACCEPTANCE_KEYS = frozenset({'task_content_hash'})
+# The held_acceptance record of specification 2 revision 23, section 6.2 (task TASK-240; DEF-0176); its second form,
+# with open_items, is that of revision 35 (task TASK-370; DM A83).
+HELD_ACCEPTANCE_KEYS = (frozenset({'task_content_hash'}), frozenset({'task_content_hash', 'open_items'}))
 HELD_ACCEPTANCE_RECORD_KEYS = frozenset(RECORD_REQUIRED + ('approval_binding', 'decision_ref', 'commit', 'held_acceptance'))
+
+
+def _is_open_items(value):
+    return (isinstance(value, dict) and value != {}
+            and all(_matches(_ITEM, item) and _is_str(reason) for item, reason in value.items()))
 
 
 def check_held_acceptance(record, where='record'):
     """The held_acceptance rule of specification 2 section 6.2 (revision 23; task TASK-240), for one record (a dict): a
     record with the key is an authority record of source_class decision_agent about a task; its value is exactly
-    task_content_hash (64 lowercase hex digits); its approval_binding is {kind: acceptance, hash: that value}; it has a
-    commit and a decision_ref of ASCII letters, digits and "-"; its record_id is
+    task_content_hash (64 lowercase hex digits), or exactly that and open_items (a non-empty object from item ids,
+    "DEF-" followed by digits, to non-empty strings; revision 35, task TASK-370); its approval_binding is {kind:
+    acceptance, hash: the task_content_hash}; it has a commit and a decision_ref of ASCII letters, digits and "-";
+    its record_id is
     held-acceptance-<task_content_hash>-<decision_ref>; and it holds no other key than record_id, fact_kind,
     source_class, recorder, subject, approval_binding, decision_ref, commit and held_acceptance. Every finding is
     "6.2:held_acceptance"; a record without the key gets none. The recorder is not checked to name the core, the commit
-    is not checked against the hash, and apart from its form the record is the writer's statement."""
+    is not checked against the hash, whether the task touched the items is not checked, and apart from its form the
+    record is the writer's statement."""
     if 'held_acceptance' not in record:
         return []
     findings = []
@@ -1055,9 +1064,11 @@ def check_held_acceptance(record, where='record'):
     if not _matches(_DECISION_ID, ref):
         bad('carries held_acceptance, but its decision_ref is not ASCII letters, digits and "-"')
     value = record['held_acceptance']
-    if not (isinstance(value, dict) and set(value) == HELD_ACCEPTANCE_KEYS and _matches(_HASH, value['task_content_hash'])):
-        bad('held_acceptance is not exactly task_content_hash, 64 lowercase hex digits')
+    if not (isinstance(value, dict) and set(value) in HELD_ACCEPTANCE_KEYS and _matches(_HASH, value['task_content_hash'])):
+        bad('held_acceptance is not exactly task_content_hash, 64 lowercase hex digits, or that and open_items')
         return findings
+    if 'open_items' in value and not _is_open_items(value['open_items']):
+        bad('open_items is not a non-empty object from "DEF-" followed by digits to non-empty strings')
     digest = value['task_content_hash']
     if record.get('approval_binding') != {'kind': 'acceptance', 'hash': digest}:
         bad('approval_binding is not {kind: acceptance, hash: the task_content_hash}')
@@ -1080,8 +1091,8 @@ def check_held_scope_review(record, where='record'):
     scope-review-<to>; its approval_binding has exactly kind scope_review and a hash; it has a decision_ref of ASCII
     letters, digits and "-"; it has refers_to, 64 lowercase hex digits, exactly when claims is not empty; and it holds
     no other key than record_id, fact_kind, source_class, recorder, subject, approval_binding, decision_ref, commit,
-    refers_to and held_scope_review. Every finding is "6.2:held_scope_review". The two hashes are checked for form only;
-    what else is not checked is stated under the module's limits."""
+    refers_to and held_scope_review. Every finding is "6.2:held_scope_review". The form of the binding's hash
+    is checked by the rule 6.2:approval_binding; what is not checked is stated under the module's limits."""
     findings = []
 
     def bad(text):

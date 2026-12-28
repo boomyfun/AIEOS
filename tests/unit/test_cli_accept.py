@@ -49,7 +49,7 @@ class Accept(unittest.TestCase):
         """AC8: one call with the root, the task, the decision id and the clock's time; the text and the JSON forms."""
         code, out, stand, clock = run()
         self.assertEqual((code, out), (0, 'recorded an acceptance of TASK-7 by D-9: record held-acceptance-x-D-9\n'))
-        self.assertEqual((stand.calls, clock.calls), ([((ROOT, 'TASK-7', 'D-9', NOW), {})], 1))
+        self.assertEqual((stand.calls, clock.calls), ([((ROOT, 'TASK-7', 'D-9', NOW), {'open_items': ()})], 1))
         code, out, _, _ = run(ARGV + ['--json'])
         self.assertEqual((code, json.loads(out)), (0, {'result': 'done', 'record_id': 'held-acceptance-x-D-9',
                                                        'event_id': 'e' * 64}))
@@ -83,9 +83,30 @@ class Accept(unittest.TestCase):
             code, out, stand, clock = run(argv)
             self.assertEqual((code, out, stand.calls, clock.calls), (2, cli.USAGE, [], 0), argv)
 
+    def test_the_reasons_for_open_items(self):
+        """TASK-370 AC4: each --open is split at its first "=" and handed on in the order given, a repeated item too (the
+        recorder refuses it); the recorder's refusal is exit 1 with its findings."""
+        code, _, stand, _ = run(ARGV + ['--open', 'DEF-1=a = b', '--json', '--open', 'DEF-02=x', '--open', 'DEF-1=c'])
+        self.assertEqual((code, stand.calls[0][1]),
+                         (0, {'open_items': (('DEF-1', 'a = b'), ('DEF-02', 'x'), ('DEF-1', 'c'))}))
+        refused = dict(DONE, result='refused', reason='open_items', findings=['open_items: made up'])
+        code, out, _, _ = run(answer=refused)
+        self.assertEqual((code, out), (1, 'finding: accept: refused open_items\nfinding: open_items: made up\n'))
+
+    def test_a_reason_of_a_wrong_form(self):
+        """TASK-370 AC4: no value, no "=", an item out of form, an empty reason, a reason that begins with "--", and --open
+        with another command give exit 2 and USAGE with nothing called."""
+        for value in ([], [''], ['DEF-1'], ['=why'], ['DEF-=why'], ['def-1=why'], ['TASK-1=why'], [' DEF-1=why'],
+                      ['DEF-1 =why'], ['DEF-1\n=why'], ['DEF-1='], ['DEF-1=--why'], ['--DEF-1=why']):
+            code, out, stand, clock = run(ARGV + ['--open'] + value)
+            self.assertEqual((code, out, stand.calls, clock.calls), (2, cli.USAGE, [], 0), value)
+        for argv in (['done', 'TASK-7', '--root', ROOT], ['status', '--root', ROOT],
+                     ['approve', 'TASK-7', '--root', ROOT, '--class', 'decision_agent', '--by', 'D-9']):
+            self.assertEqual(run(argv + ['--open', 'DEF-1=why'])[:2], (2, cli.USAGE), argv)
+
     def test_usage_names_the_command(self):
         """AC9: the usage line and the commands."""
-        self.assertIn('accept <task> --root <path> --by <decision id> [--json]', cli.USAGE)
+        self.assertIn('accept <task> --root <path> --by <decision id> [--open <item>=<reason>]... [--json]', cli.USAGE)
         self.assertIn('accept', cli.COMMANDS)
 
 

@@ -54,6 +54,12 @@ class TheFact(unittest.TestCase):
         self.assertEqual(records.check_record(record), [])
         self.assertEqual(facts_of(log(added(record))), ([record['record_id']], []))
 
+    def test_the_form_with_open_items_counts_as_the_form_without(self):
+        """TASK-370 AC5: a record of either form of the value gives its id; one whose open_items is empty gives none."""
+        for more, given in (({}, 1), ({'open_items': {'DEF-1': 'why'}}, 1), ({'open_items': {}}, 0)):
+            record = dict(acceptance(), held_acceptance=dict({'task_content_hash': HASH}, **more))
+            self.assertEqual(facts_of(log(added(record)))[0], [record['record_id']] * given, more)
+
     def test_what_gives_nothing(self):
         """AC2: a token, a record not well formed, another subject, another task's envelope, another event type."""
         record = acceptance()

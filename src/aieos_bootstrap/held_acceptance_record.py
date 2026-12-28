@@ -1,13 +1,13 @@
 """The recorder of delegated acceptances (task TASK-242; DEF-0176; specification 7 revision 24, section 3, `aieos accept`;
 specification 2 revision 24, section 6.2 and section 10 point 11). It imports the standard library (hashlib, re) and this
-package's base_inputs, derived_facts, gitread, launcher, records and writer only; it reads no clock and no environment and
-makes no network call; its only processes are the Git reads of the head and of the contract.
+package's base_inputs, deferred_touch, derived_facts, gitread, launcher, records and writer only; it reads no clock
+and no environment and makes no network call; its only processes are the Git reads of the head and of the contract.
 
-``record(root, task_id, decision_id, now, read=None, read_log=None, append=None, contract_at=None)`` records, on the
-caller's word, an acceptance by the decision agent of a task that is in IN_REVIEW: it appends one record.added
-event whose payload is the held_acceptance record of specification 2 section 6.2. It returns a mapping with
+``record(root, task_id, decision_id, now, read=None, read_log=None, append=None, contract_at=None, open_items=())``
+records, on the caller's word, an acceptance by the decision agent of a task that is in IN_REVIEW: it appends one
+record.added event whose payload is the held_acceptance record of specification 2 section 6.2. It returns a mapping with
 exactly the keys of RESULT_KEYS: result ``done`` or ``refused``; reason (None, or head, contract, log, state,
-owner_kept_act, decision, repeated, form or append); findings (texts); record_id; event_id.
+owner_kept_act, decision, repeated, touch, open_items, form or append); findings (texts); record_id; event_id.
 
 The task's state is read from the log by this module's own code, over the events of the task after its last
 task.approved. It refuses wherever the evaluation's reading of the state refuses, a task.* event other than
@@ -20,15 +20,25 @@ task as the supplier of held decisions resolves it. A record id that a record of
 with no fencing token, with expected_log_sha256 of the log read, under an event id derived from the record id, and it changes
 no task state.
 
+The question at acceptance (task TASK-370; DM A83; specification 7 revision 32 section 3): ``open_items`` is a sequence of
+(item id, reason) pairs, the caller's --open arguments. After the refusals above, the open deferred items of the log read
+that the approved contract's write_set.paths touch (deferred_touch.touched) must be exactly the items named, each once;
+else the refusal is open_items, with one finding for each item that is wrong. When the touch raises, the refusal is touch.
+With at least one touched item the value of held_acceptance also holds open_items, each item's id with its reason; with
+none the record is as it was. The reason is not part of the record id.
+
 Limits: the command cannot know what the named decision decided: any held decision of the task resolves it. The record is the
 caller's statement; a writer that presents no lease token is not caught, so this recorder does not stop the implementer from
 recording an acceptance no decision agent gave. Whether the change weakens evidence is derived by the evaluation, not here.
-The caller refuses a run inside a runtime.
+The caller refuses a run inside a runtime. The reasons are the caller's statement and nothing checks them; the items are
+those of the log at the call, one opened after the task's base included; what deferred_touch says of paths stands; and the
+evaluation does not ask for the key, so a writer that does not use this recorder can leave it out.
 """
 import hashlib
 import re
 
 from aieos_bootstrap import base_inputs
+from aieos_bootstrap import deferred_touch
 from aieos_bootstrap import derived_facts
 from aieos_bootstrap import gitread
 from aieos_bootstrap import launcher
@@ -112,7 +122,28 @@ def _contract(read, root, task_id, contract_at, approved_hash):
     return contract
 
 
-def record(root, task_id, decision_id, now, read=None, read_log=None, append=None, contract_at=None):
+def _reasons(events, contract, given):
+    """The reasons by item id, {} when the task touches no open item; see the module docstring."""
+    write_set = contract.get('write_set')
+    patterns = write_set.get('paths') if isinstance(write_set, dict) else None
+    try:
+        touched = [item['id'] for item in deferred_touch.touched(events, patterns)]
+    except ValueError as exc:
+        raise _Stop('touch', ['touch: %s' % exc])
+    named = [item for item, _ in given]
+    found = ['open_items: the task touches the open item %s; close it, or say why it stays open: --open %s=<reason>'
+             % (item, item) for item in touched if item not in named]
+    for item in dict.fromkeys(named):
+        if item not in touched:
+            found.append('open_items: %s is not an open item that the task touches' % item)
+        if named.count(item) > 1:
+            found.append('open_items: %s is named %d times' % (item, named.count(item)))
+    if found:
+        raise _Stop('open_items', found)
+    return dict(given)
+
+
+def record(root, task_id, decision_id, now, read=None, read_log=None, append=None, contract_at=None, open_items=()):
     """Record the delegated acceptance of ``task_id`` that rests on ``decision_id``; see the module docstring."""
     read = gitread.run if read is None else read
     read_log = writer.read_log if read_log is None else read_log
@@ -133,10 +164,14 @@ def record(root, task_id, decision_id, now, read=None, read_log=None, append=Non
         record_id = 'held-acceptance-%s-%s' % (digest, decision_id)
         if any(e['type'] in records.RECORD_PAYLOAD_TYPES and e['payload'].get('record_id') == record_id for e in events):
             raise _Stop('repeated', ['repeated: the log already holds the record %s' % record_id])
+        reasons = _reasons(events, contract, open_items)
+        value = {'task_content_hash': digest}
+        if reasons:
+            value['open_items'] = reasons
         recorder = RECORDER % decision_id
         payload = {'record_id': record_id, 'fact_kind': 'authority', 'source_class': 'decision_agent',
                    'recorder': recorder, 'subject': task_id, 'approval_binding': {'kind': 'acceptance', 'hash': digest},
-                   'decision_ref': decision_id, 'commit': commit, 'held_acceptance': {'task_content_hash': digest}}
+                   'decision_ref': decision_id, 'commit': commit, 'held_acceptance': value}
         problems = records.check_record(payload)
         if problems:
             raise _Stop('form', problems)

@@ -255,11 +255,44 @@ class TASK262List(unittest.TestCase):
         self.assertEqual(listed['dropped'], [{'id': 'DEF-4', 'title': 't', 'blocks_release': True}])
         self.assertEqual(text.count('\n'), 1)
 
+    def test_the_detail_adds_why_and_paths_to_each_open_item_and_nothing_else(self):
+        """TASK-370 AC6: with --detail, wherever it stands, each open item also gives the why and the paths of its opening,
+        in both forms; taking them away gives the output without the flag; nothing is written, no clock is read."""
+        store = self.sample()
+        self.assertEqual(defer_command.run(['open', 'DEF-6'] + OPEN_ARGV[2:6] + ['--why', 'a\nb' + chr(0x2028),
+                                            '--resume-when', 'r', '--resolve-in', 'M8', '--blocks-release', 'true',
+                                            '--path', 'src/a ' + chr(0x85), '--path', 'b/**'], {}, Clock(),
+                                           store.record)[0], 0)
+        before = store.log
+        plain, full = listing(store)[1], listing(store, ['--detail'])
+        self.assertEqual((full[0], full[2].count, store.log), (0, 0, before))
+        added = {'DEF-1': '  why: "w"  paths: ["a.py", "b.py"]', 'DEF-5': '  why: "w"  paths: []',
+                 'DEF-6': '  why: "a\\nb\\u2028"  paths: ["src/a \\u0085", "b/**"]'}
+        want = [line + added.get(line[2:7], '') if n < 4 else line for n, line in enumerate(plain.splitlines())]
+        self.assertEqual(full[1].splitlines(), want)
+        plain, full = (json.loads(listing(store, extra)[1]) for extra in (['--json'], ['--detail', '--json']))
+        self.assertEqual([(e.pop('why'), e.pop('paths')) for e in full['open']],
+                         [('w', ['a.py', 'b.py']), ('w', []), ('a\nb' + chr(0x2028), ['src/a ' + chr(0x85), 'b/**'])])
+        self.assertEqual(full, plain)
+        self.assertEqual(defer_command.run(['list', '--detail', '--root', ROOT], {}, Clock(), None,
+                                           read_log=store.read_log)[0], 0)
+
+    def test_the_detail_keeps_the_exit_codes_and_is_given_inside_a_runtime(self):
+        """TASK-370 AC6: a log that is not bytes or has a finding gives exit 1; a runtime variable refuses nothing."""
+        store = self.sample()
+        for name in defer_command.RUNTIME_VARS:
+            self.assertEqual(listing(store, ['--detail'], environ={name: ''})[0], 0, name)
+        for log in ('not bytes', b'this is not a log line\n'):
+            store.read_log = lambda root, log=log: log
+            self.assertEqual(listing(store, ['--detail'])[0], 1, log)
+
     def test_a_wrong_form_gives_exit_2_and_nothing_is_read(self):
         """TASK-262 AC2: every wrong form of list gives exactly (2, USAGE), the log and the clock not read."""
         bad = [['list'], ['list', 'DEF-1', '--root', ROOT], LIST_ARGV + ['--root', ROOT], LIST_ARGV + ['--json', '--json'],
                ['list', '--root'], ['list', '--root', ''], ['list', '--root', '--json'], LIST_ARGV + ['--bogus'],
-               LIST_ARGV + ['x'], ['list', '--json'], ['list', 7], ['list', '--root', ROOT, 5]]
+               LIST_ARGV + ['x'], ['list', '--json'], ['list', 7], ['list', '--root', ROOT, 5],
+               LIST_ARGV + ['--detail', '--detail'], LIST_ARGV + ['--detail', 'x'], ['list', '--detail'],
+               ['list', '--root', '--detail'], DROP_ARGV + ['--detail']]
         for argv in bad:
             calls, clock = [], Clock()
 

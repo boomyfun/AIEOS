@@ -8,6 +8,7 @@ import hashlib
 import json
 import unittest
 
+from aieos_bootstrap import deferred_item_record
 from aieos_bootstrap import evaluation
 from aieos_bootstrap import eventlog
 from aieos_bootstrap import governor
@@ -90,7 +91,8 @@ class Flow(unittest.TestCase):
         self.assertEqual(done['result'], 'done', done)
         args = dict(read=lambda *a: {'exit': 0, 'out': b'd' * 40 + b'\n', 'err': b'', 'error': None},
                     read_log=memory.read_log, append=memory.append,
-                    contract_at=lambda *a: (({'owner_kept_act': 'false'}, CONTRACT_HASH), None))
+                    contract_at=lambda *a: (({'owner_kept_act': 'false', 'write_set': {'paths': ['src/**']}},
+                                              CONTRACT_HASH), None))
         got = held_acceptance_record.record(ROOT, TASK, 'D-1', NOW, **args)
         self.assertEqual(got['result'], 'done', got)
         events = self.events(memory)
@@ -107,6 +109,39 @@ class Flow(unittest.TestCase):
         self.assertEqual(out['next_task_state'], 'IN_REVIEW')
         again = held_acceptance_record.record(ROOT, TASK, 'D-1', NOW, **args)
         self.assertEqual((again['result'], again['reason']), ('refused', 'repeated'), again)
+
+    def test_an_open_item_that_the_task_touches_needs_its_reason(self):
+        """TASK-370 AC5: over the same log with an open item opened by its own recorder, the acceptance is refused with the
+        log unchanged until the reason is given; the record with the reason moves the task to ACCEPTED."""
+        first = governor.evaluate(request('VERIFYING'), dict(INPUTS), gates())
+        memory = Memory(line(1, 'task.approved', {'contract_version': 'v1', 'contract_hash': CONTRACT_HASH,
+                                                  'approval_record': 'x'})
+                        + line(2, 'task.submitted', {'commit': COMMIT, 'compensating': False},
+                               fencing_token={'epoch': 'e1', 'counter': 1})
+                        + line(3, 'decision.acceptance', first))
+        done = held_decision_record.record(ROOT, TASK, 'D-1', b'made up', 'm', 's', 3, NOW, memory.read_log,
+                                           memory.append)
+        self.assertEqual(done['result'], 'done', done)
+        opened = deferred_item_record.record(
+            ROOT, 'DEF-4', {'action': 'opened', 'title': 't', 'why': 'w', 'resume_when': 'r', 'resolve_in': 'M8',
+                            'blocks_release': False, 'paths': ['src/x.py']}, NOW, read_log=memory.read_log,
+            append=memory.append)
+        self.assertEqual(opened['result'], 'done', opened)
+        before = memory.log
+        args = dict(read=lambda *a: {'exit': 0, 'out': b'd' * 40 + b'\n', 'err': b'', 'error': None},
+                    read_log=memory.read_log, append=memory.append,
+                    contract_at=lambda *a: (({'owner_kept_act': 'false', 'write_set': {'paths': ['src/**']}},
+                                             CONTRACT_HASH), None))
+        got = held_acceptance_record.record(ROOT, TASK, 'D-1', NOW, **args)
+        self.assertEqual((got['result'], got['reason'], memory.log == before), ('refused', 'open_items', True), got)
+        got = held_acceptance_record.record(ROOT, TASK, 'D-1', NOW, open_items=(('DEF-4', 'later'),), **args)
+        self.assertEqual(got['result'], 'done', got)
+        events = self.events(memory)
+        self.assertEqual(events[-1]['payload']['held_acceptance']['open_items'], {'DEF-4': 'later'})
+        payloads = [e['payload'] for e in events if e['type'] == 'record.added' and e.get('task_id') == TASK]
+        judged, _ = evaluation._channel(events, TASK, CONTRACT, payloads, list(payloads))
+        out = governor.evaluate(request('IN_REVIEW'), dict(INPUTS), gates() + judged)
+        self.assertEqual((out['next_task_state'], out['approval_record']), ('ACCEPTED', got['record_id']), out)
 
 
 if __name__ == '__main__':

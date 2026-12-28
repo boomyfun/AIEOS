@@ -101,7 +101,7 @@ class TASK263Entry(unittest.TestCase):
                      '[--json]',
                      'defer drop <item> --root <path> --why <text> [--json]',
                      'defer close <item> --root <path> --commit <sha> --evidence <record id> [--json]',
-                     'defer list --root <path> [--json]', 'defer <sub>'):
+                     'defer list --root <path> [--detail] [--json]', 'defer <sub>'):
             self.assertIn(text, cli.USAGE)
         self.assertEqual(cli.COMMANDS.index('defer') + 1, cli.COMMANDS.index('import'))
         self.assertEqual(cli.COMMANDS[-3:], ('import', 'run', 'evaluate'))

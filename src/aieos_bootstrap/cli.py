@@ -29,8 +29,11 @@ finding then says; the log is then another one, and a repeat needs its SHA-256. 
 exit 1 although the adoption stands.
 
 accept (task TASK-242; DEF-0176; specification 7 revision 24 section 3): argv is accept, the task, --root, --by (a
-decision id of ASCII letters, digits and "-"), each once, and --json; any other flag, --fencing-token and --class among
-them, is a usage error (exit 2). It records, on the caller's word, an acceptance by the decision agent of a
+decision id of ASCII letters, digits and "-"), each once, --open any number of times, and --json; any other flag,
+--fencing-token and --class among them, is a usage error (exit 2). --open <item>=<reason> (task TASK-370; DM A83) says
+why an open deferred item that the task touches stays open: it is split at the first "=", the item is "DEF-" and digits,
+the reason is not empty and does not begin with "--", else exit 2; the recorder refuses (exit 1) unless the items named
+are exactly those touched. It records, on the caller's word, an acceptance by the decision agent of a
 task in IN_REVIEW (the log cannot show that the named decision accepted it) and offers no class for a person's.
 It refuses (exit 1) inside a runtime; else it calls held_acceptance_record.record once with the clock's time,
 whose refusals it prints. Exit 0 says the record was written, not that the task was accepted: an evaluation decides that.
@@ -71,10 +74,12 @@ What it does:
   --owner-kept-act false (optional, once, only with --class decision_agent: the caller's statement that the task's
   contract ends owner_kept_act: false); evaluate also takes --repo <path> (required, once) and
   --reviews <path> (optional, once; task TASK-166); accept takes its task as argv[1] and also takes
-  --by <decision id> (required, once) and no --class (task TASK-244). done is also a command of COMMANDS (above): it
+  --by <decision id> (required, once), --open <item>=<reason> (any number of times, task TASK-370) and no --class
+  (task TASK-244). done is also a command of COMMANDS (above): it
   takes its task as argv[1] and only --root and --json (task TASK-312). main-run takes a run id as argv[1], --root and
-  --repo (each required, once) and --json (task TASK-349). scope-review takes the flags named above (task TASK-354),
-  and so does readopt, a command of COMMANDS with no positional argument (task TASK-369).
+  --repo (each required, once) and --json (task TASK-349). scope-review takes the flags named above (task TASK-354).
+  readopt, a command of COMMANDS with no positional argument, takes its own flags, --root, --adopt and --json, as
+  named above, and none of scope-review's others (task TASK-369).
   Anything else gives exit 2 and USAGE, with neither the clock nor a command's callee called.
 - tasks calls the clock once, then execution.list_tasks(root, now) once, looked up at each call. A list gives exit 0
   and one line "<task> <state> <contract_hash> lease=<lease>" per item (or "no task may be taken"), or under --json
@@ -285,7 +290,8 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '[--json]\n'
          '       python -m aieos_bootstrap.cli decision record <task> --root <path> --id <id> --file <path> '
          '--model <model> --session <session> --line <n> [--json]\n'
-         '       python -m aieos_bootstrap.cli accept <task> --root <path> --by <decision id> [--json]\n'
+         '       python -m aieos_bootstrap.cli accept <task> --root <path> --by <decision id> '
+         '[--open <item>=<reason>]... [--json]\n'
          '       python -m aieos_bootstrap.cli done <task> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli main-run <run id> --root <path> --repo <path> [--json]\n'
          '       python -m aieos_bootstrap.cli scope-review <commit> --root <path> --repo <path> '
@@ -298,7 +304,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli defer drop <item> --root <path> --why <text> [--json]\n'
          '       python -m aieos_bootstrap.cli defer close <item> --root <path> --commit <sha> '
          '--evidence <record id> [--json]\n'
-         '       python -m aieos_bootstrap.cli defer list --root <path> [--json]\n'
+         '       python -m aieos_bootstrap.cli defer list --root <path> [--detail] [--json]\n'
          '  tasks          the tasks that may be taken\n'
          '  end <session>  end a crashed session from outside the runtime\n'
          '  status         the status of the project\n'
@@ -324,6 +330,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  --class <c>    who acts, decision_agent or human_authority, as the caller states it (not checked)\n'
          '  --by <who>     the decision id (decision_agent) or the name (human_authority); accept and scope-review '
          'take a decision id\n'
+         '  --open <item>=<reason> why an open deferred item that the task touches stays open (accept only; one for each)\n'
          '  --note <text>  the edit note (edit only)\n'
          '  --write <path> a file the run task may change (run only; any number of times)\n'
          '  --trace <path> a file the run task traces to (run only; any number of times)\n'
@@ -335,6 +342,7 @@ NO_FINDING = 'tasks: list_tasks gave no finding'
 _ITEM_KEYS = ('task', 'state', 'contract_hash', 'lease')
 SESSION = r'[A-Za-z0-9._-]{1,128}'
 TASK = r'TASK-[0-9]+'
+ITEM = r'DEF-[0-9]+'
 COMMIT = r'[0-9a-f]{40}|[0-9a-f]{64}'
 RECORDER = 'aieos cli end'
 RUNTIME_REFUSAL = 'end: refused inside a runtime (spec 7 :34)'
@@ -427,7 +435,8 @@ def _parse(argv):
     --write paths, a tuple, () for every other command; owner_kept_act is None, or the text false when run was given
     --owner-kept-act false (once, with --class decision_agent only; it is kept out of the required flags); for
     evaluate, main-run and scope-review, --repo is in the note's place (and scope-review's --by is who), for
-    readopt its --adopt, or None; trace is run's --trace paths, a tuple, () for every other command;
+    accept its --open arguments, a tuple of (item, reason), for readopt its --adopt, or None; trace is run's
+    --trace paths, a tuple, () for every other command;
     reviews is evaluate's --reviews path, or None."""
     if type(argv) is not list or not argv or any(type(a) is not str for a in argv):
         return None
@@ -475,11 +484,11 @@ def _parse(argv):
         allowed = _DECISION_FLAGS
     elif command == 'accept':
         allowed = ('--by',)
-    root, as_json, values, write, kept, i, trace = None, False, {}, [], None, 0, []
+    root, as_json, values, write, kept, i, trace, opens = None, False, {}, [], None, 0, [], []
     while i < len(rest):
         flag = rest[i]
-        if flag == '--root' or flag in allowed or (command == 'run'
-                                                   and flag in ('--write', '--owner-kept-act', '--trace')):
+        if (flag == '--root' or flag in allowed or (command == 'accept' and flag == '--open')
+                or (command == 'run' and flag in ('--write', '--owner-kept-act', '--trace'))):
             if ((flag == '--root' and root is not None) or flag in values or i + 1 >= len(rest)
                     or (flag == '--owner-kept-act' and kept is not None)):
                 return None
@@ -492,6 +501,11 @@ def _parse(argv):
                 write.append(value)
             elif flag == '--trace':
                 trace.append(value)
+            elif flag == '--open':
+                item, _, reason = value.partition('=')
+                if re.fullmatch(ITEM, item) is None or not reason or reason.startswith('--'):
+                    return None
+                opens.append((item, reason))
             elif flag == '--owner-kept-act':
                 if value != 'false':
                     return None
@@ -528,6 +542,8 @@ def _parse(argv):
         note = values.get('--repo')
     elif command == 'readopt':
         note = values.get('--adopt')
+    elif command == 'accept':
+        note = tuple(opens)
     else:
         note = values.get('--note')
     return (command, session, root, as_json, values.get('--class'), values.get('--by'), note, tuple(write), kept,
@@ -1097,12 +1113,12 @@ def _decision(task, root, args, as_json, environ, clock):
     return 0, 'held %s for %s: record %s\n' % (decision_id, task, answer['record_id'])
 
 
-def _accept(task, root, decision_id, as_json, environ, clock):
+def _accept(task, root, decision_id, open_items, as_json, environ, clock):
     """(the exit code, the whole output) of accept."""
     if in_runtime(environ):
         return 1, _findings([ACCEPT_RUNTIME_REFUSAL], as_json)
     try:
-        answer = held_acceptance_record.record(root, task, decision_id, clock())
+        answer = held_acceptance_record.record(root, task, decision_id, clock(), open_items=open_items)
     except Exception as exc:
         return 1, _findings(['accept: a step raised %s' % type(exc).__name__], as_json)
     try:
@@ -1304,7 +1320,7 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command == 'accept':
         try:
-            return _accept(session, root, who, as_json, environ, clock)
+            return _accept(session, root, who, note, as_json, environ, clock)
         except Exception as exc:
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
     if command == 'scope-review':
