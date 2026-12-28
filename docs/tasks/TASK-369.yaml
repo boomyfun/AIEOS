@@ -1,0 +1,133 @@
+# Task contract TASK-369 (DEF-0235: the command aieos readopt; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-28; the next free id after docs/tasks/TASK-368.yaml).
+# Authority: DEF-0235; D-11831 (the command, first task of batch 36, before the M8 exit review); D-11845 (its specification revision, the choices of the form, and the guard of the append); the decision that approves this contract.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit: the local main, which holds one documents commit that is not yet on GitHub.
+# WHAT CHANGES: 9 paths. startup.py: the state that a re-adoption meets is computed in one place; readopt_view gives it with nothing written; readopt takes the SHA-256 of the log that was shown and hands the SHA-256 of the log it read to the writer's guard; the two findings of a start that step 0 refuses name the command. cli.py: the command readopt --root [--adopt] [--json]. writer.py: three sentences of its docstring that are out of date, no code. Tests: test_cli_readopt.py, new; new cases in test_startup.py and test_writer_files.py; the command's name in the lists of test_cli.py, test_cli_init.py and test_execution_status.py.
+# TEXT POINTS OF DEF-0265 TAKEN, in lines of files this task changes: the comment on step 0 in startup.py, the usage line of --by in cli.py, and the citations of launcher.py and startup.py in two places of test_writer_files.py.
+# NOT IN THIS TASK: a check that names what was cut or changed; any code of writer.py; launcher.py, recovery.py, done.py; every specification ("not built" there is revised with the records of this task); the line citations of these modules in the specifications (a later documents commit); a real run of the command.
+# RULE 23: git grep -l -E 'startup\.py|cli\.py|writer\.py|readopt|re-adoption|append_event|test_startup|test_cli|test_execution_status|test_writer_files' -- docs/Deferred at the base: 51 files, sha256 of that list 0c3b369baa3a4940b702cfd3fa7cf9f03a87915758cdd3a11472bf059a045942; 14 of them open. DEF-0235: taken whole; closed at acceptance. DEF-0265: taken in part (the text points above); its points in files outside the write set stay, so it stays open. DEF-0030: not taken (3): it names startup.py for the checks of a commit's trailers, which do not change. DEF-0059: not taken (5): it names writer.py as the module of an accepted task only. DEF-0087: not taken (5): tests and limits of the reads table; no code of writer.py changes. DEF-0092: not taken (5): it names a test file of the writer for a point of the MCP server. DEF-0101: not taken (3): it names cli.py for the launch of a contract without a starter; what is left needs a design. DEF-0105: not taken (3): the state-file rule and the readers of requirements need a design; its texts of cli.py on who launches are not of this command. DEF-0139: not taken (2): its open article is concept-governed. DEF-0185: not taken (5): its condition is the evaluate command and the list of evidence-defining paths; neither changes. DEF-0213: not taken (3): only a tamper-evident log closes its condition; the lines a re-adoption takes stay unverified (KNOWN LIMITS). DEF-0233: not taken (3): the walk of recovery does not change. DEF-0237: not taken (3): its point on check needs a design, though test_writer_files.py is in the write set. DEF-0248: not taken (5): the done path does not change.
+# BATCH (point (6) (c)): the first task of batch 36; DEF-0235 has 'Blocks v0.1: no'.
+# SIZE (rule 15): outside tests 3 files, 137 added and 28 removed lines in the trial. Tests: 6 files, 280 added and 17 removed lines.
+# CHANGE CLASS: the evaluator changes (GOV-003: src/aieos_bootstrap/** and tests/unit/**), risk high (rule R3 as src/** and tests/**). owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high.
+# LOOSENS: a user gets a way to make the local store take a log that was cut or changed. It is an explicit act over the log that was shown, refused inside a runtime, and recorded in the log; startup.readopt could do it before, without a command. No check of a start changes.
+# KNOWN LIMITS: (1) the lines a re-adoption takes are not verified, and from then on a task.submitted line among them needs no submission row, so the next start can release the lease it names; (2) it cannot say what was cut or changed, and what a cut removed stays lost; (3) a change of the log by a program outside the writer after the append, or a fault of the store after it, can leave the record in the log with the watermark unchanged, which the answer says; (4) the runtime check reads environment variables that a determined agent can choose, as for the other commands that write, and nothing else checks who makes the call; (5) a damaged log and a store with no row are not mended by it.
+task: TASK-369
+contract_version: v1
+task_type: implementation
+objective: >-
+  A user whose starts are refused because the event log was cut or changed can see the state and, by an explicit act over
+  the log as shown, let the local store take it; the act is recorded.
+traces_to:
+  - docs/Deferred/DEF-0235-a-refused-log-refuses-every-launch-with-no-readopt-command.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+  - docs/specs/spec-01-state-and-event-model.md
+input_state:
+  base_commit: 6fd238b71f742868b690b455d75395de8238782e
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0235-a-refused-log-refuses-every-launch-with-no-readopt-command.md: 8f36b6f2532054e555933d62fca4eba17f2e90c8b8683e7a531c33d31212bc88
+    docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md: 8bf882dd96d3e848a218fd6b6a65785520ff4dae2b7f2abdb608037c736982f6
+    docs/specs/spec-01-state-and-event-model.md: 1045c34d49b236e308ed397a84d5c60328202000924a930b2565ca44ec11c85f
+    docs/specs/spec-07-cli-and-zero-friction-path.md: bd9d716df84f171f2f9c87a47c33f6577dfa7c00fb9de112c8e727da4186442a
+write_set:
+  paths:
+    - src/aieos_bootstrap/cli.py
+    - src/aieos_bootstrap/startup.py
+    - src/aieos_bootstrap/writer.py
+    - tests/integration/test_writer_files.py
+    - tests/unit/test_cli.py
+    - tests/unit/test_cli_init.py
+    - tests/unit/test_cli_readopt.py
+    - tests/unit/test_execution_status.py
+    - tests/unit/test_startup.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0235-a-refused-log-refuses-every-launch-with-no-readopt-command.md
+    - docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md
+    - docs/specs/spec-01-state-and-event-model.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/eventlog.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/recovery.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_bootstrap/launcher.py
+  - src/aieos_bootstrap/recovery.py
+  - src/aieos_bootstrap/done.py
+  - src/aieos_bootstrap/eventlog.py
+  - src/aieos_bootstrap/resume_check.py
+  - src/aieos_bootstrap/engines/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      aieos readopt --root <path> writes nothing. It prints which state holds (the watermark covers the log; a line
+      without its submission row holds it back; the log does not begin with the watermark's bytes; the row is out of
+      form), the length and the SHA-256 of the log, and, when a re-adoption is possible, the number of task.submitted
+      lines it would take, not verified; --json gives the same as one line. Exit 0.
+  - AC2: >-
+      With --adopt <SHA-256> the command calls startup.readopt once, with the recorder "aieos cli readopt", the clock's
+      time and that value. startup.readopt refuses with reason "changed", before any append, when the log it reads has
+      another SHA-256, and hands the SHA-256 of the log it read to writer.append_event as expected_log_sha256, so a log
+      changed before the append is refused too with nothing written. Exit 0 when adopted or when there was nothing to
+      adopt; a call of startup.readopt without the value behaves as before, but for that guard and for the
+      finding on a missing store or a missing watermark row, which becomes two findings, one for each.
+  - AC3: >-
+      Each refusal has a test and gives exit 1: inside a runtime, with --adopt and without, before the core is asked; no
+      store; no watermark row; a damaged log; another SHA-256; a log changed before the append; a raise and an answer
+      out of form. A wrong form is exit 2: no --root, a value that is not 64 lowercase hex characters, a flag given twice,
+      any other flag, and --adopt with another command.
+  - AC4: >-
+      The two findings of step 0 that refuse a start (the log does not begin with the watermark's bytes; the row is
+      malformed) end by naming aieos readopt. Nothing else of recover changes.
+  - AC5: >-
+      One test over the writer's real log and store, in tests/integration/test_writer_files.py, where the workflow's rule
+      allows a temporary folder: a cut log refuses the start; the display writes nothing; another SHA-256 and a log
+      changed between the core's read and its append leave the log and the watermark as they were; the SHA-256 shown
+      adopts the log, and the next start recovers.
+  - AC6: >-
+      Of the tests that stood at the base, these change and no others. test_cli.py test_imports, test_cli_init.py
+      test_the_other_commands_still_parse and test_execution_status.py test_the_cli_docstring_and_usage gain the command
+      or the module. In test_startup.py the stand-in writer and the stand-in appends of
+      test_readopt_says_whether_the_record_stands and
+      test_readopt_refuses_arguments_out_of_form_and_an_append_not_made take the new keyword. In
+      test_writer_files.py three citations of lines in docstrings and comments and the import list change.
+  - AC7: >-
+      The docstrings of the three modules say what the code does. No file outside the write set changes; the whole suite,
+      one module per run, passes in a clone; no added line holds CR, tab, a non-ASCII character, a token or an address;
+      bandit and pyflakes, as the workflow runs them, are clean; the CI of the task branch succeeds and names TASK-369.
+  - AC8: >-
+      Reviews, stated at acceptance: a Haiku 5.5 review and a decision_agent_review. Each review brief asks by name
+      whether any code ends the process early, prints test-result lines, replaces the runner or writes files that a
+      later step reads (D-11784 (3)); the acceptance gives the counts of tests run and skipped, and the known limits.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 600k, wall_time: 4h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC8, INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
