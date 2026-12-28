@@ -398,6 +398,14 @@ class TheSecondDerivation(unittest.TestCase):
             out, seen, _ = judged([answer], ids, **more)
             self.assertEqual((out['result'], seen), ('evaluated', [{'P-CRED': 'PASS'}]), (more, out['findings']))
 
+    def test_one_lowered_record_among_two_gives_no_status(self):
+        """D-11804: every external CI record of the evaluated commit must keep its class, not one of them."""
+        answer = fetched()
+        for job, wanted in (('91', STATUS), ('92', {'P-CRED': 'PASS'})):
+            other = gate_record('r-other', ci_run={'run_id': '47', 'job_id': job, 'step': '3'})
+            out, seen, _ = judged([answer, other], [answer['record_id']])
+            self.assertEqual((out['result'], seen[-1]), ('evaluated', wanted), (job, out['findings']))
+
     def test_a_status_that_is_no_dict_gives_no_p_cred_in_the_second_derivation(self):
         answer = fetched()
         _, seen, _ = judged([answer], [answer['record_id']], status=[('P-CRED', 'PASS')])

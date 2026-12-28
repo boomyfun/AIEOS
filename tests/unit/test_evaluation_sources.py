@@ -7,6 +7,8 @@ repository's working tree through pathlib's read_bytes; no test here runs Git, w
 """
 
 import ast
+import copy
+import datetime
 import hashlib
 import json
 import pathlib
@@ -14,8 +16,9 @@ import sys
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import (base_files, base_inputs, eval_inputs, evaluation, evaluation_derive, evaluation_policy,
-                             evaluation_sources, gitread, governor, intent_map, scope_reconcile)
+from aieos_bootstrap import (base_files, base_inputs, eval_inputs, evaluate_command, evaluation,
+                             evaluation_derive, evaluation_intake, evaluation_policy, evaluation_sources, eventlog,
+                             gate_records, gitread, governor, intent_map, records, scope_reconcile, writer)
 
 HERE = pathlib.Path(__file__).resolve()
 ROOT = str(HERE.parents[2])
@@ -1778,6 +1781,117 @@ class TASK365TheLevelsOfThePolicy(Base):
         self.assertNotIn('levels', sources)
         self.assertNotIn('levels', values)
         self.assertEqual(sources['level_version'], 'L1:' + sources['policy_version'])
+
+
+class TASK367TheCommandAtL2(Base):
+    """D-11804: ``aieos evaluate`` reaches row 4 under the evidence profile that the governor derives from the
+    repository's own policy text, changed in memory in three places: auto_accept of low turned to true (the switch is
+    the owner's and is false in the repository), levels with low at L2, and a p_cred line. Stand-ins: Git in memory
+    (with a made-up matrix row, task contract and traced document), the CI intake, the reader of the CI run and the
+    event log. The held decision and the reviews are made up: nothing here shows that a review happened (the limits of
+    evaluation_intake and held_decision_record)."""
+
+    NOW = datetime.datetime(2026, 11, 26, 12, 0, 0, tzinfo=datetime.timezone.utc)
+    FENCE = {'epoch': 'e0', 'counter': 1}
+
+    def setUp(self):
+        self.build('true')
+
+    def build(self, low):
+        """The stand-ins of one run; low is the text of auto_accept of the class low."""
+        line = 'p_cred: {result: PASS, record: docs/measurements/made-up.md}\n'
+        levels = TASK365TheLevelsOfThePolicy
+        policy = levels('test_row_4_needs_both_statuses').policy().replace(levels.TWO, levels.TWO + line)
+        self.assertEqual(policy.count('\nauto_accept:\n  low: true\n'), 1)
+        policy = policy.replace('\nauto_accept:\n  low: true\n', '\nauto_accept:\n  low: %s\n' % low)
+        alpha = 'alpha\n'
+        files = dict(REAL, **{POLICY: policy, 'docs/a.md': alpha, ES.DM_PATH: '# DM\n\n' + dm_row('docs/a.md', alpha)})
+        self.git = Git()
+        base = self.git.commit(self.git.tree_of(files), message='policy\n')
+        contract = ('task: %s\ncontract_version: v1\nrisk: low\nowner_kept_act: false\ntraces_to:\n  - docs/a.md\n'
+                    'write_set:\n  paths:\n    - docs/History/x.md\nread_set:\n  paths:\n    - docs/a.md\n'
+                    'acceptance_criteria:\n  - AC1: x\nverification_plan:\n  - {gate: G0, check: scope}\n'
+                    '  - {gate: G1, check: build}\n  - {gate: G1, check: lint}\ninput_state:\n  base_commit: %s\n'
+                    '  intent_versions:\n    docs/a.md: %s\nautonomy:\n  budgets:\n    retries: 1\n'
+                    % (TASK, base, sha(alpha)))
+        self.head = self.git.commit(self.git.tree_of(dict(files, **{CONTRACT_PATH: contract, 'docs/History/x.md': 'x'})),
+                                    parents=(base,), message=message_of())
+        self.git.diffs[self.head] = b'docs/History/x.md\x00'
+        self.log = b''
+        digest = hashlib.sha256(contract.encode('utf-8')).hexdigest()
+        self.add('task.approved', {'contract_version': 'v1', 'contract_hash': digest, 'approval_record': 'rec-a'}, 'a1')
+        self.add('task.submitted', {'commit': self.head, 'compensating': False, 'requested_model': 'model-b'}, 's1',
+                 fencing_token=self.FENCE, lease={'task_id': TASK, 'fencing_token': self.FENCE,
+                                                  'expires_at': self.NOW + datetime.timedelta(hours=1)})
+        names = []
+        for steps in gate_records.DEFAULT_CHECK_MAP.values():
+            names += [n for n in steps if n not in names]
+        steps = [{'name': n, 'conclusion': 'success', 'job_id': 91, 'number': i} for i, n in enumerate(names, 1)]
+        said = 'checks\tG0 task detection (the contract commit on main)\t' + STAMP + ' '
+        output = ('##[endgroup]', 'G0 detect: task %s contract commit %s base %s' % (TASK, base, base),
+                  'G0 contract sha256 ' + digest)
+        self.run_of = {'run_id': 47, 'attempt': 1, 'head_sha': self.head, 'event': 'push', 'status': 'completed',
+                       'head_branch': 'task/' + TASK, 'workflow_path': '.github/workflows/aieos-checks.yml',
+                       'conclusion': 'success', 'steps': steps,
+                       'log': ''.join(said + text + '\n' for text in output) + GOOD_LOG}
+        self.answer = {'result': 'read', 'reason': None, 'run': {
+            'id': 47, 'head_sha': self.head, 'head_branch': 'task/' + TASK, 'event': 'push',
+            'path': '.github/workflows/aieos-checks.yml', 'run_attempt': 1, 'status': 'completed',
+            'conclusion': 'success'}, 'jobs': [{'id': 91, 'name': 'checks', 'conclusion': 'success', 'steps': [
+                {'number': s['number'], 'name': s['name'], 'conclusion': 'success'} for s in steps]}]}
+
+    def add(self, event_type, payload, event_id, **more):
+        made = eventlog.append(self.log, event_type, payload, event_id, self.NOW, task_id=TASK, **more)
+        self.assertEqual(made.result, 'appended', made.findings)
+        self.log += made.line
+
+    def append(self, root, event_type, payload, event_id, appended_at, recorder, task_id=None, fencing_token=None,
+               expected_log_sha256=None):
+        made = eventlog.append(self.log, event_type, payload, event_id, appended_at, task_id=task_id,
+                               recorder=recorder, fencing_token=fencing_token)
+        if made.result == 'appended':
+            self.log += made.line
+        return made
+
+    def evaluate(self, reviews=True):
+        self.add('record.added', {
+            'record_id': 'held-decision-D-1-' + 'd' * 64, 'fact_kind': 'observation',
+            'source_class': 'deterministic_tool_local', 'recorder': 'aieos cli decision record', 'subject': TASK,
+            'evidence_type': records.HELD_DECISION_TYPE, 'held_decision': {
+                'decision_id': 'D-1', 'file_sha256': 'd' * 64, 'model': 'model-d', 'session': 's', 'line': 1}}, 'h1')
+        common = {'commit': self.head, 'outcome': 'pass', 'decision_ref': 'D-1'}
+        entries = [dict(common, dimension=d, evidence_type='decision_agent_review', basis='made up',
+                        stands_for='human_review') for d in ('GOV-004', 'GOV-005', 'OPS-002')]
+        entries += [dict(common, dimension=d, evidence_type='other_model_review',
+                         models={'reviewer': 'model-a', 'implementer': 'model-b'}) for d in ('SEC-002', 'OPS-003')]
+        intake = {'result': 'present', 'runs': [self.run_of], 'files': [{'name': 'run-47-1.log', 'sha256': 'f' * 64}],
+                  'findings': []}
+        with mock.patch.object(evaluation_intake, 'read_ci_data', lambda *a: copy.deepcopy(intake)), \
+                mock.patch.object(writer, 'read_log', lambda root: self.log), \
+                mock.patch.object(writer, 'append_event', self.append):
+            out = evaluate_command.evaluate(ROOT + '/no-such-root', ROOT, TASK, '{"run-47-1.log": "x"}',
+                                            'aieos cli evaluate', self.NOW, read=self.git,
+                                            reviews_text=json.dumps(entries) if reviews else None,
+                                            fetch=lambda run_id: copy.deepcopy(self.answer))
+        self.assertEqual(out['result'], 'evaluated', out['findings'])
+        event = records.check_log(self.log).lines[-1].event
+        return out, event['payload']
+
+    def test_the_command_reaches_row_4(self):
+        out, decision = self.evaluate()
+        self.assertEqual((out['decision'], out['next_task_state'], decision['table_row']), ('ACCEPT', 'ACCEPTED', 4))
+        self.assertEqual([entry['dimension'] for entry in decision['profile_used']],
+                         ['functional', 'GOV-004', 'GOV-005', 'SEC-002', 'OPS-002', 'OPS-003'])
+        self.assertEqual(len(decision['ci_read_in_run']), 1)
+
+    def test_without_the_reviews_the_same_command_does_not_accept(self):
+        out, decision = self.evaluate(reviews=False)
+        self.assertEqual((out['decision'], decision['table_row']), ('INSUFFICIENT_EVIDENCE', 3))
+
+    def test_with_the_switch_left_off_the_same_command_does_not_accept(self):
+        self.build('false')
+        out, decision = self.evaluate()
+        self.assertEqual((out['decision'], decision['table_row']), ('NEEDS_REVIEW', 5))
 
 
 if __name__ == '__main__':
