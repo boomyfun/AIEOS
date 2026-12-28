@@ -1,0 +1,102 @@
+# Task contract TASK-371 (point (v) of DEF-0162: tests that pin the inputs of the base-tests step, the two outputs of G0 detect and the order of the steps; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-28; the next free id after docs/tasks/TASK-370.yaml).
+# Authority: DEF-0162's Log of 2026-12-28 on TASK-364 (D-11782, D-11784: "The next clean-up task takes (v)"); D-11871; the decision that approves this contract.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 1 test file. Point (v) has five parts: the values of the base-tests step's env and a further env key (AC1); "id: g0" (AC2); the values that detect writes (AC3); the whole order of the steps (AC4).
+# NOT IN THIS TASK: any file under .github/ and under src/; the points (i) to (iv) and point (c) of DEF-0162, so the item stays open; the other two workflows; the env, permissions and runner of the job.
+# RULE 23: git grep -l -E 'test_ci_step_forms|G0 task detection|G0 detect|steps\.g0|GITHUB_OUTPUT|base[- ]tests|order of the steps' -- docs/Deferred at the base: 18 files, sha256 of that list 33edb89f853c34ed9862a77ff605b141c2d0d58bd585f02d6c3b83650ffceb06; 5 of them open. DEF-0162: taken in part: its point (v). DEF-0024: not taken (5): it names GITHUB_OUTPUT for a check of the conformance runs and a sentence of the workflow's header; no test changes either. DEF-0115: not taken (3): what the steps do for a task commit pushed straight to main needs a design; this task pins the workflow as it is. DEF-0139: not taken (3): its item 5 is about which contract commit G0 detection reads, which does not change. DEF-0148: not taken (5): the hash that detect prints does not change.
+# BATCH (point (6) (c)): the third task of batch 36; it closes no item.
+# SIZE (rule 15): outside tests 0 files. Tests: 1 file, 110 added and 1 removed lines in the trial.
+# CHANGE CLASS: the evaluator changes (GOV-003: tests/integration/**), risk high (rule R3 as tests/**). No path is owner-kept by the workflow's list (OPS-002); owner_kept_act is false.
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high.
+# LOOSENS: nothing. Every test that stood in the file stays as it was; the module docstring names the new tests.
+# KNOWN LIMITS: (1) a push that changes the workflow and this test file together is not refused; the decision on the exact diff of a change under .github/ (DM A66) stands against that; (2) the tests compare text: they do not run a step and do not show what the runner does with it; (3) of the script of detect they pin the function that writes, its calls, the lines from its start to the output without a task, and where the task's id and the parent are bound, not every line between; tests/integration/test_g0_detect_copies.py pins others; (4) of the script of the base-tests step they add the first four lines; (5) the env of the job and of the workflow is not pinned: a key TASK or BASE_COMMIT there is overridden by the step's own; another key there, such as one the shell reads at its start, is not refused; (6) code of the pushed commit that runs in an earlier step can still change what a later step reads on the same runner (points (ii) and (iii)); (7) from now on every new, renamed or moved step of the workflow also changes this file.
+task: TASK-371
+contract_version: v1
+task_type: implementation
+objective: >-
+  A push that gives the base-tests step another task or base value, takes away the id or the outputs it reads, or adds,
+  removes or moves a step of the workflow makes a test fail unless it also changes that test.
+traces_to:
+  - docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md
+input_state:
+  base_commit: 66de64b8c1a94d98daef046fc3a943dac556d3ed
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md: 437f5ba3d7fe33af2c634c7a69af23e44f68f162b39599984108083f64dc7d32
+write_set:
+  paths:
+    - tests/integration/test_ci_step_forms.py
+read_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - docs/Deferred/DEF-0162-the-base-tests-step-can-end-with-0-on-a-partly-broken-run.md
+    - tests/integration/test_ci_main_steps.py
+    - tests/integration/test_g0_detect_copies.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/unit/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      One test holds every line of the base-tests step outside its script to exactly the lines of the base: its
+      condition, its folder, the two env entries TASK and BASE_COMMIT with the outputs task and base of the step g0, its
+      time limit and the script's key. A fixed value such as none, another output, a missing entry and a further env key
+      each make it fail. The same test holds the first four lines of the script, up to the refusal of a base that is not
+      40 characters long, so no line before them can set either value.
+  - AC2: >-
+      One test holds every line of the G0 detect step outside its script to exactly the lines of the base, with
+      "id: g0" and the one env entry AIEOS_ARGS with detect; it fails when another step has that id too, and holds the
+      two last lines of the script, which run the function that the argument names.
+  - AC3: >-
+      One test holds the function that writes the two outputs, its two calls and no third: none with an empty base, in
+      the lines from the start of detect that decide that no pushed commit outside main names a task, and at the end of
+      detect the task with the first parent of its contract commit. It fails when either name is bound a second time.
+  - AC4: >-
+      One test holds that the workflow has one job and that its steps are exactly the 27 of the base in their order, 19
+      that only check before 8 that run code of the pushed commit, each with a name. A step added with or without a
+      name, removed, renamed, doubled or moved makes it fail.
+  - AC5: >-
+      The acceptance shows, from a scratch clone at the accepted commit, that the four tests pass on the workflow of the
+      base and that each of at least 40 changed copies of it is refused, with the changed copies listed and with what the
+      base's version of the file says of each.
+  - AC6: >-
+      No file outside the write set changes; every test that stood at the base passes, in this file and in the whole
+      suite, one module per run, in a clone; no added line holds CR, tab, a non-ASCII character, a token or an address;
+      bandit and pyflakes, as the workflow runs them, are clean; the CI of the task branch succeeds and names TASK-371.
+  - AC7: >-
+      Reviews, stated at acceptance: a Haiku 5.5 review and a decision_agent_review. Each review brief asks by name
+      whether any code ends the process early, prints test-result lines, replaces the runner or writes files that a
+      later step reads (D-11784 (3)); the acceptance gives the counts of tests run and skipped, and the known limits.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 2h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, AC7, INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
