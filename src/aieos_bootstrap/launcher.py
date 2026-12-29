@@ -160,6 +160,11 @@ the grant):
    log_seq, task_state and approved_contract_hash;
    code_sha256 the SHA-256 of src/aieos_bootstrap/resume_check.py's text at HEAD encoded as UTF-8 (base_files).
    A reader's findings give "refused" with no adapter.start call.
+6a. The granted reading (task TASK-374; specification 2 section 7.1; decision matrix row A106): when the step
+   "declaration" gave "low", adapter_declaration.granted_reading judges the contract of step 6 and the policy file at
+   HEAD; when it answers "critical", that value takes the place of "low" in the inputs of this one start. Its lines,
+   the granted one and, for a drafting task with no grant, the refused one, begin "declaration: " and are kept after
+   the scope lines, so the answer of every such start shows them.
 7. adapter.start, which opens the session row and runs execution.execute (the Resume Check, its record, its state
    effect and the grant on CONTINUE or CONTINUE_WITH).
 8. When no fencing token was granted and the row was opened (adapter.start's reason neither "argument" nor
@@ -204,13 +209,14 @@ The rulings, each this task's choice (decisions D-2673, D-2675, D-2681):
   read_declaration gives low (the only tier it names), absent (no tier, when there is no declaration), or refused or
   error (no tier; the launcher then refuses with reason "declaration"), and a declaration is unmeasured and read at
   its weakest (low), so a task above low is never granted through the core until the owner's measurement is
-  backed; a caller that passes its own read_declaration chooses the answer, as the tests do with a stand-in that may
-  answer a higher tier only to exercise the path.
+  backed, but for the one drafting task of step 6a, which the policy file grants by name (TASK-374); a caller that
+  passes its own read_declaration chooses the answer, as the tests do with a stand-in that may answer a higher tier
+  only to exercise the path.
 - A dependency not DONE makes check 5 fire BLOCKED on the grant path (DEF-0099); a dependency's stale_evidence is
   checked for form only (DEF-0100).
 - Each run, the log is read twice: once here, whose bytes go to task_view and log_inputs, and once by execute; a
-  change between the reads gives execute's "inputs" refusal, which fails closed, as does a lease taken between
-  task_view and execute.
+  change between the reads gives execute's "inputs" refusal, which fails closed. A lease taken between task_view and
+  execute fails closed too: execute reads it, finds that it is not this session's own and refuses with reason "lease".
 
 Stated limits: the observed read-set record is written at four call places: end writes it at the normal end and for the
 gone session at the end after a violation or an expiry, with the reads' removal (TASK-089), start's step 1a writes it at
@@ -751,6 +757,17 @@ def _declaration(read_declaration, repo, head, adapter_name):
         repr(result) if isinstance(result, str) else type(result).__name__)] + more
 
 
+def _granted_reading(repo, head, inputs, read):
+    """Step 6a (TASK-374): the lines of the granted reading; a granted one puts its tier in inputs' runtime. Only the
+    tier "low" is ever replaced, so a missing declaration and a stand-in's higher tier stay as they are."""
+    if inputs['runtime']['max_risk'] != 'low':
+        return []
+    got = adapter_declaration.granted_reading(repo, head, inputs['contract'], read)
+    if got['max_risk'] is not None:
+        inputs['runtime'] = dict(inputs['runtime'], max_risk=got['max_risk'])
+    return ['declaration: %s' % f for f in got['findings']]
+
+
 def _gone_session(root, task_id, session_id, now, recorder, session_leases, stored_reads, remove_reads,
                   observe_gone):
     """Step 1a for one listed session (TASK-090 AC4 to AC6): its "gone_records: <session_id>: " lines. _path,
@@ -913,6 +930,7 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
         inputs, code_sha256, found = _inputs(repo, head, task_id, log, read, adapter_name, max_risk, view)
         if found:
             return _result('refused', 'inputs', found, session_id, head, gone=gone)
+        gone = list(gone) + _granted_reading(repo, head, inputs, read)
         step = 'start'
         started = start(root, task_id, session_id, holder, inputs, code_sha256, expires_at, recorder, now,
                         start_session=start_session, read_log=read_log, append=append, grant=grant, release=release,

@@ -95,6 +95,13 @@ copy of the rule in this module refuses ("argument"). It has no caller in the ta
 into Git comes after the task's acceptance, and changing a declaration needs a later task (the function cannot replace
 a file).
 
+Task TASK-374 (DEF-0120) adds ``replace_policy(root, old_sha256, text)``, the one function of this module that empties a
+file: it replaces the bytes of ``<root>/.aieos/project.yaml`` and of no other file (it takes no path), only when the
+file's bytes have the SHA-256 that the caller gives. It empties the file and writes the new text in one open handle, so
+it is not atomic: a cut between the two leaves the file empty or with a first part of the new text, which the next call
+with that content's SHA-256 replaces; the earlier bytes are then in Git only, if they were committed. An empty file has
+no declaration, and a first part can hold no list that the new text does not begin with. It has no caller in its task.
+
 Task TASK-290 (specification 1 revision 6 sections 7 and 8; specification 2 revision 32 section 3; DEF-0214) adds the
 fifth table submissions (task_id, fencing_epoch, fencing_counter, commit_id, recorded_at), at most one row for each
 commit_id, and two functions: ``record_submission``, which records the row of a commit taken for submission only while
@@ -1696,6 +1703,9 @@ _POLICY_FORBIDDEN = re.compile('[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\ufeff\\u2028
 _POLICY_LAYOUT = 'layout: the project-state directory is not an existing folder'
 _POLICY_LINK = 'link: a link, or a path that resolves elsewhere'
 _POLICY_EXISTS = 'exists: the policy file is not empty'
+_POLICY_ABSENT = 'absent: there is no policy file to replace'
+_POLICY_CHANGED = 'changed: the policy file does not have the given SHA-256'
+_POLICY_SHA = re.compile('[0-9a-f]{64}')
 
 
 def _write_policy_links(root, path):
@@ -1707,6 +1717,18 @@ def _write_policy_links(root, path):
             return True
     expected = os.path.join(os.path.realpath(root), STATE_DIR, os.path.basename(path))
     return os.path.normcase(os.path.realpath(path)) != os.path.normcase(expected)
+
+
+def _policy_data(text):
+    """The text's UTF-8 bytes, or a raise when the text is out of write_policy's form."""
+    if not (isinstance(text, str) and text):
+        raise TypeError('text is not a non-empty str')
+    data = text.encode('utf-8')
+    if len(data) > _POLICY_CAP:
+        raise ValueError('text is over the cap')
+    if _POLICY_FORBIDDEN.search(text) is not None:
+        raise ValueError('text holds a forbidden character')
+    return data
 
 
 def write_policy(root, text):
@@ -1722,13 +1744,7 @@ def write_policy(root, text):
     limit). The result is a StoreResult: "done" with value ".aieos/project.yaml", or "refused" with one finding naming
     an exception's type, never caller text. No exception escapes."""
     try:
-        if not (isinstance(text, str) and text):
-            raise TypeError('text is not a non-empty str')
-        data = text.encode('utf-8')
-        if len(data) > _POLICY_CAP:
-            raise ValueError('text is over the cap')
-        if _POLICY_FORBIDDEN.search(text) is not None:
-            raise ValueError('text holds a forbidden character')
+        data = _policy_data(text)
     except Exception as e:
         return _named('argument', e)
     try:
@@ -1745,6 +1761,57 @@ def write_policy(root, text):
         with open(path, 'ab') as f:
             if f.tell() > 0:
                 return _refused('exists', _POLICY_EXISTS)
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        with open(path, 'rb') as f:
+            back = f.read()
+        if back != data:
+            return _refused('unwritable', 'unwritable: the read-back differs')
+    except Exception as e:
+        return _named('unwritable', e)
+    return StoreResult('done', value='%s/%s' % (STATE_DIR, _POLICY_FILE))
+
+
+def replace_policy(root, old_sha256, text):
+    """Replace the bytes of <root>/.aieos/project.yaml by the text's UTF-8 bytes (task TASK-374; DEF-0120). Core-only;
+    it has no caller in its own task.
+
+    In order: old_sha256 64 lowercase hex digits and text in write_policy's form ("argument"); root an existing folder
+    ("root"); root/.aieos an existing folder ("layout"); the link check of write_policy ("link"); the path an existing
+    regular file, else "absent" with nothing made; its bytes read, and a SHA-256 other than old_sha256 refuses
+    ("changed") with nothing written; then, in one handle opened in append mode, a size other than that of the bytes
+    read refuses ("changed"), the file is emptied, the new bytes are written, flushed and synced, and read back, which
+    must give the same bytes ("unwritable"). The check and the write are two steps: a writer of the same size between
+    them is not seen. The result is a StoreResult: "done" with value ".aieos/project.yaml", or "refused" with one
+    finding, an exception named by its type only, never caller text. No exception escapes."""
+    try:
+        if not (isinstance(old_sha256, str) and _POLICY_SHA.fullmatch(old_sha256)):
+            raise ValueError('old_sha256 is not 64 lowercase hex digits')
+        data = _policy_data(text)
+    except Exception as e:
+        return _named('argument', e)
+    try:
+        _check_root(root)
+    except Exception as e:
+        return _named('root', e)
+    folder = os.path.join(root, STATE_DIR)
+    path = os.path.join(folder, _POLICY_FILE)
+    try:
+        if not os.path.isdir(folder):
+            return _refused('layout', _POLICY_LAYOUT)
+        if _write_policy_links(root, path):
+            return _refused('link', _POLICY_LINK)
+        if not os.path.isfile(path):
+            return _refused('absent', _POLICY_ABSENT)
+        with open(path, 'rb') as f:
+            old = f.read()
+        if hashlib.sha256(old).hexdigest() != old_sha256:
+            return _refused('changed', _POLICY_CHANGED)
+        with open(path, 'ab') as f:
+            if f.tell() != len(old):
+                return _refused('changed', _POLICY_CHANGED)
+            f.truncate(0)
             f.write(data)
             f.flush()
             os.fsync(f.fileno())

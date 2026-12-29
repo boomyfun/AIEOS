@@ -1678,6 +1678,96 @@ class TASK086AC10Modules(Base):
         self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.Assert)])
 
 
+class TASK374GrantedReading(Base):
+    """Step 6a of launcher.start (task TASK-374) over a repository whose head holds the policy file: the declaration and
+    the grant are read by the real code from the stand-in's commits."""
+
+    GRANT = 'granted_work: [drafting]\n'
+    LIST = ('adapters:\n  - adapter: unit\n    tier: T3\n    configuration: {runtime: unit, platform: windows-native, '
+            'version: 1.0, settings: sha256:abc}\n    capabilities: {}\n'
+            '    assurance: {preventive: none, runtime: none, posthoc: none}\n    max_risk: low\n')
+    RULES = POLICY.replace('risk_rules:\n', 'risk_rules:\n  - match: { paths: ["docs/**"] }\n    risk: low\n')
+    SHOWN = ('declaration: granted reading: critical for this task alone, the drafting of INT-007 (granted_work in the '
+             'policy file)')
+    NOT_SHOWN = ('declaration: no granted reading: the policy file does not grant the drafting of INT-007 in the one '
+                 'form')
+
+    def world(self, policy, text=None):
+        repo = Repo()
+        first = repo.commit({'src/aieos_bootstrap/mod.py': 'X = 1\n'}, message='base')
+        if text is None:
+            text = launcher._run_contract('drafting', TASK, first, 'INT-007', (), 'false')
+        tree = {'src/aieos_bootstrap/mod.py': 'X = 1\n', 'docs/pre-genesis/constitution.md': CONSTITUTION,
+                'docs/specs/risk-rules-gov-aieos.md': self.RULES, 'src/aieos_bootstrap/resume_check.py': RC_TEXT,
+                'docs/tasks/%s.yaml' % TASK: text.replace('BASE', first)}
+        if policy is not None:
+            tree[writer.STATE_DIR + '/project.yaml'] = policy
+        repo.head = repo.commit(tree, [first], 'head')
+        return repo
+
+    def launch(self, repo, **over):
+        c = calls_for(repo, approved_log(repo), end=ended())
+        kw = {'read_declaration': lambda root, head, name: adapter_declaration.read_declaration(root, head, name, repo)}
+        return launch(c, stub=('end',), **dict(kw, **over)), c
+
+    def record(self, c):
+        return next(call[1][2] for call in c.of('append') if call[1][1] == 'decision.execution')
+
+    def test_a_granted_drafting_task_is_leased(self):
+        """TASK-086 AC1, as TASK-374 AC3 adds to it: with the grant at HEAD the drafting task of aieos run, risk
+        critical, is leased; the decision record shows max_risk critical and the answer shows the granted reading."""
+        r, c = self.launch(self.world(self.LIST + self.GRANT))
+        self.assertEqual(r['result'], 'granted', r['findings'])
+        self.assertIn(self.SHOWN, r['findings'])
+        self.assertEqual(check_of(self.record(c), 7)['detail'], 'max_risk critical covers the task risk critical')
+
+    def test_without_the_grant_nothing_changes(self):
+        """TASK-086 AC1, as TASK-374 AC3 adds to it: the same task with no grant or a broken one stays at low and gets
+        no lease; the answer says why."""
+        for text in (self.LIST, self.GRANT + self.LIST + self.GRANT, self.LIST + self.GRANT[:-1] + ' \n'):
+            with self.subTest(text=text):
+                r, c = self.launch(self.world(text))
+                self.assertEqual((r['result'], r['decision']), ('not granted', 'STOP: runtime insufficient'))
+                self.assertIn(self.NOT_SHOWN, r['findings'])
+                self.assertEqual(check_of(self.record(c), 7)['detail'],
+                                 'max_risk low is below the task risk critical')
+
+    def test_a_missing_or_malformed_declaration_comes_first(self):
+        """TASK-086 AC1, as TASK-374 AC3 adds to it: with a grant but no declaration check 7 says so; with a malformed
+        list the start is refused; no lease and no line of the granted reading in either."""
+        r, c = self.launch(self.world(self.GRANT))
+        self.assertEqual(r['result'], 'not granted')
+        self.assertEqual(check_of(self.record(c), 7)['detail'], 'the runtime has no declaration')
+        self.assertFalse([f for f in r['findings'] if 'granted reading' in f])
+        r, c = self.launch(self.world(self.LIST + self.LIST[10:] + self.GRANT))
+        self.assertEqual((r['result'], r['reason']), ('refused', 'declaration'))
+        self.assertFalse([f for f in r['findings'] if 'granted reading' in f])
+
+    def test_the_task_of_aieos_import_stays_at_low(self):
+        """TASK-086 AC1, as TASK-374 AC3 adds to it: the drafting contract of aieos import, by its own template, gets
+        no lease and no line, with the grant in place."""
+        text = launcher._IMPORT_TEMPLATE % {'task': TASK, 'head': 'BASE', 'state': writer.STATE_DIR}
+        r, c = self.launch(self.world(self.LIST + self.GRANT, text))
+        self.assertEqual((r['result'], r['decision']), ('not granted', 'STOP: runtime insufficient'))
+        self.assertFalse([f for f in r['findings'] if 'granted reading' in f])
+
+    def test_a_task_of_another_type_stays_at_low(self):
+        """TASK-086 AC1, as TASK-374 AC3 adds to it: the same contract with another task type gets no lease, with the
+        grant in place."""
+        text = launcher._run_contract('drafting', TASK, 'BASE', 'INT-007', (), 'false')
+        text = text.replace('task_type: drafting', 'task_type: implementation')
+        r, _ = self.launch(self.world(self.LIST + self.GRANT, text))
+        self.assertEqual((r['result'], r['decision']), ('not granted', 'STOP: runtime insufficient'))
+
+    def test_only_low_is_replaced(self):
+        """TASK-086 AC1, as TASK-374 AC3 adds to it: a tier above low from a stand-in of the declaration stays as it
+        is, and the policy file is not asked for the grant."""
+        repo = self.world(self.LIST + self.GRANT)
+        with mock.patch.object(adapter_declaration, 'granted_reading', side_effect=AssertionError):
+            r, _ = self.launch(repo, read_declaration=lambda *a, **k: declared('high'))
+        self.assertEqual((r['result'], r['decision']), ('not granted', 'STOP: runtime insufficient'))
+
+
 class TASK086AC12Docstrings(Base):
     def test_the_new_module(self):
         """TASK-086 AC12, as TASK-089 AC11, TASK-090 AC10 and TASK-117 AC3 change it: launcher.py's docstring holds seven

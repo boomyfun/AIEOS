@@ -48,7 +48,24 @@ the block are checked on the read path, by claude_code_shell_allow.read_policy_t
 GRAMMAR END
 A well-formed block gives low for an adapter that has an item and none for any other id, whatever tier and assurance
 the item states within the sets above, and even when its max_risk is critical or it has a measurement key; the result
-is never above low.
+of these two functions is never above low.
+
+``granted_reading(repo, base, contract, run=None)`` (task TASK-374; specification 2 section 7.1, the granted reading;
+decision matrix row A106) is the one exception, for one task: it returns a mapping with exactly max_risk and findings,
+max_risk "critical" or None, and findings the lines that the launcher shows. It is "critical" only when all of this
+holds: the contract's task_type is ``drafting``; its write_set.paths holds exactly the three names that ``aieos run``
+gives, ``docs/proposals/<id>-requirement.md``, ``-specifications.md`` and ``-tasks.md``, with one same id INT-<digits>;
+and the policy file at the base holds the grant (``holds_grant``). A contract of another form gives None, no finding and
+no read. The caller has read the declaration first and asks only when that gave "low" (condition (1) of the
+specification); this function does not read the declaration.
+``holds_grant(text)`` is True only when the text has exactly one line, comments aside, in which the letters
+"grantedwork" stand in this order once case and every character but a letter or a digit are dropped, that line's whole
+text is ``granted_work: [drafting]``, and the next line that is not skipped (g1), if there is one, is a top-level line
+(g2), so the grant stands neither inside the adapters list nor before a line that continues it.
+Limits of the granted reading: a mention of "granted work" in any other line that is no comment, a measurement value
+for one, takes the grant away; whether the log holds the intent of that id is not checked (the specification does not
+ask it: the contract is approved by its hash, and it can write the three proposal files only); the reading is no
+statement about the runtime, and no measurement resolves.
 """
 
 import re
@@ -96,6 +113,10 @@ _ASSURANCE = re.compile('\\{preventive: (?:none|weak|strong), runtime: (?:none|w
 _CAPABILITY = re.compile('([a-z][a-z0-9_]*): (?:true|false)')
 _PRINTABLE = re.compile('[ -~]*')
 _TOP = re.compile('[!-~]')
+_GRANT = 'granted_work: [drafting]'
+_GRANT_LETTERS = 'grantedwork'
+_NOT_LETTERS = re.compile('[^a-z0-9]')
+_PROPOSAL = re.compile('docs/proposals/(INT-[0-9]+)-requirement[.]md')
 
 
 class _Bad(Exception):
@@ -229,6 +250,51 @@ def declared_max_risk(text, adapter):
         return _result('error', None, [bad.finding])
     except Exception as exc:
         return _result('error', None, ['entry: ' + type(exc).__name__])
+
+
+def holds_grant(text):
+    """True when a policy text grants the drafting of a task list in its one form; see the module docstring."""
+    if type(text) is not str:
+        return False
+    lines = [raw for raw in text.split('\n') if not _skipped(raw)]
+    named = [i for i, raw in enumerate(lines) if _GRANT_LETTERS in _NOT_LETTERS.sub('', raw.lower())]
+    if len(named) != 1 or lines[named[0]] != _GRANT:
+        return False
+    after = lines[named[0] + 1:]
+    return not after or _top(after[0])
+
+
+def _drafting_id(contract):
+    """The intent id of a contract in the form of ``aieos run``'s drafting task, or None."""
+    if type(contract) is not dict or contract.get('task_type') != 'drafting':
+        return None
+    write_set = contract.get('write_set')
+    paths = write_set.get('paths') if type(write_set) is dict else None
+    if type(paths) is not list or len(paths) != 3 or not all(type(p) is str for p in paths):
+        return None
+    found = [m.group(1) for m in map(_PROPOSAL.fullmatch, paths) if m is not None]
+    if len(found) != 1:
+        return None
+    wanted = {'docs/proposals/%s-%s.md' % (found[0], part) for part in ('requirement', 'specifications', 'tasks')}
+    return found[0] if set(paths) == wanted else None
+
+
+def granted_reading(repo, base, contract, run=None):
+    """The granted reading of one task (TASK-374): a mapping with exactly max_risk and findings; see the module
+    docstring. Never raises an Exception."""
+    try:
+        intent_id = _drafting_id(contract)
+        if intent_id is None:
+            return {'max_risk': None, 'findings': []}
+        got = claude_code_shell_allow.read_policy_text(repo, base, run)
+        if type(got) is dict and got.get('result') == 'present' and holds_grant(got.get('text')):
+            return {'max_risk': 'critical', 'findings': [
+                'granted reading: critical for this task alone, the drafting of %s (granted_work in the policy file)'
+                % intent_id]}
+        return {'max_risk': None, 'findings': [
+            'no granted reading: the policy file does not grant the drafting of %s in the one form' % intent_id]}
+    except Exception as exc:
+        return {'max_risk': None, 'findings': ['no granted reading: a step raised %s' % type(exc).__name__]}
 
 
 def read_declaration(repo, base, adapter, run=None):

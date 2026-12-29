@@ -2243,7 +2243,8 @@ class R23TheNamesAtTheBase(unittest.TestCase):
         "_INIT_LAYOUT", "_write_contract", "_CONTRACT", "_write_policy" or "_POLICY", all above the TASK-066 marker. As
         TASK-161 AC1 widens it, the names APPEND_LOCK_TIMEOUT and _guard_refusal join, and no other. As task TASK-290
         widens it, record_submission, held_submissions, _CREATE_SUBMISSIONS, _PRE_SUBMISSIONS_TABLES and names that
-        begin "_submission" or "_SUBMISSION" join. As task TASK-300 widens it, the watermark's names join."""
+        begin "_submission" or "_SUBMISSION" join. As task TASK-300 widens it, the watermark's names join. As task
+        TASK-374 widens it, replace_policy and _policy_data join."""
         text = read(os.path.join(SRC, 'writer.py')).decode('utf-8')
         names = self.names(ast.parse(text))
         self.assertEqual(len(self.BASE), 94)
@@ -2262,7 +2263,7 @@ class R23TheNamesAtTheBase(unittest.TestCase):
                              '_WATERMARK_INSERT', '_SHA256', '_check_log_bytes', 'log_id', 'log_damaged',
                              'submitted_count', '_mark_row', 'watermark_covers', '_unanchored', '_set_mark',
                              '_advance', 'read_watermark', 'set_watermark', 'watermark_state',
-                             '_watermark_store'}:
+                             '_watermark_store', 'replace_policy', '_policy_data'}:
             self.assertTrue(name.startswith(('_session_leases', '_SESSION_LEASES', '_read_sessions', '_READ_SESSIONS',
                                              '_write_handoff', '_HANDOFF', '_init_layout', '_INIT_LAYOUT',
                                              '_write_contract', '_CONTRACT', '_write_policy', '_POLICY', '_submission',
@@ -3248,6 +3249,165 @@ class TASK117WritePolicy(unittest.TestCase):
         self.assertGreater(len(names), 10)
         for name in names:
             self.assertIn('TASK-117 AC4', getattr(type(self), name).__doc__ or '', name)
+
+
+class TASK374ReplacePolicy(unittest.TestCase):
+    """writer.replace_policy over real temporary folders (task TASK-374 AC4)."""
+
+    OLD = 'adapters:\n# caf' + chr(0xe9) + '\n'
+    TEXT = 'granted_work: [drafting]\nadapters:\n'
+    VALUE = '.aieos/project.yaml'
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+        self.addCleanup(self._tmp.cleanup)
+        self.path = os.path.join(self.root, '.aieos', 'project.yaml')
+
+    def made(self):
+        """Make the layout and the old policy file; give the SHA-256 of its bytes."""
+        self.assertEqual(writer.init_layout(self.root).result, 'done')
+        self.assertEqual(writer.write_policy(self.root, self.OLD).result, 'done')
+        return hashlib.sha256(self.OLD.encode('utf-8')).hexdigest()
+
+    def refused(self, r, reason, kept=True):
+        self.assertIsInstance(r, writer.StoreResult)
+        self.assertEqual((r.result, r.reason, len(r.findings)), ('refused', reason, 1), r)
+        self.assertTrue(r.findings[0].startswith(reason + ': '), r.findings)
+        if kept:
+            self.assertEqual(read(self.path), self.OLD.encode('utf-8'))
+
+    def files(self):
+        return sorted(os.path.join(here, leaf) for here, _, leaves in os.walk(self.root) for leaf in leaves)
+
+    def test_it_replaces_the_bytes_of_the_one_file(self):
+        """TASK-374 AC4: with the SHA-256 of the bytes there, the file holds exactly the new text's bytes, longer or
+        shorter, and no other file is made."""
+        old = self.made()
+        before = self.files()
+        for text in (self.TEXT * 9, 'a'):
+            r = writer.replace_policy(self.root, old, text)
+            self.assertEqual((r.result, r.reason, r.findings, r.value), ('done', None, (), self.VALUE))
+            self.assertEqual(read(self.path), text.encode('utf-8'))
+            old = hashlib.sha256(text.encode('utf-8')).hexdigest()
+        self.assertEqual(self.files(), before)
+
+    def test_another_content_is_refused(self):
+        """TASK-374 AC4: a SHA-256 of other bytes gives "changed" with the file as it was."""
+        self.made()
+        for other in ('0' * 64, hashlib.sha256(self.TEXT.encode('utf-8')).hexdigest()):
+            self.refused(writer.replace_policy(self.root, other, self.TEXT), 'changed')
+
+    def test_a_file_that_grew_after_the_read_is_refused(self):
+        """TASK-374 AC4: a size in the append handle other than that of the bytes read gives "changed" and keeps every
+        byte."""
+        old = self.made()
+
+        def stand_in(file, mode='r', *args, **kwargs):
+            if mode == 'rb':
+                return open(file, 'rb')
+            with open(file, 'ab') as f:
+                f.write(b'x')
+            return open(file, 'ab')
+
+        with mock.patch.object(writer, 'open', stand_in, create=True):
+            self.refused(writer.replace_policy(self.root, old, self.TEXT), 'changed', kept=False)
+        self.assertEqual(read(self.path), self.OLD.encode('utf-8') + b'x')
+
+    def test_nothing_to_replace(self):
+        """TASK-374 AC4: no root, no project-state folder, no file or a folder in the file's place is refused and
+        nothing is made."""
+        sha = '0' * 64
+        self.refused(writer.replace_policy(os.path.join(self.root, 'no'), sha, self.TEXT), 'root', kept=False)
+        self.refused(writer.replace_policy(self.root, sha, self.TEXT), 'layout', kept=False)
+        self.assertEqual(writer.init_layout(self.root).result, 'done')
+        self.refused(writer.replace_policy(self.root, sha, self.TEXT), 'absent', kept=False)
+        self.assertEqual(self.files(), [])
+        with mock.patch.object(writer.os.path, 'isfile', return_value=False):
+            self.refused(writer.replace_policy(self.root, sha, self.TEXT), 'absent', kept=False)
+
+    def test_arguments_out_of_form(self):
+        """TASK-374 AC4: a hash that is not 64 lowercase hex digits, and a text out of write_policy's form, give
+        "argument" with the file as it was."""
+        old = self.made()
+        for sha in (None, 7, '', old[:-1], old + '\n', old.upper() + 'A', 'g' * 64, old.encode('ascii')):
+            with self.subTest(sha=sha):
+                self.refused(writer.replace_policy(self.root, sha, self.TEXT), 'argument')
+        for text in ('', None, b'x', '\ud800', 'a\rb', 'a\tb', 'a' + chr(0xfeff), 'a' * (1024 * 1024 + 1)):
+            with self.subTest(text=repr(text)[:20]):
+                self.refused(writer.replace_policy(self.root, old, text), 'argument')
+
+    def test_a_link_is_refused(self):
+        """TASK-374 AC4: os.path.islink true for the root, the folder or the file, and a path that resolves elsewhere,
+        give "link" with the file as it was."""
+        old = self.made()
+        for place in (self.root, os.path.dirname(self.path), self.path):
+            target = os.path.normcase(place)
+            with mock.patch.object(writer.os.path, 'islink', side_effect=lambda p: os.path.normcase(p) == target):
+                self.refused(writer.replace_policy(self.root, old, self.TEXT), 'link')
+        real = os.path.realpath
+        with mock.patch.object(writer.os.path, 'realpath', side_effect=lambda p: real(p) + 'x'):
+            self.refused(writer.replace_policy(self.root, old, self.TEXT), 'link')
+
+    def test_a_cut_after_the_file_was_emptied(self):
+        """TASK-374 AC4: a stop after the file was emptied and before the new bytes leaves an empty file, whose own
+        SHA-256 lets the next call write; a raise in os.fsync gives "unwritable"; no exception escapes."""
+        old = self.made()
+
+        class Cut:
+            def __init__(self, f):
+                self.f = f
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                self.f.close()
+
+            def __getattr__(self, name):
+                return getattr(self.f, name)
+
+            def write(self, data):
+                raise OSError('cut')
+
+        def stand_in(file, mode='r', *args, **kwargs):
+            return open(file, 'rb') if mode == 'rb' else Cut(open(file, 'ab'))
+
+        with mock.patch.object(writer, 'open', stand_in, create=True):
+            r = writer.replace_policy(self.root, old, self.TEXT)
+        self.refused(r, 'unwritable', kept=False)
+        self.assertEqual((r.findings, read(self.path)), (('unwritable: OSError',), b''))
+        with mock.patch.object(writer.os, 'fsync', side_effect=OSError('b')):
+            r = writer.replace_policy(self.root, hashlib.sha256(b'').hexdigest(), self.TEXT)
+        self.refused(r, 'unwritable', kept=False)
+        now = hashlib.sha256(read(self.path)).hexdigest()
+        self.assertEqual(writer.replace_policy(self.root, now, self.TEXT).result, 'done')
+
+    def test_a_read_back_mismatch(self):
+        """TASK-374 AC4: a read-back that gives other bytes than were written gives "unwritable"."""
+        old = self.made()
+        seen = []
+
+        def stand_in(file, mode='r', *args, **kwargs):
+            seen.append(mode)
+            return io.BytesIO(b'other') if len(seen) == 3 else open(file, 'rb') if mode == 'rb' else open(file, 'ab')
+
+        with mock.patch.object(writer, 'open', stand_in, create=True):
+            self.refused(writer.replace_policy(self.root, old, self.TEXT), 'unwritable', kept=False)
+        self.assertEqual(seen, ['rb', 'ab', 'rb'])
+
+    def test_it_is_the_only_function_that_empties_a_file(self):
+        """TASK-374 AC4: by ast, truncate is called once in writer.py, in replace_policy, with the constant 0; the
+        function takes no path; the module docstring names it."""
+        tree = ast.parse(read(os.path.join(SRC, 'writer.py')).decode('utf-8'))
+        calls = [(fn.name, ast.dump(c.args[0])) for fn in tree.body if isinstance(fn, ast.FunctionDef)
+                 for c in ast.walk(fn) if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
+                 and c.func.attr == 'truncate']
+        self.assertEqual(calls, [('replace_policy', ast.dump(ast.Constant(0)))])
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'replace_policy')
+        self.assertEqual([a.arg for a in fn.args.args], ['root', 'old_sha256', 'text'])
+        for phrase in ('TASK-374', 'replace_policy', 'not atomic'):
+            self.assertIn(phrase, ' '.join(writer.__doc__.split()))
 
 
 # ---- task TASK-161: the guarded append ----
