@@ -1,0 +1,141 @@
+# Task contract TASK-374 (piece A step 4 of v0.2: the granted reading of a drafting task, and a writer that replaces the policy file; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-29; the next free id after docs/tasks/TASK-373.yaml).
+# Authority: specification 2 revision 55 section 7.1 (the granted reading), with specifications 3 revision 12, 5 revision 11 and 7 revision 49; decision matrix row A106; docs/plan/v0.2-plan.md section 4 step 4; DEF-0120; D-11913; D-11924 (3) and (4); the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 6 paths. src/aieos_bootstrap/adapter_declaration.py: holds_grant and granted_reading; read_declaration and declared_max_risk stay as they are. src/aieos_bootstrap/launcher.py: step 6a of start, which asks granted_reading after the inputs are read and before adapter.start; the docstring says it, and one unclear sentence of it is mended (DEF-0265). src/aieos_bootstrap/writer.py: replace_policy, and the text check of write_policy moved into a helper that both use. tests/unit/test_granted_reading.py: new, the pure cases. tests/unit/test_launcher.py: a class for step 6a, there because the workflow's rule refuses an import of one test module by another. tests/unit/test_writer.py: a class for replace_policy, and the two new names in the test that lists the module's names.
+# WHAT IT LOOSENS, and no more: a task of risk critical can get a lease when all four conditions of specification 2 hold at the base. The policy file of today holds no grant, so after the landing nothing can be leased that cannot be leased today; the grant is step 7 of the plan, its own decision.
+# THE CONDITIONS: a well-formed declaration (the step "declaration" gave low); task_type drafting; write_set.paths exactly the three names that aieos run gives, with one same intent id; the grant as the one line in its one form. Anything absent, repeated, misspelled, misplaced or unreadable leaves low. The task of aieos import has other names and stays at low.
+# THE FOUR POINTS OF D-11924 (4): (a) a second line that names the grant in any spelling takes it away: any line but a comment in which the letters "grantedwork" stand once case, spaces and signs are dropped counts, which is wider than a top-level line and fails closed; a line inside an item breaks the declaration itself (AC1). (b) the answer of the start shows it: a findings line "declaration: granted reading: ..." on a grant and "declaration: no granted reading: ..." for a drafting task without one; no new record key, so no specification text is needed (AC3). (c) whether the log holds the intent of the id is not checked: the specification does not ask it, the contract is bound by its approved hash, and it can write three proposal files only (KNOWN LIMITS 3). (d) the first comment line of the policy file names A106 when the grant is written: that text belongs to step 7, which writes the file; this task does not change .aieos/project.yaml.
+# THE REPLACING WRITER: replace_policy(root, old_sha256, text) replaces the policy file and no other (it takes no path), only when the file's bytes have the SHA-256 given; no file, a folder in its place, a link or other bytes are refused with nothing written. It is not atomic: the module may open files only to read or to append (the workflow's rule), so the file is emptied and written in one handle. A cut leaves an empty file (no declaration, so no lease) or a first part of the new text; Git holds the committed bytes, and the next call with the SHA-256 of what is there writes the text. It is built, not called: its first caller is step 7.
+# BUILT, NOT RUN: no launch, no session and no change of the policy file in this task.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. One is expected to fail, since the base's file holds the old list of names: test_only_the_new_function_and_its_helpers_are_added (tests/unit/test_writer.py). Any other failing base test is a stop.
+# EVALUATOR PATHS: all 6 paths match both evaluator lists of the workflow (src/aieos_bootstrap/**, tests/unit/**), and writer.py stands in the core's own list (evaluation_policy.py); so the push is reported as an evaluator change. No changed file is held by a pin of the workflow or by a hash in a test (the search is in the request).
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'launcher[.]py|writer[.]py|adapter_declaration|test_writer|write_policy|max_risk|granted_work|granted reading|project[.]yaml|A106' -- 'docs/Deferred/DEF-*.md'; 72 files, sha256 of that list 376ef8564ab0821b93b4e2bec2bf632d8484b0afd4f65d279864387655d3eabe; 18 of them open.
+#   DEF-0030: not taken (3): its open points are the collect step and the workflow, each its own contract.
+#   DEF-0059: not taken (5): execute and held_lease are not changed.
+#   DEF-0087: not taken (5): the reads functions of writer.py are not changed.
+#   DEF-0092: not taken (5): the hook and its tests are not changed.
+#   DEF-0101: not taken (3): its one open point is a change made and undone during a session; the step declaration is not changed.
+#   DEF-0105: not taken (5): import_task and run_task are not changed.
+#   DEF-0120: taken: the replacing writer (AC4). It stays open until step 7 has called it, since a part with no caller is not done.
+#   DEF-0131: not taken (3): who answers an escalation is piece D's.
+#   DEF-0139: not taken (5): neither the starter nor G0 detect is changed.
+#   DEF-0213: not taken (3): the log's protection against a changed line is not touched.
+#   DEF-0233: not taken (4): recovery's walk is not changed and none of its figures is reached.
+#   DEF-0237: its event comes, since tests/unit/test_launcher.py is in the write set; not taken (5): its first point needs a real store below a temporary root, which the workflow's rule allows only in the writer's test modules, so the item cannot close here; its second point is done already (the assertion stands in the test it names).
+#   DEF-0248: not taken (5): done.py and the done path are not changed.
+#   DEF-0256: not taken (3): four readers need one reading of an entry that ends in "/"; the new reading takes three literal names only.
+#   DEF-0265: taken in part: the sentence of launcher.py on a lease taken between task_view and execute. Its other points stand in files that this task does not change.
+#   DEF-0269: not taken (5): _run_kept_path and _run_contract are not changed.
+#   DEF-0271: not taken (3): the sources of a product project need a specification first (piece B).
+#   DEF-0273: taken in part: the code of the bound for the task that aieos run makes; the task of aieos import stays at low, and software waits for piece C. It stays open.
+# TOUCH LIST (point (6) (b)): the items above.
+# BATCH (point (6) (c)): the second task of batch 37; it closes no item by itself.
+# SIZE (rule 15): by script on the scratch trial: outside tests 3 files, 163 added and 12 removed lines. Tests: 3 files, 382 added and 2 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: critical, risk critical: it widens what may be leased and it changes the core's single writer. owner_kept_act is false: the owner allowed this kind of work (A106); no secret, token or setting; no path of the write set is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review. The change touches the evaluator: no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: specifications 2, 3, 5 and 7 stop saying "not built", and the lines of launcher.py and writer.py that they cite are brought up to date (the lines move by this change).
+# KNOWN LIMITS: (1) a task that is leased by this reading cannot be accepted yet: its plan names the check "review", which no CI step makes; step 5 changes that, which decision matrix row A108 allows. (2) The reading is no measurement: nothing holds the runtime but the hook, the write set and the checks after it, as for a low task. (3) The log is not asked whether the intent of the id was recorded. (4) A replay takes the value from the record, as before; it does not read the grant again. (5) A YAML reader could see a second key that an escape or an anchor hides; this reading goes by lines, and the file is written by the core's writer under a decision. (6) replace_policy checks the bytes and writes in two steps: another writer of the same size between them is not seen (one run at a time). (7) Two citations of moved lines in tests/integration/test_writer_files.py and tests/unit/test_startup.py go stale; they join DEF-0265.
+task: TASK-374
+contract_version: v1
+task_type: implementation
+objective: >-
+  The core may lease the one task that drafts a task list from an idea, when the policy file grants that work by name,
+  and every other task stays at the bound of today; and the core's writer can replace the policy file.
+traces_to:
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/Deferred/DEF-0120-changing-a-runtime-declaration-needs-a-later-task-because-write-policy-is-create-only.md
+input_state:
+  base_commit: 8f14318ca689ca9f82fc969029db1d1fd91366db
+  depends_on: [TASK-373]
+  intent_versions:
+    docs/specs/spec-02-aieos-file-format.md: 7fea2c6875c68993f568c8ee05f08290f556a4f88ad2811bcbff4da4ff4ec341
+    docs/Deferred/DEF-0120-changing-a-runtime-declaration-needs-a-later-task-because-write-policy-is-create-only.md: 102211c759aad0f2c75961fcfae6ea576a26f5d18c059cc67c07cd516e0820b1
+write_set:
+  paths:
+    - src/aieos_bootstrap/adapter_declaration.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/writer.py
+    - tests/unit/test_granted_reading.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_writer.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0120-changing-a-runtime-declaration-needs-a-later-task-because-write-policy-is-create-only.md
+    - docs/plan/v0.2-plan.md
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - src/aieos_bootstrap/claude_code_shell_allow.py
+    - src/aieos_bootstrap/resume_check.py
+    - tests/unit/test_adapter_declaration.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      holds_grant answers true for the one line in its one form, before the list or after it, a comment that names it
+      beside it; and false for each other case of the test's table: absent, only a comment, repeated, a trailing space, a
+      comment on the line, another spelling, another or a further name, indented, inside the list, before an indented
+      line. A line inside an item gives the declaration's own error. Every case but that one still reads low.
+  - AC2: >-
+      granted_reading answers critical only for a contract of type drafting whose write set is exactly the three names of
+      one intent id, and reads the policy file only then, once, at the given commit. A wildcard, a second id, a missing,
+      further or repeated name, the two names of aieos import, another type, a contract out of form, and a policy file
+      that is absent, refused or raises give none.
+  - AC3: >-
+      launcher.start, over commits in memory and with the real declaration read, leases the contract that aieos run
+      writes when the head holds the grant; the decision record shows max_risk critical and the answer shows the line.
+      Without the grant, with a broken one, with another type, with the contract of aieos import, with no declaration or
+      with a malformed one there is no lease, and the first two say why. The tests of the base on the declaration and the
+      launcher pass unchanged.
+  - AC4: >-
+      replace_policy writes exactly the new bytes when the old SHA-256 fits, and refuses with the file as it was for
+      other bytes, a file that grew after the read, a missing file or folder, a link, and arguments out of form. A cut
+      after the file was emptied leaves an empty file that the next call can write. It is the one function of writer.py
+      that empties a file, by ast. write_policy behaves as before (its tests are unchanged).
+  - AC5: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address; the whole suite, one module per run, in a clone, passes; the rule steps, bandit and
+      pyflakes, as the workflow runs them, are clean; the local G0 names TASK-374 and passes its scope.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-374; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside the one named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC7: >-
+      Reviews and limits, stated at acceptance: a way-2 review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. DEF-0120, DEF-0265 and DEF-0273 get dated Log
+      lines; each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
