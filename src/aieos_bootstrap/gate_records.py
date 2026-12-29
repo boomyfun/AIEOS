@@ -58,14 +58,14 @@ entry with either check stays uncovered. The maker reads no CI run and appends n
 takes the records.
 
 The limit of the constitution gate: its CI steps do not check the run-made contract's AC1 (the change does what the intent
-states), nor the path part of its AC2 (no other path is changed; G0 scope checks that). Each of the seven steps checks only
-what its own workflow text says, with the limits that text states (SEC-002 does not check account names; INV-010 replay
-recomputes a decision.acceptance record only with the pinned governor hash and fails it without; deterministic_rule is an
-accident filter; OPS-003 pattern rules checks only
-effect labels and three named words; bandit skips named rules for named files and for tests). The run-made AC1 is judged by
-the decision agent's review while the task is in review (decision-matrix row A82). Passing gates alone do not meet the
-evidence profile of a run-made low task, so the governor still answers INSUFFICIENT_EVIDENCE for it (the contract of
-TASK-164, AC7).
+states), nor the path part of its AC2 (G0 scope checks that), nor the forms of a drafting task's proposals (row A108;
+its reviews judge them). Each of the seven steps checks only what its own workflow text says, with the limits that text
+states (SEC-002 does not check account names; INV-010 replay recomputes a decision.acceptance record only with the
+pinned governor hash and fails it without; deterministic_rule is an accident filter; OPS-003 pattern rules checks only
+effect labels and three named words; bandit skips named rules for named files and for tests). Of a drafting task's
+proposals INV-010, OPS-003 and bandit read nothing. The run-made AC1 is judged by the decision agent's review while the
+task is in review (row A82). Passing gates alone do not meet the evidence profile of a run-made low task or of a
+drafting task, so the governor still answers INSUFFICIENT_EVIDENCE for it (TASK-164, AC7; TASK-375, AC3).
 
 type_records(task_id, commit, intent_versions, wanted, steps, recorder, run_id=None) (task TASK-165; DEF-0159 part A) makes
 the evidence records of seven types for the wanted (dimension, evidence type) pairs from the same step conclusions:
@@ -81,8 +81,8 @@ dimension joined by LF, the dimension last because it alone may hold a LF. Limit
 the step "G1 build" (compileall -q over src and tests: the files compile, and nothing more) and a lint record that of the
 lint step (pyflakes with its default checks over src and tests), so neither checks a change outside src and tests, such
 as a docs change. A record of a test type is the conclusion of the step that runs the tests of the head itself: it does
-not show that a test covers the change, and code of the head can make the step succeed, for one by ending the process
-with 0 before another test reports, or by skipping every test (DEF-0162). One step can meet the property_test entries of
+not show that a test covers the change, and code of the head can make the step succeed and write its log (DEF-0162;
+ci_evidence refuses a log that does not show that tests ran). One step can meet the property_test entries of
 several articles, by type only: it does not show that a property concerns the invariant. The step of a deterministic_rule
 or static_security_analysis record checks only what its own workflow text says. On a ref other than main the steps of all
 seven types conclude success in a run that has no task (ci_evidence refuses such a run); on a push to main they

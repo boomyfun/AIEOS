@@ -2072,7 +2072,7 @@ autonomy:
   budgets: {tokens: 400k, wall_time: 2h, retries: 1, human_attention: 0m}
 verification_plan:
   - {gate: G0, check: scope}
-  - {gate: G3, check: review, args: [AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC1, AC2, AC3]}
 exit_conditions:
   success: both proposals present in their forms and nothing else changed
   escalate: [needs_out_of_scope_change, needs_owner_act]
@@ -2302,7 +2302,7 @@ _RUN_DRAFTING = {
                  "section 5.1's form, each with its risk\n      and verification plan.\n"
                  '  - AC4: >-\n      No other path is changed.\n'),
     'risk': 'critical',
-    'gates': '  - {gate: G3, check: review, args: [AC1, AC2, AC3, AC4]}\n',
+    'gates': '  - {gate: G3, check: constitution, args: [AC1, AC2, AC3, AC4]}\n',  # A108; limits: gate_records
     'success': 'the three proposal files present and nothing else changed',
 }
 _RUN_PROPOSALS = ('requirement', 'specifications', 'tasks')

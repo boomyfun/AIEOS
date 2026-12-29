@@ -123,7 +123,7 @@ def expected_drafting(task=TASK, head=HEAD, intent_id='INT-001'):
         '  budgets: {tokens: 400k, wall_time: 2h, retries: 1, human_attention: 0m}',
         'verification_plan:',
         '  - {gate: G0, check: scope}',
-        '  - {gate: G3, check: review, args: [AC1, AC2, AC3, AC4]}',
+        '  - {gate: G3, check: constitution, args: [AC1, AC2, AC3, AC4]}',
         'exit_conditions:',
         '  success: the three proposal files present and nothing else changed',
         '  escalate: [needs_out_of_scope_change, needs_owner_act]',
@@ -367,15 +367,15 @@ class TASK098AC1Runs(unittest.TestCase):
     def test_the_texts_parse(self):
         """TASK-098 AC1 (amended by TASK-129 AC2 and AC3): both texts parse by task_contract.parse_contract with no
         finding and by base_inputs' contract parser with every CONTRACT_NEEDS key; their keys are TASK-097's in order;
-        owner_kept_act true; t1 risk low with its G1, G2 and G3 gates (the G2 lint gate once and without args, and
-        ac_coverage.check of the mapping gives no finding), t2 risk critical with its G3 gate over AC1 to AC4; forbidden
+        owner_kept_act true; t1 risk low with its G1, G2 and G3 gates (the G2 lint gate once and without args), t2
+        risk critical with G0 and its G3 gate over AC1 to AC4; ac_coverage.check gives no finding for either; forbidden
         the project-state directory; push forbidden."""
         for text, paths, risk, gates in (
                 (expected_single(), ['docs/a.md'], 'risk: low',
                  ['  - {gate: G1, check: build}', '  - {gate: G2, check: lint}',
                   '  - {gate: G3, check: constitution, args: [AC1, AC2]}']),
                 (expected_drafting(), proposals(), 'risk: critical',
-                 ['  - {gate: G3, check: review, args: [AC1, AC2, AC3, AC4]}'])):
+                 ['  - {gate: G3, check: constitution, args: [AC1, AC2, AC3, AC4]}'])):
             parsed = task_contract.parse_contract(text, TASK)
             self.assertEqual((parsed['result'], parsed['reason'], parsed['findings']), ('read', None, []), parsed)
             self.assertEqual((parsed['task'], parsed['base_commit']), (TASK, HEAD))
@@ -390,11 +390,13 @@ class TASK098AC1Runs(unittest.TestCase):
             self.assertIn(risk, lines)
             for gate in gates:
                 self.assertIn(gate, lines)
-            if risk == 'risk: low':
-                plan = mapping['verification_plan']
+            self.assertEqual(ac_coverage.check(mapping), [])
+            plan = mapping['verification_plan']
+            if risk == 'risk: critical':
+                self.assertEqual([(g['gate'], g['check']) for g in plan], [('G0', 'scope'), ('G3', 'constitution')])
+            else:
                 self.assertEqual([g['gate'] for g in plan], ['G0', 'G1', 'G2', 'G3'])
                 self.assertEqual([g for g in plan if g['gate'] == 'G2'], [{'gate': 'G2', 'check': 'lint'}])
-                self.assertEqual(ac_coverage.check(mapping), [])
             self.assertIn('  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}',
                           lines)
 

@@ -84,7 +84,7 @@ def expected(task=TASK, head=HEAD):
         '  budgets: {tokens: 400k, wall_time: 2h, retries: 1, human_attention: 0m}',
         'verification_plan:',
         '  - {gate: G0, check: scope}',
-        '  - {gate: G3, check: review, args: [AC1, AC2, AC3]}',
+        '  - {gate: G3, check: constitution, args: [AC1, AC2, AC3]}',
         'exit_conditions:',
         '  success: both proposals present in their forms and nothing else changed',
         '  escalate: [needs_out_of_scope_change, needs_owner_act]',

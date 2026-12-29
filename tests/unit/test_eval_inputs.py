@@ -5,14 +5,18 @@ policy: no test asserts that they are the repository's policy.
 """
 import ast
 import copy
+import json
 import pathlib
 import unittest
 from unittest import mock
 
+from aieos_bootstrap import base_inputs
 from aieos_bootstrap import ci_evidence
 from aieos_bootstrap import eval_inputs
+from aieos_bootstrap import evaluation_intake
 from aieos_bootstrap import gate_records
 from aieos_bootstrap import governor
+from aieos_bootstrap import launcher
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # The fixtures: byte-for-byte cuts of the saved logs of `gh run view <id> --log` (each line: job TAB step TAB text), written as ASCII
@@ -836,6 +840,92 @@ class ThePCredStatus(unittest.TestCase):
                     {'levels': levels, 'p_cred': {'result': 'FAIL'}}):
             refused = eval_inputs._assemble(good_contract(), ['src/x.py'], good_sources(**bad))[3]
             self.assertEqual(refused, ('argument', 'p_cred is not a PASS beside levels'), bad)
+
+
+DRAFTS = ['docs/proposals/INT-007-%s.md' % part for part in ('requirement', 'specifications', 'tasks')]
+
+
+def drafting_call(text, drop=(), fail=(), paths=DRAFTS):
+    """The inputs of a drafting contract's text, with the critical profile of the assurance model as fixture values."""
+    tests = ['unit_test', 'integration_test', 'property_test']
+    stamp = 'checks\t%s\t2026-11-20T17:12:04.0000000Z %s\n'
+    said = ('##[endgroup]', 'Ran 4 tests in 0.001s', '', 'OK')
+    log = BRANCH_LOG + ''.join(stamp % (name, message) for name in tests for message in said)
+    steps = [step(n, 'failure' if n in fail else 'success') for n in MAPPED + CONSTITUTION + tests if n not in drop]
+    sources = good_sources(
+        default_profiles={'critical': [
+            {'dimension': 'functional', 'evidence_types': tests},
+            {'dimension': 'architecture',
+             'evidence_types': ['deterministic_rule', 'ai_review (cross-model)', 'human_review']},
+            {'dimension': 'security', 'evidence_types': ['static_security_analysis']}]},
+        requirement_profiles=[],
+        articles=[{'id': 'GOV-004', 'scope': ['**'], 'evidence_required': ['human_review']},
+                  {'id': 'SEC-002', 'scope': ['**'], 'evidence_required': ['ai_review']}])
+    return call(contract=base_inputs._parse_contract_text(text), sources=sources, changed_paths=list(paths),
+                runs=[run(conclusion='failure' if fail else 'success', steps=steps, log=log)])
+
+
+def drafting_decision(out, reviewed=True, paths=DRAFTS):
+    """The governor's decision; reviewed: with one passing review for each review entry of the profile."""
+    derived = governor.derive_inputs(copy.deepcopy(out['values']))
+    entries = []
+    for item in derived['evidence_profile'] if reviewed else ():
+        one = {'dimension': item['dimension'], 'commit': COMMIT, 'outcome': 'pass', 'decision_ref': 'D-1'}
+        for kind in item['evidence_types']:
+            if kind.startswith('ai_review'):
+                entries.append(dict(one, evidence_type='other_model_review',
+                                    models={'reviewer': 'a', 'implementer': 'b'}))
+            if kind in ('human_review', 'ai_review (cross-model)'):
+                entries.append(dict(one, evidence_type='decision_agent_review', basis='read', stands_for=kind))
+    records = list(out['ci_records'])
+    if reviewed:
+        records += evaluation_intake.read_reviews(json.dumps(entries), TASK, COMMIT, derived['evidence_profile'],
+                                                  {'SPEC-001': 'v2'}, 'aieos evaluate')['records']
+    request = {'task_id': TASK, 'task_content_hash': 'c' * 64, 'evaluated_commit': COMMIT,
+               'intent_versions': {'SPEC-001': 'v2'}, 'task_state': 'VERIFYING', 'changed_paths': list(paths),
+               'retry_count': {'used': 0, 'limit': 1}}
+    return governor.evaluate(request, derived, records)
+
+
+def missing(decision):
+    return sorted({kind for item in decision['profile_used'] for kind in item['missing_types']})
+
+
+class TASK375TheDraftingPlan(unittest.TestCase):
+    """The contract that aieos run writes for a drafting task can get every gate and every evidence entry (row A108)."""
+
+    TEXT = launcher._run_contract('drafting', TASK, 'b' * 40, 'INT-007', (), 'false', (('SPEC-001', 'v2'),))
+
+    def test_the_gates_pass_and_only_the_reviews_are_missing(self):
+        out = drafting_call(self.TEXT)
+        self.assertIsNone(out['refusal'])
+        self.assertEqual(out['evidence']['uncovered'], [])
+        got = drafting_decision(out, reviewed=False)
+        self.assertEqual((got['decision'], got['missing_gates'], got['failed_gates']),
+                         ('INSUFFICIENT_EVIDENCE', [], []))
+        self.assertEqual(missing(got), ['ai_review', 'ai_review (cross-model)', 'human_review'])
+
+    def test_with_the_reviews_it_reaches_needs_review(self):
+        got = drafting_decision(drafting_call(self.TEXT))
+        self.assertEqual((got['decision'], got['missing_gates'], got['failed_gates'], missing(got)),
+                         ('NEEDS_REVIEW', [], [], []))
+
+    def test_a_rule_step_that_fails_or_is_absent_holds_the_task(self):
+        for name in CONSTITUTION:
+            got = drafting_decision(drafting_call(self.TEXT, fail=(name,)))
+            self.assertEqual((got['decision'], got['failed_gates']), ('NEEDS_REWORK', ['G3']), name)
+            got = drafting_decision(drafting_call(self.TEXT, drop=(name,)))
+            self.assertEqual((got['decision'], got['missing_gates']), ('INSUFFICIENT_EVIDENCE', ['G3']), name)
+
+    def test_the_task_of_an_import_still_wants_a_person(self):
+        text = launcher._IMPORT_TEMPLATE % {'task': TASK, 'head': 'b' * 40, 'state': '.aieos'}
+        self.assertEqual(refusal(drafting_call(text))[0], 'argument')
+        traced = text.replace('traces_to: []', 'traces_to: [SPEC-001]')
+        self.assertNotEqual(traced, text)
+        paths = ['docs/proposals/ARCH-001.md', 'docs/proposals/CHG-001.md']
+        got = drafting_decision(drafting_call(traced, paths=paths), paths=paths)
+        self.assertEqual((got['decision'], got['missing_gates'], missing(got)),
+                         ('INSUFFICIENT_EVIDENCE', [], ['human_review']))
 
 
 if __name__ == '__main__':
