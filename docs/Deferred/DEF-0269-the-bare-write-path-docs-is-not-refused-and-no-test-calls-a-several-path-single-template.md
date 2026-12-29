@@ -27,3 +27,4 @@ Grep over docs/Deferred, pattern `_run_kept_path|_run_contract|path_matches|gove
 ## Log
 - 2026-12-26: opened (D-11569).
 - 2026-12-29 (session 4f6b121c; decided by: decision agent (A41, A51), D-11884 (3) and D-11894): read whole for the M8 exit review; "Scheduled in" is changed (it read "the next task that changes _run_kept_path or _run_contract in src/aieos_bootstrap/launcher.py"). Status, Blocks v0.1 and Resume when are unchanged.
+- 2026-12-30 (session 4f6b121c; TASK-378, docs/runs/TASK-378-acceptance.md; decided by: decision agent (A41, A51), D-11964 and D-11969; landed at D-11970): the event of "Scheduled in" came, since TASK-378 changed _run_contract, and the item was not taken: only the one name of a drafting task and a value for its text changed there, while both points of this item concern a single task. It stays open for the start of piece C, which designs the contract of a slip. No new finding. Status and Blocks v0.1 are unchanged.
