@@ -54,12 +54,20 @@ class Pure(unittest.TestCase):
 
     def test_everything_else_is_no_grant(self):
         """TASK-374 AC1: an absent, repeated, misspelled, misplaced or widened line, and a text that is no str, are no
-        grant."""
+        grant; the declaration of each of these texts still reads low."""
         for name, text in NOT_GRANTED.items():
             with self.subTest(name=name):
                 self.assertIs(adapter_declaration.holds_grant(text), False)
+                self.assertEqual(adapter_declaration.declared_max_risk(text, 'unit')['max_risk'], 'low')
         for text in (None, 7, GRANT.encode('ascii'), [GRANT], ''):
             self.assertIs(adapter_declaration.holds_grant(text), False)
+
+    def test_the_text_is_read_by_lines(self):
+        """TASK-374 AC1: the stated limits: the exact line counts after a line "---" and between two brackets; a second
+        line led by a blank outside ASCII and then # is a comment, and one with a letter outside ASCII is no mention."""
+        for text in (LIST + '---\n' + GRANT, 'x: {a: 1,\n' + GRANT + '}\n' + LIST,
+                     LIST + GRANT + '\u00a0# granted_work: []\n', LIST + GRANT + 'gr\u0430nted_work: []\n'):
+            self.assertIs(adapter_declaration.holds_grant(text), True)
 
     def test_a_line_inside_an_item_breaks_the_declaration(self):
         """TASK-374 AC1: a grant written as a key of an item gives the declaration's own error, so no lease."""

@@ -51,7 +51,8 @@ the item states within the sets above, and even when its max_risk is critical or
 of these two functions is never above low.
 
 ``granted_reading(repo, base, contract, run=None)`` (task TASK-374; specification 2 section 7.1, the granted reading;
-decision matrix row A106) is the one exception, for one task: it returns a mapping with exactly max_risk and findings,
+decision matrix row A106) is the one exception, for one form of task: it returns a mapping with exactly max_risk and
+findings,
 max_risk "critical" or None, and findings the lines that the launcher shows. It is "critical" only when all of this
 holds: the contract's task_type is ``drafting``; its write_set.paths holds exactly the three names that ``aieos run``
 gives, ``docs/proposals/<id>-requirement.md``, ``-specifications.md`` and ``-tasks.md``, with one same id INT-<digits>;
@@ -59,12 +60,16 @@ and the policy file at the base holds the grant (``holds_grant``). A contract of
 no read. The caller has read the declaration first and asks only when that gave "low" (condition (1) of the
 specification); this function does not read the declaration.
 ``holds_grant(text)`` is True only when the text has exactly one line, comments aside, in which the letters
-"grantedwork" stand in this order once case and every character but a letter or a digit are dropped, that line's whole
+"grantedwork" stand in this order once case and all but ASCII letters and digits are dropped, that line's whole
 text is ``granted_work: [drafting]``, and the next line that is not skipped (g1), if there is one, is a top-level line
 (g2), so the grant stands neither inside the adapters list nor before a line that continues it.
 Limits of the granted reading: a mention of "granted work" in any other line that is no comment, a measurement value
 for one, takes the grant away; whether the log holds the intent of that id is not checked (the specification does not
-ask it: the contract is approved by its hash, and it can write the three proposal files only); the reading is no
+ask it: the contract is approved by its hash); nothing else of the contract is judged here: not its capabilities, its
+read set or its risk class, nor whether another task has the same three names; the grant names no adapter, so it holds
+for each one whose declaration reads low; the text is read by lines and not as YAML, so the exact line counts where a
+YAML reader may see no top-level key (after a line ``---``, between two brackets), a line led by any blank and
+then # is a comment here, and a line that writes the name with a letter outside ASCII is no mention; the reading is no
 statement about the runtime, and no measurement resolves.
 """
 
@@ -292,7 +297,8 @@ def granted_reading(repo, base, contract, run=None):
                 'granted reading: critical for this task alone, the drafting of %s (granted_work in the policy file)'
                 % intent_id]}
         return {'max_risk': None, 'findings': [
-            'no granted reading: the policy file does not grant the drafting of %s in the one form' % intent_id]}
+            'no granted reading: no grant of the drafting of %s in the one form was read from the policy file'
+            % intent_id]}
     except Exception as exc:
         return {'max_risk': None, 'findings': ['no granted reading: a step raised %s' % type(exc).__name__]}
 

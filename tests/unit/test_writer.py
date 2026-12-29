@@ -3323,14 +3323,16 @@ class TASK374ReplacePolicy(unittest.TestCase):
         self.assertEqual(writer.init_layout(self.root).result, 'done')
         self.refused(writer.replace_policy(self.root, sha, self.TEXT), 'absent', kept=False)
         self.assertEqual(self.files(), [])
-        with mock.patch.object(writer.os.path, 'isfile', return_value=False):
+        with mock.patch.object(writer, '_POLICY_FILE', 'tasks'):  # a folder that init_layout made stands there
             self.refused(writer.replace_policy(self.root, sha, self.TEXT), 'absent', kept=False)
+        self.assertEqual(self.files(), [])
 
     def test_arguments_out_of_form(self):
         """TASK-374 AC4: a hash that is not 64 lowercase hex digits, and a text out of write_policy's form, give
         "argument" with the file as it was."""
         old = self.made()
-        for sha in (None, 7, '', old[:-1], old + '\n', old.upper() + 'A', 'g' * 64, old.encode('ascii')):
+        for sha in (None, 7, '', old[:-1], old + '\n', old.upper() + 'A', 'A' * 64, 'g' * 64,
+                    old.encode('ascii')):
             with self.subTest(sha=sha):
                 self.refused(writer.replace_policy(self.root, sha, self.TEXT), 'argument')
         for text in ('', None, b'x', '\ud800', 'a\rb', 'a\tb', 'a' + chr(0xfeff), 'a' * (1024 * 1024 + 1)):
@@ -3404,6 +3406,7 @@ class TASK374ReplacePolicy(unittest.TestCase):
                  for c in ast.walk(fn) if isinstance(c, ast.Call) and isinstance(c.func, ast.Attribute)
                  and c.func.attr == 'truncate']
         self.assertEqual(calls, [('replace_policy', ast.dump(ast.Constant(0)))])
+        self.assertEqual(sum(isinstance(n, ast.Attribute) and n.attr == 'truncate' for n in ast.walk(tree)), 1)
         fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'replace_policy')
         self.assertEqual([a.arg for a in fn.args.args], ['root', 'old_sha256', 'text'])
         for phrase in ('TASK-374', 'replace_policy', 'not atomic'):

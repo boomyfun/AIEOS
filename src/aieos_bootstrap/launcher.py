@@ -162,9 +162,10 @@ the grant):
    A reader's findings give "refused" with no adapter.start call.
 6a. The granted reading (task TASK-374; specification 2 section 7.1; decision matrix row A106): when the step
    "declaration" gave "low", adapter_declaration.granted_reading judges the contract of step 6 and the policy file at
-   HEAD; when it answers "critical", that value takes the place of "low" in the inputs of this one start. Its lines,
-   the granted one and, for a drafting task with no grant, the refused one, begin "declaration: " and are kept after
-   the scope lines, so the answer of every such start shows them.
+   HEAD; when it answers "critical", that value takes the place of "low" in the inputs of this one start. Its line,
+   the granted one or the refused one, begins "declaration: " and is kept after the scope lines, so the answer of the
+   start shows it. Only a contract in the form of the drafting task of aieos run gets a line; another one, the
+   drafting task of aieos import for one, gets none.
 7. adapter.start, which opens the session row and runs execution.execute (the Resume Check, its record, its state
    effect and the grant on CONTINUE or CONTINUE_WITH).
 8. When no fencing token was granted and the row was opened (adapter.start's reason neither "argument" nor
@@ -209,7 +210,8 @@ The rulings, each this task's choice (decisions D-2673, D-2675, D-2681):
   read_declaration gives low (the only tier it names), absent (no tier, when there is no declaration), or refused or
   error (no tier; the launcher then refuses with reason "declaration"), and a declaration is unmeasured and read at
   its weakest (low), so a task above low is never granted through the core until the owner's measurement is
-  backed, but for the one drafting task of step 6a, which the policy file grants by name (TASK-374); a caller that
+  backed, but for a drafting task in the form of step 6a, whose kind of work the policy file grants (TASK-374);
+  a caller that
   passes its own read_declaration chooses the answer, as the tests do with a stand-in that may answer a higher tier
   only to exercise the path.
 - A dependency not DONE makes check 5 fire BLOCKED on the grant path (DEF-0099); a dependency's stale_evidence is
@@ -312,7 +314,8 @@ the writer's.
 launch_outside (task TASK-094; `aieos launch`, specification 7 :34-35, sections 5 and 7) composes one launch from
 outside the runtime and returns a mapping with exactly LAUNCH_KEYS; it never raises an Exception. It calls start with
 no tier argument (TASK-117): the tier is the declaration read at the base, so it grants nothing while the base holds
-no declaration for its adapter, and a declaration reads low at most; on a grant it reads the contract's write
+no declaration for its adapter, and a declaration reads low at most; only the granted reading of start (step 6a,
+TASK-374) can put critical in the place of low; on a grant it reads the contract's write
 set by base_inputs.contract_at at the grant's head, adds the findings of the check of unfiled handoffs (task
 TASK-348), checks the session's Work Order when work_order is given (task
 TASK-329; a refusal calls no starter), calls the caller's starter with a copy of the environment, ends the
@@ -1613,8 +1616,8 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
                    write_handoff=None, base='main', read=None, capture=None, restore=None, requested_model=None,
                    work_order=None, handoff_gaps=None):
     """Launch one session from outside the runtime (task TASK-094; `aieos launch`, specification 7 :34-35, sections 5
-    and 7): start with no tier argument (the tier is the declaration read at the base, TASK-117), on a grant the
-    contract's write set at the grant's head, the caller's starter, the
+    and 7): start with no tier argument (the tier is the declaration read at the base, TASK-117, or that of start's
+    step 6a, TASK-374), on a grant the contract's write set at the grant's head, the caller's starter, the
     session's end in every case after a grant, then the handoff file after a done end. A mapping with exactly
     LAUNCH_KEYS; it raises no Exception; a BaseException from work_order or starter is re-raised after the end and the
     handoff. The keyword base (task TASK-106; default "main") names the base branch: a base that gitread.is_base_name

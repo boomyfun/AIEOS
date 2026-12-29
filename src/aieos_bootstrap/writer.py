@@ -98,9 +98,12 @@ a file).
 Task TASK-374 (DEF-0120) adds ``replace_policy(root, old_sha256, text)``, the one function of this module that empties a
 file: it replaces the bytes of ``<root>/.aieos/project.yaml`` and of no other file (it takes no path), only when the
 file's bytes have the SHA-256 that the caller gives. It empties the file and writes the new text in one open handle, so
-it is not atomic: a cut between the two leaves the file empty or with a first part of the new text, which the next call
-with that content's SHA-256 replaces; the earlier bytes are then in Git only, if they were committed. An empty file has
-no declaration, and a first part can hold no list that the new text does not begin with. It has no caller in its task.
+it is not atomic: a stop of the process between the two leaves the file empty or with a first part of the new text,
+which the next call with that content's SHA-256 replaces; the earlier bytes are then in Git only, if they were
+committed. An empty file has no declaration. A first part can read as more than the whole text: it can hold a grant that
+a later line takes away, or a list that a later item breaks; the core reads the committed bytes, so this counts only
+once such a file is committed. A second name of the same file (a hard link) is not seen, and shows the new bytes
+too. It has no caller in its task.
 
 Task TASK-290 (specification 1 revision 6 sections 7 and 8; specification 2 revision 32 section 3; DEF-0214) adds the
 fifth table submissions (task_id, fencing_epoch, fencing_counter, commit_id, recorded_at), at most one row for each
@@ -1782,9 +1785,12 @@ def replace_policy(root, old_sha256, text):
     regular file, else "absent" with nothing made; its bytes read, and a SHA-256 other than old_sha256 refuses
     ("changed") with nothing written; then, in one handle opened in append mode, a size other than that of the bytes
     read refuses ("changed"), the file is emptied, the new bytes are written, flushed and synced, and read back, which
-    must give the same bytes ("unwritable"). The check and the write are two steps: a writer of the same size between
-    them is not seen. The result is a StoreResult: "done" with value ".aieos/project.yaml", or "refused" with one
-    finding, an exception named by its type only, never caller text. No exception escapes."""
+    must give the same bytes ("unwritable": the file may then hold the old bytes, none, a first part or all of the new
+    ones). No other writer is kept out between these steps: a change that keeps the size is not seen, bytes added after
+    the size was read are lost, and a file deleted after its bytes were read is made again, empty, by the open and then
+    refused by the size, unless it was empty before. The result is a StoreResult: "done" with value
+    ".aieos/project.yaml", or "refused" with one finding, an exception named by its type only, never caller text. No
+    exception escapes."""
     try:
         if not (isinstance(old_sha256, str) and _POLICY_SHA.fullmatch(old_sha256)):
             raise ValueError('old_sha256 is not 64 lowercase hex digits')

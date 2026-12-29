@@ -1689,8 +1689,8 @@ class TASK374GrantedReading(Base):
     RULES = POLICY.replace('risk_rules:\n', 'risk_rules:\n  - match: { paths: ["docs/**"] }\n    risk: low\n')
     SHOWN = ('declaration: granted reading: critical for this task alone, the drafting of INT-007 (granted_work in the '
              'policy file)')
-    NOT_SHOWN = ('declaration: no granted reading: the policy file does not grant the drafting of INT-007 in the one '
-                 'form')
+    NOT_SHOWN = ('declaration: no granted reading: no grant of the drafting of INT-007 in the one form was read '
+                 'from the policy file')
 
     def world(self, policy, text=None):
         repo = Repo()
@@ -1752,12 +1752,13 @@ class TASK374GrantedReading(Base):
         self.assertFalse([f for f in r['findings'] if 'granted reading' in f])
 
     def test_a_task_of_another_type_stays_at_low(self):
-        """TASK-086 AC1, as TASK-374 AC3 adds to it: the same contract with another task type gets no lease, with the
-        grant in place."""
+        """TASK-086 AC1, as TASK-374 AC3 adds to it: the same contract with another task type gets no lease and no line,
+        with the grant in place."""
         text = launcher._run_contract('drafting', TASK, 'BASE', 'INT-007', (), 'false')
         text = text.replace('task_type: drafting', 'task_type: implementation')
         r, _ = self.launch(self.world(self.LIST + self.GRANT, text))
         self.assertEqual((r['result'], r['decision']), ('not granted', 'STOP: runtime insufficient'))
+        self.assertFalse([f for f in r['findings'] if 'granted reading' in f])
 
     def test_only_low_is_replaced(self):
         """TASK-086 AC1, as TASK-374 AC3 adds to it: a tier above low from a stand-in of the declaration stays as it
