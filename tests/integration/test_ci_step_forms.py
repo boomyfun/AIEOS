@@ -53,7 +53,7 @@ RUNNING = [  # the steps that run code of the pushed commit
     'property_test',
     BASE_NAME,
 ]
-WORKFLOW_SHA256 = '15b4c7aecb6c16850c40858ef037effd4fa7d919cf0f5d86f82ac01b498187d7'  # of the whole workflow file
+WORKFLOW_SHA256 = '6c8c42be20531c96e58d861e1d972e5add6d2ed1d9cf011e5f0c8ee25862a9a2'  # of the whole workflow file
 OUTPUT_LINES = [
     'def output(task, base):',
     "    if os.environ.get('GITHUB_OUTPUT'):",

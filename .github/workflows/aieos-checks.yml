@@ -412,15 +412,19 @@
 # runner, so one of them can still change what a later one does or reports; a check step that fails now also skips the
 # file-mode step, which has no condition; the candidate run reads its inputs after pushed code has run.
 # Revision 57 (TASK-373; DEF-0121; DM A106 (6) and the decisions that approve its exact diffs, the decision agent's own
-# decisions under DM A66) TIGHTENS: both EVALUATOR lists of GOV-003 gain '.aieos/project.yaml', the policy file that says
-# up to which risk a runtime may be given a task, so a pushed commit that changes it is reported as an evaluator change;
-# the two lists stay equal. src/aieos_runtime/** stays outside them (DM A82, which A106 (6) reverses for the policy file
-# only). No check is loosened or removed; it grants no write access, uses no secret or token and changes no setting.
-# Limits: the step reports and passes, it does not refuse; the INV-004 path rule refuses a change of the file in a
-# task's commits on a task branch only: it judges no changed path of a branch without a task or of an ordinary push to
-# main; the core's own list of evidence-defining paths (evaluation_policy.py) does not name the file, since no
-# evaluation reads it, and evaluation_derive.py already counts a change of any path whose first folder begins with a dot
-# as one that may weaken evidence; no run of this workflow has matched the entry against a real change of the file.
+# decisions under DM A66) TIGHTENS: both EVALUATOR lists of GOV-003 gain '.aieos/project.yaml', the policy file that
+# says up to which risk a runtime may be given a task, so a pushed commit that changes it is reported as an evaluator
+# change, within the limits below; the two lists stay equal. src/aieos_runtime/** stays outside them (DM A82, which A106
+# (6) reverses for the policy file only). No check is loosened or removed; it grants no write access, uses no secret or
+# token and changes no setting. Limits: the step reports and passes, it does not refuse; the INV-004 path rule refuses a
+# change of the file in a task's commits on a task branch only (G0 scope refuses a merge there): it judges no changed
+# path of a branch without a task or of an ordinary push to main; the step reads the paths that the step "Collect the
+# pushed commits and their changed paths" lists, each commit against its first parent, so a push of main can change the
+# file with no report when its previous tip is reached only through a later parent of a merge, or when the new tip does
+# not descend from it; the entry is matched in its exact spelling, the one that the core reads from Git; the core's own
+# list of evidence-defining paths (evaluation_policy.py) does not name the file, since no evaluation reads it, and
+# evaluation_derive.py already counts a change of any path whose first folder begins with a dot as one that may weaken
+# evidence; no run of this workflow has matched the entry against a real change of the file.
 name: aieos-checks
 
 on:

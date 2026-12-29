@@ -3,6 +3,7 @@
 The CI step GOV-003 reads the evaluator paths from the base's workflow (scope_reconcile.evaluator_from_workflow). A change to a file that
 defines what evidence is, but is not matched by that list, would not be read as an evaluator change. This test turns the claim "the lists
 cover what the reader needs" (D-6896 F5, D-6888 C4) into a check, and it catches a later drift between the reader's list and the workflow.
+Since TASK-373 one test also asks that each of the two lists by itself matches the policy file .aieos/project.yaml.
 """
 
 import ast
