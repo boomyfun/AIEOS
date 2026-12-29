@@ -1,4 +1,4 @@
-# unmeasured and advisory: the runtime's tier rests on the owner's decision A74 (decision matrix), not on a measurement; written by the core's write_policy under task TASK-117
+# unmeasured and advisory: the runtime's tier rests on the owner's decision A74 and the grant of drafting on the owner's decision A106 (decision matrix), not on a measurement; first written by the core's write_policy under task TASK-117, this text by its replace_policy under decision D-11948
 adapters:
   - adapter: claude-code
     tier: T3
@@ -6,3 +6,4 @@ adapters:
     capabilities: {}
     assurance: {preventive: none, runtime: none, posthoc: none}
     max_risk: low
+granted_work: [drafting]
