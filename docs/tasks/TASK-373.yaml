@@ -1,0 +1,128 @@
+# Task contract TASK-373 (piece A step 2 of v0.2: the policy file joins both evaluator lists of the CI workflow, DEF-0121; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-29; the next free id after docs/tasks/TASK-372.yaml).
+# Authority: DEF-0121; decision matrix row A106, reading (6), which reverses answer 1 of row A82 for .aieos/project.yaml only; docs/plan/v0.2-plan.md section 4 step 2; D-11913; D-11914; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 3 paths. .github/workflows/aieos-checks.yml: W1 the entry '.aieos/project.yaml' in both EVALUATOR lists, on its own line directly after '.aieos/intent/**'; the two lists stay equal. W2 a paragraph "# Revision 57" before "name:". Nothing else of that file changes; the line that holds 'docs/tasks/**' and '.aieos/tasks/**' stays as it is (tests/integration/test_g0_detect_copies.py reads it). tests/integration/test_ci_step_forms.py: the one value WORKFLOW_SHA256, the hash of the whole workflow file. tests/unit/test_evaluator_covers_evidence_paths.py: one new test, which asks that each of the two lists by itself matches the policy file, and the two imports it needs.
+# IT ONLY TIGHTENS: a pushed commit that changes the policy file is reported as an evaluator change, and the readers of the list (scope_reconcile.evaluator_from_workflow) treat it as one. No check gets a weaker verdict, no path leaves a list.
+# THE CHANGE UNDER .github/: DM row A66; the decision agent decides the exact diff by its own decision before the push of the task branch, bound by the file's SHA-256.
+# COMMITS on the task branch: first the workflow commit, alone; then the test commit. Each carries the line "AIEOS-Task: TASK-373". Both reach the task branch in one push. At the first commit test_ci_step_forms.py fails on the old hash; the CI runs at the second.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. One is expected to fail, since the base's file holds the old hash: test_the_steps_are_these_in_this_order (tests/integration/test_ci_step_forms.py). Any other failing base test is a stop.
+# THE CORE'S OWN LIST (D-11914, point 4): EVIDENCE_DEFINING_PATHS of src/aieos_bootstrap/evaluation_policy.py does not name .aieos/project.yaml, and this task does not add it. That list names what an evaluation reads to decide which evidence counts. The policy file is read by adapter_declaration.py, claude_code_shell_allow.py and flow_limit.py, for the launch, for the shell list of a session and for the lines on open items that aieos status and aieos approve print; none of the three is on the list, and a unit test (test_every_package_module_that_a_listed_module_imports_is_listed) holds that no listed module imports one that is not listed. The two lists answer two questions: every entry of the core's list must be in the workflow's lists, not the other way round. In effect they do not disagree on this file, since evidence_comparison of evaluation_derive.py already answers weakens true for every path whose first segment begins with a dot. A task that makes an evaluation read the policy file adds it there in the same change.
+# OUT OF SCOPE: src/aieos_runtime/** stays outside both lists (A106 (6)); every src file; .aieos/project.yaml itself; whether the report of an evaluator change should block (DEF-0168); the bound on the risk a session may be given, which stays low.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'aieos-checks[.]yml|EVALUATOR|evaluator list|project[.]yaml|A82' -- 'docs/Deferred/DEF-*.md'; 61 files, sha256 of that list 83ee405f258a3d22bfc40a1e3ea3a98901f7874e86cb4bd1918d69a6dc169dcb; 21 of them open.
+#   DEF-0121: taken: this change is what it owes; it closes as done after the landing.
+#   DEF-0024: not taken (5): its event comes (the workflow changes), but its points are blind spots of other steps, each its own change.
+#   DEF-0030: not taken (3): its points for the next change of the workflow need a design of their own (D-11640 (8)).
+#   DEF-0031: not taken (5): texts of other documents; this task changes no text of the workflow about the owner.
+#   DEF-0092: not taken (3): it names gaps of the evaluator list (G-1 to G-7); none of them is the policy file, and each is its own decision.
+#   DEF-0101: not taken (3): requirements before a runtime is launched; the launcher is not changed.
+#   DEF-0115: not taken (5): the records maker and G0 detect are not changed.
+#   DEF-0120: not taken (3): the replacing writer of the policy file is a later step of the same plan (docs/plan/v0.2-plan.md section 4 step 4).
+#   DEF-0137: not taken (5): the INV-010 step is not changed.
+#   DEF-0139: not taken (5): neither the starter nor G0 detect is changed.
+#   DEF-0148: not taken (5): G0 detect is not changed.
+#   DEF-0155: not taken (3): the deterministic_rule step is not changed; the new test names the folder through writer.STATE_DIR.
+#   DEF-0162: not taken (3): the base tests step is not changed.
+#   DEF-0168: not taken (3): its event comes (the list of the evaluator-path steps changes), but whether the report should block has no design.
+#   DEF-0185: not taken (4): it waits for a change of cli.py or of the core's own list; neither changes here.
+#   DEF-0195: not taken (3): the list for automatic acceptance goes with DEF-0194; the policy file is outside what may be accepted automatically today.
+#   DEF-0211: not taken (5): the starter rule is not changed.
+#   DEF-0213: not taken (3): the log's protection against a changed line is not touched.
+#   DEF-0264: not taken (2): two rules of the live settings file, which only the owner may change.
+#   DEF-0271: not taken (3): the sources of an evaluation of a product project need a specification first.
+#   DEF-0273: not taken (3): the bound itself; this task meets the condition "the evaluator list first" and leaves the bound at low.
+# TOUCH LIST (point (6) (b)): the items above that name one of the three paths; DEF-0121 alone names the change.
+# BATCH (point (6) (c)): the first task of batch 37; it closes one item, DEF-0121.
+# SIZE (rule 15): by script on the scratch trial: outside tests 1 file, 10 added and 0 removed lines. Tests: 2 files, 10 added and 1 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: critical_cr, risk critical (docs/specs/risk-rules-gov-aieos.md rule R9: .github/**). owner_kept_act is false: no write access, secret, token or setting, and no pin value of a job is added or changed; no path of the write set is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review. The change touches the evaluator: no automatic acceptance (GOV-003, INV-011).
+# KNOWN LIMITS: (1) the step reports and passes, it does not refuse; that such a change is not accepted by itself rests on the acceptance decision and on the governor's own rule for automatic acceptance; (2) a commit with a task trailer that changes the file is refused already by the INV-004 path rule, so the new entry speaks for a state commit without a task; (3) no run on the runner matches the entry against a real change of the policy file; the test does it with the governor's own matching function, and AC3 with the step's code in scratch; (4) the entry covers the one file; another file of the state folder that would one day carry the bound is not covered.
+task: TASK-373
+contract_version: v1
+task_type: implementation
+objective: >-
+  A pushed change of the policy file .aieos/project.yaml, which says up to which risk a runtime may be given a task, is
+  reported by the CI as a change of the evaluator, before any reading above low is allowed.
+traces_to:
+  - docs/Deferred/DEF-0121-the-policy-file-must-join-the-gov-003-evaluator-list-before-any-measurement-resolves.md
+input_state:
+  base_commit: 507ebfa59eb3f124c614b25a4d13d257d1798756
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0121-the-policy-file-must-join-the-gov-003-evaluator-list-before-any-measurement-resolves.md: 44d701ab157ad0ab44f4199726309e3e0c86fff4341119a0f7c25fb7980519b9
+write_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - tests/integration/test_ci_step_forms.py
+    - tests/unit/test_evaluator_covers_evidence_paths.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0121-the-policy-file-must-join-the-gov-003-evaluator-list-before-any-measurement-resolves.md
+    - docs/plan/v0.2-plan.md
+    - docs/pre-genesis/constitution.md
+    - docs/pre-genesis/decision-matrix.md
+    - src/aieos_bootstrap/evaluation_policy.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - tests/integration/test_g0_detect_copies.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - .github/workflows/aieos-bench.yml
+  - .github/workflows/aieos-native.yml
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The diff of the workflow holds only W1 and W2 and is read whole by the decision agent. By machine: both EVALUATOR
+      lists are equal, each holds every entry of the base and one more, '.aieos/project.yaml'; no other line but the
+      paragraph "Revision 57" is added and none is removed.
+  - AC2: >-
+      The new test asks of each list by itself that it matches the policy file, by the governor's own matching function.
+      It fails on the workflow of the base, and it fails when the entry stands in one list only.
+  - AC3: >-
+      In scratch, the code of the step "GOV-003 evaluator paths", cut by machine from the new workflow, answers "yes" for
+      a push that changes .aieos/project.yaml alone, and the code cut from the base's workflow answers "no". For a push
+      that changes a file under src/aieos_runtime/ alone both answer "no".
+  - AC4: >-
+      By machine at the test commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a non-ASCII character, a token or an address; the whole suite, one module per run, in a clone, passes; the
+      rule steps, bandit and pyflakes, as the workflow runs them, are clean.
+  - AC5: >-
+      CI of the task branch at the test commit: aieos-checks and aieos-native succeed; G0 names TASK-373; the step
+      "GOV-003 evaluator lists equal" reports two equal lists with one entry more than at the base; OPS-002 reports 0
+      owner-kept paths; the GOV-003 base tests step reports no failing test outside the one named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC6: >-
+      Reviews and limits, stated at acceptance: a way-2 review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. DEF-0121 gets a dated Log line and closes as done
+      after the landing; each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 2h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4]}
+  - {gate: G3, check: constitution, args: [AC5, AC6, INV-002, INV-003, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
