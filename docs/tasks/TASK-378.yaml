@@ -1,0 +1,166 @@
+# Task contract TASK-378 (piece A of v0.2, before a second launch: a drafting task writes one concept in place of three proposal files; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-29; the next free id after TASK-377, whose contract was closed and not built, D-11961).
+# Authority: D-11961, rulings (3) to (6); D-11962, ruling (8); docs/plan/v0.2-plan.md revision 3, section 3 (the way from an idea to the work) and section 4 steps 4 and 7; specification 2 section 7.1, revision 58, condition (3); DEF-0273; docs/runs/ninth-real-run-result.md section 8, L1 and L4; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 9 paths. src/aieos_bootstrap/concept_form.py: new, one text, CRITERIA: the four acceptance criteria of a drafting task, which give the form of the concept whole. src/aieos_bootstrap/launcher.py: the objective, the criteria, the line of success and the one name of _RUN_DRAFTING, and their use in _run_contract; no line is added or taken away in it, so no citation of a line moves. src/aieos_bootstrap/adapter_declaration.py: condition (3) of the granted reading is exactly that one name. src/aieos_bootstrap/writer.py: words of docstrings only. tests/unit/test_concept_form.py: new. tests/unit/test_cli_run.py, test_eval_inputs.py, test_granted_reading.py and test_launcher.py: the one name in place of the three, the expected contract, the list of imports.
+# WHAT TIGHTENS: the granted reading takes one file where it took three. The three names of before then read as low, so a contract with them, TASK-376's for one, is not leased again (AC4).
+# WHAT IT LOOSENS: nothing. Class critical, gates, evidence, budgets and permissions of a drafting task stay. A drafting task is asked for less than before: no specifications and no tasks. That is the direction of D-11961 and no matter of checks.
+# THE GRANT (matrix row A106): the owner allowed turning an idea into the list of the work to be done, by an AI under the granted reading. Writing the concept is the first part of that work, and one file is narrower than three, so the grant covers it. This is our reading, not the owner's words (D-11962, ruling (8)).
+# WHY IN THE CRITERIA: the person who approves the contract, the session that works and the reviewer who judges read one text, whose hash is approved. The price: a Work Order holds the criteria twice (the contract and the layer "traced").
+# SIZE OF THE WORK ORDER: the ninth run's had 23958 characters. By a scratch launch with a stand-in starter and no model, on the same idea with the draft's code: 27519 characters, against LAUNCH_WORK_ORDER_MAX, 49000. The launch keeps measuring it and refuses one over the bound.
+# THE CONCEPT IS A REQUIREMENT FOR THE CORE: its front matter is the one that intent_files.parse reads. Nothing puts an agreed concept into the folder that this reader reads, and aieos run --trace takes the path of a file and refuses an id: both are weighed at the start of piece C (DEF-0273).
+# ONE TRAP: evaluation._says_false reads a contract as a task of the owner's when a second line begins with the key owner_kept_act, at any indentation. A test plants such a line (AC5). The evaluation is not changed.
+# AIEOS IMPORT is not taken (3): its two files, their forms and its class belong to the design of piece C2, and its task cannot be leased today. Its contract stays byte for byte, and so does that of a single task.
+# NOT IN THIS TASK: slips, the record of the agreement, a command that places the concept, a check of the concept by a machine. Two contracts for one step are enough (D-11961).
+# BUILT, NOT RUN: no launch and no model session in this task.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. Expected to fail, since the base's files hold the three names, the old text or the old list: in tests/unit/test_cli_run.py test_both_kinds_with_a_trace, test_the_class_fails_closed, test_the_drafting_kinds, test_the_texts_are_the_templates; in tests/unit/test_granted_reading.py test_a_policy_file_that_cannot_be_read_is_no_grant, test_the_contract_of_aieos_run_is_the_one_read; in tests/unit/test_launcher.py test_the_import_sets. Any other failing base test is a stop.
+# EVALUATOR PATHS: all 9 paths match both evaluator lists of the workflow (src/aieos_bootstrap/**, tests/unit/**), so the push is reported as an evaluator change.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'launcher[.]py|writer[.]py|adapter_declaration|concept_form|_RUN_DRAFTING|_run_contract|granted_reading|replace_policy|test_cli_run|test_launcher|test_eval_inputs|LAUNCH_WORK_ORDER_MAX|A108|drafting' -- 'docs/Deferred/DEF-*.md'; 72 files, sha256 of that list 6c2f7d8fa08ef749c158ab1dd39172d59f7be404aa72ddb42d309fbd20486ba0; 22 of them open.
+#   DEF-0011: not taken (2): its open questions are the owner's; the word "drafting" there is a specification's.
+#   DEF-0020: not taken (2): the product documents of option b.
+#   DEF-0030: not taken (3): its open points are the collect step and the workflow, each its own contract.
+#   DEF-0031: not taken (3): its texts wait for the Genesis amendment; the search finds only the name test_launcher_repo there.
+#   DEF-0059: not taken (3): its last points lie in execute and the resume check, and the crash limit needs its own design (DEF-0157).
+#   DEF-0087: not taken (4): it waits for a change of the text of writer.py's reads functions; none is changed.
+#   DEF-0092: not taken (4): it waits for a change of the hook or the workflow.
+#   DEF-0093: not taken (5): a citation in a specification.
+#   DEF-0101: not taken (3): a detector of a change made and undone during a session needs a design.
+#   DEF-0105: not taken (5): the open links of the path are not touched.
+#   DEF-0120: taken: condition (A), its four sentences (AC6). Its question "Blocks v0.1: no" is asked again at the end of piece A.
+#   DEF-0131: not taken (3): who answers an escalation, and the end of a refused task, are piece D's.
+#   DEF-0213: not taken (3): the log's protection against a changed line.
+#   DEF-0233: not taken (4): recovery's walk is not changed and none of its figures is reached.
+#   DEF-0237: its event comes, since tests/unit/test_launcher.py is in the write set; not taken (5): its open point needs a real store below a temporary root, which the workflow's rule allows only in the writer's test modules, so the item cannot close here.
+#   DEF-0245: not taken (2): a guard of the working discipline, no part of the product.
+#   DEF-0248: not taken (4): it waits for a contract that holds done.py or the done path of cli.py.
+#   DEF-0256: not taken (3): four readers need one reading of an entry that ends in "/".
+#   DEF-0265: taken in part: point (3) of its entry of 2026-12-29 on TASK-374, the words of write_policy (AC6); its other points stand in files that this task does not change.
+#   DEF-0269: its event comes, since _run_contract changes; not taken (3): what changes there is the one name of a drafting task and a value for its text. Both points of the item concern a single task: one changes which write paths are refused, and it needs the two matchers made alike. The item stays open for the start of piece C, which designs the contract of a slip.
+#   DEF-0271: not taken (3): the sources of a product project need a specification first (piece B).
+#   DEF-0273: taken in part: the finding of the ninth real run on the forms (AC1). It stays open: placing and tracing a concept (piece C), aieos import (piece C2), and the writing of software (piece C).
+# TOUCH LIST (point (6) (b)): the items above.
+# BATCH (point (6) (c)): the fourth accepted task of batch 37, if it is accepted.
+# SIZE (rule 15): by script on the scratch trial: outside tests 4 files, 112 added and 48 removed lines. Tests: 5 files, 173 added and 40 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: critical, risk critical: it changes the criteria by which a task of class critical is judged and the reading by which one is leased. owner_kept_act is false: no secret, token, setting or permission; no path of the write set is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review. The change touches the evaluator: no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: specification 2 section 7.1 and specification 7 section 3 say that the one name is built; specification 4 section 6 is read again; the plan of v0.2, steps 4 and 7; dated lines on DEF-0120, DEF-0265, DEF-0269 and DEF-0273.
+# KNOWN LIMITS: (1) a form and rules in a contract do not prove that an AI follows them; only a second launch, its own decision, can show it. (2) No code compares the concept with the form; the reviews judge it, by models of one maker with the worker. That a person who does not write code understands it is judged by models too, until a person reads one. (3) That one concept leads to better tasks than three files is not tried. (4) The words of the form are English, whatever language the person writes; the concept follows the person's. (5) A contract written before this change keeps its old text and is no longer leased. (6) The three sentences in writer.py are borne out by reading and by the scratch trial that DEF-0120 names, and by no test. (7) The scratch runs named above are no tests of the repository.
+task: TASK-378
+contract_version: v1
+task_type: implementation
+objective: >-
+  A task that drafts from an idea writes one concept in plain words, in a form that its contract gives whole and that the
+  core reads as a requirement; only a task that writes that one file can be leased above low.
+traces_to:
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md
+input_state:
+  base_commit: 6885e67c639ca3dde325b45bcfc4fe7c7803b41f
+  depends_on: [TASK-374, TASK-375]
+  intent_versions:
+    docs/specs/spec-02-aieos-file-format.md: bc27df9ec6b1ed4db1428c9ff5a727110f2508bf6955a8e6dea820f0bfaf7fbe
+    docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md: 505374e800e72c4528039d133142841d49cefc4b7ad6c9cc18de0eaf90515345
+write_set:
+  paths:
+    - src/aieos_bootstrap/adapter_declaration.py
+    - src/aieos_bootstrap/concept_form.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/writer.py
+    - tests/unit/test_cli_run.py
+    - tests/unit/test_concept_form.py
+    - tests/unit/test_eval_inputs.py
+    - tests/unit/test_granted_reading.py
+    - tests/unit/test_launcher.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md
+    - docs/Deferred/DEF-0120-changing-a-runtime-declaration-needs-a-later-task-because-write-policy-is-create-only.md
+    - docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md
+    - docs/plan/v0.2-plan.md
+    - docs/runs/ninth-real-run-result.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/ac_coverage.py
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/claude_code_shell_allow.py
+    - src/aieos_bootstrap/context_compiler.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/intent_files.py
+    - src/aieos_bootstrap/task_contract.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The contract that aieos run writes for a drafting task has one path in its write set, docs/proposals/<id>-concept.md, and
+      its criteria give the form of that file whole and name no other document, specification or section. The front matter
+      that they show is read by intent_files.parse as a requirement whose id has the digits of the intent, version v1. The
+      parts are, in this order: the words of the person, quoted; numbered points that can be checked, each with an example;
+      what is not done; what was chosen for the person; what only the person can give, if there is anything.
+  - AC2: >-
+      The criteria ask that every choice which nobody stated stands in the list of what was chosen, with the kinds that the
+      first real run missed named and a last comparison of the list with every point and example.
+  - AC3: >-
+      The criteria ask for plain words in the language of the person's words, that a person who does not write code
+      understands, with no name of a file or function and no cut into tasks, and they give no figure for the length.
+  - AC4: >-
+      granted_reading gives critical only for a drafting contract whose write set is exactly that one name with an id
+      INT-<digits>, under the grant. The three names of before, whole, in part or beside the concept, give None with no
+      finding and no read of the policy file, and so does every other set the tests plant.
+  - AC5: >-
+      The form changes no field of the contract around it, as task_contract, base_inputs, claude_code_shell_allow and
+      ac_coverage read it; evaluation reads its owner_kept_act statement as before, and a planted line that begins with the
+      key is noticed. The placeholders are filled, and the criteria's text stays below a sixteenth of LAUNCH_WORK_ORDER_MAX.
+      The contracts of a single task and of aieos import are byte for byte the base's, and the count of lines of launcher.py
+      stays.
+  - AC6: >-
+      The four sentences of DEF-0120's condition (A) stand in writer.py and adapter_declaration.py, and write_policy's
+      docstring says that an Exception does not escape and a KeyboardInterrupt does; in writer.py no line of code changes.
+      Each sentence of the changed docstrings and comments is true of the code at the commit, with the line that bears it
+      out named before the push.
+  - AC7: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address; the whole suite, one module per run, in a clone, passes; the rule steps, bandit and
+      pyflakes, as the workflow runs them, are clean; the local G0 names TASK-378 and passes its scope.
+  - AC8: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-378; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside those named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC9: >-
+      Reviews and limits, stated at acceptance: a way-2 review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. The items that are taken get a dated Log line; each
+      known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC7]}
+  - {gate: G3, check: constitution, args: [AC6, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
