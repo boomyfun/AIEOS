@@ -1,0 +1,148 @@
+# Task contract TASK-375 (piece A step 5 of v0.2: the plan of a drafting task names rule checks that CI performs in place of the check "review"; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-29; the next free id after docs/tasks/TASK-374.yaml).
+# Authority: decision matrix rows A108 and A82 (2); docs/plan/v0.2-plan.md section 4 step 5 and finding F5; DEF-0273; D-11927 (4); D-11935; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 6 paths. src/aieos_bootstrap/launcher.py: in the template of the drafting task of aieos run and in that of aieos import the G3 line says "constitution" where it said "review"; its args stay. src/aieos_bootstrap/gate_records.py and eval_inputs.py: docstrings only (what the constitution steps do not judge in a drafting task; the sentence that its gate stays uncovered goes; two sentences that DEF-0162 names). tests/unit/test_cli_run.py and test_cli_import.py: the expected texts, and the coverage check for the drafting contract too. tests/unit/test_eval_inputs.py: a new class, the drafting contract through the evaluation. No line of a src file is added or taken away, so no citation of a line moves.
+# WHAT IT LOOSENS, and no more: a drafting task of aieos run could never be accepted, because no CI result exists for a check "review"; now its G3 gate passes when the seven steps below pass. That is what the owner allowed (A108).
+# WHAT STANDS IN PLACE OF "review": the check "constitution" of gate_records.DEFAULT_CHECK_MAP, seven steps of aieos-checks.yml. On a change of three files under docs/proposals: "SEC-001 secret scan" reads the tip's tree and the commits' messages, file names and added lines. "SEC-002 pattern rules" reads the added lines. "OPS-002 owner-kept paths" reads the changed paths. "deterministic_rule" reads the changed paths (package manifests, vendored folders, the state folder) and, of the content, src and tests only. "INV-010 replay" replays the event log, "OPS-003 pattern rules" and "static_security_analysis" read src and tests: these three pass with nothing of the proposals to read.
+# WHO JUDGES THE CRITERIA of the drafting contract: AC1 to AC3 (the three proposals have their forms) are judged by no CI step, only by the reviews; AC4 of aieos run and AC3 of aieos import (no other path) by the gate G0 scope. The reviews are entries of the evidence profile and come before the governor answers NEEDS_REVIEW: for class critical a review of another model with a decision_agent_review (the cross-model pair), a second decision_agent_review for human_review, and one review for each article that asks for one. args names what the gate stands for in the plan, not what a step checks (specification 4 section 6; as for small tasks since TASK-164).
+# NOTHING ELSE IS DROPPED: G0 scope stays; the class stays critical; no evidence entry changes; the default check map, the governor, the policy files and the workflow do not change. No G1 and G2 line is added: the old plan had none, and build and lint read src and tests only.
+# AIEOS IMPORT is taken too: row A108 names it, the same check would fail it the same way, and one sentence then holds for both templates. Its "owner_kept_act: true" stays, so its human entries still need a person's record, and the reading of its declaration stays low (TASK-374).
+# BUILT, NOT RUN: no launch, no session and no change of the policy file in this task.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. Eight are expected to fail, since the base's files hold the old texts: in tests/unit/test_cli_run.py test_the_drafting_kinds, test_the_texts_are_the_templates, test_the_class_fails_closed and test_both_kinds_with_a_trace; in tests/unit/test_cli_import.py test_the_done_path, test_the_log_passes_check_log, test_the_text_is_the_template and test_the_append_refusals. Any other failing base test is a stop.
+# EVALUATOR PATHS: all 6 paths match both evaluator lists of the workflow (src/aieos_bootstrap/**, tests/unit/**), so the push is reported as an evaluator change.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'launcher[.]py|eval_inputs|gate_records|test_cli_run|test_cli_import|check: review|G3|DEF-0153|A108|drafting' -- 'docs/Deferred/DEF-*.md'; 70 files, sha256 of that list 724afb562d70844811a3109b9ad2f3a22afd7cfdcb8b9171cac68d2dde11fe18; 23 of them open.
+#   DEF-0011: not taken (2): its open questions are the owner's; the word "drafting" there is a specification's.
+#   DEF-0020: not taken (2): the product documents of option b.
+#   DEF-0030: not taken (3): its open points are the collect step and the workflow, each its own contract.
+#   DEF-0042: not taken (3): which path rules report as G0 and which as G3 is a specification's point; the check map does not change.
+#   DEF-0093: not taken (5): a citation in a specification.
+#   DEF-0100: not taken (5): the inputs of the Resume Check are not changed.
+#   DEF-0101: not taken (3): a detector of a change made and undone during a session needs a design.
+#   DEF-0105: not taken (5): what import_task and run_task do is not changed; an empty traces_to stays its matter (KNOWN LIMITS 2).
+#   DEF-0115: not taken (3): the trust in the log's writer.
+#   DEF-0131: not taken (3): who answers an escalation is piece D's.
+#   DEF-0137: not taken (5): decision_replay.py and its step are not changed. Its effect reaches drafting tasks now too: a red INV-010 step fails their G3.
+#   DEF-0162: taken in part: the two sentences that it leaves to the task that next changes gate_records.py (its entry of 2026-12-25 on TASK-344). Its other points stay open.
+#   DEF-0168: not taken (3): whether the report of an evaluator change should block has no design.
+#   DEF-0213: not taken (3): the log's protection against a changed line.
+#   DEF-0233: not taken (4): recovery's walk is not changed and none of its figures is reached.
+#   DEF-0237: not taken (5): tests/unit/test_launcher.py is not in the write set.
+#   DEF-0242: not taken (5): the budgets reader is not changed.
+#   DEF-0245: not taken (2): a guard of the working discipline, no part of the product.
+#   DEF-0256: not taken (3): four readers need one reading of an entry that ends in "/".
+#   DEF-0265: not taken (5): none of its points stands in a line that this task changes; its open point of the launcher's docstring (the "scope:" lines) would move every citation of launcher.py for one sentence.
+#   DEF-0269: not taken (5): its event is a change of _run_kept_path or _run_contract; only a constant changes.
+#   DEF-0271: not taken (3): the sources of a product project need a specification first (piece B).
+#   DEF-0273: taken in part: finding F5. It stays open: aieos import stays at low, software waits for piece C.
+# TOUCH LIST (point (6) (b)): the items above.
+# BATCH (point (6) (c)): the third task of batch 37; it closes no item by itself.
+# SIZE (rule 15): by script on the scratch trial: outside tests 3 files, 18 added and 18 removed lines. Tests: 3 files, 100 added and 8 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: critical, risk critical: it changes what a task of class critical must pass. owner_kept_act is false: the owner answered the one question that was the owner's (A108); no secret, token or setting; no path of the write set is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review. The change touches the evaluator: no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: specification 4 section 6 says of the drafting contracts what it says of the small one; the plan of v0.2 marks step 5; dated lines on DEF-0162 and DEF-0273.
+# KNOWN LIMITS: (1) three of the seven steps have nothing of a proposal to read, and no step reads whether a proposal is a good or well-formed one; the reviews carry that alone, and here the worker, the decision agent and the reviewer are models of one maker. (2) aieos evaluate refuses a contract with an empty traces_to, so a drafting task must be made with --trace; aieos import has no such flag, so its task still cannot be evaluated at all. (3) A contract that was written before this change keeps its old line; the repository's state folder holds none of a drafting task. (4) The new tests use fixture values for the policy; the trial with the real policy files and a real CI log was made in scratch and is not a test of the repository. (5) No real drafting task has been run; that is step 7, its own decision, which also needs the grant.
+task: TASK-375
+contract_version: v1
+task_type: implementation
+objective: >-
+  The contract that AIEOS writes for a task that drafts proposals names, in place of a review that no automatic check can
+  give, the rule checks that CI performs, so that a right draft with its reviews can be accepted.
+traces_to:
+  - docs/specs/spec-04-verification-and-evidence.md
+  - docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md
+input_state:
+  base_commit: 3fd6261c618f070cf02491e08d207a6c2c60531f
+  depends_on: [TASK-374]
+  intent_versions:
+    docs/specs/spec-04-verification-and-evidence.md: 617198ddad54dd0fb9365972b9090118d13201f34473edd8af49df7317371deb
+    docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md: 59cd5f6607f527895f876a0f3974c121ee2f102cdbc593fcb78aa47aabc8b7ee
+write_set:
+  paths:
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/gate_records.py
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_cli_import.py
+    - tests/unit/test_cli_run.py
+    - tests/unit/test_eval_inputs.py
+read_set:
+  paths:
+    - .github/workflows/aieos-checks.yml
+    - docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md
+    - docs/plan/v0.2-plan.md
+    - docs/pre-genesis/decision-matrix.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - docs/specs/spec-04-verification-and-evidence.md
+    - src/aieos_bootstrap/ci_evidence.py
+    - src/aieos_bootstrap/evaluation_intake.py
+    - src/aieos_bootstrap/governor.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The two drafting templates differ from the base's only in the word "constitution" for "review" in the G3 line: the
+      expected texts of the tests hold them byte for byte. Kind, criteria, class, G0 scope, args and owner_kept_act stay.
+      ac_coverage.check gives no finding for the contract that aieos run writes for a drafting task.
+  - AC2: >-
+      In the three src files nothing but those two lines (one with a comment) and docstrings changes, by the diff and by
+      comparing the syntax trees without docstrings; and no file of src has another count of lines.
+  - AC3: >-
+      With fixture values of the critical profile, the drafting contract that launcher makes, given to eval_inputs and the
+      governor with every CI step passed: no gate is uncovered or missing; without reviews the answer is
+      INSUFFICIENT_EVIDENCE and only review entries are missing; with one passing review for each entry it is NEEDS_REVIEW.
+  - AC4: >-
+      Each of the seven steps, taken alone, holds the task: failed, the answer is NEEDS_REWORK with G3 failed; absent, it is
+      INSUFFICIENT_EVIDENCE with G3 missing.
+  - AC5: >-
+      The contract of aieos import is refused by the evaluation for its empty traces_to, as before; with a trace put in, its
+      gates pass and human_review stays missing whatever the decision agent's reviews say, since owner_kept_act is true.
+  - AC6: >-
+      Each changed sentence of the docstrings is true of the workflow and the code at the commit, with the line that bears it
+      out named before the push.
+  - AC7: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address; the whole suite, one module per run, in a clone, passes; the rule steps, bandit and
+      pyflakes, as the workflow runs them, are clean; the local G0 names TASK-375 and passes its scope.
+  - AC8: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-375; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside the eight named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC9: >-
+      Reviews and limits, stated at acceptance: a way-2 review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. DEF-0162 and DEF-0273 get dated Log lines; each
+      known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC7]}
+  - {gate: G3, check: constitution, args: [AC6, AC8, AC9, INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
