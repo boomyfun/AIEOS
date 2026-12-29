@@ -54,8 +54,8 @@ of these two functions is never above low.
 decision matrix row A106) is the one exception, for one form of task: it returns a mapping with exactly max_risk and
 findings,
 max_risk "critical" or None, and findings the lines that the launcher shows. It is "critical" only when all of this
-holds: the contract's task_type is ``drafting``; its write_set.paths holds exactly the three names that ``aieos run``
-gives, ``docs/proposals/<id>-requirement.md``, ``-specifications.md`` and ``-tasks.md``, with one same id INT-<digits>;
+holds: the contract's task_type is ``drafting``; its write_set.paths holds exactly the one name that ``aieos run``
+gives, ``docs/proposals/<id>-concept.md`` with an id INT-<digits> (three other names until task TASK-378);
 and the policy file at the base holds the grant (``holds_grant``). A contract of another form gives None, no finding and
 no read. The caller has read the declaration first and asks only when that gave "low" (condition (1) of the
 specification); this function does not read the declaration.
@@ -66,11 +66,11 @@ text is ``granted_work: [drafting]``, and the next line that is not skipped (g1)
 Limits of the granted reading: a mention of "granted work" in any other line that is no comment, a measurement value
 for one, takes the grant away; whether the log holds the intent of that id is not checked (the specification does not
 ask it: the contract is approved by its hash); nothing else of the contract is judged here: not its capabilities, its
-read set or its risk class, nor whether another task has the same three names; the grant names no adapter, so it holds
+read set or its risk class, nor whether another task has the same name; the grant names no adapter, so it holds
 for each one whose declaration reads low; the text is read by lines and not as YAML, so the exact line counts where a
 YAML reader may see no top-level key (after a line ``---``, between two brackets), a line led by any blank and
-then # is a comment here, and a line that writes the name with a letter outside ASCII is no mention; the reading is no
-statement about the runtime, and no measurement resolves.
+then # is a comment here, and a letter outside ASCII in the place of one of the name's own is no mention, unless its
+lower case is an ASCII letter; the reading is no statement about the runtime, and no measurement resolves.
 """
 
 import re
@@ -121,7 +121,7 @@ _TOP = re.compile('[!-~]')
 _GRANT = 'granted_work: [drafting]'
 _GRANT_LETTERS = 'grantedwork'
 _NOT_LETTERS = re.compile('[^a-z0-9]')
-_PROPOSAL = re.compile('docs/proposals/(INT-[0-9]+)-requirement[.]md')
+_CONCEPT = re.compile('docs/proposals/(INT-[0-9]+)-concept[.]md')
 
 
 class _Bad(Exception):
@@ -275,13 +275,10 @@ def _drafting_id(contract):
         return None
     write_set = contract.get('write_set')
     paths = write_set.get('paths') if type(write_set) is dict else None
-    if type(paths) is not list or len(paths) != 3 or not all(type(p) is str for p in paths):
+    if type(paths) is not list or len(paths) != 1 or type(paths[0]) is not str:
         return None
-    found = [m.group(1) for m in map(_PROPOSAL.fullmatch, paths) if m is not None]
-    if len(found) != 1:
-        return None
-    wanted = {'docs/proposals/%s-%s.md' % (found[0], part) for part in ('requirement', 'specifications', 'tasks')}
-    return found[0] if set(paths) == wanted else None
+    found = _CONCEPT.fullmatch(paths[0])
+    return None if found is None else found.group(1)
 
 
 def granted_reading(repo, base, contract, run=None):

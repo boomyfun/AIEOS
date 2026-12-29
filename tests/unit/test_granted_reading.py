@@ -18,7 +18,8 @@ ITEM = ('  - adapter: unit\n    tier: T3\n    configuration: {runtime: unit, pla
 SECOND = ITEM.replace('adapter: unit', 'adapter: other')
 LIST = 'adapters:\n' + ITEM
 NOTE = '# granted_work: the owner\'s decisions A74 and A106\n'
-NAMES = ['docs/proposals/INT-007-%s.md' % part for part in ('requirement', 'specifications', 'tasks')]
+NAMES = ['docs/proposals/INT-007-concept.md']
+OLD = ['docs/proposals/INT-007-%s.md' % part for part in ('requirement', 'specifications', 'tasks')]  # until TASK-378
 SHOWN = ('declaration: granted reading: critical for this task alone, the drafting of INT-007 (granted_work in the '
          'policy file)')
 GRANTED = {'before the list': GRANT + LIST, 'after the list': LIST + GRANT,
@@ -88,24 +89,31 @@ class Pure(unittest.TestCase):
         return lambda *a: {'result': 'present', 'text': text, 'findings': []}
 
     def test_the_contract_of_aieos_run_is_the_one_read(self):
-        """TASK-374 AC2: the contract with the three names of one intent id, in any order, reads the policy file once at
-        the base and gives critical with its line."""
-        for paths in (NAMES, NAMES[::-1]):
+        """TASK-374 AC2 as TASK-378 AC4 changes it: the contract with the one name reads the policy file once at the
+        base and gives critical with its line."""
+        got, seen = self.read(self.contract(), self.present(LIST + GRANT))
+        self.assertEqual((got['max_risk'], ['declaration: ' + f for f in got['findings']]), ('critical', [SHOWN]))
+        self.assertEqual(seen, [('R', 'B', 'run')])
+
+    def test_the_three_names_of_before_read_low(self):
+        """TASK-378 AC4 (beside TASK-374 AC2): a contract with the three names that `aieos run` gave until then,
+        TASK-376's for one, whole, in part or beside the concept, gives None with no line and no read of the policy
+        file."""
+        for paths in (OLD, OLD[::-1], OLD[:1], OLD[1:], OLD + NAMES, OLD[:2] + NAMES):
             got, seen = self.read(self.contract(write_set={'paths': list(paths)}), self.present(LIST + GRANT))
-            self.assertEqual((got['max_risk'], ['declaration: ' + f for f in got['findings']]), ('critical', [SHOWN]))
-            self.assertEqual(seen, [('R', 'B', 'run')])
+            self.assertEqual((got, seen), ({'max_risk': None, 'findings': []}, []), paths)
 
     def test_another_contract_reads_nothing(self):
-        """TASK-374 AC2: another task type, another set of names (a wildcard, a second id, a missing, a further or a
+        """TASK-374 AC2: another task type, another set of names (a wildcard, a second id, no name, a further or a
         repeated name, a folder below, the two names of aieos import) or a contract out of form gives None with no
         line and no read of the policy file."""
-        sets = [NAMES[:2], NAMES + ['docs/a.md'], [NAMES[0]] * 3, NAMES[:2] + ['docs/proposals/INT-008-tasks.md'],
-                NAMES + [NAMES[2]],
-                NAMES[:2] + ['docs/proposals/*.md'], ['docs/proposals/*'], [], None, 'x', NAMES[:2] + [None],
-                ['docs/proposals/INT-*-%s.md' % p for p in ('requirement', 'specifications', 'tasks')],
-                ['docs/proposals/x/INT-007-%s.md' % p for p in ('requirement', 'specifications', 'tasks')],
-                ['docs/proposals/ARCH-001.md', 'docs/proposals/CHG-001.md'], [n + '\n' for n in NAMES],
-                [n.replace('INT-007', 'INT-\u0660') for n in NAMES]]
+        sets = [NAMES + ['docs/a.md'], NAMES * 2, NAMES * 3, NAMES + ['docs/proposals/INT-008-concept.md'],
+                ['docs/proposals/*.md'], ['docs/proposals/*'], [], None, 'x', NAMES[0], [None], NAMES + [None],
+                ['docs/proposals/INT-*-concept.md'], ['docs/proposals/x/INT-007-concept.md'],
+                ['docs/proposals/ARCH-001.md'], ['docs/proposals/ARCH-001.md', 'docs/proposals/CHG-001.md'],
+                [n + '\n' for n in NAMES], [n.replace('INT-007', 'INT-\u0660') for n in NAMES],
+                ['docs/proposals/INT-007-Concept.md'], ['docs/proposals/INT-007-concept.md '],
+                ['docs/proposals/INT--concept.md']]
         given = [self.contract(write_set={'paths': s}) for s in sets]
         given += [self.contract(task_type=t) for t in ('implementation', 'Drafting', 'drafting ', None, ['drafting'])]
         given += [self.contract(write_set=w) for w in (None, [], {}, list(NAMES))] + [None, [], 'x', {}]

@@ -96,14 +96,14 @@ into Git comes after the task's acceptance, and changing a declaration needs a l
 a file).
 
 Task TASK-374 (DEF-0120) adds ``replace_policy(root, old_sha256, text)``, the one function of this module that empties a
-file: it replaces the bytes of ``<root>/.aieos/project.yaml`` and of no other file (it takes no path), only when the
-file's bytes have the SHA-256 that the caller gives. It empties the file and writes the new text in one open handle, so
-it is not atomic: a stop of the process between the two leaves the file empty or with a first part of the new text,
-which the next call with that content's SHA-256 replaces; the earlier bytes are then in Git only, if they were
-committed. An empty file has no declaration. A first part can read as more than the whole text: it can hold a grant that
-a later line takes away, or a list that a later item breaks; the core reads the committed bytes, so this counts only
-once such a file is committed. A second name of the same file (a hard link) is not seen, and shows the new bytes
-too. It has no caller in its task.
+file: it replaces the bytes of ``<root>/.aieos/project.yaml`` (it takes no path), only when the file's bytes have the
+SHA-256 that the caller gives. The checks and the opens are separate steps: a component replaced by a link between them
+lets it empty another file of the same size and answer done. It empties and writes in one open handle, so it is not
+atomic: a stop of the process between the two leaves the file empty or with a first part of the new text, which the next
+call with that content's SHA-256 replaces; the old bytes are then in Git only, if committed. An empty file has no
+declaration. A first part can read as more than the whole text: it can hold a grant that a later line takes away, or a
+list that a later item breaks; the core reads the committed bytes, so this counts only once such a file is committed. A
+second name of the same file (a hard link) is not seen, and shows the new bytes too.
 
 Task TASK-290 (specification 1 revision 6 sections 7 and 8; specification 2 revision 32 section 3; DEF-0214) adds the
 fifth table submissions (task_id, fencing_epoch, fencing_counter, commit_id, recorded_at), at most one row for each
@@ -1745,7 +1745,7 @@ def write_policy(root, text):
     are written, flushed and synced, and read back, which must give the same bytes ("unwritable", the file then
     staying). Create-only is a size check after opening in append mode, not an exclusive create (write_contract's
     limit). The result is a StoreResult: "done" with value ".aieos/project.yaml", or "refused" with one finding naming
-    an exception's type, never caller text. No exception escapes."""
+    an exception's type, never caller text. No Exception escapes; a KeyboardInterrupt does."""
     try:
         data = _policy_data(text)
     except Exception as e:
@@ -1780,17 +1780,18 @@ def replace_policy(root, old_sha256, text):
     """Replace the bytes of <root>/.aieos/project.yaml by the text's UTF-8 bytes (task TASK-374; DEF-0120). Core-only;
     it has no caller in its own task.
 
-    In order: old_sha256 64 lowercase hex digits and text in write_policy's form ("argument"); root an existing folder
-    ("root"); root/.aieos an existing folder ("layout"); the link check of write_policy ("link"); the path an existing
-    regular file, else "absent" with nothing made; its bytes read, and a SHA-256 other than old_sha256 refuses
-    ("changed") with nothing written; then, in one handle opened in append mode, a size other than that of the bytes
-    read refuses ("changed"), the file is emptied, the new bytes are written, flushed and synced, and read back, which
-    must give the same bytes ("unwritable": the file may then hold the old bytes, none, a first part or all of the new
-    ones). No other writer is kept out between these steps: a change that keeps the size is not seen, bytes added after
-    the size was read are lost, and a file deleted after its bytes were read is made again, empty, by the open and then
-    refused by the size, unless it was empty before. The result is a StoreResult: "done" with value
-    ".aieos/project.yaml", or "refused" with one finding, an exception named by its type only, never caller text. No
-    exception escapes."""
+    In order: old_sha256 64 lowercase hex digits and text in write_policy's form ("argument"); root an existing
+    folder ("root"); root/.aieos an existing folder ("layout"); the link check of write_policy ("link"); the path an
+    existing regular file, else "absent" with nothing made; its bytes read, and a SHA-256 other than old_sha256
+    refuses ("changed") with nothing written; then, in one handle opened in append mode, a size other than that of
+    the bytes read refuses ("changed"), the file is emptied, the new bytes are written, flushed and synced, and read
+    back, which must give the same bytes ("unwritable": the file may then be gone, hold the old bytes, none, a first
+    part or all of the new ones, or bytes of another writer beside them). No other writer is kept out between these
+    steps: a change that keeps the size is not seen, bytes added after the size was read are lost, and a file deleted
+    after its bytes were read is made again, empty, by the open and then refused by the size, unless it was empty
+    before. The result is a StoreResult: "done" with value ".aieos/project.yaml", or "refused" with one finding, an
+    exception named by its type only, never caller text. No Exception escapes; a KeyboardInterrupt does, and may
+    leave the file empty."""
     try:
         if not (isinstance(old_sha256, str) and _POLICY_SHA.fullmatch(old_sha256)):
             raise ValueError('old_sha256 is not 64 lowercase hex digits')

@@ -407,7 +407,7 @@ from aieos_bootstrap import adapter
 from aieos_bootstrap import adapter_declaration
 from aieos_bootstrap import base_files
 from aieos_bootstrap import base_inputs
-from aieos_bootstrap import capture_submit
+from aieos_bootstrap import capture_submit, concept_form
 from aieos_bootstrap import eventlog
 from aieos_bootstrap import execution
 from aieos_bootstrap import gitread
@@ -2292,20 +2292,20 @@ _RUN_SINGLE = {
 }
 _RUN_DRAFTING = {
     'kind': 'drafting',
-    'objective': ('  Draft the proposal set of intent %(intent)s (a requirement, its specifications and task '
-                  'contracts with their risk\n  and verification plans), proposing only and changing nothing else.\n'),
-    'criteria': ('  - AC1: >-\n      docs/proposals/%(intent)s-requirement.md is a requirement in '
-                 "specification 2 section 4.2's form.\n"
-                 '  - AC2: >-\n      docs/proposals/%(intent)s-specifications.md holds specifications in '
-                 "specification 2 section 4.2's form, each\n      tracing to the requirement.\n"
-                 '  - AC3: >-\n      docs/proposals/%(intent)s-tasks.md holds task contracts in specification 2 '
-                 "section 5.1's form, each with its risk\n      and verification plan.\n"
-                 '  - AC4: >-\n      No other path is changed.\n'),
+    'objective': ('  Write the concept of intent %(intent)s: one text in plain words that the person who asked can '
+                  'read and correct,\n  proposing only and changing nothing else.\n'),
+    # The four criteria hold the form of the one file whole (task TASK-378; DEF-0273): the session that drafts is given
+    # no document that a criterion only names, and another project has no AIEOS specification. The text stands in
+    # concept_form.py, which says how it is written; _run_contract fills in the intent id and its digits. No code
+    # compares the concept with the form: AC1 to AC3 are judged by the reviews, AC4 by the gate G0 scope. The import
+    # task's template above still names the specification's sections; its session cannot be leased (DEF-0273). Tasks
+    # are not drafted here: they are cut from an agreed concept later (docs/plan/v0.2-plan.md section 3).
+    'criteria': concept_form.CRITERIA,
     'risk': 'critical',
     'gates': '  - {gate: G3, check: constitution, args: [AC1, AC2, AC3, AC4]}\n',  # A108; limits: gate_records
-    'success': 'the three proposal files present and nothing else changed',
+    'success': 'the concept present and nothing else changed',
 }
-_RUN_PROPOSALS = ('requirement', 'specifications', 'tasks')
+_RUN_CONCEPT = 'docs/proposals/%s-concept.md'  # the one file of a drafting task; adapter_declaration reads the name
 
 
 def _run_result(result, reason=None, findings=(), intent_id=None, claim_id=None, kind=None, risk=None, path=None,
@@ -2552,11 +2552,11 @@ def _run_contract(kind, task_id, head, intent_id, write, owner_kept_act=None, ve
     Order's compiler adds the write set's files itself, and a read set of every file of a large repository is past
     its bound (DEF-0142). The contract ends owner_kept_act: true, or false when the statement is the text false and
     one of two things holds (task TASK-347, DEF-0117): a single task, which run_task makes only for a write set classed
-    low, whose write set has no path that _run_kept_path refuses; or a drafting task, which writes only its three
-    proposal files."""
+    low, whose write set has no path that _run_kept_path refuses; or a drafting task, which writes only its one
+    file, the concept."""
     form = _RUN_SINGLE if kind == 'single' else _RUN_DRAFTING
-    paths = list(write) if kind == 'single' else ['docs/proposals/%s-%s.md' % (intent_id, p) for p in _RUN_PROPOSALS]
-    values = {'task': task_id, 'head': head, 'intent': intent_id, 'state': writer.STATE_DIR}
+    paths = list(write) if kind == 'single' else [_RUN_CONCEPT % intent_id]
+    values = {'task': task_id, 'head': head, 'intent': intent_id, 'state': writer.STATE_DIR, 'number': intent_id[4:]}
     filled = dict((k, v % values) if k in ('objective', 'criteria') else (k, v) for k, v in form.items())
     traces = ''.join('\n  - %s' % p for p, _ in versions) or ' []'
     entries = ''.join('\n    %s: %s' % pair for pair in versions) or ' {}'

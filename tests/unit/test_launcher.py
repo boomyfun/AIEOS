@@ -1646,14 +1646,14 @@ class TASK086AC10Modules(Base):
         datetime, hashlib and re and aieos_bootstrap's adapter, adapter_declaration, base_files, base_inputs,
         capture_submit, eventlog, execution, gitread, handoff_file, intent_map, read_set_record,
         records, resume_check, resume_inputs, resume_log_inputs, scope_drift, scope_reconcile and writer; and scope_review, as
-        TASK-354 adds it."""
+        TASK-354 adds it, and concept_form, as TASK-378 adds it."""
         self.assertEqual(imports(tree_of('execution.py')),
                          {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
                           'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
         self.assertEqual(imports(tree_of('launcher.py')),
                          {'datetime', 'hashlib', 're'} | {'aieos_bootstrap.' + m for m in (
-                             'adapter', 'adapter_declaration', 'base_files', 'base_inputs', 'capture_submit', 'eventlog',
-                             'execution', 'gitread', 'handoff_file', 'intent_map',
+                             'adapter', 'adapter_declaration', 'base_files', 'base_inputs', 'capture_submit',
+                             'concept_form', 'eventlog', 'execution', 'gitread', 'handoff_file', 'intent_map',
                              'read_set_record', 'records', 'resume_check', 'resume_inputs', 'resume_log_inputs',
                              'reverify', 'scope_drift', 'scope_reconcile', 'scope_review', 'stale_trigger', 'startup',
                              'writer')})

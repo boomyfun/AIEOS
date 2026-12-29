@@ -842,7 +842,7 @@ class ThePCredStatus(unittest.TestCase):
             self.assertEqual(refused, ('argument', 'p_cred is not a PASS beside levels'), bad)
 
 
-DRAFTS = ['docs/proposals/INT-007-%s.md' % part for part in ('requirement', 'specifications', 'tasks')]
+DRAFTS = ['docs/proposals/INT-007-concept.md']
 
 
 def drafting_call(text, drop=(), fail=(), paths=DRAFTS):

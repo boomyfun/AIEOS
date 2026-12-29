@@ -19,7 +19,8 @@ import unittest
 from collections import OrderedDict
 from unittest import mock
 
-from aieos_bootstrap import (ac_coverage, base_files, base_inputs, cli, evaluation_sources, eventlog, gitread, launcher,
+from aieos_bootstrap import (ac_coverage, base_files, base_inputs, cli, concept_form, evaluation_sources, eventlog,
+                             gitread, launcher,
                              records, resume_check, scope_drift, scope_reconcile, task_contract, writer)
 
 REAL_APPEND_EVENT = writer.append_event
@@ -94,29 +95,17 @@ def expected_single(task=TASK, head=HEAD, intent_id='INT-001', paths=('docs/a.md
 
 
 def proposals(intent_id='INT-001'):
-    return ['docs/proposals/%s-%s.md' % (intent_id, p) for p in ('requirement', 'specifications', 'tasks')]
+    return ['docs/proposals/%s-concept.md' % intent_id]
 
 
 def expected_drafting(task=TASK, head=HEAD, intent_id='INT-001'):
-    """The drafting task's template (t2), written out line by line."""
-    objective = ['  Draft the proposal set of intent %s (a requirement, its specifications and task contracts with '
-                 'their risk' % intent_id,
-                 '  and verification plans), proposing only and changing nothing else.']
+    """The drafting task's template (t2), line by line but for its criteria, concept_form.CRITERIA filled in: of them
+    test_concept_form.py holds the form, the rules and a bound, and no test the whole text (TASK-378)."""
+    objective = ['  Write the concept of intent %s: one text in plain words that the person who asked can read and '
+                 'correct,' % intent_id,
+                 '  proposing only and changing nothing else.']
     lines = head_lines(task, 'drafting', objective, head, proposals(intent_id))
-    lines += [
-        '  - AC1: >-',
-        "      docs/proposals/%s-requirement.md is a requirement in specification 2 section 4.2's form." % intent_id,
-        '  - AC2: >-',
-        "      docs/proposals/%s-specifications.md holds specifications in specification 2 section 4.2's form, each"
-        % intent_id,
-        '      tracing to the requirement.',
-        '  - AC3: >-',
-        "      docs/proposals/%s-tasks.md holds task contracts in specification 2 section 5.1's form, each with its "
-        'risk' % intent_id,
-        '      and verification plan.',
-        '  - AC4: >-',
-        '      No other path is changed.',
-    ] + TAIL + [
+    lines += (concept_form.CRITERIA % {'intent': intent_id, 'number': intent_id[4:]}).splitlines() + TAIL + [
         'risk: critical',
         'autonomy:',
         '  max_level: L1',
@@ -125,7 +114,7 @@ def expected_drafting(task=TASK, head=HEAD, intent_id='INT-001'):
         '  - {gate: G0, check: scope}',
         '  - {gate: G3, check: constitution, args: [AC1, AC2, AC3, AC4]}',
         'exit_conditions:',
-        '  success: the three proposal files present and nothing else changed',
+        '  success: the concept present and nothing else changed',
         '  escalate: [needs_out_of_scope_change, needs_owner_act]',
         'owner_kept_act: true',
     ]
@@ -1384,7 +1373,7 @@ class TASK347KeptActs(unittest.TestCase):
 
     def test_the_contract_never_ends_false_for_a_single_task_with_a_kept_file(self):
         """TASK-098 AC1 as TASK-347 AC2 adds to it: the template ends owner_kept_act: false for a single task only when
-        no path of its write set carries a kept act, and for a drafting task, whose write set is its proposals."""
+        no path of its write set carries a kept act, and for a drafting task, whose write set is its concept."""
         def last(kind, path):
             return launcher._run_contract(kind, TASK, HEAD, 'INT-001', (path,), 'false').splitlines()[-1]
         for path in KEPT_FILES:
