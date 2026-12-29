@@ -31,3 +31,4 @@ docs/Deferred/DEF-0151-the-capture-and-submit-step-of-aieos-launch-has-no-spare-
 
 ## Log
 - 2026-12-18: opened (D-10750).
+- 2026-12-29 (session 4f6b121c; decided by: decision agent (A41, A51), D-11929): revision 2 of `docs/plan/v0.2-plan.md` puts this item into its piece D: a large project of a user has a long history, and a start whose cost grows with it, or that is refused past the bound, stands against the owner's aim (decision matrix row A111). "Resume when" gains no event: piece D changes the walk, which is one already named. No new finding. Status and Blocks v0.1 are unchanged.
