@@ -5,6 +5,7 @@ defines what evidence is, but is not matched by that list, would not be read as 
 cover what the reader needs" (D-6896 F5, D-6888 C4) into a check, and it catches a later drift between the reader's list and the workflow.
 """
 
+import ast
 import pathlib
 import re
 import unittest
@@ -12,6 +13,7 @@ import unittest
 from aieos_bootstrap import evaluation_policy
 from aieos_bootstrap import governor
 from aieos_bootstrap import scope_reconcile
+from aieos_bootstrap import writer
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / '.github' / 'workflows' / 'aieos-checks.yml'
@@ -46,6 +48,13 @@ class EvaluatorCoversEvidencePathsTests(unittest.TestCase):
     def test_the_four_added_paths_are_entries_of_the_reader_list(self):
         for p in ADDED:
             self.assertIn(p, evaluation_policy.EVIDENCE_DEFINING_PATHS)
+
+    def test_the_policy_file_is_matched_by_both_literals(self):
+        """TASK-373 (DEF-0121; DM A106 (6)): the policy file, which says up to which risk a runtime may be given a task."""
+        blocks = re.findall(r'(?m)^ +EVALUATOR = (\[.*?\])$', WORKFLOW.read_text(encoding='utf-8'), re.S)
+        self.assertEqual(len(blocks), 2)
+        for block in blocks:
+            self.assertEqual(uncovered([writer.STATE_DIR + '/project.yaml'], ast.literal_eval(block)), [])
 
 
 if __name__ == '__main__':
