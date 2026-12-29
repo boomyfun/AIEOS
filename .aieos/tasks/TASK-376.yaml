@@ -1,0 +1,55 @@
+task: TASK-376
+contract_version: v1
+task_type: drafting
+objective: >-
+  Draft the proposal set of intent INT-022 (a requirement, its specifications and task contracts with their risk
+  and verification plans), proposing only and changing nothing else.
+traces_to:
+  - docs/runs/ninth-real-run-idea.md
+input_state:
+  base_commit: 88a2b4f2abcbfaac2ffd8faf3a6c5ee8289acefd
+  depends_on: []
+  intent_versions:
+    docs/runs/ninth-real-run-idea.md: a6289c11b5327c9adcdd51f742c5931772b14f2f6ec327713dace8e1f2bdceb8
+write_set:
+  paths:
+    - docs/proposals/INT-022-requirement.md
+    - docs/proposals/INT-022-specifications.md
+    - docs/proposals/INT-022-tasks.md
+read_set:
+  paths:
+    - docs/runs/ninth-real-run-idea.md
+  interfaces: []
+  schemas: []
+forbidden:
+  - .aieos/**
+constitution: []
+acceptance_criteria:
+  - AC1: >-
+      docs/proposals/INT-022-requirement.md is a requirement in specification 2 section 4.2's form.
+  - AC2: >-
+      docs/proposals/INT-022-specifications.md holds specifications in specification 2 section 4.2's form, each
+      tracing to the requirement.
+  - AC3: >-
+      docs/proposals/INT-022-tasks.md holds task contracts in specification 2 section 5.1's form, each with its risk
+      and verification plan.
+  - AC4: >-
+      No other path is changed.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the write_set paths]}
+  shell: {allow: []}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 2h, retries: 1, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G3, check: constitution, args: [AC1, AC2, AC3, AC4]}
+exit_conditions:
+  success: the three proposal files present and nothing else changed
+  escalate: [needs_out_of_scope_change, needs_owner_act]
+owner_kept_act: false
