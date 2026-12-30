@@ -1748,9 +1748,9 @@ class TASK383OwnRules(unittest.TestCase):
         """TASK-098 AC1 as TASK-383 AC1 adds to it: a project with rules in its policy file, no workflow and none of
         gov-AIEOS's files gets the class of its own rules; a path that they do not name gets none; a fixed file added
         there does not count."""
-        everything_low = (b'## 3. The rules\n\n```yaml\nrisk_rules:\n'
-                          b'  - match: { paths: ["**/*.md"] }\n    risk: low\n```\n')
-        for more in ({}, {scope_reconcile.POLICY_PATH: everything_low, scope_reconcile.WORKFLOW_PATH: b'x\n'}):
+        every_path = (b'## 3. The rules\n\n```yaml\nrisk_rules:\n'
+                      b'  - match: { paths: ["**"] }\n    risk: medium\n```\n')
+        for more in ({}, {scope_reconcile.POLICY_PATH: every_path, scope_reconcile.WORKFLOW_PATH: b'x\n'}):
             files = dict({OWN_FILE: OWN_RULES.encode('ascii'), 'a.md': b'x\n', 'app/a.py': b'x\n'}, **more)
             self.assertEqual(self.classed(files, 'a.md'), ('single', 'low', []))
             self.assertEqual(self.classed(files, 'app/a.md'), ('drafting', 'high', []))
@@ -1813,6 +1813,18 @@ class TASK383OwnRules(unittest.TestCase):
             self.assertEqual(len(found), 1)
             self.assertIn('not looked at', found[0])
         self.assertEqual(len(project_rules.unmet(REPO_DIR, HEAD, text, lambda *a: good)), 1)
+        with mock.patch.object(base_files, 'MAX_ENTRIES', 0):  # one file more than the bound
+            found = project_rules.unmet(REPO_DIR, HEAD, text, lambda *a: good)
+        self.assertEqual(len(found), 1)
+        self.assertIn('not looked at', found[0])
+        long = OWN_RULES.replace('app/**', '/'.join(['**'] * 2000))  # governor.matches raises on it; nothing stops
+        found = project_rules.unmet(REPO_DIR, HEAD, project_rules.rules_text(long)['text'], lambda *a: good)
+        self.assertEqual(len(found), 1)
+        self.assertIn('not looked at: matching them raised RecursionError', found[0])
+        for commit, make in (('c' * 40, hashlib.sha1), ('c' * 64, hashlib.sha256)):  # the empty tree of either form
+            asked = []
+            project_rules.unmet(REPO_DIR, commit, text, lambda repo, args, timeout: asked.append(args) or good)
+            self.assertEqual([a[-2:] for a in asked], [[make(b'tree 0\0').hexdigest(), commit]])
         many = OWN_RULES.replace('"app/**"', ', '.join('"d%d/**"' % k for k in range(25)))
         found = project_rules.unmet(REPO_DIR, HEAD, project_rules.rules_text(many)['text'], lambda *a: good)
         self.assertEqual((len(found), found[-1]), (21, 'policy: 5 more paths in the rules meet no file'))

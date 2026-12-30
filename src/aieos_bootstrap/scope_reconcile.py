@@ -535,8 +535,9 @@ def rules_from_policy(text):
     """The rules of a policy's text for every reader of them: the ones it states (_written_rules), with the floor. A
     rule that gives low to a pattern that is not for texts becomes the refused rule. When no rule is refused and there
     is one at least, the floor's own rule stands behind them: critical for FLOOR_PATHS. An empty list stays empty, so
-    that a reader still sees that no rule was stated. The floor judges the place and the name of a path, never what the
-    file holds, and FLOOR_PATHS is not complete (specification 2 section 10b names what is not on it)."""
+    that a reader still sees that no rule was stated. The floor judges the patterns of a rule, by place and name, never
+    what a file holds. So a file at the root named docs, with no ending, is low by "docs/**", since "**" also stands
+    for no name; and FLOOR_PATHS is not complete (specification 2 section 10b names what is not on it)."""
     rules = [r if _below_floor(r) is None else dict(REFUSED_RULE) for r in _written_rules(text)]
     if rules and all(r['class'] is not None for r in rules):
         rules.append({'match': list(FLOOR_PATHS), 'class': 'critical'})

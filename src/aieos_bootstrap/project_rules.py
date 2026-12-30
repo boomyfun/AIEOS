@@ -17,11 +17,12 @@ The floor (task TASK-384; specification 2 section 10b) is scope_reconcile's, so 
 place: a rule that gives low to a pattern that is not for texts is refused here with the number of the rule, and every
 reader gets the floor's own critical rule behind the rules stated.
 
-What a caller does with "absent" is the caller's: the two that exist, resume_log_inputs and launcher.run_task, then read
-the fixed file of gov-AIEOS (scope_reconcile.POLICY_PATH), as before task TASK-383: the self-build's policy file names
-neither key. A project that has neither file gets no inputs from the first and no class from the second, with the
-message of neither(found). "Refused" is never read as "absent": a file that means to state rules and fails the
-form does not send a caller to another file.
+What a caller does with "absent" is the caller's: resume_log_inputs and launcher.run_task then read the fixed file of
+gov-AIEOS (scope_reconcile.POLICY_PATH), as before task TASK-383: the self-build's policy file names neither key;
+launcher.start, which reads the rules here only to tell of patterns that meet no file, then tells nothing. A project
+that has neither file gets no inputs from the first and no class from the second, with the message of neither(found).
+"Refused" is never read as "absent": a file that means to state rules and fails the form does not send a caller to
+another file.
 
 The text given for "present" is the project's own lines put into the form that the present readers of the rules take
 (a section "## 3. The rules" with one yaml block: scope_reconcile.rules_from_policy and policy_block), so the rules of
@@ -49,16 +50,17 @@ out of account, holds match, in any case, with a colon behind it. A rule by comp
 parser reads tags as src/** and tests/**, which is gov-AIEOS's own layout, and no reader knows the components of
 another project.
 
-Limits: a pattern that meets no file is told by aieos run and at the start of a session and refuses nothing; where the
-files were not listed (a name that is not UTF-8, or more than base_files.MAX_ENTRIES files, among others) the line says
-so; only a pattern without "*" that is the path of a folder from the root is refused, so "lib" for a folder app/lib is
-only told; a pattern that is the path of a submodule is neither refused nor told, since the list of files names the
-submodule by its own path and no file in it; letters are compared as they are written; no reader takes a list of
-non-task paths from a project's policy file; the evaluation, scope drift and its review still read the fixed file only
-(DEF-0271); a policy file under another name or in another case of its name is a missing one; a file is judged by its
-lines and letters, not as YAML, so one that only speaks of risk rules in another value is refused too, and rules or a
-version in the form inside a quoted text are taken as they stand; "absent" sends a project without rules of its own to
-the fixed path of gov-AIEOS, so a project should state its rules.
+Limits: a pattern that meets no file is told by aieos run, when it is given a write path (without one it reads no
+rules), and at the start of a session, and refuses nothing; where the files were not listed (a name that is not UTF-8,
+or more than base_files.MAX_ENTRIES files, among others), or a pattern of some hundred names could not be matched, one
+line says so; only a pattern without "*" that is the path of a folder from the root is refused, so "lib" for a folder
+app/lib is only told; a pattern that is the path of a submodule is neither refused nor told, since the list of files
+names the submodule by its own path and no file in it; letters are compared as they are written; no reader takes a list
+of non-task paths from a project's policy file; the evaluation, scope drift and its review still read the fixed file
+only (DEF-0271); a policy file under another name or in another case of its name is a missing one; a file is judged by
+its lines and letters, not as YAML, so one that only speaks of risk rules in another value is refused too, and rules
+or a version in the form inside a quoted text are taken as they stand; "absent" sends a project without rules of its own
+to the fixed path of gov-AIEOS, so a project should state its rules.
 """
 
 import hashlib
@@ -173,8 +175,8 @@ def read(repo, commit, run=None):
     for n, pattern in _patterns(out['text']):
         if '*' not in pattern and base_files.read_file(repo, commit, pattern, run)[1] == [
                 '%s is a tree, not a blob' % pattern]:  # base_files' own words
-            return _refused('rule %d names the folder "%s" alone, which stands for no file below it; write "%s/**"'
-                            % (n, pattern, pattern))
+            return _refused('rule %d names the folder "%s" alone, which does not stand for the files below it; '
+                            'write "%s/**"' % (n, pattern, pattern))
     return dict(out, blob=got['blob'])
 
 
@@ -211,15 +213,19 @@ def _files(repo, commit, run):
 
 
 def unmet(repo, commit, text, run=None):
-    """One line for each pattern of a "present" text that meets no file at the commit, at most MAX_LINES, or one line
-    that this was not looked at; see the module docstring."""
+    """One line for each pattern of a "present" text that meets no file at the commit, at most MAX_LINES and then one
+    with the number of the others; or one line alone, that this was not looked at; see the module docstring."""
     paths = _files(repo, commit, run)
     if paths is None:
         return ['policy: the files at the commit were not listed, so whether each path in the rules of %s meets a '
                 'file was not looked at' % POLICY_FILE]
-    out = ['policy: rule %d of %s names "%s", which meets no file at the commit; if the name is misspelt, the rule '
-           'holds for nothing' % (n, POLICY_FILE, pattern) for n, pattern in _patterns(text)
-           if not any(governor.matches(pattern, path) for path in paths)]
+    try:
+        out = ['policy: rule %d of %s names "%s", which meets no file at the commit; if the name is misspelt, that '
+               'path of the rule holds for nothing' % (n, POLICY_FILE, pattern) for n, pattern in _patterns(text)
+               if not any(governor.matches(pattern, path) for path in paths)]
+    except Exception as exc:  # governor.matches calls itself once for each name of a pattern
+        return ['policy: whether each path in the rules of %s meets a file was not looked at: matching them raised %s'
+                % (POLICY_FILE, type(exc).__name__)]
     more = len(out) - MAX_LINES
     return out[:MAX_LINES] + (['policy: %d more paths in the rules meet no file' % more] if more > 0 else [])
 

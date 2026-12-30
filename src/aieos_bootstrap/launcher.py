@@ -2715,7 +2715,7 @@ def _run_unfit(policy):
 
 
 def _rule_lines(repo, head, read):
-    """Step 6b (task TASK-384): start's lines on the patterns of a project's own rules that meet no file at the head;
-    none for rules from the fixed file. They refuse nothing."""
+    """After step 6a (task TASK-384): start's lines on the patterns of a project's own rules that meet no file at the
+    head; none for rules from the fixed file. They refuse nothing."""
     own = project_rules.read(repo, head, read)
     return project_rules.unmet(repo, head, own['text'], read) if own['result'] == 'present' else []

@@ -345,8 +345,8 @@ class PolicyFacts(unittest.TestCase):
     def test_what_the_floor_raises_and_what_it_does_not_see(self):
         """TASK-034 AC4 as TASK-384 AC2 adds to it: a fixed path is critical at the depth that specification 2 section
         10b gives it, over a rule that classes docs/** and *.md low. Its two limits, shown and not closed: a program
-        below docs/ stays low, and so does a text that steers an AI and is not on the list; a folder called contracts
-        for another reason is critical."""
+        below docs/ stays low, as does a file at the root named docs, and so does a text that steers an AI and is not
+        on the list; a folder called contracts for another reason is critical."""
         rules = scope_reconcile.rules_from_policy('## 3. The rules\n\n```yaml\nrisk_rules:\n'
                                                   '  - match: { paths: ["docs/**", "*.md"] }\n    risk: low\n```\n')
         self.assertEqual([r['class'] for r in rules], ['low', 'critical'])
@@ -355,7 +355,8 @@ class PolicyFacts(unittest.TestCase):
                      'docs/AGENTS.md', 'x/.mcp.json', 'docs/CODEOWNERS', '.env', 'docs/.env', 'docs/.env.local',
                      'migrations/1.sql', 'docs/x/migrations/1.md', 'docs/contracts/a.md'):
             self.assertEqual(scope_drift.path_class(rules, path), 'critical', path)
-        for path in ('docs/tool.py', 'docs/build.sh', 'GEMINI.md', 'docs/copilot-instructions.md', 'app/contract.md'):
+        for path in ('docs', 'docs/tool.py', 'docs/build.sh', 'GEMINI.md', 'docs/copilot-instructions.md',
+                     'app/contract.md'):
             self.assertEqual(scope_drift.path_class(rules, path), 'low', path)
         for path in ('app/a.py', 'app/key.pem', 'app/' + writer.STATE_DIR + '/x', 'docs.txt'):
             self.assertIsNone(scope_drift.path_class(rules, path), path)
