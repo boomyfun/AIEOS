@@ -488,6 +488,7 @@ class TASK088AC6OwnRules(Base):
         for text in ('risk_rules: []\n', 'policy_version: v2\n', OWN_RULES + OWN_RULES, '"risk_rules":\n',
                      OWN_RULES.replace('low', 'none'), ' ' + OWN_RULES.replace('\n', '\n '),
                      OWN_RULES.replace('  - match: { paths: ["app', '- match: { paths: ["app'),  # a strict rule astray
+                     OWN_RULES.replace('"app', '"/app'),  # one that would match no file
                      OWN_RULES.replace('\n', '\r'), '"\\x72isk_rules": []\n', '? "risk_\\\n  rules"\n: []\n'):
             repo, base, head = world(files={OWN: text})
             found = self.refused(run(repo, head))
@@ -499,7 +500,7 @@ class TASK088AC6OwnRules(Base):
         repo, base, head = world()
         plain = self.good(run(repo, head))
         real = (HERE.parents[2] / OWN).read_bytes().decode('utf-8')
-        for text in (real, '', '# risk_rules: in a comment\n', 'adapters:\n'):
+        for text in (real, '', '# risk_rules: in a comment\n', 'adapters:\n', 'note: "caf\\u00e9"\n'):
             repo, base, head = world(files={OWN: text})
             self.assertEqual(self.good(run(repo, head)), plain)
 

@@ -854,8 +854,9 @@ class PretoolHookFiles(unittest.TestCase):
 
 class RunEndToEnd(unittest.TestCase):
     """TASK-098 AC6 (the init end-to-end test carried from TASK-095, t95x-S1 F3): init, import and run through cli.main
-    over a temporary folder with the real writer and launcher, only the Git reader and the base read stood in. The
-    import leg runs on a Windows or a POSIX root (import_task takes both since TASK-104; TASK-097's limit is closed)."""
+    over a temporary folder with the real writer and launcher, only the Git reader, the base read and the read of the
+    project's own rules stood in. The import leg runs on a Windows or a POSIX root (import_task takes both since
+    TASK-104; TASK-097's limit is closed)."""
 
     POLICY = ('## 3. The rules\n\n```yaml\nrisk_rules:\n'
               '  - match: { paths: ["docs/**", "*.md"] }\n    risk: low\n'

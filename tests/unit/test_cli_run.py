@@ -1763,7 +1763,8 @@ class TASK383OwnRules(unittest.TestCase):
             self.assertIn(OWN_FILE + ': ', found[0])
         mild = rules.replace(b'*.txt', b'**')  # a mild rule for every path, then a strict one that lost its indent
         astray = mild.replace(b'  - match: { paths: ["app', b'- match: { paths: ["app')
-        for own, want in ((mild, 'high'), (astray, None)):
+        rooted = mild.replace(b'"app', b'"/app')  # or whose pattern would match no file
+        for own, want in ((mild, 'high'), (astray, None), (rooted, None)):
             self.assertEqual(self.classed(dict(fixed, **{OWN_FILE: own}), 'app/x.py')[:2], ('drafting', want), own)
         files = dict(fixed, **{OWN_FILE: b'risk_rules: []\n'})
         kind, risk, found = self.classed(files, 'docs/a.md')

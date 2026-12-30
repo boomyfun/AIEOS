@@ -27,18 +27,24 @@ and the line after that one does not begin with a space, since it would go on wi
 when its letters stand in the file one after the other, in any case, whatever stands between them: blanks, quotes,
 marks, line breaks. Outside the lines of (r4) each key is named once, by its line; so another spelling, a quoted, an
 indented, a split or a repeated key, a "?" before it, a value on its line and one inside { } are refused;
-(r3) no character is written as an escape (a backslash, then x, u or U and a hexadecimal digit), which could hide a key;
-(r4) the rules are the lines after ``risk_rules:`` up to the next line that begins with no space, in pairs of exactly
-``  - match: { paths: ["<pattern>", ...] }`` and ``    risk: <low, medium, high or critical>``, one pair at least,
-and no pattern holds a backslash. So that no rule is left out unseen, that next line begins with a letter a to z, in
-either case, or with _, and no line outside the rules, comment lines left out of account, holds match, in any case,
-with a colon behind it. A rule by component tags is refused: the present parser reads tags as src/** and tests/**, which
-is gov-AIEOS's own layout, and no reader knows the components of another project.
+(r3) in a file that names a key no character is written as an escape (a backslash, then x, u or U and a hexadecimal
+digit); so that an escape hides no key, the letters are counted with each whole escape read as its character;
+(r4) the rules are the lines after ``risk_rules:`` up to the next line that begins with no space and is no comment, in
+pairs of exactly ``  - match: { paths: ["<pattern>", ...] }`` and ``    risk: <low, medium, high or critical>``, one
+pair at least. A pattern has the form of point 6 of section 2 of gov-AIEOS's rules: names of letters a to z in either
+case, digits, ".", "_", "-" and "*", with "/" between them; "**" only as a whole name; no name is empty, "." or "..".
+So "/app/**", "./app/**" and "app/", which would match no file, are refused. So that a rule out of its place is seen,
+that next line begins with a letter a to z, in either case, or with _, and no line outside the rules, comment lines left
+out of account, holds match, in any case, with a colon behind it. A rule by component tags is refused: the present
+parser reads tags as src/** and tests/**, which is gov-AIEOS's own layout, and no reader knows the components of
+another project.
 
-Limits: that a pattern is well formed is judged where a rule is used, as for the self-build's rules; no reader takes a
-list of non-task paths from a project's policy file; the evaluation, scope drift and its review still read the fixed
-file only (DEF-0271); a file is judged by its lines and letters, not as YAML, so one that only speaks of risk rules in
-another value is refused too, and rules in the form inside a quoted text are taken as rules; "absent" sends a project
+Limits: a pattern is judged by its form and not against the project's files, so one that matches no file is not
+reported: a misspelt folder, or the name of a folder alone ("app" matches files of that name, not what is below a folder
+app); no reader takes a list of non-task paths from a project's policy file; the evaluation, scope drift and its review
+still read the fixed file only (DEF-0271); a policy file under another name or in another case of its name is a missing
+one; a file is judged by its lines and letters, not as YAML, so one that only speaks of risk rules in another value is
+refused too, and rules or a version in the form inside a quoted text are taken as they stand; "absent" sends a project
 without rules of its own to the fixed path of gov-AIEOS, so a project should state its rules.
 """
 
@@ -53,10 +59,13 @@ _CONTROL = re.compile('[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\ufeff\\u2028\\u2029]'
 _NOT_LETTERS = re.compile('[^a-z]')
 _LETTERS = ('riskrules', 'policyversion')
 _ESCAPE = re.compile('\\\\[xuU][0-9a-fA-F]')
+_WHOLE = re.compile('\\\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U000([0-9a-fA-F]{5}))')  # an escape and its number
 _CLOSED = re.compile('["\'] *[,:\\]}]')  # the end of a quoted text, with more behind it
 _VERSION = re.compile('policy_version: v[1-9][0-9]*')
 _RULES = 'risk_rules:'
-_MATCH = re.compile('  - match: \\{ paths: \\["[^"\\n,\\]\\\\]+"(?:, "[^"\\n,\\]\\\\]+")*\\] \\}')
+_NAME = '(?:\\*\\*(?=[/"])|(?!\\.\\.?[/"])(?:\\*(?!\\*)|[A-Za-z0-9._-])+)'  # one name of a pattern
+_PATTERN = '"' + _NAME + '(?:/' + _NAME + ')*"'
+_MATCH = re.compile('  - match: \\{ paths: \\[' + _PATTERN + '(?:, ' + _PATTERN + ')*\\] \\}')
 _RISK = re.compile('    risk: (?:low|medium|high|critical)')
 _KEY = re.compile('[A-Za-z_]')
 _ASTRAY = re.compile('match["\' ]*:', re.IGNORECASE)
@@ -82,16 +91,20 @@ def _named(lines):
     return [run.count(letters) for letters in _LETTERS]
 
 
+def _read(raw):
+    """A line with each whole escape as the character it stands for (r3)."""
+    return _WHOLE.sub(lambda m: chr(int(m.group(1) or m.group(2) or m.group(3), 16)), raw)
+
+
 def _rules(text):
     control = _CONTROL.search(text) is not None
     lines = [raw for raw in text.replace('\0', '').split('\n')
              if raw.strip(' ') and (control or not _comment(raw) or _CLOSED.search(raw) is not None)]
-    escape = any(_ESCAPE.search(raw) for raw in lines)
-    if not escape and not any(_named(lines)):
+    if not any(_named([_read(raw) for raw in lines])):
         return _answer('absent')
     if control:
         return _refused('a control character or a byte-order mark')
-    if escape:
+    if any(_ESCAPE.search(raw) for raw in lines):
         return _refused('a character is written as an escape (backslash and x, u or U), which could hide a key')
     if _RULES not in lines:
         return _refused('no line "risk_rules:" as the form asks for it')
@@ -115,7 +128,7 @@ def _rules(text):
     for k, raw in enumerate(block):
         if (_RISK if k % 2 else _MATCH).fullmatch(raw) is None:
             return _refused('line %d of risk_rules is out of form (rules by paths only, a match line and a risk line '
-                            'each)' % (k + 1))
+                            'each; a path of letters, digits, . _ - and *, with no / at its start or end)' % (k + 1))
     if len(block) % 2:
         return _refused('the last rule of risk_rules has no risk line')
     return _answer('present', _HEAD % versions[0] + '\n'.join(block) + _TAIL)

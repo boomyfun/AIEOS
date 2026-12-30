@@ -36,9 +36,11 @@ class TheForm(unittest.TestCase):
                              project_rules.rules_text(GOOD)['text'], note)
 
     def test_a_file_that_names_no_rules_is_absent(self):
-        """TASK-383 AC3: no key of the rules, a comment that names one and this repository's own policy file."""
+        """TASK-383 AC3: no key of the rules, a comment that names one, escapes that hide none and this repository's own
+        policy file."""
         real = (ROOT / project_rules.POLICY_FILE).read_bytes().decode('utf-8')
-        for text in ('', ADAPTERS, '# risk_rules:\n', '   # policy_version: v1\n', "# the app's risk rules\n", real):
+        for text in ('', ADAPTERS, '# risk_rules:\n', '   # policy_version: v1\n', "# the app's risk rules\n", real,
+                     ADAPTERS + 'note: "caf\\u00e9 \\x41 \\U0001F600 \\U0010FFFF"\n'):
             self.assertEqual(result(text), 'absent', text)
 
     def test_what_names_the_rules_and_is_out_of_form_is_refused(self):
@@ -96,6 +98,11 @@ class TheForm(unittest.TestCase):
             'a rule before the rules': version + 'more:\n' + RULE % ('app/**', 'high') + 'risk_rules:\n' + rule,
             'a version that goes on': version + '  2\nrisk_rules:\n' + rule,
             'one that goes on after a gap': 'risk_rules:\n' + rule + version + '\n# why\n   2\n',
+            'a tab behind a quoted text': '{ note: "a\n# b"\t, risk_rules: [] }\n',
+            'a mark before another key': chr(0xFEFF) + ADAPTERS + version + 'risk_rules:\n' + rule,
+            'a key behind a quoted key': '{ "a\n# b": 1, risk_rules: [] }\n',
+            'a key behind a list': '{ x: ["a\n# b"], risk_rules: [] }\n',
+            'a key behind braces': '{ x: { y: "a\n# b" }, risk_rules: [] }\n',
             'a line separator': version + 'risk_rules:\n' + RULE % ('a' + chr(0x2028), 'low'),
         }
         self.assertEqual(result(version + 'risk_rules:\n' + rule), 'present')
@@ -105,6 +112,18 @@ class TheForm(unittest.TestCase):
             self.assertEqual(len(got['findings']), 1, name)
             self.assertTrue(got['findings'][0].startswith(project_rules.POLICY_FILE + ': '), name)
             self.assertNotIn('raised', got['findings'][0], name)
+
+    def test_a_pattern_has_the_one_form(self):
+        """TASK-383 AC2: a rule with a pattern out of the form of point 6 of the rules' section 2 is refused, also
+        when a pattern in the form stands before it; patterns in the form are taken."""
+        good = ('*.md', 'Makefile', 'app/**', '**/x/**', '**', '.github/**', 'a-b_c.d/*.py', '..a/b..', '*')
+        bad = ('/app/**', './app/**', 'app/', 'app//b', '../b', 'app/..', 'a/./b', 'app/**.py', '***', 'app/?.py',
+               'app/{a}/**', '!app/**', 'C:/app/**', 'my app/**', 'app/** ', 'a,b', 'a]b', 'a"b', 'a\\b', '', chr(0xE9))
+        for patterns, want in ((good, 'present'), (bad, 'refused')):
+            for path in patterns:
+                for paths in (path, 'x.txt", "' + path):
+                    text = 'policy_version: v1\nrisk_rules:\n' + RULE % ('**', 'low') + RULE % (paths, 'critical')
+                    self.assertEqual(result(text), want, paths)
 
     def test_every_line_break_shows_a_key(self):
         """TASK-383 AC2: after any line break that str.splitlines knows, also behind a comment or before a #, a key
