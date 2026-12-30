@@ -11,7 +11,7 @@ import pathlib
 import re
 import unittest
 
-from aieos_bootstrap import eventlog, gitread, records, scope_drift, scope_reconcile, writer
+from aieos_bootstrap import eventlog, gitread, records, resume_check, scope_drift, scope_reconcile, writer
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / 'src' / 'aieos_bootstrap' / 'scope_reconcile.py'
 NOW = datetime.datetime(2026, 10, 15, 9, 0, 0, tzinfo=datetime.timezone.utc)
@@ -346,7 +346,8 @@ class PolicyFacts(unittest.TestCase):
         """TASK-034 AC4 as TASK-384 AC2 adds to it: a fixed path is critical at the depth that specification 2 section
         10b gives it, over a rule that classes docs/** and *.md low. Its two limits, shown and not closed: a program
         below docs/ stays low, as does a file at the root named docs, and so does a text that steers an AI and is not
-        on the list; a folder called contracts for another reason is critical."""
+        on the list; a folder called contracts for another reason is critical. A third, of the start check (DEF-0254):
+        a write path with "*" in an earlier name can be low there though it also stands for a program elsewhere."""
         rules = scope_reconcile.rules_from_policy('## 3. The rules\n\n```yaml\nrisk_rules:\n'
                                                   '  - match: { paths: ["docs/**", "*.md"] }\n    risk: low\n```\n')
         self.assertEqual([r['class'] for r in rules], ['low', 'critical'])
@@ -360,6 +361,10 @@ class PolicyFacts(unittest.TestCase):
             self.assertEqual(scope_drift.path_class(rules, path), 'low', path)
         for path in ('app/a.py', 'app/key.pem', 'app/' + writer.STATE_DIR + '/x', 'docs.txt'):
             self.assertIsNone(scope_drift.path_class(rules, path), path)
+        given = [{'match': {'paths': r['match']}, 'risk': r['class']} for r in rules]
+        for path, want in (('d*/x.py', ('low', [])), ('data/x.py', ('low', ['data/x.py'])), ('x.py', ('critical', []))):
+            contract = {'risk': 'low', 'write_set': {'paths': [path]}}
+            self.assertEqual(resume_check._task_risk({'contract': contract, 'risk_rules': given}), want, path)
 
     def test_an_entry_out_of_form_is_passed_on_as_the_refused_rule(self):
         """TASK-034 AC4: an unknown match key, an unknown class, an entry without its risk line, a block or key that

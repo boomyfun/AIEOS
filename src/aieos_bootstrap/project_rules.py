@@ -15,7 +15,7 @@ run=None)`` gives, for a "present" text, one line for each pattern that meets no
 
 The floor (task TASK-384; specification 2 section 10b) is scope_reconcile's, so it holds for the rules of either
 place: a rule that gives low to a pattern that is not for texts is refused here with the number of the rule, and every
-reader gets the floor's own critical rule behind the rules stated.
+reader gets the floor's own critical rule behind the rules stated when none of them is refused.
 
 What a caller does with "absent" is the caller's: resume_log_inputs and launcher.run_task then read the fixed file of
 gov-AIEOS (scope_reconcile.POLICY_PATH), as before task TASK-383: the self-build's policy file names neither key;
@@ -52,9 +52,9 @@ another project.
 
 Limits: a pattern that meets no file is told by aieos run, when it is given a write path (without one it reads no
 rules), and at the start of a session, and refuses nothing; where the files were not listed (a name that is not UTF-8,
-or more than base_files.MAX_ENTRIES files, among others), or a pattern of some hundred names could not be matched, one
-line says so; only a pattern without "*" that is the path of a folder from the root is refused, so "lib" for a folder
-app/lib is only told; a pattern that is the path of a submodule is neither refused nor told, since the list of files
+or more than base_files.MAX_ENTRIES files, among others), one line says so; only a pattern without "*" that is the path
+of a folder from the root is refused, so "lib" for a folder app/lib is only told, and nothing is refused where the look
+for that folder failed; a pattern that is the path of a submodule is neither refused nor told, since the list of files
 names the submodule by its own path and no file in it; letters are compared as they are written; no reader takes a list
 of non-task paths from a project's policy file; the evaluation, scope drift and its review still read the fixed file
 only (DEF-0271); a policy file under another name or in another case of its name is a missing one; a file is judged by
@@ -66,7 +66,7 @@ to the fixed path of gov-AIEOS, so a project should state its rules.
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, gitread, governor, scope_reconcile, writer
+from aieos_bootstrap import base_files, gitread, resume_check, scope_reconcile, writer
 
 POLICY_FILE = writer.STATE_DIR + '/project.yaml'
 KEYS = ('result', 'blob', 'text', 'findings')
@@ -212,6 +212,14 @@ def _files(repo, commit, run):
         return None
 
 
+def _meets(pattern, path):
+    """Whether a file's path matches a pattern, as governor.matches reads them, but by the matching of the start check,
+    whose steps are bounded by the lengths of the two, so that many names or stars in a pattern neither raise nor stall
+    a start. Both get a "/" in front, since meet reads a path without one as that name in any folder. A "*" in a file's
+    own name stands for any text there."""
+    return resume_check.meet('/' + (pattern if '/' in pattern else '**/' + pattern), '/' + path)
+
+
 def unmet(repo, commit, text, run=None):
     """One line for each pattern of a "present" text that meets no file at the commit, at most MAX_LINES and then one
     with the number of the others; or one line alone, that this was not looked at; see the module docstring."""
@@ -220,10 +228,10 @@ def unmet(repo, commit, text, run=None):
         return ['policy: the files at the commit were not listed, so whether each path in the rules of %s meets a '
                 'file was not looked at' % POLICY_FILE]
     try:
-        out = ['policy: rule %d of %s names "%s", which meets no file at the commit; if the name is misspelt, that '
-               'path of the rule holds for nothing' % (n, POLICY_FILE, pattern) for n, pattern in _patterns(text)
-               if not any(governor.matches(pattern, path) for path in paths)]
-    except Exception as exc:  # governor.matches calls itself once for each name of a pattern
+        out = ['policy: rule %d of %s names "%s", which meets no file at the commit, its letters compared as they '
+               'are written; look whether a name in it is misspelt' % (n, POLICY_FILE, pattern)
+               for n, pattern in _patterns(text) if not any(_meets(pattern, path) for path in paths)]
+    except Exception as exc:
         return ['policy: whether each path in the rules of %s meets a file was not looked at: matching them raised %s'
                 % (POLICY_FILE, type(exc).__name__)]
     more = len(out) - MAX_LINES

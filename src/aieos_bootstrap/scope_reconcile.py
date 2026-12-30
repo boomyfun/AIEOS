@@ -537,7 +537,9 @@ def rules_from_policy(text):
     is one at least, the floor's own rule stands behind them: critical for FLOOR_PATHS. An empty list stays empty, so
     that a reader still sees that no rule was stated. The floor judges the patterns of a rule, by place and name, never
     what a file holds. So a file at the root named docs, with no ending, is low by "docs/**", since "**" also stands
-    for no name; and FLOOR_PATHS is not complete (specification 2 section 10b names what is not on it)."""
+    for no name; and FLOOR_PATHS is not complete (specification 2 section 10b names what is not on it). The start check
+    judges a write path with "*" by the rules that it may meet, so "d*/x.py" can be low there by "docs/**" though it
+    also stands for a program outside docs/ that no rule names (DEF-0254); aieos run takes no such write path."""
     rules = [r if _below_floor(r) is None else dict(REFUSED_RULE) for r in _written_rules(text)]
     if rules and all(r['class'] is not None for r in rules):
         rules.append({'match': list(FLOOR_PATHS), 'class': 'critical'})
@@ -546,6 +548,6 @@ def rules_from_policy(text):
 
 def floor_findings(text):
     """One finding for each rule of a policy's text that is refused because it gives low against the floor."""
-    return ['rule %d gives low to "%s"; low is only for a path that begins with docs/ or whose last name ends in .md, '
-            'and medium is the least for any other' % (n, _below_floor(rule))
+    return ['rule %d gives low to "%s"; low is only for a pattern that begins with docs/ or whose last name ends in '
+            '.md, and medium is the least for any other' % (n, _below_floor(rule))
             for n, rule in enumerate(_written_rules(text), 1) if _below_floor(rule) is not None]

@@ -1817,10 +1817,17 @@ class TASK383OwnRules(unittest.TestCase):
             found = project_rules.unmet(REPO_DIR, HEAD, text, lambda *a: good)
         self.assertEqual(len(found), 1)
         self.assertIn('not looked at', found[0])
-        long = OWN_RULES.replace('app/**', '/'.join(['**'] * 2000))  # governor.matches raises on it; nothing stops
-        found = project_rules.unmet(REPO_DIR, HEAD, project_rules.rules_text(long)['text'], lambda *a: good)
+        self.assertEqual(project_rules.unmet(REPO_DIR, HEAD, text, lambda *a: dict(good, out=b'd/a.md\0app/x\0')), [])
+        name = dict(good, out=b'app/' + b'a' * 200 + b'\0')
+        for pattern, told in (('/'.join(['**'] * 2000), False), ('app/' + '*a' * 40 + '*b', True)):  # many names, stars
+            found = project_rules.unmet(REPO_DIR, HEAD, project_rules.rules_text(
+                OWN_RULES.replace('app/**', pattern))['text'], lambda *a: name)
+            self.assertNotIn('not looked at', ''.join(found))
+            self.assertEqual('policy: rule 2 of ' in ''.join(found), told)
+        with mock.patch.object(project_rules.resume_check, 'meet', side_effect=ValueError):
+            found = project_rules.unmet(REPO_DIR, HEAD, text, lambda *a: good)
         self.assertEqual(len(found), 1)
-        self.assertIn('not looked at: matching them raised RecursionError', found[0])
+        self.assertIn('not looked at: matching them raised ValueError', found[0])
         for commit, make in (('c' * 40, hashlib.sha1), ('c' * 64, hashlib.sha256)):  # the empty tree of either form
             asked = []
             project_rules.unmet(REPO_DIR, commit, text, lambda repo, args, timeout: asked.append(args) or good)
