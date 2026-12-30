@@ -47,6 +47,8 @@ class Reader:
         self.reads = []
 
     def __call__(self, repo, args, *rest):
+        if args[0] == 'rev-list':  # the one read before the walk (TASK-386): every commit is then read alone
+            return {'exit': None, 'out': b'', 'err': b'', 'error': 'timeout'}
         key = 'HEAD' if args[0] == 'rev-parse' else args[-1]
         self.reads.append(key)
         if key == self.fail:

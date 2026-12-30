@@ -3,6 +3,7 @@ and one failing case. The process call is replaced by a stand-in that records it
 test names the criteria it stands for in its own docstring."""
 
 import ast
+import hashlib
 import os
 import pathlib
 import unittest
@@ -25,6 +26,8 @@ FORMS = [
     ['cat-file', '-p', A],
     ['cat-file', '-t', C],
     ['rev-list', '--parents', '-n', '1', A],
+    ['rev-list', '--header', '-n', '1', A],
+    ['rev-list', '--header', '-n', '100000', C],
     DIFF + [A],
     ['config', '--list', '-z'],
     ['cat-file', 'tree', A],
@@ -131,6 +134,12 @@ class PinnedForms(unittest.TestCase):
             ['cat-file', '-t', 'HEAD'], ['rev-list', '--parents', '-n', '1', 'HEAD'],
             ['cat-file', '-p', A, A],
             ['rev-list', '--parents', '-n', '2', A], ['rev-list', '--all'],
+            ['rev-list', '--header', '-n', '0', A], ['rev-list', '--header', '-n', '100001', A],
+            ['rev-list', '--header', '-n', '01', A], ['rev-list', '--header', '-n', '-1', A],
+            ['rev-list', '--header', '-n', '1 ', A], ['rev-list', '--header', '-n', '\u0661', A],
+            ['rev-list', '--header', '-n', '1', 'HEAD'], ['rev-list', '--header', '-n', '1'],
+            ['rev-list', '--header', A], ['rev-list', '--header', '-n', '1', A, A],
+            ['rev-list', '-n', '1', '--header', A],
             DIFF[:-1] + [A], DIFF + ['--', A], DIFF + ['HEAD'], ['diff-tree', '-p', A],
             ['cat-file', '-p', 1],
             ['cat-file', 'tree'], ['cat-file', 'tree', 'HEAD'], ['cat-file', 'tree', A, A],
@@ -411,6 +420,44 @@ class CommitParser(unittest.TestCase):
             self.assertEqual({k: v for k, v in p.items() if k != 'error'}, empty, c)
 
 
+def listed(data, object_id=None):
+    """One record of the "rev-list --header" form for a commit's bytes, under its id unless one is given, as git was seen
+    to print it: four spaces before each line of the message, the end trimmed, and one line end."""
+    head, sep, message = data.partition(b'\n\n')
+    lines = b'\n'.join(b'    ' + line for line in message.split(b'\n'))
+    name = object_id or hashlib.sha1(b'commit %d\0' % len(data) + data, usedforsecurity=False).hexdigest()
+    return name, name.encode('ascii') + b'\n' + (head + sep + lines).rstrip() + b'\n\0'
+
+
+class ListedParser(unittest.TestCase):
+    def test_the_bytes_of_each_commit_are_given_under_its_id(self):
+        """TASK-386 AC1: a message of several paragraphs, one with lines that begin with spaces, one with no line end,
+        an empty one and one with a further header and its continuation lines come back byte for byte, a SHA-256 id
+        too."""
+        whole = [commit_bytes(), commit_bytes(message='One\n\n    four\n     five\n\n'),
+                 commit_bytes(message='No line end'), commit_bytes(message=''),
+                 commit_bytes(extra='gpgsig signature-start\n line\n \n signature-end\n')]
+        records = [listed(data) for data in whole]
+        got = gitread.parse_listed(b''.join(record for _, record in records))
+        self.assertEqual(got, {name: data for (name, _), data in zip(records, whole)})
+        long_id = hashlib.sha256(b'commit %d\0' % len(whole[0]) + whole[0]).hexdigest()
+        self.assertEqual(gitread.parse_listed(listed(whole[0], long_id)[1]), {long_id: whole[0]})
+
+    def test_a_record_that_is_not_proved_by_its_id_is_left_out(self):
+        """TASK-386 AC1: another id, one changed byte, an id out of form, a cut answer and data that are not bytes give
+        no commit, and a good record beside them is still given."""
+        name, good = listed(commit_bytes(message='Good\n\nBody.\n'))
+        _, other = listed(commit_bytes(), A)
+        bad = [other, listed(commit_bytes())[1].replace(b'Body line', b'Body lime'), other.replace(A.encode(), b'HEAD'),
+               listed(commit_bytes(message='Three line ends\n\n\n'))[1], listed(commit_bytes(), C)[1],
+               b'\xff' * 40 + b'\n', b'\0\0', b'', listed(commit_bytes())[1][:60]]
+        for one in bad:
+            self.assertEqual(gitread.parse_listed(one), {}, one)
+            self.assertEqual(list(gitread.parse_listed(good + one)), [name], one)
+        for one in (None, 'text', 7):
+            self.assertEqual(gitread.parse_listed(one), {})
+
+
 class PathsParser(unittest.TestCase):
     def test_several_one_none(self):
         """TASK-024 AC5 and TASK-024 AC12: several names, one name and none parse in order, with the empty name after
@@ -607,9 +654,9 @@ def source(name):
 
 class SingleWrapper(unittest.TestCase):
     def test_imports_and_calls(self):
-        """TASK-024 AC6, TASK-024 AC7, TASK-024 AC9 and TASK-024 AC12: the module imports only os, re and subprocess; it
-        has no exec, eval, compile, __import__, importlib, open, assert, clock, network or other process call;
-        subprocess.run is called once."""
+        """TASK-024 AC6, TASK-024 AC7, TASK-024 AC9 and TASK-024 AC12: the module imports only
+        hashlib (TASK-386), os, re and subprocess; it has no exec, eval, compile, __import__, importlib, open, assert,
+        clock, network or other process call; subprocess.run is called once."""
         tree = ast.parse(source('gitread.py'))
         mods = set()
         for n in ast.walk(tree):
@@ -617,7 +664,7 @@ class SingleWrapper(unittest.TestCase):
                 mods.update(a.name for a in n.names)
             if isinstance(n, ast.ImportFrom):
                 mods.add(n.module)
-        self.assertEqual(mods, {'os', 're', 'subprocess'})
+        self.assertEqual(mods, {'hashlib', 'os', 're', 'subprocess'})
         self.assertFalse([n for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)])
         names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         for bad in ('exec', 'eval', 'compile', '__import__', 'open', 'importlib', 'time', 'datetime', 'socket', 'pty'):
@@ -652,18 +699,18 @@ class SingleWrapper(unittest.TestCase):
 
     def test_the_three_modules_name_their_criteria(self):
         """TASK-024 AC11, TASK-024 AC12 and TASK-176 AC6 (as amended by TASK-229 AC1): every test function of the three
-        test modules names "TASK-024 ACn", "TASK-176 ACn" or "TASK-229 ACn" in its own docstring and no other task's
-        criterion in qualified form; the check finds a test without one."""
+        test modules names "TASK-024 ACn", "TASK-176 ACn", "TASK-229 ACn" or "TASK-386 ACn" in its docstring and no
+        other task's criterion in qualified form; the check finds a test without one."""
         def problems(text):
             out = []
             for node in ast.parse(text).body:
                 for f in [node] + (list(node.body) if isinstance(node, ast.ClassDef) else []):
                     if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name.startswith('test'):
                         doc = ast.get_docstring(f) or ''
-                        if 'TASK-024 AC' not in doc and 'TASK-176 AC' not in doc and 'TASK-229 AC' not in doc:
+                        if not any('TASK-%s AC' % t in doc for t in ('024', '176', '229', '386')):
                             out.append(f.name)
                         out.extend(f.name for part in doc.split('TASK-')[1:]
-                                   if part[3:6] == ' AC' and part[:3] not in ('024', '176', '229'))
+                                   if part[3:6] == ' AC' and part[:3] not in ('024', '176', '229', '386'))
             return out
         for group, name in (('unit', 'test_gitread.py'), ('property', 'test_gitread_properties.py'),
                             ('integration', 'test_gitread_repo.py')):

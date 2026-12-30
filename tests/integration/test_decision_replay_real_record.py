@@ -6,19 +6,21 @@ which is a stand-in that prints nothing: a CI checkout may hold untracked files 
 check would count, and that check has its own unit tests. No test writes a file or starts a process of its own; Git runs only through
 gitread. Within this module an equal Git read of a replay is made once (kept_read; DEF-0266), except in the test that
 gives no read. The record needs the repository's history: a shallow clone fails this test, as it should. The assertion
-that the entry exits 0 holds only while every decision record of this module's part can be replayed.
+that the entry exits 0 holds only while every decision record of this module's part can be replayed and the log
+passes the entry's own checks.
 Task TASK-236 (DEF-0191): the entry is given the
 governor pin, as the CI's replay step gives it, so a decision.acceptance record is replayed too (line 113, of TASK-233); its evaluated
 commit is on the branch task/TASK-233, which the checkout must hold. A decision.execution record of an older engine replays through its byte-identical copy when the copy is given (task TASK-291; DEF-0210);
 a change of the pin here needs that copy only for a record of the engine that PIN replaced: since task TASK-294
-(DEF-0100 point A4; DEF-0221 (ii)) the older real records, line 13 among them,
+(DEF-0100 point A4; DEF-0221 (ii)) the older decision.execution records, line 13 among them,
 are those of the engine HISTORICAL_PIN, replayed with its copy given as historical= and as --historical-engine, and without the copy they fail with the finding
 of the missing loader; the engine that PIN replaced at task TASK-326 wrote no record (TASK-326 contract, D7), so that change needed no new copy;
 a decision.acceptance record of another governor than the pinned one is replayed when its copy is given by --historical-governor, which this module does not give.
 Task TASK-381 (DEF-0275): the records are split over the modules named test_decision_replay_real_record*.py, so that
 each ends within the local 110-second cap; this one holds the first part (EntryPartTests) and the tests of single
-records and pins. In EntryPartTests a stand-in answers for each record of another part, so its exit 0 says nothing of
-those records; the module of their part replays them."""
+records and pins. In EntryPartTests a stand-in answers for each record of another part, so its exit 0 does not say
+that those records can be replayed; the module of their part replays them. Their lines are read here by the
+checks of the log."""
 
 import hashlib
 import json
@@ -34,10 +36,10 @@ RECORD_LINE = 13
 ACCEPTANCE_LINE = 113
 
 # ---- from here to the closing line the text is the same in each part (TASK-381)
-PARTS = 2  # the number of these modules; together they replay each decision record that the entry replays
+PARTS = 3  # the number of these modules; together they replay each decision record that the entry replays
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 PIN = '798b0e6f19b4316f428655992f618fa003453026c8c4632b9567439c473af5d7'
-# the engine that wrote the older real records, given as its copy (task TASK-294; DEF-0221 (ii))
+# the engine that wrote the older decision.execution records, given as its copy (task TASK-294; DEF-0221 (ii))
 HISTORICAL_PIN = 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
 GOVERNOR_PIN = 'e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e'
 LOG_PATH = '.aieos/events.jsonl'
@@ -58,7 +60,8 @@ def kept_read(repo, args, timeout=30):
 
 
 def entry_read(repo, args, timeout=30):
-    """kept_read, with a status read that prints nothing (the first module's docstring says why)."""
+    """kept_read, with a status read that prints nothing; the docstring of test_decision_replay_real_record.py says
+    why."""
     if args[0] == 'status':
         return {'exit': 0, 'out': b'', 'err': b'', 'error': None}
     return kept_read(repo, args, timeout)
@@ -98,7 +101,7 @@ class EntryPartTests(unittest.TestCase):
         """TASK-381 AC1: the entry runs over the whole log and exits 0. Each record of this part goes through the
         entry's own replay with the reads of entry_read; a record of another part is answered "no finding" here,
         without a replay, and is replayed by the module of that part. The parts of the real list, put together, are the
-        list. The checks that the entry makes of the log before the records run over the whole log in each module."""
+        list. The checks that the entry makes of the log itself cover the whole log in each module."""
         everything = replayable(real_log())
         own, made, left = part_of(everything, PART), [], []
 
@@ -124,12 +127,13 @@ class EntryPartTests(unittest.TestCase):
         self.assertTrue(lines[-1].startswith('replay: event logs'), lines)
         self.assertIn('replayed and passed: %d, failed: 0,' % len(everything), lines[-1])
 
-    def test_the_parts_together_are_every_record(self):
+    def test_the_parts_are_counted_and_share_one_text(self):
         """TASK-381 AC2: the modules of this name are PARTS many, their PART values are 0 to PARTS - 1, each once, and
-        the text between the two marked lines is the same in each; and the parts of a list, put together, are the
-        list."""
+        the text between the two marked lines is the same in each; and the parts of a small list, put together, are
+        the list. The name of each counted file is a module name, so that a run loads it (TASK-386; DEF-0137)."""
         numbers, blocks = [], set()
         for path in sorted(pathlib.Path(__file__).resolve().parent.glob('test_decision_replay_real_record*.py')):
+            self.assertTrue(path.stem.isidentifier(), path.name)
             text = path.read_text(encoding='utf-8')
             numbers += [int(x) for x in re.findall(r'(?m)^PART = ([0-9]+)$', text)]
             block, _ = text.split('\n' + OPENING, 1)[1].split('\n' + CLOSING, 1)
@@ -175,12 +179,12 @@ class RealRecordTests(unittest.TestCase):
         ok, found = decision_replay.replay_execution(ROOT, real_log(), RECORD_LINE - 1, ['0' * 64], read=kept_read, engine=resume_check)
         self.assertFalse(ok)
 
-    def test_the_first_part_holds_the_two_named_records(self):
+    def test_the_parts_hold_the_two_named_records(self):
         """TASK-236 AC2: the entry replays the records of lines 13 and 113, an execution of the older engine and an
-        acceptance: they are in the part of this module, which EntryPartTests replays."""
-        own = part_of(replayable(real_log()), PART)
-        self.assertIn(RECORD_LINE - 1, own)
-        self.assertIn(ACCEPTANCE_LINE - 1, own)
+        acceptance: each is in exactly one part, which EntryPartTests of that part's module replays (TASK-386)."""
+        everything = replayable(real_log())
+        for line in (RECORD_LINE, ACCEPTANCE_LINE):
+            self.assertEqual(sum(line - 1 in part_of(everything, number) for number in range(PARTS)), 1, line)
 
     def test_the_entry_with_no_pin_fails_the_record(self):
         lines = []

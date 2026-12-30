@@ -5,11 +5,11 @@ records name, and the copy of the older engine. The status read is a stand-in th
 there. No test writes a file or starts a process of its own; Git runs only through gitread, and an equal Git read of a
 replay is made once (kept_read; DEF-0266).
 
-A further module, when the records have grown: a copy of this one under a name of that form, with its own first words,
-its PART the next number, and PARTS raised by one in each. test_the_parts_together_are_every_record fails until the
-name, PART and PARTS are right; the first words no test reads. With three parts the record of line 113 is in the first
-one only from 46 replayed records on; before that test_the_first_part_holds_the_two_named_records of the first module
-fails, and has to be changed with the parts."""
+A further module is made when one of these modules takes 60 seconds or more in a suite on the machine that has the cap
+(TASK-386; DEF-0276; no test measures that): a copy of this one under a name of that form that is a module name, with
+its own first words, its PART the next number, and PARTS raised by one in each.
+test_the_parts_are_counted_and_share_one_text fails while PART and PARTS do not fit the counted files or a counted name
+is no module name; a file outside the pattern it does not see, and the first words no test reads."""
 
 import json
 import pathlib
@@ -21,10 +21,10 @@ from aieos_bootstrap import base_files, decision_replay, gitread
 
 PART = 1
 # ---- from here to the closing line the text is the same in each part (TASK-381)
-PARTS = 2  # the number of these modules; together they replay each decision record that the entry replays
+PARTS = 3  # the number of these modules; together they replay each decision record that the entry replays
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 PIN = '798b0e6f19b4316f428655992f618fa003453026c8c4632b9567439c473af5d7'
-# the engine that wrote the older real records, given as its copy (task TASK-294; DEF-0221 (ii))
+# the engine that wrote the older decision.execution records, given as its copy (task TASK-294; DEF-0221 (ii))
 HISTORICAL_PIN = 'b03c0b8a1caaa77c2974da0b512bd38e1f330b5d08dda1bbd85427944eee2e76'
 GOVERNOR_PIN = 'e6341b7bff680cb08bbbc45b0b56be823e08b1fd0bdd7d9f99b4b840fb59de6e'
 LOG_PATH = '.aieos/events.jsonl'
@@ -45,7 +45,8 @@ def kept_read(repo, args, timeout=30):
 
 
 def entry_read(repo, args, timeout=30):
-    """kept_read, with a status read that prints nothing (the first module's docstring says why)."""
+    """kept_read, with a status read that prints nothing; the docstring of test_decision_replay_real_record.py says
+    why."""
     if args[0] == 'status':
         return {'exit': 0, 'out': b'', 'err': b'', 'error': None}
     return kept_read(repo, args, timeout)
@@ -85,7 +86,7 @@ class EntryPartTests(unittest.TestCase):
         """TASK-381 AC1: the entry runs over the whole log and exits 0. Each record of this part goes through the
         entry's own replay with the reads of entry_read; a record of another part is answered "no finding" here,
         without a replay, and is replayed by the module of that part. The parts of the real list, put together, are the
-        list. The checks that the entry makes of the log before the records run over the whole log in each module."""
+        list. The checks that the entry makes of the log itself cover the whole log in each module."""
         everything = replayable(real_log())
         own, made, left = part_of(everything, PART), [], []
 
@@ -111,12 +112,13 @@ class EntryPartTests(unittest.TestCase):
         self.assertTrue(lines[-1].startswith('replay: event logs'), lines)
         self.assertIn('replayed and passed: %d, failed: 0,' % len(everything), lines[-1])
 
-    def test_the_parts_together_are_every_record(self):
+    def test_the_parts_are_counted_and_share_one_text(self):
         """TASK-381 AC2: the modules of this name are PARTS many, their PART values are 0 to PARTS - 1, each once, and
-        the text between the two marked lines is the same in each; and the parts of a list, put together, are the
-        list."""
+        the text between the two marked lines is the same in each; and the parts of a small list, put together, are
+        the list. The name of each counted file is a module name, so that a run loads it (TASK-386; DEF-0137)."""
         numbers, blocks = [], set()
         for path in sorted(pathlib.Path(__file__).resolve().parent.glob('test_decision_replay_real_record*.py')):
+            self.assertTrue(path.stem.isidentifier(), path.name)
             text = path.read_text(encoding='utf-8')
             numbers += [int(x) for x in re.findall(r'(?m)^PART = ([0-9]+)$', text)]
             block, _ = text.split('\n' + OPENING, 1)[1].split('\n' + CLOSING, 1)

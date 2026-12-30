@@ -3,13 +3,15 @@ section 12 point 4; DEF-0030): the first piece of the core's caller, and INV-001
 
 INV-001 allows a process only "through one wrapper with a pinned list of allowed executables". This module is that
 wrapper. Its pinned list is [git], and git runs only with one of six read-only subcommands, each in a fixed form
-(cat-file in three forms and diff-tree in two):
+(cat-file in three forms, rev-list and diff-tree in two):
 
 - rev-parse: ["rev-parse", "--verify", "--end-of-options", <name>], the name an object id, HEAD, or "refs/heads/" followed by
   one branch name that is_base_name accepts (specification 7 revision 5, section 5: the launcher's base-tip check; TASK-106);
 - cat-file: ["cat-file", "-p", <id>], ["cat-file", "-t", <id>] or, for the raw bytes of a tree (TASK-229, DEF-0061 L2;
   scope_reconcile's tree walk), ["cat-file", "tree", <id>];
-- rev-list: ["rev-list", "--parents", "-n", "1", <id>];
+- rev-list: ["rev-list", "--parents", "-n", "1", <id>] or, for the commits reachable from one with one start of git
+  (TASK-386, DEF-0233; startup's walk), ["rev-list", "--header", "-n", <limit>, <id>], the limit plain digits from 1 to
+  MAX_LISTED;
 - diff-tree: ["diff-tree", "--no-commit-id", "--name-only", "-r", "--no-renames", "--no-ext-diff", "--no-textconv",
   "-z", "--root", <id>], or, for a merge read against its first parent (TASK-228, DEF-0061 L1; specification 4 section 7
   item 2), the same options without "--root" followed by two object ids, the first parent and then the commit;
@@ -38,7 +40,9 @@ returns the exit code and the output as bytes,
 and raises nothing for a refused form, a timeout or a git that cannot be started.
 
 ``parse_commit(data)`` and ``parse_paths(data)`` are pure: they turn the bytes of "cat-file -p" of a commit and of the
-diff-tree form into values, and give an error, never an exception, for bytes out of form.
+diff-tree form into values, and give an error, never an exception, for bytes out of form. ``parse_listed(data)`` is
+pure too: from the "rev-list --header" form it gives the bytes of each commit that hash to the commit's own id, and
+leaves every other record out.
 
 Readings (the implementer's, for the decision agent's ruling, not the contract's own words):
 - A commit's header lines are, in order, one tree line, any parent lines, one author line and one committer line,
@@ -90,12 +94,15 @@ The module opens, writes and removes no file, reads no clock, and reads the envi
 for PATH and SYSTEMROOT.
 """
 
+import hashlib
 import os
 import re
 import subprocess
 
 SUBCOMMANDS = ('cat-file', 'diff-tree', 'rev-list', 'rev-parse', 'status', 'config')
 MAX_TIMEOUT = 120
+MAX_LISTED = 100000
+LIMIT = re.compile(r'[1-9][0-9]{0,5}')
 OBJECT_ID = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 DIFF_TREE = ['diff-tree', '--no-commit-id', '--name-only', '-r', '--no-renames', '--no-ext-diff', '--no-textconv', '-z',
              '--root']
@@ -175,7 +182,8 @@ def form_error(repo, args, timeout):
     elif sub == 'cat-file':
         ok = len(args) == 3 and args[1] in ('-p', '-t', 'tree') and _is_id(args[2])
     elif sub == 'rev-list':
-        ok = len(args) == 5 and args[1:4] == ['--parents', '-n', '1'] and _is_id(args[4])
+        ok = len(args) == 5 and _is_id(args[4]) and (args[1:4] == ['--parents', '-n', '1'] or (
+            args[1:3] == ['--header', '-n'] and LIMIT.fullmatch(args[3]) is not None and int(args[3]) <= MAX_LISTED))
     elif sub == 'diff-tree':
         ok = ((len(args) == len(DIFF_TREE) + 1 and args[:-1] == DIFF_TREE and _is_id(args[-1]))
               or (len(args) == len(DIFF_PARENT) + 2 and args[:-2] == DIFF_PARENT and _is_id(args[-2])
@@ -295,6 +303,35 @@ def parse_commit(data):
             i += 1
     return {'tree': tree, 'parents': parents, 'author': values['author'], 'committer': values['committer'],
             'message': message, 'trailers': trailers(message), 'error': None}
+
+
+def _is_commit(data, object_id):
+    """Whether data are the bytes of the commit that object_id names: their hash as a commit, SHA-1 for an id of 40
+    characters and SHA-256 for one of 64, is the id (TASK-386)."""
+    text = b'commit %d\0' % len(data) + data
+    if len(object_id) == 64:
+        return hashlib.sha256(text).hexdigest() == object_id
+    return hashlib.sha1(text, usedforsecurity=False).hexdigest() == object_id
+
+
+def parse_listed(data):
+    """{id: bytes} from the bytes of the "rev-list --header" form: git prints for each commit its id, its header, an
+    empty line and its message with four spaces before each line, and ends it with NUL. A commit's own bytes are put
+    together from them, and a commit is given only when they hash to its id; any other record is left out, without an
+    error, so a caller reads that commit by itself (TASK-386)."""
+    out = {}
+    for record in data.split(b'\0') if isinstance(data, bytes) else ():
+        name, _, rest = record.partition(b'\n')
+        head, sep, message = rest.partition(b'\n\n')
+        if OBJECT_ID.fullmatch(name.decode('latin-1')) is None:
+            continue
+        lines = [line[4:] if line.startswith(b'    ') else line for line in message.split(b'\n')]
+        whole = head + sep + b'\n'.join(lines)
+        for one in (whole, whole + b'\n', whole[:-1]):
+            if _is_commit(one, name.decode('ascii')):
+                out[name.decode('ascii')] = one
+                break
+    return out
 
 
 def parse_paths(data):
