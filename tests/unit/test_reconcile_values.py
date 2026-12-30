@@ -14,6 +14,7 @@ import pathlib
 import unittest
 from unittest import mock
 
+from aieos_bootstrap import governor
 from aieos_bootstrap import eventlog
 from aieos_bootstrap import reconcile
 from aieos_bootstrap import reconcile_values as rv
@@ -284,6 +285,19 @@ class V3OwnArticles(unittest.TestCase):
             self.assertEqual((got['result'], got['findings']), ('present', []))
             self.assertEqual(got['values']['articles'], want)
             self.assertNotIn(POLICY, readers.calls)
+
+    def test_a_name_of_many_stars_goes_to_the_drift_check_as_one(self):
+        """TASK-385 AC1, AC2: a name in a scope with more than three "*" is given as "*", which meets every path that
+        the written one meets; three, "**" and a name without a "*" stay as they are written."""
+        for written, want in (('docs/*a*a*a*b', 'docs/*'), ('*a*b*c*.md', '*'), ('**/x*x*x*x*/a.md', '**/*/a.md'),
+                              ('docs/*a*a*b', 'docs/*a*a*b'), ('*a*b*.md', '*a*b*.md'), ('docs/**', 'docs/**'),
+                              ('**/docs/*.md', '**/docs/*.md'), ('README.md', 'README.md')):
+            got, _ = produce(one_done(), {OWN: OWN_TEXT.replace('docs/**', written)}, {TASK: contract()})
+            self.assertEqual(got['values']['articles'][1], {'id': 'INV-2', 'scope': [want]}, written)
+            met = [p for p in ('docs/1a2a3a4b', 'docs/aaab', '1a2b3c4.md', 'd/abc.md', 'xxxx/a.md', 'd/x1x2x3x4/a.md',
+                               'docs/a.md', 'd/docs/b.md', 'README.md') if governor.matches(written, p)]
+            self.assertTrue(met, written)
+            self.assertEqual([p for p in met if not governor.matches(want, p)], [], written)
 
     def test_a_refused_constitution_refuses_the_call(self):
         """TASK-385 AC2: a constitution.yaml out of the form refuses the call, though the evaluation policy is there."""

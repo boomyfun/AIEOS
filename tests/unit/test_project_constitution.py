@@ -95,7 +95,9 @@ class TheForm(unittest.TestCase):
 
     def test_a_departure_inside_an_article_names_it_and_its_field(self):
         """TASK-385 AC1: inside an article the finding holds the article's id and the name of the field, for a field it
-        must have and for one it may have, out of form, out of its place, there twice or not known."""
+        must have and for one it may have, out of form, out of its place, there twice or not known. For a field it may
+        have or one not known that holds for a line that begins with a blank and whose first letters are not "- "; any
+        other line there stands outside the article, and the finding quotes it without an id (no case here)."""
         scope, tasks = FIRST.splitlines()[6:]
         for name, field, old, new in (
                 ('INV-001', 'category', 'category: correctness', 'category: governance'),
@@ -158,6 +160,8 @@ class TheRead(unittest.TestCase):
         for why, want in (('docs is a tree, not a blob', 'refused'), ('cat-file -p exited with 128', 'present')):
             got = self.read(({'blob': 'b' * 40, 'text': text}, None), (None, [why]))
             self.assertEqual(got['result'], want, why)
+            self.assertTrue(want == 'present' or got['findings'][0].startswith(
+                '%s: article INV-001: its scope names the folder "docs" alone' % FILE), got)
             self.assertTrue(want == 'present' or 'write "docs/**"' in got['findings'][0], got)
 
 

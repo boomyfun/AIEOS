@@ -132,14 +132,15 @@ def read(repo, commit, run=None):
         return out
     for name, pattern in _patterns(out['articles']):
         if project_rules.names_a_folder(repo, commit, pattern, run):
-            return _refused('article %s names the folder "%s" alone, which does not stand for the files below it; '
-                            'write "%s/**"' % (name, pattern, pattern))
+            return _refused('article %s: its scope names the folder "%s" alone, which does not stand for the files '
+                            'below it; write "%s/**"' % (name, pattern, pattern))
     return dict(out, blob=got['blob'])
 
 
 def told(repo, commit, run=None):
     """For a "present" constitution the lines for a person at a session's start: each scope that meets no file at the
-    commit, and each article without a scope; for any other answer none."""
+    commit, or one line that the files at the commit were not listed or that matching them raised, and each article
+    without a scope; for any other answer none."""
     own = read(repo, commit, run)
     if own['result'] != 'present':
         return []

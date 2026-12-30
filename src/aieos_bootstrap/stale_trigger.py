@@ -16,8 +16,10 @@ values_uncovered (a list: what values_at could not give), reconcile (reconcile's
    MAX_TRIGGER_BYTES bytes counted, every later call is refused with a fixed result and the given read is not called.
 4. reconcile_values.values_at(repo, trigger_commit, log, read=<the counting read>, max_tasks=max_tasks). A refusal of
    it is passed on unchanged with step "values", a missing or refused constitution of a project among them, so a start
-   ends there with the launcher's reason "stale_trigger" (task TASK-385; reconcile_values._articles asks for the fixed
-   constitution only where the evaluation policy is missing too); a refused read gives step "bound"; an
+   ends there with the launcher's reason "stale_trigger" (task TASK-385; but where a project without one of its own
+   holds the evaluation policy, reconcile_values takes the articles from there and does not read the fixed constitution,
+   so one that is missing, was not read or is out of form ends a start later, with the reason "inputs"); a refused read
+   gives step "bound"; an
    explicit empty list of articles gives step "articles", since it would make the drift check silent, unless it is
    the statement of a project's own constitution that it has none (task TASK-385; project_constitution). An uncovered
    entry for the decision matrix (ref "intent_current"), or an entry "intent_current, <path>: <why>" whose why is

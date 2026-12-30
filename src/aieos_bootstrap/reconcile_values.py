@@ -41,8 +41,15 @@ A project with a constitution of its own (task TASK-385; DEF-0271; project_const
 that file's, an article without a scope standing for every path, and the evaluation policy is not read; an
 empty list there is the project's own statement that it has none. One that is refused refuses the call.
 Such a project needs no decision matrix: where it has none, every path among the intent_versions is
-left out with one uncovered entry "no_row", and an id is read as above. A file at the root named docs, in
+left out with one uncovered entry: "no_row" or, when its own file gives no hash, why, such as "<path> is
+missing"; an id is read as above. A file at the root named docs, in
 the place of the folder, is not taken as having none: the matrix then counts as one that cannot be read.
+A name in a scope of that file with more than three "*" is given to the drift check as "*" (_bounded), because
+the matching there tries the places of the stars one after the other and could keep a start from ending. "*"
+meets every name that the longer form meets, so the article applies to more paths, never to fewer: it can be
+listed as uncovered although its scope meets no changed path, and in main_run a failed rule of it can be
+recorded for a change outside its scope. A name with three "*" or fewer goes as it is written; its steps still
+grow with the length of a changed name.
 
 What it does not do: it gives no rule results (the caller passes rule_results, as run_trigger does for main_run,
 and with none every applicable article is uncovered "no rule result"); it calls no reconcile and
@@ -61,6 +68,7 @@ from aieos_bootstrap import project_constitution, project_rules, records, scope_
 POLICY_PATH = 'docs/specs/evaluation-policy-gov-aieos.md'
 MATRIX_PATH = 'docs/pre-genesis/decision-matrix.md'
 MAX_ENTITIES = 100
+MAX_STARS = 3  # in one name of a scope of a project's own constitution
 
 _COMMIT = re.compile(r'[0-9a-f]{40}|[0-9a-f]{64}')
 _TASK = re.compile(r'TASK-[0-9]{3}')
@@ -114,6 +122,11 @@ def _done_ids(log, max_tasks):
     return ids
 
 
+def _bounded(pattern):
+    """A pattern with "*" in the place of each name that holds more than MAX_STARS of them; see the module docstring."""
+    return '/'.join('*' if name.count('*') > MAX_STARS else name for name in pattern.split('/'))
+
+
 def _own_articles(repo, commit, read):
     """The articles of a project's own constitution in the drift check's form, one without a scope for every path; None
     where the project has no such file (task TASK-385)."""
@@ -122,7 +135,7 @@ def _own_articles(repo, commit, read):
         raise _Stop(['articles: ' + f for f in own['findings']])
     if own['result'] == 'absent':
         return None
-    return [{'id': a['id'], 'scope': ['**'] if a['scope'] is None else list(a['scope']['paths'])}
+    return [{'id': a['id'], 'scope': ['**'] if a['scope'] is None else [_bounded(p) for p in a['scope']['paths']]}
             for a in own['articles']]
 
 

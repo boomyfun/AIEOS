@@ -167,8 +167,8 @@ the grant):
    A reader's findings give "refused" with the reason "inputs", no adapter.start call and no record; among them, in a
    project with rules of its own, a write path that is not the path of one file (task TASK-385). A constitution that is
    missing or refused ends a start earlier, with the reason "stale_trigger" (3b4); but where a project without one of
-   its own holds the evaluation policy at gov-AIEOS's path, 3b4 takes the articles from there, and a fixed constitution
-   that is missing ends the start here.
+   its own holds the evaluation policy at gov-AIEOS's path, 3b4 takes the articles from there and does not read the
+   fixed constitution, so one that is missing, was not read or is out of form ends the start here.
 6a. The granted reading (task TASK-374; specification 2 section 7.1; decision matrix row A106): when the step
    "declaration" gave "low", adapter_declaration.granted_reading judges the contract of step 6 and the policy file at
    HEAD; when it answers "critical", that value takes the place of "low" in the inputs of this one start. Its line,
