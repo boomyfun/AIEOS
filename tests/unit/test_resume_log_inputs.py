@@ -462,6 +462,57 @@ class TASK088AC6Rules(Base):
         self.assertIsNone(scope_reconcile.policy_block(None))
 
 
+OWN = '.' + 'aieos/project.yaml'
+OWN_RULES = ('policy_version: v2\nrisk_rules:\n  - match: { paths: ["*.txt"] }\n    risk: low\n'
+             '  - match: { paths: ["app/**"] }\n    risk: high\n')
+OWN_READ = [{'match': {'paths': ['*.txt']}, 'risk': 'low'}, {'match': {'paths': ['app/**']}, 'risk': 'high'}]
+
+
+class TASK088AC6OwnRules(Base):
+    def test_a_project_s_own_rules_are_the_ones_read(self):
+        """TASK-088 AC6 as TASK-383 adds to it: with rules in the project's policy file, those and their version are
+        given, with the fixed file absent and also with it there: a fixed file added to a project changes nothing."""
+        for fixed in (None, policy()):
+            repo = Repo()
+            base = repo.commit({'src/aieos_bootstrap/mod.py': 'X = 1\n'}, message='base')
+            tree = {'src/aieos_bootstrap/mod.py': 'X = 1\n', 'docs/specs/s.md': S_TEXT, OWN: OWN_RULES,
+                    'docs/pre-genesis/constitution.md': CONSTITUTION, 'docs/tasks/%s.yaml' % TASK: contract(base, IV)}
+            if fixed is not None:
+                tree['docs/specs/risk-rules-gov-aieos.md'] = fixed
+            value = self.good(run(repo, repo.commit(tree, [base], 'head')))
+            self.assertEqual((value['risk_rules'], value['policy_version']), (OWN_READ, 'v2'), fixed is None)
+
+    def test_a_policy_file_out_of_form_never_falls_back(self):
+        """TASK-088 AC6 as TASK-383 adds to it: a policy file that names a key of the rules and is out of the form fails
+        closed, though the fixed file is there and in form."""
+        for text in ('risk_rules: []\n', 'policy_version: v2\n', OWN_RULES + OWN_RULES, '"risk_rules":\n',
+                     OWN_RULES.replace('low', 'none'), ' ' + OWN_RULES.replace('\n', '\n '),
+                     OWN_RULES.replace('  - match: { paths: ["app', '- match: { paths: ["app'),  # a strict rule astray
+                     OWN_RULES.replace('\n', '\r'), '"\\x72isk_rules": []\n', '? "risk_\\\n  rules"\n: []\n'):
+            repo, base, head = world(files={OWN: text})
+            found = self.refused(run(repo, head))
+            self.assertTrue(all(f.startswith(OWN + ': ') for f in found), found)
+
+    def test_a_policy_file_without_rules_changes_nothing(self):
+        """TASK-088 AC6 as TASK-383 adds to it: a policy file that names neither key, as gov-AIEOS's own, gives the very
+        answer of a commit without that file."""
+        repo, base, head = world()
+        plain = self.good(run(repo, head))
+        real = (HERE.parents[2] / OWN).read_bytes().decode('utf-8')
+        for text in (real, '', '# risk_rules: in a comment\n', 'adapters:\n'):
+            repo, base, head = world(files={OWN: text})
+            self.assertEqual(self.good(run(repo, head)), plain)
+
+    def test_neither_file_is_refused_as_before(self):
+        """TASK-088 AC6 as TASK-383 adds to it: with no rules of its own and no fixed file a project is refused with the
+        words of before."""
+        repo = Repo()
+        base = repo.commit({'a.txt': 'x\n'}, message='base')
+        head = repo.commit({'a.txt': 'x\n', 'docs/tasks/%s.yaml' % TASK: contract(base, IV)}, [base], 'head')
+        self.assertEqual(self.refused(run(repo, head)),
+                         ['docs/specs/risk-rules-gov-aieos.md: docs/specs is missing'])
+
+
 class TASK088AC7Output(Base):
     def test_exactly_the_seven_keys(self):
         """TASK-088 AC7: exactly the seven keys, observed_read_set null."""
@@ -520,7 +571,8 @@ class TASK088AC8Modules(Base):
     def test_the_import_sets(self):
         """TASK-088 AC8: by ast, execution.py's and scope_reconcile.py's import sets are exactly those their tests
         pin, and the new module imports only hashlib and re and aieos_bootstrap's base_files, base_inputs,
-        execution, gitread, resume_check and scope_reconcile, and intent_files as TASK-357 adds."""
+        execution, gitread, resume_check and scope_reconcile, and intent_files as TASK-357 and project_rules as
+        TASK-383 adds."""
         self.assertEqual(imports(tree_of('execution.py')),
                          {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
                           'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
@@ -530,7 +582,8 @@ class TASK088AC8Modules(Base):
         self.assertEqual(imports(tree_of('resume_log_inputs.py')),
                          {'hashlib', 're', 'aieos_bootstrap.base_files', 'aieos_bootstrap.base_inputs',
                           'aieos_bootstrap.execution', 'aieos_bootstrap.gitread', 'aieos_bootstrap.resume_check',
-                          'aieos_bootstrap.intent_files', 'aieos_bootstrap.scope_reconcile'})
+                          'aieos_bootstrap.intent_files', 'aieos_bootstrap.project_rules',
+                          'aieos_bootstrap.scope_reconcile'})
 
     def test_the_new_functions(self):
         """TASK-088 AC8: by ast, task_states and rework_count use no attribute of writer and task_states calls

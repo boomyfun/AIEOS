@@ -871,7 +871,10 @@ class RunEndToEnd(unittest.TestCase):
 
     def call(self, root, argv):
         from unittest import mock
-        from aieos_bootstrap import cli, gitread, scope_reconcile
+        from aieos_bootstrap import cli, gitread, project_rules, scope_reconcile
+
+        def no_rules(repo, commit, run=None):
+            return project_rules.rules_text('')
 
         def fake_read(*args, **kwargs):
             return {'exit': 0, 'out': (C40 + '\n').encode('ascii'), 'err': b'', 'error': None}
@@ -880,7 +883,8 @@ class RunEndToEnd(unittest.TestCase):
             return {'policy_blob': H64[:40], 'policy': self.POLICY, 'workflow_blob': H64[:40], 'workflow': 'made-up'}
 
         out = self.Out()
-        with mock.patch.object(gitread, 'run', fake_read), mock.patch.object(scope_reconcile, 'read_base', fake_base):
+        with mock.patch.object(gitread, 'run', fake_read), mock.patch.object(scope_reconcile, 'read_base', fake_base), \
+                mock.patch.object(project_rules, 'read', no_rules):
             rc = cli.main(argv + ['--root', root], out, {}, lambda: T0)
         return rc, ''.join(out.writes)
 
@@ -1976,7 +1980,7 @@ class TASK315RealStoreTrigger(unittest.TestCase):
         """TASK-315 AC2 through the real start with the REAL recover (no recover stand-in; the review point R2 p4):
         startup.recover reads the log before the trigger does and refuses with reason "log" on recovery.reconcile's
         "log: " findings (startup.py :480-:482); launcher.start maps that refusal to reason "recover" with the first
-        finding "recover: result 'refused', reason 'log'" (launcher.py :874-:875), before step 3b4 runs, so no
+        finding "recover: result 'refused', reason 'log'" (launcher.py :894-:895), before step 3b4 runs, so no
         stale_trigger finding exists and a spy on the trigger is never called (DEF-0251 (x), kills m6); the finding
         of the torn line is pinned (DEF-0251 (ix), kills m5); the log bytes are the same after start and no lease is
         held."""

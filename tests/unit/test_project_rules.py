@@ -1,0 +1,158 @@
+"""Unit tests of aieos_bootstrap.project_rules (task TASK-383): the one form of a project's own rules, what is absent
+and what is refused, and the read at a commit through a stand-in of base_files.read_file. No test runs Git or writes a
+file; the only files read are this repository's policy file and its risk rules, with pathlib's read_bytes."""
+
+import pathlib
+import unittest
+from unittest import mock
+
+from aieos_bootstrap import base_files, project_rules, scope_reconcile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+RULE = '  - match: { paths: ["%s"] }\n    risk: %s\n'
+GOOD = '# rules\npolicy_version: v3\n\nrisk_rules:\n' + RULE % ('*.txt", "notes/**', 'low') + '  # why\n\n' + RULE % (
+    'app/**', 'critical')
+ADAPTERS = 'adapters:\n  - adapter: x\n    tier: T0\n'
+
+
+def result(text):
+    return project_rules.rules_text(text)['result']
+
+
+class TheForm(unittest.TestCase):
+    def test_the_rules_go_through_the_parser_of_the_present_rules(self):
+        """TASK-383 AC1: a text in the form gives rules and a version that scope_reconcile reads as written, wherever
+        the other keys of the file stand; the answer has exactly KEYS."""
+        for text in (GOOD, GOOD + ADAPTERS, ADAPTERS + GOOD, GOOD + 'granted_work: [drafting]\n'):
+            got = project_rules.rules_text(text)
+            self.assertEqual((set(got), got['result'], got['findings']), (set(project_rules.KEYS), 'present', []), text)
+            self.assertEqual(scope_reconcile.rules_from_policy(got['text']),
+                             [{'match': ['*.txt', 'notes/**'], 'class': 'low'},
+                              {'match': ['app/**'], 'class': 'critical'}])
+            self.assertEqual(scope_reconcile.policy_block(got['text'])[0], 'policy_version: v3')
+        self.assertEqual(result(GOOD.replace('app/', 'risk_rules/')), 'present')  # a path may hold a key's name
+        for note in ('  # why', '#  - match: { paths: ["b/**"] }', '# risk_rules: none yet'):  # comments between rules
+            self.assertEqual(project_rules.rules_text(GOOD.replace('  # why', note))['text'],
+                             project_rules.rules_text(GOOD)['text'], note)
+
+    def test_a_file_that_names_no_rules_is_absent(self):
+        """TASK-383 AC3: no key of the rules, a comment that names one and this repository's own policy file."""
+        real = (ROOT / project_rules.POLICY_FILE).read_bytes().decode('utf-8')
+        for text in ('', ADAPTERS, '# risk_rules:\n', '   # policy_version: v1\n', "# the app's risk rules\n", real):
+            self.assertEqual(result(text), 'absent', text)
+
+    def test_what_names_the_rules_and_is_out_of_form_is_refused(self):
+        """TASK-383 AC2: each departure from the form is refused with a finding that names the file, never absent."""
+        rule = RULE % ('a.txt', 'low')
+        version = 'policy_version: v1\n'
+        bad = {
+            'no version': 'risk_rules:\n' + rule, 'no rules': version, 'an empty list': version + 'risk_rules:\n',
+            'a value': version + 'risk_rules: []\n', 'a quoted key': version + '"risk_rules":\n' + rule,
+            'another case': version + 'Risk_Rules:\n' + rule, 'a blank after': version + 'risk_rules: \n' + rule,
+            'rules twice': version + 'risk_rules:\n' + rule + 'risk_rules:\n' + rule,
+            'version twice': version + version + 'risk_rules:\n' + rule,
+            'version zero': 'policy_version: v0\nrisk_rules:\n' + rule,
+            'version words': 'policy_version: latest\nrisk_rules:\n' + rule,
+            'a class of no kind': version + 'risk_rules:\n' + RULE % ('a.txt', 'none'),
+            'no risk': version + 'risk_rules:\n' + rule + '  - match: { paths: ["b"] }\n',
+            'two matches': version + 'risk_rules:\n  - match: { paths: ["b"] }\n' + rule,
+            'no path': version + 'risk_rules:\n  - match: { paths: [] }\n    risk: low\n',
+            'an unquoted path': version + 'risk_rules:\n  - match: { paths: [a.txt] }\n    risk: low\n',
+            'tags': version + 'risk_rules:\n  - match: { component_tags: [auth] }\n    risk: high\n',
+            'quoted tags': version + 'risk_rules:\n  - match: { component_tags: ["auth"] }\n    risk: high\n',
+            'a quoted key alone': '"risk_rules":\n' + rule, 'another case alone': 'Policy-Version: v1\n',
+            'touches': version + 'risk_rules:\n  - match: { touches: [intent] }\n    risk: high\n',
+            'a comment after': version + 'risk_rules:\n' + rule.replace('low', 'low # why'),
+            'other indents': version + 'risk_rules:\n' + rule.replace('  - ', '- '),
+            'a tab': version + 'risk_rules:\n' + rule.replace('    risk', '\trisk'),
+            'line ends': (version + 'risk_rules:\n' + rule).replace('\n', '\r\n'),
+            'a mark': chr(0xFEFF) + version + 'risk_rules:\n' + rule,
+            'both keys indented': ' ' + version + ' risk_rules:\n' + rule, 'a key indented alone': '  risk_rules:\n',
+            'a key below another': 'policy:\n  policy_version: v1\n', 'a key in a list': '- risk_rules: []\n',
+            'a key without its colon': '  ? "risk_rules"\n  : []\n',
+            'a key inside braces': '{ adapters: [], "risk_rules": [] }\n',
+            'its colon on the next line': '{ adapters: [], risk_rules\n  : [] }\n',
+            'an escape in a key': '"\\x72isk_rules": []\n', 'a long escape': '"policy_\\U00000076ersion": v1\n',
+            'a short escape': '"risk_\\u0072ules": []\n', 'a split key': '? "risk_\\\n  rules"\n: []\n',
+            'a tag before a key': '? !!str\n  risk_rules\n: []\n',
+            'an anchor before a key': '? &a\n  "policy_version"\n: v1\n',
+            'a key by its alias': 'a: &k risk_rules\n*k : []\n',
+            'rules and an escape': version + 'risk_rules:\n' + rule + 'x: { "risk\\x5frules": [] }\n',
+            'rules and a split key': version + 'risk_rules:\n' + rule + '? "policy_\\\n  version"\n: v2\n',
+            'rules named in a value': version + 'risk_rules:\n' + rule + 'note: see risk_rules\n',
+            'a backslash in a path': version + 'risk_rules:\n' + RULE % ('a\\b', 'low'),
+            'rules and an indented key': version + 'risk_rules:\n' + rule + 'more:\n  risk_rules:\n',
+            'a key behind a quoted text': '{ note: "a\n  # b", risk_rules: [] }\n',
+            'one behind single quotes': "{ note: 'a\n# b' , policy_version: v1 }\n",
+            'an escape behind a quoted text': '{ note: "a\n  # b", "\\x72isk_rules": [] }\n',
+            'a key behind another blank': '{ note: a\n' + chr(0xA0) + '# b, risk_rules: [] }\n',
+            'rules and one behind a text': version + 'risk_rules:\n' + rule + 'x: { y: "a\n# b", risk_rules: [] }\n',
+            'one behind a text in the rules': version + 'risk_rules:\n' + rule + '# b", risk_rules: []\n' + rule,
+            'a rule that lost its indent': version + 'risk_rules:\n' + rule + (RULE % ('app/**', 'high'))[2:],
+            'a rule behind another blank': version + 'risk_rules:\n' + rule + chr(0xA0) + RULE % ('app/**', 'high'),
+            'a line of braces after': version + 'risk_rules:\n' + rule + '{ x: 1 }\n',
+            'a rule under another key': version + 'risk_rules:\n' + rule + 'more:\n' + RULE % ('app/**', 'high'),
+            'one with its key in quotes': version + 'risk_rules:\n' + rule + 'more: [{ "Match" : x }]\n',
+            'a rule before the rules': version + 'more:\n' + RULE % ('app/**', 'high') + 'risk_rules:\n' + rule,
+            'a version that goes on': version + '  2\nrisk_rules:\n' + rule,
+            'one that goes on after a gap': 'risk_rules:\n' + rule + version + '\n# why\n   2\n',
+            'a line separator': version + 'risk_rules:\n' + RULE % ('a' + chr(0x2028), 'low'),
+        }
+        self.assertEqual(result(version + 'risk_rules:\n' + rule), 'present')
+        for name, text in bad.items():
+            got = project_rules.rules_text(text)
+            self.assertEqual((got['result'], got['blob'], got['text']), ('refused', None, None), name)
+            self.assertEqual(len(got['findings']), 1, name)
+            self.assertTrue(got['findings'][0].startswith(project_rules.POLICY_FILE + ': '), name)
+            self.assertNotIn('raised', got['findings'][0], name)
+
+    def test_every_line_break_shows_a_key(self):
+        """TASK-383 AC2: after any line break that str.splitlines knows, also behind a comment or before a #, a key
+        counts as named, so a file whose lines do not end in a line feed is refused and never absent."""
+        for code in (0x0B, 0x0C, 0x0D, 0x1C, 0x1D, 0x1E, 0x85, 0x2028, 0x2029):
+            for text in ('adapters:\nrisk_rules:\npolicy_version: v1\n', '# why\npolicy_version: v1\n',
+                         '{ note: a\n# b, risk_rules: [] }\n'):
+                self.assertEqual(result(text.replace('\n', chr(code))), 'refused', (hex(code), text))
+
+    def test_a_text_of_two_bytes_a_letter_shows_a_key(self):
+        """TASK-383 AC2: a file written in UTF-16, in either byte order, whose bytes also decode as UTF-8, is refused
+        when it names a key, by an escape too, and stays absent when it names none."""
+        for form in ('utf-16-le', 'utf-16-be'):
+            for text, want in (('risk_rules: []\n', 'refused'), ('"\\x72isk_rules": []\n', 'refused'),
+                               ('# why\n"policy_\\u0076ersion": v1\n', 'refused'), (ADAPTERS, 'absent')):
+                self.assertEqual(result(text.encode(form).decode('utf-8')), want, (form, text))
+
+    def test_a_text_that_is_none_is_refused(self):
+        """TASK-383 AC2: an argument that is not a text gives "refused" and raises nothing."""
+        for text in (None, 3, b'risk_rules:\n', ['x']):
+            self.assertEqual(result(text), 'refused')
+
+
+class TheRead(unittest.TestCase):
+    def read(self, answer):
+        with mock.patch.object(base_files, 'read_file', mock.Mock(return_value=answer)) as reader:
+            got = project_rules.read('repo', 'c' * 40, 'run')
+        reader.assert_called_once_with('repo', 'c' * 40, project_rules.POLICY_FILE, 'run')
+        return got
+
+    def test_the_three_outcomes(self):
+        """TASK-383 AC1 to AC3: the file's rules with its blob id; absent for a missing directory, a missing file and a
+        file without rules; refused for a file out of form."""
+        got = self.read(({'blob': 'b' * 40, 'text': GOOD}, None))
+        self.assertEqual((got['result'], got['blob']), ('present', 'b' * 40))
+        self.assertEqual(got['text'], project_rules.rules_text(GOOD)['text'])
+        for found in (['.' + 'aieos is missing'], [project_rules.POLICY_FILE + ' is missing']):
+            self.assertEqual(self.read((None, found))['result'], 'absent', found)
+        self.assertEqual(self.read(({'blob': 'b' * 40, 'text': ADAPTERS}, None))['result'], 'absent')
+        self.assertEqual(self.read(({'blob': 'b' * 40, 'text': 'risk_rules: []\n'}, None))['result'], 'refused')
+
+    def test_a_read_that_failed_is_not_an_absent_file(self):
+        """TASK-383 AC2: any finding of the reader but the two of a missing file gives "refused" with that finding."""
+        for why in ('cat-file -p exited with 128', project_rules.POLICY_FILE + ' is a symbolic link',
+                    'argument: repo is not a str', project_rules.POLICY_FILE + ' does not decode as UTF-8'):
+            got = self.read((None, [why]))
+            self.assertEqual((got['result'], got['findings']), ('refused', ['policy: ' + why]))
+
+
+if __name__ == '__main__':
+    unittest.main()

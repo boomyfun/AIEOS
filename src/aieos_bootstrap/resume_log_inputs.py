@@ -43,21 +43,25 @@ The readers, each this task's choice where TASK-088's contract says so:
   3 reading; a refused rule (class null) fails closed.
 - policy_version: the value of the one "policy_version: <v>" line of scope_reconcile.policy_block's lines, or fail
   closed.
+- Where the policy is read (task TASK-383; DEF-0271): risk_rules and policy_version come from the project's own policy
+  file, project.yaml, when it states them (project_rules.read), and else, as for gov-AIEOS, from the fixed file
+  scope_reconcile.POLICY_PATH; a policy file that names one of the two keys and is not in their form fails closed.
 
 Limits, stated (DEF-0100 carries those for specification 3's next revision): seven of the 22 inputs; observed_read_set
 is null; three budgets unreported, which check 8 lists as uncovered, and the retries limit a str that check 8 parses
 (a whole number with no sign, space or leading zero), so check 8 compares only the retries use with its limit (since
 TASK-294); stale_evidence a reading; every article's scope its prose and violated
 null; component_tags rules read as point 3's paths until the architecture names components; intent_current of a path
-as its file hash, a non-UTF-8 or over-size file failing the call; the repository read at one moment; a symbolic link, a
-submodule or an out-of-form name under a listed folder fails the call (base_files' rules), and an intent entity at
-the repository root lists the whole tree, so one such entry anywhere fails it.
+as its file hash, a non-UTF-8 or over-size file, an id's own file too, failing the call; the repository read at one
+moment; a symbolic link, a submodule or an out-of-form name under a listed folder fails the call (base_files' rules),
+and an intent entity at the repository root lists the whole tree, so one such entry anywhere fails it.
 """
 
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, base_inputs, execution, gitread, intent_files, resume_check, scope_reconcile
+from aieos_bootstrap import base_files, base_inputs, execution, gitread, intent_files, project_rules, resume_check
+from aieos_bootstrap import scope_reconcile
 
 TIMEOUT = 30
 KEYS = ('dependencies', 'observed_read_set', 'budget_use', 'intent_current', 'articles', 'risk_rules',
@@ -232,13 +236,23 @@ def _policy_version(text):
     return found[0]
 
 
+def _policy_text(repo, commit, run):
+    """The rules' text: the project's own (project_rules), or the fixed file's when its policy file names none."""
+    own = project_rules.read(repo, commit, run)
+    if own['result'] == 'refused':
+        raise _Stop(own['findings'])
+    if own['result'] == 'present':
+        return own['text']
+    return _value(base_files.read_file(repo, commit, scope_reconcile.POLICY_PATH, run),
+                  scope_reconcile.POLICY_PATH)['text']
+
+
 def _log_inputs(repo, commit, task_id, log, read, engine=None):
     _check(repo, commit, task_id, log, read)
     run = _memo(gitread.run if read is None else read)
     contract, _ = _value(base_inputs.contract_at(repo, commit, task_id, run), 'contract')
     deps, iv, budgets = _needs(contract)
-    policy = _value(base_files.read_file(repo, commit, scope_reconcile.POLICY_PATH, run),
-                    scope_reconcile.POLICY_PATH)['text']
+    policy = _policy_text(repo, commit, run)
     constitution = _value(base_files.read_file(repo, commit, scope_reconcile.CONSTITUTION_PATH, run),
                           scope_reconcile.CONSTITUTION_PATH)['text']
     out = {'dependencies': _value(execution.task_states(log, deps), 'log'),

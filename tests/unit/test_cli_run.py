@@ -20,7 +20,7 @@ from collections import OrderedDict
 from unittest import mock
 
 from aieos_bootstrap import (ac_coverage, base_files, base_inputs, cli, concept_form, evaluation_sources, eventlog,
-                             gitread, launcher,
+                             gitread, launcher, project_rules,
                              records, resume_check, scope_drift, scope_reconcile, task_contract, writer)
 
 REAL_APPEND_EVENT = writer.append_event
@@ -441,15 +441,19 @@ class TASK098AC1Runs(unittest.TestCase):
 
     def test_callees_default_at_call_time(self):
         """TASK-098 AC1: with no callee given, gitread.run, writer.read_log, scope_reconcile.read_base,
-        writer.write_contract and writer.append_event, patched after import, are the ones called."""
+        writer.write_contract and writer.append_event, patched after import, are the ones called; scope_reconcile's
+        only when project_rules.read, asked first (TASK-383), finds no rules of the project's own."""
         w = World()
-        with mock.patch.object(gitread, 'run', w.read), mock.patch.object(writer, 'read_log', w.read_log), \
+        own = mock.Mock(return_value=project_rules.rules_text(''))
+        with mock.patch.object(project_rules, 'read', own), mock.patch.object(gitread, 'run', w.read), \
+                mock.patch.object(writer, 'read_log', w.read_log), \
                 mock.patch.object(scope_reconcile, 'read_base', w.read_base), \
                 mock.patch.object(writer, 'write_contract', w.write_contract), \
                 mock.patch.object(writer, 'append_event', w.append):
             out = launcher.run_task(ROOT, TASK, INTENT, CLASS, WHO, ('docs/a.md',), lambda: NOW)
         self.assertEqual(out['result'], 'done', out)
         self.assertEqual(w.names(), ['read', 'read_log', 'read_base', 'write_contract', 'append', 'append'])
+        self.assertEqual(own.call_args_list, [mock.call(ROOT, HEAD, w.read)])
 
     def test_the_constants(self):
         """TASK-098 AC1: RUN_KEYS, RUN_REASONS, RUN_KINDS and RUN_RECORDER are the header's; a done answer and a
@@ -1341,7 +1345,7 @@ class GitStore:
         if args[0] == 'rev-parse':
             out = (HEAD + '\n').encode('ascii')
         elif list(args[:2]) == ['cat-file', '-t']:
-            out = b'tree\n' if args[2] in self.trees else b'commit\n'
+            out = b'tree\n' if args[2] in self.trees else b'commit\n' if args[2] == HEAD else b'blob\n'
         elif list(args[:2]) == ['cat-file', 'tree']:
             out = raw_tree(self.objects[args[2]])
         else:
@@ -1719,6 +1723,63 @@ class TASK163Trace(unittest.TestCase):
             rc, out, stand, clock = run(argv)
             self.assertEqual((rc, out, stand.calls, clock.calls), (2, cli.USAGE, [], 0), argv)
         self.assertIn('  --trace <path> a file the run task traces to (run only; any number of times)\n', cli.USAGE)
+
+
+OWN_FILE = writer.STATE_DIR + '/project.yaml'
+OWN_RULES = ('policy_version: v1\nrisk_rules:\n  - match: { paths: ["*.txt"] }\n    risk: low\n'
+             '  - match: { paths: ["app/**"] }\n    risk: high\n')
+
+
+class TASK383OwnRules(unittest.TestCase):
+    def classed(self, files, path):
+        """The answer of run_task with its own reader of the rules, over a commit in memory that holds the files."""
+        kw = World().kw()
+        kw.update(read=GitStore(files).read, read_base=None)
+        out = launcher.run_task(REPO_DIR, TASK, INTENT, CLASS, WHO, (path,), lambda: NOW, **kw)
+        self.assertEqual(out['result'], 'done', out)
+        return out['kind'], out['risk'], out['findings']
+
+    def test_a_run_classes_by_the_project_s_own_rules(self):
+        """TASK-098 AC1 as TASK-383 AC1 adds to it: a project with rules in its policy file, no workflow and none of
+        gov-AIEOS's files gets the class of its own rules; a path that they do not name gets none; a fixed file added
+        there does not count."""
+        everything_low = b'## 3. The rules\n\n```yaml\nrisk_rules:\n  - match: { paths: ["**"] }\n    risk: low\n```\n'
+        for more in ({}, {scope_reconcile.POLICY_PATH: everything_low, scope_reconcile.WORKFLOW_PATH: b'x\n'}):
+            files = dict({OWN_FILE: OWN_RULES.encode('ascii'), 'a.txt': b'x\n'}, **more)
+            self.assertEqual(self.classed(files, 'a.txt'), ('single', 'low', []))
+            self.assertEqual(self.classed(files, 'app/a.txt'), ('drafting', 'high', []))
+            self.assertEqual(self.classed(files, 'b.py'), ('drafting', None, ['class: b.py matches no rule']))
+
+    def test_rules_out_of_form_give_no_class(self):
+        """TASK-098 AC2 as TASK-383 AC2 adds to it: a policy file that names its rules and is out of the form gives no
+        class and says why, though the fixed files would class the path low."""
+        fixed = {scope_reconcile.POLICY_PATH: POLICY.encode('utf-8'), scope_reconcile.WORKFLOW_PATH: b'x\n'}
+        self.assertEqual(self.classed(fixed, 'docs/a.md'), ('single', 'low', []))
+        rules = OWN_RULES.encode('ascii')
+        for own in (b' ' + rules.replace(b'\n', b'\n '), rules.replace(b'\n', b'\r'),  # indented, and other line ends
+                    b'"\\x72isk_rules": []\n', b'? "risk_\\\n  rules"\n: []\n'):  # an escape, and a split key
+            kind, risk, found = self.classed(dict(fixed, **{OWN_FILE: own}), 'docs/a.md')
+            self.assertEqual((kind, risk, len(found)), ('drafting', None, 1), own)
+            self.assertIn(OWN_FILE + ': ', found[0])
+        mild = rules.replace(b'*.txt', b'**')  # a mild rule for every path, then a strict one that lost its indent
+        astray = mild.replace(b'  - match: { paths: ["app', b'- match: { paths: ["app')
+        for own, want in ((mild, 'high'), (astray, None)):
+            self.assertEqual(self.classed(dict(fixed, **{OWN_FILE: own}), 'app/x.py')[:2], ('drafting', want), own)
+        files = dict(fixed, **{OWN_FILE: b'risk_rules: []\n'})
+        kind, risk, found = self.classed(files, 'docs/a.md')
+        self.assertEqual((kind, risk, len(found)), ('drafting', None, 1))
+        self.assertTrue(found[0].startswith('class: the policy at the base was not read (%s: no line "risk_rules:"'
+                                            % OWN_FILE), found)
+
+    def test_without_own_rules_the_reader_is_the_one_of_before(self):
+        """TASK-098 AC1 as TASK-383 AC3 adds to it: with a policy file that names no rules, or none, the answer is
+        scope_reconcile.read_base's."""
+        fixed = {scope_reconcile.POLICY_PATH: POLICY.encode('utf-8'), scope_reconcile.WORKFLOW_PATH: b'x\n'}
+        for files in (fixed, dict(fixed, **{OWN_FILE: b'adapters:\n'})):
+            read = GitStore(files).read
+            self.assertEqual(launcher._run_base(REPO_DIR, HEAD, read), scope_reconcile.read_base(REPO_DIR, HEAD, read))
+        self.assertEqual(self.classed({'a.txt': b'x\n'}, 'a.txt'),
+                         ('drafting', None, ['class: the policy at the base was not read (_Stop)']))
 
 
 if __name__ == '__main__':

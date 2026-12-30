@@ -1646,7 +1646,7 @@ class TASK086AC10Modules(Base):
         datetime, hashlib and re and aieos_bootstrap's adapter, adapter_declaration, base_files, base_inputs,
         capture_submit, eventlog, execution, gitread, handoff_file, intent_map, read_set_record,
         records, resume_check, resume_inputs, resume_log_inputs, scope_drift, scope_reconcile and writer; and scope_review, as
-        TASK-354 adds it, and concept_form, as TASK-378 adds it."""
+        TASK-354 adds it, concept_form, as TASK-378 adds it, and project_rules, as TASK-383 adds it."""
         self.assertEqual(imports(tree_of('execution.py')),
                          {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
                           'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
@@ -1654,9 +1654,9 @@ class TASK086AC10Modules(Base):
                          {'datetime', 'hashlib', 're'} | {'aieos_bootstrap.' + m for m in (
                              'adapter', 'adapter_declaration', 'base_files', 'base_inputs', 'capture_submit',
                              'concept_form', 'eventlog', 'execution', 'gitread', 'handoff_file', 'intent_map',
-                             'read_set_record', 'records', 'resume_check', 'resume_inputs', 'resume_log_inputs',
-                             'reverify', 'scope_drift', 'scope_reconcile', 'scope_review', 'stale_trigger', 'startup',
-                             'writer')})
+                             'project_rules', 'read_set_record', 'records', 'resume_check', 'resume_inputs',
+                             'resume_log_inputs', 'reverify', 'scope_drift', 'scope_reconcile', 'scope_review',
+                             'stale_trigger', 'startup', 'writer')})
 
     def test_what_the_new_module_names(self):
         """TASK-086 AC10, as TASK-094 AC5 changes it: launcher.py names no open, exec, eval, compile, __import__,

@@ -358,9 +358,9 @@ returns a mapping with exactly IMPORT_KEYS; it never raises an Exception. It dra
 template with the task id and HEAD only (HEAD read through start's own reader, _head, and refused unless it is 40
 lowercase hex), writes it through writer.write_contract and then appends task.drafted with the text's hash through
 writer.append_event, and refuses a task id that already has events in the log. Reading the repository and drafting
-the proposals are a launched session's, and every launch is decided as specification 7 :35 says. base_inputs is not
-changed, so the contract
-it writes is not yet read by launch or approve. import_task reads the caller's clock once, an exception to "reads no
+the proposals are a launched session's, and every launch is decided as specification 7 :35 says. The contract
+that it writes is found by
+launch and approve since TASK-107 (base_inputs). import_task reads the caller's clock once, an exception to "reads no
 clock" above, and writes through writer.write_contract and writer.append_event, the writer being the one module that
 opens a file. Since task TASK-104 its root is an absolute Windows or POSIX path, as run_task's is, and TASK-097's limit
 (a Windows root only) is closed for import; end, launch_outside and approval_act keep their Windows-only root (a stated
@@ -368,8 +368,8 @@ limit).
 
 run_task (task TASK-098; `aieos run`, specification 7 section 3 :30, specification 1 section 12) records the intent
 as a claim and makes and records one task; it returns a mapping with exactly RUN_KEYS and never raises an Exception.
-It drafts nothing and runs no model: it classes the caller's literal write set at the base through
-scope_reconcile.read_base, rules_from_policy and scope_drift.path_class, each path in its own form and in its
+It drafts nothing and runs no model: it classes the literal write set at the base by the project's own rules
+(project_rules, TASK-383), else scope_reconcile.read_base's, by scope_drift.path_class, each path as it is and in its
 lowercased form against the rules with their patterns lowercased, failing closed to no class; a low class gives a
 single task from a fixed template, anything else a drafting task from another fixed template, both ending owner_kept_act: true, or owner_kept_act: false
 when the caller states the text false (task TASK-115: accepted only with source_class decision_agent, and refused when
@@ -393,10 +393,10 @@ intent's claim event (a dry run of eventlog.append with the event the real appen
 nothing is appended, and TASK-098's limit that the second statement of an intent under another name was refused only
 after the contract was written is closed. Stated limits of that check: the check and the write are not one step, the
 check sees the bytes read at step "log", so a race can still end in eventlog's "conflict" refusal after the write (seen
-as reason "append"); the Windows-only roots of end, launch_outside and approval_act stay; the reader of the tasks folder
-of the project-state directory (link 1 of DEF-0105) stays open; the second person's statement of the same intent is not
-recorded, because run_task takes the intent id from the first claim of the record_id in the log, and a refused statement
-appends nothing.
+as reason "append"); the Windows-only roots of end, launch_outside and approval_act stay; who commits the files of the
+tasks folder of the project-state directory (link 1 of DEF-0105) stays open; the second person's statement of the same
+intent is not recorded, because run_task takes the intent id from the first claim of the record_id in the log, and a
+refused statement appends nothing.
 """
 
 import datetime
@@ -412,7 +412,7 @@ from aieos_bootstrap import eventlog
 from aieos_bootstrap import execution
 from aieos_bootstrap import gitread
 from aieos_bootstrap import handoff_file
-from aieos_bootstrap import intent_map
+from aieos_bootstrap import intent_map, project_rules
 from aieos_bootstrap import read_set_record
 from aieos_bootstrap import records
 from aieos_bootstrap import resume_check
@@ -2480,7 +2480,7 @@ def _run_class(read_base, read, root, head, write):
     try:
         base = read_base(root, head, read)
     except Exception as exc:
-        return None, ['class: the policy at the base was not read (%s)' % type(exc).__name__]
+        return None, ['class: the policy at the base was not read (%s)' % _run_why(exc)]
     try:
         rules = scope_reconcile.rules_from_policy(base['policy'])
         if not rules or any(rule.get('class') not in RISKS for rule in rules):
@@ -2622,7 +2622,7 @@ def run_task(root, task_id, intent, source_class, who, write, clock, read=None, 
         write, trace = tuple(write), tuple(trace)
         read = gitread.run if read is None else read
         read_log = writer.read_log if read_log is None else read_log
-        read_base = scope_reconcile.read_base if read_base is None else read_base
+        read_base = _run_base if read_base is None else read_base
         write_contract = writer.write_contract if write_contract is None else write_contract
         append = writer.append_event if append is None else append
         step = 'clock'
@@ -2674,3 +2674,23 @@ def run_task(root, task_id, intent, source_class, who, write, clock, read=None, 
         return _run_result('refused', step, found + ['%s: a step raised %s' % (step, type(exc).__name__)], intent_id,
                            claim_id, kind, risk, path, contract_hash, event_ids[:len(appends)], appends)
     return _run_result('done', None, found, intent_id, claim_id, kind, risk, path, contract_hash, event_ids, appends)
+
+
+class _rules_refused(Exception):
+    """The project's own policy file was not read, or names its rules and is out of their form (task TASK-383)."""
+
+
+def _run_base(root, head, read):
+    """run_task's read_base when none is given (task TASK-383; DEF-0271): the rules of the project's own policy file at
+    the head (project_rules); a file that names none, or no file, gives scope_reconcile.read_base's answer as before."""
+    own = project_rules.read(root, head, read)
+    if own['result'] == 'refused':
+        raise _rules_refused('; '.join(own['findings']))
+    if own['result'] == 'present':
+        return {'policy_blob': own['blob'], 'policy': own['text']}
+    return scope_reconcile.read_base(root, head, read)
+
+
+def _run_why(exc):
+    """What _run_class says of a failed read: the findings on the project's own rules, else the exception's type."""
+    return str(exc) if isinstance(exc, _rules_refused) else type(exc).__name__
