@@ -12,6 +12,7 @@ from aieos_bootstrap import (ac_coverage, base_inputs, claude_code_shell_allow, 
 TASK = 'TASK-7'
 HEAD = 'c' * 40
 CONCEPT = ['docs/proposals/INT-007-concept.md']
+TITLE = '<a title that you write, on one line>'
 
 
 def contract(kept='false', versions=(), intent='INT-007'):
@@ -44,8 +45,8 @@ class TheForm(unittest.TestCase):
         requirement of version v1 whose id has the digits of the intent; it holds those three fields and no other."""
         for intent, ident in (('INT-007', 'REQ-007'), ('INT-1234', 'REQ-1234')):
             lines = front(criteria(contract(intent=intent))['AC1'])
-            self.assertEqual(lines, ['id: ' + ident, 'version: v1', 'title: <one line>'])
-            text = '\n'.join(['---'] + lines + ['---', '', '# The idea', '']).replace('<one line>', 'What I spent')
+            self.assertEqual(lines, ['id: ' + ident, 'version: v1', 'title: ' + TITLE])
+            text = '\n'.join(['---'] + lines + ['---', '', '# The idea', '']).replace(TITLE, 'What I spent')
             self.assertEqual(intent_files.parse(text, ident), {'id': ident, 'version': 'v1', 'title': 'What I spent'})
             self.assertEqual(intent_files.version_of(ident, text, None), ('v1', None))
             self.assertIsNotNone(intent_files.version_of('REQ-9', text, None)[1])
@@ -83,9 +84,29 @@ class TheForm(unittest.TestCase):
                      'what is shown or held back when something is wrong, empty or missing',
                      'A name or an amount made up for an example is no choice; the form it has, and what the example '
                      'shows or holds back, are choices.',
-                     'As the last step the list is compared with every point and every example, and what is '
+                     'As the last step the list is compared with every point, every example and part 3, and what is '
                      'missing is added.'):
             self.assertIn(said, flat)
+
+    def test_the_places_with_two_readings_say_which_one_holds(self):
+        """TASK-382 AC1: seven places of the form could be read in two ways (docs/runs/TASK-378-acceptance.md, L-A), and
+        nothing said when a choice counts. Each now says it, each in one place of the form. The seventh reading, the
+        title, is held by the test of the front matter."""
+        flat = {name: ' '.join(text.split()) for name, text in criteria().items()}
+        for name, said in (
+                ('AC1', 'in the second case the idea is quoted whole, and the short order of the intent may be quoted '
+                        'or left out.'),
+                ('AC1', 'or, where there is nothing to see, how they could tell that it holds.'),
+                ('AC1', 'so has each promise: what the concept says the work will always or never do.'),
+                ('AC1', 'One point may cover several places if it names them.'),
+                ('AC2', 'in points, in examples and in what the concept leaves out, and says for each what else could '
+                        'have been chosen.'),
+                ('AC2', 'A choice counts when the person would notice it, in what they type, see, get, keep or lose.'),
+                ('AC3', 'only a builder would see; a file that the person gives or gets may be named.'),
+                ('AC3', 'It does not cut the work into tasks, and does not say how the work is built unless the person '
+                        'asked for that.')):
+            self.assertEqual([one for one in flat if said in flat[one]], [name], said)
+            self.assertEqual(flat[name].count(said), 1, said)
 
     def test_the_words_are_for_a_person_who_does_not_write_code(self):
         """TASK-378 AC3: plain words, the language of the person, no file or function name, no cut into tasks, and no
@@ -135,10 +156,10 @@ class TheContractAroundIt(unittest.TestCase):
 
     def test_the_text_is_filled_and_bounded(self):
         """TASK-378 AC5: the placeholders are filled and none is left; the Work Order holds the criteria twice, so their
-        text stays below a sixteenth of the longest Work Order a session is started with."""
+        text stays below a fourteenth of the longest Work Order a session is started with (TASK-382 AC2)."""
         self.assertNotIn('%', contract())
         self.assertEqual(re.findall(r'%\((\w+)\)s', concept_form.CRITERIA), ['intent', 'number'])
-        self.assertLess(16 * len(concept_form.CRITERIA), launcher.LAUNCH_WORK_ORDER_MAX)
+        self.assertLess(14 * len(concept_form.CRITERIA), launcher.LAUNCH_WORK_ORDER_MAX)
 
 
 if __name__ == '__main__':
