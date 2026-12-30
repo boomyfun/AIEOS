@@ -1,0 +1,222 @@
+# Task contract TASK-385 (piece B of v0.2, task 3b: the constitution of another project, the installed check named by its own hash, and a start there that goes through with its lease; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-31; the next free id after TASK-384).
+# Authority: docs/plan/v0.2-plan.md, revision 5, row B; docs/plan/v0.1-roadmap.md (task 3 of piece B is cut in two); specification 2 sections 4.1 and 10b, revision 65; specification 3 sections 7 and 9, revision 16; DEF-0271; DEF-0254; D-12018, D-12033 (7), D-12035 (4) and (5), D-12040, D-12041, D-12047 (8), D-12050 (7), D-12051; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result, the list of base tests and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT STARTS BEING POSSIBLE, in one sentence: in a project that is not AIEOS itself, that states its own risk rules and its own constitution, a person can approve a task on a text of the risk class low, and a session can start on it and hold its lease. Its bound: such a start still needs the local store there, and no command of AIEOS makes one in another project yet; the tests and trials open it by a function of the writer.
+# WHAT CHANGES: 24 paths. src/aieos_bootstrap/project_constitution.py, new: reads constitution.yaml of the project-state folder, refuses it with its reason, and gives the lines a person is told. src/aieos_bootstrap/project_rules.py: the look for a folder named alone and the lines on a pattern that meets nothing are shared with it, and one function says which write paths are not the path of one file. src/aieos_bootstrap/resume_log_inputs.py, base_inputs.py and reconcile_values.py: the three readers that a start and its Work Order need. src/aieos_bootstrap/stale_trigger.py: an empty list of articles goes on when the project itself states it. src/aieos_bootstrap/launcher.py: the hash that names the check is that of the installed file. src/aieos_bootstrap/evaluation_policy.py: two entries in the list of the paths that define evidence. The tests: new cases and one new module for each of the two new parts.
+# READERS OF THE CONSTITUTION, each with its place at the base, who calls it, and what this task does:
+#   resume_log_inputs.py :262, _log_inputs, called by launcher._inputs at each start: changed now (AC2).
+#   base_inputs.py :536 and :541, _articles, called for the Work Order of a session: changed now (AC2).
+#   reconcile_values.py :109, _articles, which takes the articles from the evaluation policy; called by stale_trigger.run_trigger at each start and in aieos main-run: changed now (AC2). It was thought to be task 6; on a made-up project a start stopped there first.
+#   scope_reconcile.py :470 and scope_review.py :195: they give the path's name alone to scope_drift.py :232, which holds a changed constitution to be a contradiction; task 6. The project's own file lies in the project-state folder, which the floor holds to be critical.
+#   evaluation_policy.py :107 and eval_inputs.py :90: the path's name in the lists of what an evaluation is bound to; task 6.
+#   evaluation_sources.py :196 and :331: the evaluation's own rules and articles, from the fixed files; task 6.
+#   launcher.py :2428: the path's name in the list that aieos run keeps from a drafting task of gov-AIEOS; no change.
+#   decision_replay.py: it calls the readers above at the commits of past records; for another project task 8.
+# REFUSED IS NEVER MISSING: a file that was not read, or is out of the form, stops the caller with its reason. Only two answers of the reader of files count as missing: no project-state folder, and no such file in it. Then the fixed file of gov-AIEOS is read as before, and when that is missing too, the message says what two lines are enough.
+# WHICH REASON A REFUSED START GIVES, in another project: a constitution that is missing or refused ends the start at the step that looks for stale tasks, with the reason stale_trigger, since that step reads it first; a write path that is not one file, and another resume_check.py in the project, end it at the step that gathers the inputs, with the reason inputs. Neither writes a decision record or grants a lease. The docstrings of launcher.py (steps 3b4 and 6) and stale_trigger.py (step 4) say it.
+# WRITE PATHS (DEF-0254; D-12047 (8) (i)): one criterion for both writings, d*/x.py and docs/../app/x.py. In a project with rules of its own, a write path with a "*" or a backslash, or with a name that is empty or ends in "." or a space, gives the Resume Check no inputs, so no lease. It judges the writing alone. NOT SEEN by it, each a stated limit with a case in the test of the function: a name with ":" and a short name such as A~1.MD, which Windows can take for another file; a control character; the path of a folder, and in the same way of a link or a submodule at the commit, for which there is no case (names, links and submodules are task 4). For gov-AIEOS the reading does not change: 7 of its 355 contracts hold a "*" in a write path. The file at the root named docs (D-12039 (4)) is not settled here: this task does not change how a name without "/" is read, and both wait for task 4.
+# THE INSTALLED CHECK: code_sha256 is the hash of the file that the running resume_check was loaded from. Where the project holds src/aieos_bootstrap/resume_check.py at HEAD, as gov-AIEOS does, it must be the same file, or the start is refused with the reason inputs and no record; specification 3 section 7 names that cause. So gov-AIEOS keeps the same hash in its records, and one start becomes stricter: a HEAD whose resume_check.py is not the one that runs.
+#   LINE ENDS: the hash is taken from the bytes on the disk. An AIEOS checked out with other line ends than the project's blob counts as another check, and the start is refused, never let through. This project's present setup is not hit: .gitattributes asks LF for every text file, and the file on the disk and the blob at the base both have the SHA-256 798b0e6f19b4316f428655992f618fa003453026c8c4632b9567439c473af5d7.
+#   PAST RECORDS: at 18 of the 28 commits of recorded start decisions the new code gives no hash, since the check has changed since then. No replay and no recorded decision goes through that function: launcher._engine is called by launcher._inputs alone, and that by launcher.start alone; decision_replay.py imports no launcher and takes the hash from the record.
+# WHAT IT LOOSENS: for gov-AIEOS nothing. For another project a start that was refused can now be granted; its class still comes from the project's rules with the floor, its declaration still bounds the class at low, and no check of an article runs there.
+# SPECIFICATIONS: specification 2 revision 65 and specification 3 revision 16 state this and call it not built; the revision that calls it built follows the landing.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. Expected to fail, since the base's files hold the old lists of imports or paths, or a stand-in text at the place of the check that is not the installed one: in tests/integration/test_launcher_repo.py test_a_contract_that_is_not_the_approved_one_gives_check_0, test_the_decision, test_the_declaration_is_read_at_the_head_with_the_repo, test_the_inputs_and_the_engine; in tests/unit/test_base_inputs.py test_imports_and_names; in tests/unit/test_evaluation_derive.py test_the_module_is_an_entry_of_the_list; in tests/unit/test_evaluation_policy.py test_the_list_is_a_tuple_of_the_paths_of_the_contract; in tests/unit/test_evaluation_sources.py test_the_six_entries_follow_the_derive_entry_in_this_order; in tests/unit/test_launcher.py test_a_clean_configuration_goes_on_to_the_status_read, test_a_clean_root_goes_on, test_a_dependency_not_done, test_a_granted_drafting_task_is_leased, test_a_low_declaration_and_the_task_risk, test_a_missing_or_malformed_declaration_comes_first, test_a_non_default_base_names_its_own_ref, test_a_start_tells_a_rule_that_meets_nothing, test_a_started_session_is_refused, test_a_task_of_another_type_stays_at_low, test_every_callee_defaults_at_call_time, test_max_risk_null, test_only_low_is_replaced, test_the_grant_path, test_the_id, test_the_import_sets, test_the_inputs_given_to_the_start, test_the_order, test_the_real_read_inside_start, test_the_start_and_end_refusals, test_the_step_order, test_the_task_of_aieos_import_stays_at_low, test_without_the_grant_nothing_changes; in tests/unit/test_launcher_gone.py test_the_adapter_end_findings, test_the_adapter_start_findings, test_the_lines_come_first; in tests/unit/test_launcher_stale.py test_a_policy_and_a_matrix_reconcile_and_the_start_goes_on; in tests/unit/test_reconcile_values.py test_the_imports_and_names; in tests/unit/test_resume_inputs.py test_base_inputs_imports_and_attributes; in tests/unit/test_resume_log_inputs.py test_the_import_sets; in tests/unit/test_stale_trigger.py test_the_imports. Any other failing base test is a stop.
+# EVALUATOR PATHS: all 24 paths match both evaluator lists of the workflow (src/aieos_bootstrap/**, tests/unit/**, tests/integration/**), so the push is reported as an evaluator change.
+# GENESIS: no path of the write set is named in docs/genesis/genesis-charter-v9.md.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'launcher[.]py|resume_log_inputs|project_rules|scope_reconcile|base_inputs|reconcile_values|stale_trigger|evaluation_policy|EVIDENCE_DEFINING|constitution[.](md|yaml)|resume_check[.]py|engine_identity|code_sha256|test_launcher|test_writer_files|test_evaluation_derive|test_evaluation_sources|test_resume_inputs' -- 'docs/Deferred/DEF-*.md'; 104 files, sha256 of that list 1f45a971ad12c9190f07879a9e5c1b8bc9ebcf543644535388afdfb21334f028; 33 of them open.
+#   DEF-0020: not taken (3): the follow-up revisions of CR-002 are texts of the self-build.
+#   DEF-0024: not taken (4): it waits for a change of the checker's or the evaluator's task, or of the workflow. The hash in the run record is read from the installed file since this task; what the workflow pins does not change.
+#   DEF-0030: not taken (3): its open points are the collect step and the workflow, each its own contract.
+#   DEF-0031: not taken (3): its texts wait for the Genesis amendment of the plan's section 8.
+#   DEF-0042: not taken (4): its open points wait for a revision of the governor specification.
+#   DEF-0050: not taken (4): it waits for a change of resume_check.py or of stale.py.
+#   DEF-0055: not taken (4): it waits for a change of evaluation.py.
+#   DEF-0056: not taken (4): it waits for a change of an event id of the evaluation.
+#   DEF-0059: not taken (4): it waits for a change of execute or of writer.held_lease.
+#   DEF-0063: not taken (4): it waits for a change of the benchmark's files.
+#   DEF-0071: not taken (4): it waits for a change of evaluation.py or records.py.
+#   DEF-0092: not taken (4): it waits for a change of the hook or the workflow.
+#   DEF-0100: not taken (3): the inputs with no full source wait for a decision on each; specification 3 revision 16 settles none of them.
+#   DEF-0101: not taken (3): a detector of a change made and undone during a session needs a design.
+#   DEF-0105: not taken (3): the ignore rule that aieos init could write is task 5 of piece B; the state commit is piece D. Its word point on reconcile_values.py (an id that the matrix does not hold back) would close nothing.
+#   DEF-0131: not taken (3): the rounds of a mending and answers to a session are piece D's.
+#   DEF-0139: not taken (4): it waits for a change of claude_starter.py or of the workflow.
+#   DEF-0165: not taken (4): it waits for a change of the files it names.
+#   DEF-0168: not taken (4): it waits for a change of scope_reconcile.py or of the evaluator steps.
+#   DEF-0185: its event comes, since EVIDENCE_DEFINING_PATHS changes; not taken (3): adding cli.py brings the modules it imports into the list and needs its own reading of the governor's specification. The two entries added here are forced by the test that asks for every module a listed one imports.
+#   DEF-0194: not taken (3): what of a product may be accepted without a person is task 6's or later.
+#   DEF-0195: not taken (2): it waits for the owner's answer.
+#   DEF-0213: not taken (3): the log's protection against a changed line.
+#   DEF-0233: not taken (4): recovery's walk is not changed.
+#   DEF-0237: its event comes, since test_launcher.py and test_writer_files.py are in the write set; not taken (3): its point (3) needs a design, and its point (1) alone would not close it.
+#   DEF-0245: not taken (4): it is about the guard on the machine, not about this code.
+#   DEF-0248: not taken (4): it waits for a contract that holds done.py or the done path of cli.py.
+#   DEF-0256: its event comes, since base_inputs.py changes; not taken (3): four readers need one reading of a read_set entry that ends in "/". A write path that ends so is refused here for another project.
+#   DEF-0265: not taken (4): its last points change together with cli.py and other files that this task does not hold.
+#   DEF-0269: not taken (4): it waits for a change of _run_kept_path or _run_contract; neither is changed.
+#   DEF-0271: taken in part (AC1, AC2, AC4, AC5): the constitution for the start, the Work Order and the reconciliation, the check's own source, and the sentence of _meets (D-12041). It stays open: the evaluation, the repository and the scope's drift and review (task 6), the starter's paths (task 7), the replay (task 8), the file names that stop the start check (task 4), the local store (task 5), and the letter case (task 6).
+#   DEF-0273: not taken (3): the launched session is pieces A and C.
+#   DEF-0274: not taken (4): it waits for the review of the plan after piece C.
+# One item that the search does not find: DEF-0254, taken in part (AC3): an entry with a "*" or a name such as "..", in another project. A name without "/" stays as it is until task 4, so it stays open.
+# TOUCH LIST (point (6) (b)): the items above; specification 2 section 10b and specification 3 sections 7 and 9 (a revision after the landing).
+# BATCH (point (6) (c)): the fourth accepted task of batch 38, if it is accepted; it closes no item by itself.
+# PLANTED FAULTS (AC8), each seen by a test on the scratch draft, 36 in all: refused read as absent; absent read as refused; an id twice let through; a missing field let through; evidence of a deterministic check let through; evidence of a judgment not asked; control characters let through; no article after the key let through; any version; a folder alone in a scope let through; an article without a scope not told; a scope that meets nothing not told; the block of an article cut; no message for neither place; a star let through; a backslash let through; an empty name let through; a step upwards let through; any finding is a missing file; own constitution refused goes on; own constitution not used; write paths not judged; write paths out of form; no message for neither constitution; a Work Order from the fixed file after a refusal; a Work Order without a missing article; an article without a scope left out of the drift; the look for stale tasks after a refusal; a missing matrix accepted for this project; a missing matrix stops another project; any empty list accepted; a stated empty list refused; another check let through; an unread check let through; a missing path stops another project; a start tells nothing of the constitution.
+# SIZE (rule 15): by script on the scratch trial: outside tests 8 files, 343 added and 57 removed lines, 400 changed lines. Tests: 16 files, 579 added and 32 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: high, risk high, as row B of the plan and by the rules of the base for every path. The change touches the evaluator (GOV-003). owner_kept_act is false: no secret, token, setting or permission; no path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high; no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: dated lines on DEF-0271 and DEF-0254; the roadmap. Then, its own decision, the revision of specifications 2 and 3 that says what is built.
+# KNOWN LIMITS: (1) No command of AIEOS makes the local store in another project; until task 5, or beside task 4, a start there ends with the reason session, and the tests and trials open the store by a function of the writer. (2) A declared bound of low: a task on software, class medium at the least, is not granted there; tests show it. (3) A file at the root of a project is critical at the start check, and a file at the root named docs is read as the folder of that name (task 4). (4) A file name with a space or a letter outside ASCII, a symbolic link or a submodule still stops the start check (task 4). (5) No check of an article runs in another project; every article that applies is listed as uncovered and stops nothing. An article without a scope reaches a session only when its contract lists it, and the start says so. (6) The types of evidence and of tasks are words that no list bounds, so a misspelt task type makes an article apply to no task and is not told. (7) The form of constitution.yaml is read by lines and not as YAML: the keys stand in one order, a rule holds no double quote and no backslash, and tool, enforcement and scope.components are refused. (8) The hash names resume_check.py alone, not the other modules of the AIEOS that runs, and it is of the file on the disk at that moment. A copy with other line ends counts as another file, so the start is refused. (9) The evaluation, the scope's drift and review and the replay do not read the project's own constitution yet. (10) The trial on made-up projects by the commands and the comparison of the self-build's results are scratch runs and no tests of the repository; the start with its lease is a test (AC5). (11) The look at a write path does not see a ":", a short name of Windows, a control character, or a path that is a folder, a link or a submodule at the commit (task 4).
+task: TASK-385
+contract_version: v1
+task_type: implementation
+objective: >-
+  A session can start with its lease in a project that is not AIEOS itself, on that project's own constitution and under
+  the installed check named by its own hash, and a contract there cannot hide by a wildcard or a step upwards which file
+  it writes.
+traces_to:
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/specs/spec-03-resume-check-and-decision-engine.md
+  - docs/Deferred/DEF-0271-aieos-evaluate-reads-one-fixed-repository-and-gov-aieos-sources-only.md
+  - docs/Deferred/DEF-0254-a-folder-pattern-of-the-resume-check-also-meets-every-top-level-file.md
+input_state:
+  base_commit: b4f2ec0193a05dbfcc86c4e3c4079b643c5075d2
+  depends_on: [TASK-384]
+  intent_versions:
+    docs/specs/spec-02-aieos-file-format.md: 86cf7351ccd68b56c19265a064d948f0a6f30b74df83e2dc579e65c711c611e3
+    docs/specs/spec-03-resume-check-and-decision-engine.md: 6f8d8057a193b5e916a817a7c7f0aabbf452cfb1157d0beb4ff5a53096e096a4
+    docs/Deferred/DEF-0271-aieos-evaluate-reads-one-fixed-repository-and-gov-aieos-sources-only.md: 53c3746689b4e8e120a48578ecbc43845959ff1024405f15aa7fa713409700f1
+    docs/Deferred/DEF-0254-a-folder-pattern-of-the-resume-check-also-meets-every-top-level-file.md: 0c1ec085ec70fa17e42b7f18d2eb63d48b7d273ee966c8b72c1eef2ec1b95f1f
+write_set:
+  paths:
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/evaluation_policy.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/project_constitution.py
+    - src/aieos_bootstrap/project_rules.py
+    - src/aieos_bootstrap/reconcile_values.py
+    - src/aieos_bootstrap/resume_log_inputs.py
+    - src/aieos_bootstrap/stale_trigger.py
+    - tests/integration/test_launcher_repo.py
+    - tests/integration/test_writer_files.py
+    - tests/unit/test_base_inputs.py
+    - tests/unit/test_evaluation_derive.py
+    - tests/unit/test_evaluation_policy.py
+    - tests/unit/test_evaluation_sources.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_launcher_engine.py
+    - tests/unit/test_launcher_gone.py
+    - tests/unit/test_launcher_stale.py
+    - tests/unit/test_project_constitution.py
+    - tests/unit/test_project_rules.py
+    - tests/unit/test_reconcile_values.py
+    - tests/unit/test_resume_inputs.py
+    - tests/unit/test_resume_log_inputs.py
+    - tests/unit/test_stale_trigger.py
+read_set:
+  paths:
+    - docs/plan/v0.2-plan.md
+    - docs/pre-genesis/constitution.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-03-resume-check-and-decision-engine.md
+    - docs/Deferred/DEF-0271-aieos-evaluate-reads-one-fixed-repository-and-gov-aieos-sources-only.md
+    - docs/Deferred/DEF-0254-a-folder-pattern-of-the-resume-check-also-meets-every-top-level-file.md
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/evaluation_sources.py
+    - src/aieos_bootstrap/execution.py
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/reconcile.py
+    - src/aieos_bootstrap/resume_check.py
+    - src/aieos_bootstrap/resume_inputs.py
+    - src/aieos_bootstrap/scope_drift.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - src/aieos_bootstrap/scope_review.py
+    - src/aieos_bootstrap/writer.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      constitution.yaml has one form, and each departure from it is refused with a finding that names the file and, inside an
+      article, its id and field. A scope that names a folder alone is refused with the right spelling. The start of a session
+      tells each article without a scope and each scope that meets no file, and refuses nothing for them.
+  - AC2: >-
+      The inputs of the start check, the articles of the Work Order and the look for stale tasks take the project's own file
+      when it is there. One that was not read or is out of form stops each of them and is never taken as missing. When neither
+      place has one the message says what two lines are enough. A start that meets either ends with the reason stale_trigger. With "constitution: []" each of the three goes on; an empty
+      list from any other place is refused as before.
+  - AC3: >-
+      In a project with rules of its own a write path that is not the path of one file gives the start check no inputs,
+      and the start ends with the reason inputs. Planted, among others: d*/x.py, docs/../app/x.py, docs/**, docs/, a backslash, a name that ends with a dot or a space.
+      The path of one file passes, whatever its letters; what the look
+      does not see (a ":", a short name of Windows, a control character, a folder) has a case that shows it passes. With the fixed file's rules the write paths are read as before.
+  - AC4: >-
+      The hash in the decision record is that of the installed resume_check.py. A project that holds no file at that path
+      starts; one that holds another file there, or one that was not read, is refused with the reason inputs, a finding that
+      says so, no lease and no record.
+  - AC5: >-
+      A whole start on a made-up project that holds none of gov-AIEOS's files, with a real store and no model session, is
+      granted for a task on a text, class low, and holds its lease, with articles and with none; its record passes the check
+      of the log. Without a constitution and with one out of form it is refused
+      with the reason stale_trigger; with d*/x.py, with docs/../app/x.py and with another
+      resume_check.py with the reason inputs; none holds a lease; a task on software is not granted under the declared bound.
+  - AC6: >-
+      For gov-AIEOS a script shows with the code of the base and the new code: the inputs of the forty newest contracts and
+      of every recorded start decision, the articles of the recorded Work Orders and the values of the look for stale tasks
+      are equal; the hash that names the check is equal wherever the new code gives it, and where it gives none the commit
+      holds another resume_check.py than the installed one. Both replay modules of the real records pass.
+  - AC7: >-
+      On made-up projects, by the commands of AIEOS without a model session, a start goes through with its lease with articles
+      and with none, and stops with the reason session where no store was opened; with the base's code the same project stops.
+      The docstrings are true of the code at the commit, among them that of _meets on the time of a start and those of launcher.py
+      and stale_trigger.py on the reason with which each refusal ends.
+  - AC8: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address; each planted fault of the list above fails a test; the whole suite, one
+      module per run, in a clone, passes; the rule steps, bandit and pyflakes, as the workflow runs them, are clean; the local
+      G0 names TASK-385 and passes its scope.
+  - AC9: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-385; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside those named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC10: >-
+      Reviews and limits, stated at acceptance: a review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair. Each brief gives the diff of every commit, has section 10b of specification 2 and section 7 of
+      specification 3 read whole against the code, and names one kind of fault to look for: a sentence that says what is built while
+      its evidence covers one path only (as the reason of a refused start in D-12050). It asks by name: whether twenty patterns are named and the others only counted, whether a failed look for a folder
+      refuses nothing, and whether docs/../app/x.py is still low anywhere; whether a reader of the constitution is left out;
+      and whether any answer for gov-AIEOS changes. Each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5, AC8]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, AC9, AC10, INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
