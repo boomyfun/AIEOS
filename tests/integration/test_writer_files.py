@@ -15,8 +15,9 @@ import unittest
 from unittest import mock
 
 from aieos_bootstrap import (adapter, base_files, base_inputs, cli, eventlog, evaluate_command, evaluation_sources,
-                             execution, gitread, handoff_file, launcher, read_set_record, reconcile_values,
-                             records, recovery, resume_inputs, startup, submit, violation, writer)
+                             execution, gitread, handoff_file, launcher, project_constitution, read_set_record,
+                             reconcile_values, records, recovery, resume_check, resume_inputs, startup, submit,
+                             violation, writer)
 
 
 # TASK-192: trees for the read stand-in of this module (a test module may import only the standard library and the own
@@ -1784,7 +1785,7 @@ CONFIG_ARGS = list(gitread.CONFIG_LIST)
 
 S_TEXT = '\u0110\u1eb7c t\u1ea3 \u2014 m\u1ed9t d\xf2ng\n'
 S_HASH = hashlib.sha256(S_TEXT.encode('utf-8')).hexdigest()
-RC_TEXT = '# B\u1ed9 ki\u1ec3m tra \u2014 m\u1ed9t b\u1ea3n \u0111\u1ee9ng thay\nX = 1\n'
+RC_TEXT = pathlib.Path(resume_check.__file__).read_bytes().decode('utf-8')  # the installed one (TASK-385)
 CONSTITUTION = '\n'.join([
     '# A stand-in constitution', '', '## 1. The articles', '',
     '### INV-001 \xb7 architecture \xb7 One', '',
@@ -2047,6 +2048,86 @@ class TASK315RealStoreTrigger(unittest.TestCase):
             self.assertTrue(tail.endswith(b'\n'))
             self.assertEqual(json.loads(tail.decode('utf-8'))['type'], 'evidence.stale')
             self.assertEqual(records.check_log(after).findings(), records.check_log(log.data).findings())
+
+
+class TASK385AnotherProject(unittest.TestCase):
+    """TASK-385 AC5: a made-up project of texts, held in memory (read=), that holds none of gov-AIEOS's files, and a
+    real store in a temporary folder. start runs whole, with its real recovery, stale trigger, readers, Resume Check,
+    record, lease and log; the declaration is read by the real reader through the same read. No AI and no session of a
+    model is started."""
+
+    RULES = ('policy_version: v1\nrisk_rules:\n  - match: { paths: ["docs/**"] }\n    risk: low\n'
+             '  - match: { paths: ["app/**"] }\n    risk: medium\n'
+             'adapters:\n  - adapter: claude-code\n    tier: T3\n    configuration: {runtime: claude-code, '
+             'platform: windows-native, version: 1.0, settings: sha256:abc}\n    capabilities: {}\n'
+             '    assurance: {preventive: none, runtime: none, posthoc: none}\n    max_risk: low\n')
+    ARTICLES = ('version: v1\nconstitution:\n  - id: INV-001\n    category: correctness\n'
+                '    rule: "Each page is true"\n    check: judgment\n    evidence_required: [human_review]\n'
+                '    severity: blocking\n    scope: { paths: ["docs/**"] }\n')
+    BLOCK = ARTICLES.partition('constitution:\n')[2][:-1]
+    NO_ARTICLE = 'version: v1\nconstitution: []\n'
+
+    def made_up(self, articles, path='docs/page.md', more=()):
+        mem = Repo()
+        base = mem.commit({'docs/idea.md': S_TEXT, 'docs/page.md': 'x\n'}, message='base')
+        text = contract(base, (), 'low').replace('src/aieos_bootstrap/mod.py', path)
+        text = text.replace('docs/specs/s.md', 'docs/idea.md').replace('constitution: [INV-001]', 'constitution: []')
+        tree = {'docs/idea.md': S_TEXT, 'docs/page.md': 'x\n', writer.STATE_DIR + '/project.yaml': self.RULES,
+                writer.STATE_DIR + '/tasks/%s.yaml' % TASK: text}
+        if articles is not None:
+            tree[project_constitution.CONSTITUTION_FILE] = articles
+        tree.update(more)
+        mem.head = mem.commit(tree, [base], 'head')
+        return mem
+
+    def start(self, root, mem):
+        """start over a new store that holds the approval of the contract."""
+        writer.open_store(root)
+        with open(writer.log_path(root), 'ab') as f:
+            f.write(approved_log(mem).data)
+        return launcher.start(root, REPO, TASK, 'claude-code', 'agent-1', REC, NOW, LATER, read=mem,
+                              read_declaration=lambda repo, head, name: launcher.adapter_declaration.read_declaration(
+                                  repo, head, name, mem))
+
+    def test_a_start_is_granted_with_its_lease(self):
+        """TASK-385 AC5: with rules and a constitution of its own the start goes on and holds its lease; the record in
+        the log names the installed resume_check.py by its hash, and the Work Order's inputs give the article's lines;
+        with two lines that state no article the start goes on too."""
+        mine = hashlib.sha256(read(resume_check.__file__)).hexdigest()
+        for articles, blocks in ((self.ARTICLES, {'INV-001': self.BLOCK}), (self.NO_ARTICLE, {})):
+            mem = self.made_up(articles)
+            with tempfile.TemporaryDirectory() as root:
+                out = self.start(root, mem)
+                self.assertEqual((out['result'], out['decision']), ('granted', 'CONTINUE'), out['findings'])
+                self.assertEqual([(r['task_id'], r['fencing_token']) for r in writer.held_leases(root)],
+                                 [(TASK, out['fencing_token'])])
+                log = writer.read_log(root)
+                self.assertEqual(records.check_log(log).findings(), [])
+                self.assertIn('"%s"' % mine, log.decode('utf-8'))
+                value, found = base_inputs.work_order_inputs(REPO, mem.head, TASK, out['session_id'], log, mem)
+                self.assertIsNone(found, found)
+                self.assertEqual(value['articles'], blocks)
+
+    def test_what_stops_a_start(self):
+        """TASK-385 AC2, AC3 and AC4 through the whole start: no constitution, one out of the form, a write path that is
+        not one file and another resume_check.py in the project each give "refused" with a finding that names it, and no
+        lease; a task above the declared risk is not granted."""
+        check = 'src/aieos_bootstrap/resume_check.py'
+        own = project_constitution.CONSTITUTION_FILE
+        for mem, reason, words in (
+                (self.made_up(None), 'stale_trigger', own + ' is missing; '),
+                (self.made_up('version: v1\n'), 'stale_trigger', own + ': '),
+                (self.made_up(self.ARTICLES, 'd*/x.py'), 'inputs', "'d*/x.py' is not the path of one file"),
+                (self.made_up(self.ARTICLES, 'docs/../app/x.py'), 'inputs', 'is not the path of one file'),
+                (self.made_up(self.ARTICLES, more={check: 'X = 1\n'}), 'inputs', check + ' in this project is not'),
+                (self.made_up(self.ARTICLES, 'app/x.py'), 'decision', 'STOP: runtime insufficient')):
+            with tempfile.TemporaryDirectory() as root:
+                out = self.start(root, mem)
+                self.assertEqual((out['result'], out['reason']),
+                                 ('not granted' if reason == 'decision' else 'refused', reason), out['findings'])
+                self.assertTrue(any(words in f for f in out['findings']), (words, out['findings']))
+                self.assertIsNone(out['fencing_token'])
+                self.assertEqual(writer.held_leases(root), [])
 
 
 class DoneRealWriterFiles(unittest.TestCase):

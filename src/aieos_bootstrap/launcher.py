@@ -91,15 +91,16 @@ the grant):
    stands even when start refuses later. Limits: the trigger runs at every start and reads the log again. What
    follows holds for start's default callees only: a caller can replace the trigger, recover, the git reader,
    the log reader and the log appender through the trigger=, recover=, read=, read_log= and append= arguments
-   of start. A policy that cannot be read or that the policy reader refuses, a policy with no articles list or an
-   empty one (reconcile_values.py :109-:121; stale_trigger.py :173-:175), a decision matrix that cannot be read,
-   an intent file that exists but cannot be read or
+   of start. A constitution of the project's own that was not read or is out of its form (task TASK-385;
+   reconcile_values._own_articles), and without one the fixed constitution missing too, a policy that cannot be read or
+   that the policy reader refuses, a policy with no articles list or an empty one (reconcile_values._articles;
+   run_trigger's step "articles"), a decision matrix that cannot be read (a project with a constitution of its own may
+   have none), an intent file that exists but cannot be read or
    decoded, an intent file whose path holds, above the file, a part that is not a folder, an intent file whose result
-   from the matrix is form, revisions, entity or argument (stale_trigger._intent_failures, stale_trigger.py
-   :113-:131), an intent path out of the path-name form (reconcile_values.py :202-:204 with stale_trigger.py
-   :129), an id key whose file a rule of specification 2 section 10a refuses (a specification that names a
-   requirement which cannot be read or is refused included), or a trigger that cannot reconcile, refuses every start
-   until a decision or the head changes. An
+   from the matrix is form, revisions, entity or argument (stale_trigger._intent_failures), an intent path out of the
+   path-name form (the same function), an id key whose file a rule of specification 2 section 10a refuses (a
+   specification that names a requirement which cannot be read or is refused included), or a trigger that cannot
+   reconcile, refuses every start until a decision or the head changes. An
    intent file that is missing with a path in the path-name form, or that no row of the matrix names (the
    reason no_row), refuses nothing:
    values_at leaves its entity out and it stays uncovered, and what then reaches stale.stale through reconcile
@@ -110,13 +111,13 @@ the grant):
    cut inside its last line is refused earlier, at recover (3b2), and never reaches the trigger; the trigger's
    reads and bytes bounds are counted afresh in each run_trigger call, so whether they are crossed depends on
    the head and the log, and a start is refused at each head and log where they are crossed; values_at's
-   max_tasks (default 1000, at most 10000: stale_trigger._argument_findings, stale_trigger.py :107-:109, and
-   reconcile_values._arguments, reconcile_values.py :91-:92) refuses every start once the log holds more DONE
+   max_tasks (default 1000, at most 10000: stale_trigger._argument_findings and
+   reconcile_values._arguments) refuses every start once the log holds more DONE
    tasks than it; since the log is only appended to, only a larger max_tasks lifts that, which for the default
    call is a change of the code (and, above 10000 DONE tasks, of both argument checks), not a decision;
    crossing reconcile's max_commits refuses nothing: its walk stops there, and a task whose accepted commit it
-   did not reach is uncovered; the trigger's time is not bounded. Unlike specification 4 :83, nothing runs the
-   trigger when a task is submitted (carried in DEF-0030's Log).
+   did not reach is uncovered; the trigger's time is not bounded. As specification 4 section 7 item 4 says,
+   nothing runs the trigger when a task is submitted; the next start does.
 3c. The declaration (task TASK-117; specification 2 section 7.1; specification 5 section 11 point 14): after the
    recovery (3b2) and the expiry (3b3) and before the log read, read_declaration(repo, head, adapter_name) is called
    once, with the repo
@@ -158,8 +159,12 @@ the grant):
 6. The 22 inputs at HEAD: resume_inputs.git_inputs (ten), resume_log_inputs.log_inputs (seven), task_id, runtime
    {adapter, max_risk} (the adapter name the caller's, the tier the one step "declaration" gave) and task_view's
    log_seq, task_state and approved_contract_hash;
-   code_sha256 the SHA-256 of src/aieos_bootstrap/resume_check.py's text at HEAD encoded as UTF-8 (base_files).
-   A reader's findings give "refused" with no adapter.start call.
+   code_sha256 the SHA-256 of the installed resume_check.py, the file the running check was loaded from (task TASK-385;
+   specification 3 section 9). A project that holds src/aieos_bootstrap/resume_check.py at HEAD, as gov-AIEOS does,
+   must hold the same file (base_files), or the inputs are refused; one that holds no such path needs none.
+   A reader's findings give "refused" with the reason "inputs", no adapter.start call and no record; among them, in a
+   project with rules of its own, a write path that is not the path of one file (task TASK-385). A constitution that is
+   missing or refused ends a start earlier, with the reason "stale_trigger" (3b4).
 6a. The granted reading (task TASK-374; specification 2 section 7.1; decision matrix row A106): when the step
    "declaration" gave "low", adapter_declaration.granted_reading judges the contract of step 6 and the policy file at
    HEAD; when it answers "critical", that value takes the place of "low" in the inputs of this one start. Its line,
@@ -242,7 +247,8 @@ rest; write_set, allowlist and recorder are the caller's, checked only by observ
 the store is the caller's (writer.open_store). adapter.end
 returns before the session row is closed when the release raises or is refused otherwise, so the row then stays open
 for `aieos end`; a raising start_session gives "session" with the row possibly present and not ended. code_sha256 is
-the hash of HEAD's resume_check.py, not of the imported module that runs. Two starts of one task in the same second
+the hash of the installed file as it is on the disk at that moment: a change of it after the import is not seen, and the
+other modules of the installed AIEOS are named by no hash. Two starts of one task in the same second
 at the same HEAD make the same session id, and the second is refused "started". One run at a time (the writer's
 limit); the expiry's result is not checked against the task; every limit of git_inputs, log_inputs, adapter.start and
 execute holds here. The root check's limits (TASK-109 and TASK-110), in plain words: (1) the configuration and then
@@ -401,6 +407,7 @@ refused statement appends nothing.
 
 import datetime
 import hashlib
+import pathlib
 import re
 
 from aieos_bootstrap import adapter
@@ -412,7 +419,7 @@ from aieos_bootstrap import eventlog
 from aieos_bootstrap import execution
 from aieos_bootstrap import gitread
 from aieos_bootstrap import handoff_file
-from aieos_bootstrap import intent_map, project_rules
+from aieos_bootstrap import intent_map, project_constitution, project_rules
 from aieos_bootstrap import read_set_record
 from aieos_bootstrap import records
 from aieos_bootstrap import resume_check
@@ -716,6 +723,30 @@ def session_id_of(task_id, now, head_commit):
     return SESSION_PREFIX + hashlib.sha256(text.encode('utf-8')).hexdigest()[:32]
 
 
+def _installed():
+    """The bytes of the installed resume_check.py, the file that the running check was loaded from."""
+    return pathlib.Path(resume_check.__file__).read_bytes()
+
+
+def _engine(repo, head, read):
+    """Step 6 (task TASK-385): (the SHA-256 of the installed resume_check.py, None), or (None, findings) when it was not
+    read, or when the project holds a file at RESUME_CHECK that was not read or is not the same file, so that no start
+    names a check that did not judge it. A project that holds no such path needs none."""
+    try:
+        code = hashlib.sha256(_installed()).hexdigest()
+    except Exception as exc:
+        return None, ['the installed resume_check.py was not read: %s' % type(exc).__name__]
+    own, found = base_files.read_file(repo, head, RESUME_CHECK, read)
+    if project_rules.is_missing(found, RESUME_CHECK):
+        return code, None
+    if found is not None:
+        return None, ['%s: %s' % (RESUME_CHECK, f) for f in found]
+    if hashlib.sha256(own['text'].encode('utf-8')).hexdigest() != code:
+        return None, ['%s in this project is not the resume_check.py of the AIEOS that is running, so the check that '
+                      'judges the start cannot be named' % RESUME_CHECK]
+    return code, None
+
+
 def _inputs(repo, head, task_id, log, read, adapter_name, max_risk, view):
     """Step 6: (the 22 inputs, code_sha256, None), or (None, None, findings)."""
     given, found = resume_inputs.git_inputs(repo, head, task_id, log, read)
@@ -724,9 +755,9 @@ def _inputs(repo, head, task_id, log, read, adapter_name, max_risk, view):
     logged, found = resume_log_inputs.log_inputs(repo, head, task_id, log, read)
     if found is not None:
         return None, None, ['inputs: log_inputs: %s' % f for f in found]
-    code, found = base_files.read_file(repo, head, RESUME_CHECK, read)
+    code_sha256, found = _engine(repo, head, read)
     if found is not None:
-        return None, None, ['inputs: %s: %s' % (RESUME_CHECK, f) for f in found]
+        return None, None, ['inputs: %s' % f for f in found]
     inputs = dict(given)
     inputs.update(logged)
     inputs.update({'task_id': task_id, 'runtime': {'adapter': adapter_name, 'max_risk': max_risk},
@@ -734,7 +765,7 @@ def _inputs(repo, head, task_id, log, read, adapter_name, max_risk, view):
                    'approved_contract_hash': view['approved_contract_hash']})
     if set(inputs) != resume_check.INPUT_KEYS:
         return None, None, ['inputs: the keys are not resume_check.INPUT_KEYS']
-    return inputs, hashlib.sha256(code['text'].encode('utf-8')).hexdigest(), None
+    return inputs, code_sha256, None
 
 
 def _declaration(read_declaration, repo, head, adapter_name):
@@ -2716,6 +2747,8 @@ def _run_unfit(policy):
 
 def _rule_lines(repo, head, read):
     """After step 6a (task TASK-384): start's lines on the patterns of a project's own rules that meet no file at the
-    head; none for rules from the fixed file. They refuse nothing."""
+    head; none for rules from the fixed file; then project_constitution.told's lines on the articles of a project's own
+    constitution (task TASK-385). They refuse nothing."""
     own = project_rules.read(repo, head, read)
-    return project_rules.unmet(repo, head, own['text'], read) if own['result'] == 'present' else []
+    lines = project_rules.unmet(repo, head, own['text'], read) if own['result'] == 'present' else []
+    return lines + project_constitution.told(repo, head, read)

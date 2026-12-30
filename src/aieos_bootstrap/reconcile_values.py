@@ -37,18 +37,25 @@ The articles come from docs/specs/evaluation-policy-gov-aieos.md at commit, read
 evaluation_policy; a policy that is missing, refused or a gap refuses the whole call, because an
 empty list would make the drift check silent.
 
+A project with a constitution of its own (task TASK-385; DEF-0271; project_constitution): the articles are
+that file's, an article without a scope standing for every path, and the evaluation policy is not read; an
+empty list there is the project's own statement that it has none. One that is refused refuses the call.
+Such a project needs no decision matrix: where it has none, every path among the intent_versions is
+left out with one uncovered entry "no_row", and an id is read as above.
+
 What it does not do: it gives no rule results (the caller passes rule_results, as run_trigger does for main_run,
 and with none every applicable article is uncovered "no rule result"); it calls no reconcile and
 appends nothing; it reads through read only, writes nothing, opens no file, reads no clock and no
 environment, and starts no process but through read.
 
-Limits: the articles source is the self-build's policy path only; the contract is read at commit,
+Limits: a project without a constitution.yaml has the self-build's policy path only; the contract is read at commit,
 not at the accepted commit; the limits L1 to L3 of intent_map are inherited.
 """
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, base_inputs, evaluation_policy, gitread, intent_files, intent_map, records
+from aieos_bootstrap import base_files, base_inputs, evaluation_policy, gitread, intent_files, intent_map
+from aieos_bootstrap import project_constitution, project_rules, records, scope_reconcile
 
 POLICY_PATH = 'docs/specs/evaluation-policy-gov-aieos.md'
 MATRIX_PATH = 'docs/pre-genesis/decision-matrix.md'
@@ -106,8 +113,25 @@ def _done_ids(log, max_tasks):
     return ids
 
 
+def _own_articles(repo, commit, read):
+    """The articles of a project's own constitution in the drift check's form, one without a scope for every path; None
+    where the project has no such file (task TASK-385)."""
+    own = project_constitution.read(repo, commit, read)
+    if own['result'] == 'refused':
+        raise _Stop(['articles: ' + f for f in own['findings']])
+    if own['result'] == 'absent':
+        return None
+    return [{'id': a['id'], 'scope': ['**'] if a['scope'] is None else list(a['scope']['paths'])}
+            for a in own['articles']]
+
+
 def _articles(repo, commit, read):
     got, found = base_files.read_file(repo, commit, POLICY_PATH, read)
+    if project_rules.is_missing(found, POLICY_PATH):
+        fixed = base_files.read_file(repo, commit, scope_reconcile.CONSTITUTION_PATH, read)
+        why = project_constitution.neither(fixed[1])
+        if why is not None:
+            raise _Stop(['articles: ' + why])
     if found is not None:
         raise _Stop(['articles: ' + f for f in found])
     policy = evaluation_policy.read_evaluation_policy(got['text'])
@@ -121,8 +145,10 @@ def _articles(repo, commit, read):
     return articles
 
 
-def _matrix(repo, commit, read, uncovered):
+def _matrix(repo, commit, read, uncovered, own=False):
     got, found = base_files.read_file(repo, commit, MATRIX_PATH, read)
+    if own and project_rules.is_missing(found, MATRIX_PATH):
+        return ''
     if found is not None:
         uncovered.add(('intent_current', 'decision matrix: %s' % found[0]))
         return None
@@ -233,9 +259,10 @@ def _build(repo, commit, log, read, max_tasks):
     _arguments(repo, commit, log, read, max_tasks)
     memo = _memo(gitread.run if read is None else read)
     ids = _done_ids(log, max_tasks)
-    articles = _articles(repo, commit, memo)
+    own = _own_articles(repo, commit, memo)
+    articles = _articles(repo, commit, memo) if own is None else own
     uncovered = set()
-    matrix = _matrix(repo, commit, memo, uncovered)
+    matrix = _matrix(repo, commit, memo, uncovered, own is not None)
     tasks = {}
     for task_id in ids:
         if _TASK.fullmatch(task_id) is None:

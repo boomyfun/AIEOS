@@ -17,7 +17,7 @@ from unittest import mock
 from aieos_bootstrap import adapter, adapter_declaration, eventlog, execution, gitread, launcher, resume_check
 from aieos_bootstrap import resume_inputs
 from aieos_bootstrap import claude_code_shell_allow as shell_allow
-from aieos_bootstrap import resume_log_inputs, stale_trigger, startup, writer
+from aieos_bootstrap import project_constitution, resume_log_inputs, stale_trigger, startup, writer
 
 HERE = pathlib.Path(__file__).resolve()
 REPO = str(HERE.parents[2])
@@ -302,6 +302,13 @@ def launch(c, max_risk='critical', stub=(), **over):
     if stray:
         raise AssertionError('a per-session callee was called with no session listed: %r' % (stray,))
     return r
+
+
+def setUpModule():
+    """The installed check of every test here is the stand-in text that world() puts at the head (TASK-385)."""
+    patch = mock.patch.object(launcher, '_installed', lambda: RC_TEXT.encode('utf-8'))
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
 
 
 def tree_of(name):
@@ -936,6 +943,20 @@ class TASK086AC4Inputs(Base):
         self.assertEqual(code, hashlib.sha256(RC_TEXT.encode('utf-8')).hexdigest())
         self.assertNotEqual(code, hashlib.sha256(RC_TEXT.encode('latin-1', 'replace')).hexdigest())
         self.assertNotEqual(code, hashlib.sha256(RC_TEXT.encode('utf-16')).hexdigest())
+
+    def test_another_check_in_the_project_gives_a_refusal(self):
+        """TASK-086 AC4, as TASK-385 AC4 adds to it: when the resume_check.py at HEAD is not the installed file, the
+        start is refused with reason "inputs" and a finding that says so, and adapter.start is not called."""
+        repo = world()
+        c = calls_for(repo, approved_log(repo))
+        with mock.patch.object(launcher, '_installed', lambda: b'X = 2\n'):
+            r = launch(c, stub=('start', 'end'))
+        self.closed(r)
+        self.assertEqual(r['reason'], 'inputs')
+        self.assertTrue(any(f.startswith('inputs: %s in this project is not the resume_check.py'
+                                         % launcher.RESUME_CHECK) for f in r['findings']), r['findings'])
+        for name in ('start', 'start_session', 'append', 'grant'):
+            self.assertEqual(c.of(name), [], name)
 
     def test_a_readers_findings_give_a_refusal(self):
         """TASK-086 AC4: a reader's findings give "refused" with no adapter.start call."""
@@ -1659,17 +1680,18 @@ class TASK086AC10Modules(Base):
         datetime, hashlib and re and aieos_bootstrap's adapter, adapter_declaration, base_files, base_inputs,
         capture_submit, eventlog, execution, gitread, handoff_file, intent_map, read_set_record,
         records, resume_check, resume_inputs, resume_log_inputs, scope_drift, scope_reconcile and writer; and scope_review, as
-        TASK-354 adds it, concept_form, as TASK-378 adds it, and project_rules, as TASK-383 adds it."""
+        TASK-354 adds it, concept_form, as TASK-378 adds it, project_rules, as TASK-383 adds it, and pathlib and
+        project_constitution, as TASK-385 adds them."""
         self.assertEqual(imports(tree_of('execution.py')),
                          {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
                           'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
         self.assertEqual(imports(tree_of('launcher.py')),
-                         {'datetime', 'hashlib', 're'} | {'aieos_bootstrap.' + m for m in (
+                         {'datetime', 'hashlib', 'pathlib', 're'} | {'aieos_bootstrap.' + m for m in (
                              'adapter', 'adapter_declaration', 'base_files', 'base_inputs', 'capture_submit',
                              'concept_form', 'eventlog', 'execution', 'gitread', 'handoff_file', 'intent_map',
-                             'project_rules', 'read_set_record', 'records', 'resume_check', 'resume_inputs',
-                             'resume_log_inputs', 'reverify', 'scope_drift', 'scope_reconcile', 'scope_review',
-                             'stale_trigger', 'startup', 'writer')})
+                             'project_constitution', 'project_rules', 'read_set_record', 'records', 'resume_check',
+                             'resume_inputs', 'resume_log_inputs', 'reverify', 'scope_drift', 'scope_reconcile',
+                             'scope_review', 'stale_trigger', 'startup', 'writer')})
 
     def test_what_the_new_module_names(self):
         """TASK-086 AC10, as TASK-094 AC5 changes it: launcher.py names no open, exec, eval, compile, __import__,
@@ -1738,6 +1760,22 @@ class TASK374GrantedReading(Base):
             told = [f for f in r['findings'] if f.startswith('policy: ')]
             self.assertEqual(len(told), want, told)
             self.assertTrue(all('rule 2 of ' in f and '"scr/**"' in f for f in told), told)
+
+    def test_a_start_tells_an_article_without_a_scope(self):
+        """TASK-086 AC1, as TASK-385 AC1 adds to it: with a constitution of the project's own the start is granted, and
+        its answer names the article that has no scope; the fixed file gives no such line."""
+        own = ('version: v1\nconstitution:\n  - id: INV-001\n    category: security\n    rule: "x"\n'
+               '    check: deterministic\n    severity: blocking\n')
+        for text, want in ((own, 1), (None, 0)):
+            repo = self.world(self.LIST + self.GRANT)
+            if text is not None:
+                tree = dict(repo.files[repo.head], **{project_constitution.CONSTITUTION_FILE: text})
+                repo.head = repo.commit(tree, [repo.head], 'the constitution')
+            r, _ = self.launch(repo)
+            self.assertEqual(r['result'], 'granted', r['findings'])
+            told = [f for f in r['findings'] if f.startswith('constitution: ')]
+            self.assertEqual(len(told), want, told)
+            self.assertTrue(all('article INV-001 of ' in f for f in told), told)
 
     def test_a_granted_drafting_task_is_leased(self):
         """TASK-086 AC1, as TASK-374 AC3 adds to it: with the grant at HEAD the drafting task of aieos run, risk

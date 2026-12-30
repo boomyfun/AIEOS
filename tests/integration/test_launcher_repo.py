@@ -15,8 +15,10 @@ import inspect
 import pathlib
 import types
 import unittest
+from unittest import mock
 
-from aieos_bootstrap import adapter, adapter_declaration, eventlog, gitread, launcher, resume_check, resume_inputs, writer
+from aieos_bootstrap import adapter, adapter_declaration, base_files, eventlog, gitread, launcher, resume_check
+from aieos_bootstrap import resume_inputs, writer
 
 REPO = str(pathlib.Path(__file__).resolve().parents[2])
 ROOT = str(pathlib.Path(__file__).resolve().parents[2] / 'no-such-launcher-root')
@@ -30,6 +32,28 @@ CONFIG_ARGS = list(gitread.CONFIG_LIST)
 NOW = datetime.datetime(2026, 10, 24, 12, 0, 0, tzinfo=datetime.timezone.utc)
 LATER = NOW + datetime.timedelta(hours=1)
 REC = 'aieos-launcher (integration)'
+
+
+def setUpModule():
+    """The resume_check.py at COMMIT is older than the installed one, so a start there is refused since TASK-385; here
+    it stands for the installed file, which test_an_older_check_at_the_head_is_refused leaves out."""
+    held, found = base_files.read_file(REPO, COMMIT, launcher.RESUME_CHECK)
+    if found is not None:
+        raise AssertionError(found)
+    patch = mock.patch.object(launcher, '_installed', lambda: held['text'].encode('utf-8'))
+    patch.start()
+    unittest.addModuleCleanup(patch.stop)
+
+
+class TASK385AnotherCheck(unittest.TestCase):
+    def test_an_older_check_at_the_head_is_refused(self):
+        """TASK-385 AC4: the real resume_check.py of f216376e is not the installed one, so its commit gives findings and
+        no hash; the installed file against this repository's own is the unit tests' part."""
+        with mock.patch.object(launcher, '_installed', pathlib.Path(resume_check.__file__).read_bytes):
+            code, found = launcher._engine(REPO, COMMIT, None)
+        self.assertEqual((code, len(found)), (None, 1))
+        self.assertIn('is not the resume_check.py of the AIEOS that is running', found[0])
+        self.assertEqual(launcher._engine(REPO, COMMIT, None), (PINNED, None))
 
 
 def recovered(root, repo, recorder, now, **kwargs):

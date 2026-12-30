@@ -12,6 +12,8 @@ never the working tree) and gives a mapping with exactly result, blob, text and 
 ``rules_text(text)`` does the same for a text, without blob and without the look at folders. ``unmet(repo, commit, text,
 run=None)`` gives, for a "present" text, one line for each pattern that meets no file at the commit (task TASK-384);
 ``neither(found)`` gives the message for a project that has rules in neither place. None of them raises an Exception.
+Four more functions (task TASK-385) are shared by the readers of a project's own files: ``not_one_file(paths)`` for the
+write paths of a contract, and ``names_a_folder``, ``is_missing`` and ``unmet_patterns``.
 
 The floor (task TASK-384; specification 2 section 10b) is scope_reconcile's, so it holds for the rules of either
 place: a rule that gives low to a pattern that is not for texts is refused here with the number of the rule, and every
@@ -173,11 +175,34 @@ def read(repo, commit, run=None):
     if out['result'] != 'present':
         return out
     for n, pattern in _patterns(out['text']):
-        if '*' not in pattern and base_files.read_file(repo, commit, pattern, run)[1] == [
-                '%s is a tree, not a blob' % pattern]:  # base_files' own words
+        if names_a_folder(repo, commit, pattern, run):
             return _refused('rule %d names the folder "%s" alone, which does not stand for the files below it; '
                             'write "%s/**"' % (n, pattern, pattern))
     return dict(out, blob=got['blob'])
+
+
+def names_a_folder(repo, commit, pattern, run=None):
+    """Whether a pattern without "*" is the path of a folder at the commit; False too where that look failed."""
+    return '*' not in pattern and base_files.read_file(repo, commit, pattern, run)[1] == [
+        '%s is a tree, not a blob' % pattern]  # base_files' own words
+
+
+def is_missing(found, path):
+    """Whether found, the findings of base_files on a path, say that it or a folder above it is missing."""
+    names = path.split('/')
+    return found in [['/'.join(names[:k + 1]) + ' is missing'] for k in range(len(names))]
+
+
+def not_one_file(paths):
+    """One finding for each write path of a contract that is not written as the path of one file: it holds a "*" or a
+    backslash, or one of its names is empty or ends with "." or a space, as "." and ".." do (task TASK-385). Such an
+    entry can stand for a file that no rule names, or hide the folder it is in, while the start check gives it the class
+    of the rules it meets by its text. resume_log_inputs asks this for a project with rules of its own. It reads the
+    writing alone, so it does not see a ":" or a short name such as "A~1.MD", which Windows can take for another file, a
+    control character, or a path that is a folder, a link or a submodule at the commit."""
+    return ['contract: the write path %r is not the path of one file, so its risk class is not certain; name each file '
+            'by its path from the root, such as "app/main.py"' % (path,) for path in paths
+            if '*' in path or '\\' in path or any(n == '' or n.endswith(('.', ' ')) for n in path.split('/'))]
 
 
 def _is_commit(repo, commit, run):
@@ -214,35 +239,42 @@ def _files(repo, commit, run):
 
 def _meets(pattern, path):
     """Whether a file's path matches a pattern, as governor.matches reads them, but by the matching of the start check,
-    whose steps are bounded by the lengths of the two, so that many names or stars in a pattern neither raise nor stall
-    a start. Both get a "/" in front, since meet reads a path without one as that name in any folder. A "*" in a file's
-    own name stands for any text there."""
+    whose steps are bounded by the lengths of the two, so that many names or stars in a pattern do not raise. The time
+    of a start grows with the patterns, their names and the files. Both get a "/" in front, since meet reads a path
+    without one as that name in any folder. A "*" in a file's own name stands for any text there."""
     return resume_check.meet('/' + (pattern if '/' in pattern else '**/' + pattern), '/' + path)
 
 
 def unmet(repo, commit, text, run=None):
     """One line for each pattern of a "present" text that meets no file at the commit, at most MAX_LINES and then one
     with the number of the others; or one line alone, that this was not looked at; see the module docstring."""
+    return unmet_patterns(repo, commit, lambda: [('rule %d' % n, p) for n, p in _patterns(text)],
+                          ('policy', 'rules', POLICY_FILE), run)
+
+
+def unmet_patterns(repo, commit, pairs, words, run=None):
+    """unmet's lines for the pairs (who names it, pattern) that pairs() gives; words are the first word of each line,
+    what the file holds and the file (task TASK-385: project_constitution asks for its scopes)."""
+    first, what, name = words
     paths = _files(repo, commit, run)
     if paths is None:
-        return ['policy: the files at the commit were not listed, so whether each path in the rules of %s meets a '
-                'file was not looked at' % POLICY_FILE]
+        return ['%s: the files at the commit were not listed, so whether each path in the %s of %s meets a '
+                'file was not looked at' % words]
     try:
-        out = ['policy: rule %d of %s names "%s", which meets no file at the commit, its letters compared as they '
-               'are written; look whether a name in it is misspelt' % (n, POLICY_FILE, pattern)
-               for n, pattern in _patterns(text) if not any(_meets(pattern, path) for path in paths)]
+        out = ['%s: %s of %s names "%s", which meets no file at the commit, its letters compared as they '
+               'are written; look whether a name in it is misspelt' % (first, who, name, pattern)
+               for who, pattern in pairs() if not any(_meets(pattern, path) for path in paths)]
     except Exception as exc:
-        return ['policy: whether each path in the rules of %s meets a file was not looked at: matching them raised %s'
-                % (POLICY_FILE, type(exc).__name__)]
+        return ['%s: whether each path in the %s of %s meets a file was not looked at: matching them raised %s'
+                % (words + (type(exc).__name__,))]
     more = len(out) - MAX_LINES
-    return out[:MAX_LINES] + (['policy: %d more paths in the rules meet no file' % more] if more > 0 else [])
+    return out[:MAX_LINES] + (['%s: %d more paths in the %s meet no file' % (first, more, what)] if more > 0 else [])
 
 
 def neither(found):
     """For a project whose rules are "absent": the message for the person when found, the findings of base_files on
     the fixed file, say that it is missing too, else None."""
-    names = scope_reconcile.POLICY_PATH.split('/')
-    if found not in [['/'.join(names[:k + 1]) + ' is missing'] for k in range(len(names))]:
+    if not is_missing(found, scope_reconcile.POLICY_PATH):
         return None
     return ('%s states no risk rules; write there the line "policy_version: v1", the line "risk_rules:" and two '
             'lines for each rule, such as \'  - match: { paths: ["docs/**", "*.md"] }\' and "    risk: low" for the '

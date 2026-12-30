@@ -152,6 +152,7 @@ def full(c, state='READY', started=None, ended=None, expired=()):
             mock.patch.object(resume_log_inputs, 'log_inputs',
                               lambda *a, **k: (dict.fromkeys(resume_log_inputs.KEYS), None)), \
             mock.patch.object(base_files, 'read_file', lambda *a, **k: ({'text': 'x'}, None)), \
+            mock.patch.object(launcher, '_installed', lambda: b'x'), \
             mock.patch.object(execution, 'task_view', lambda *a, **k: (dict(view), None)):
         return launcher.start(ROOT, REPO, TASK, 'unit', 'agent-1', REC, NOW, LATER, read=ok_head, recover=recovered,
                               trigger=triggered, read_log=lambda root: b'', expire=lambda root, now: list(expired),

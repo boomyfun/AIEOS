@@ -248,6 +248,21 @@ class TheRead(unittest.TestCase):
         given = project_rules.rules_text(text)['text']
         self.assertEqual(project_rules.unmet('repo', 'c' * 40, given, lambda *a: listed), [])
 
+    def test_a_write_path_that_is_not_one_file(self):
+        """TASK-385 AC3: one finding for each entry with a "*", a backslash, an empty name or a name that ends with "."
+        or a space, which names the entry; none for the path of one file, whatever its letters. The last four are
+        limits: a ":", a short name of Windows, a control character and the path of a folder are not seen."""
+        bad = ('d*/x.py', '*.md', 'docs/**', 'docs/../app/x.py', '../x.py', './x.py', 'docs/.', 'docs/', '/x.py', '',
+               'a//b', 'docs\\x.py', 'app/x.py.', 'app /x.py', 'x.py ')
+        good = ('x.py', 'docs/a.md', '.github/x.yml', '.env', '..a/b', 'a b/c d.txt', chr(0x111) + '/x.md',
+                'docs/a.md:b', 'docs/A~1.MD', 'docs/a\tb.md', 'docs')
+        for path in bad:
+            found = project_rules.not_one_file(['ok.md', path])
+            self.assertEqual(len(found), 1, path)
+            self.assertIn('the write path %r is not the path of one file' % path, found[0])
+        self.assertEqual(project_rules.not_one_file(good), [])
+        self.assertEqual(len(project_rules.not_one_file(bad)), len(bad))
+
     def test_neither_place(self):
         """TASK-384 AC5: the message is given only when the fixed file or a folder above it is missing, and the rules
         that it tells to write are in the form."""

@@ -264,6 +264,58 @@ class V3Articles(unittest.TestCase):
             self.assertTrue(got['findings'][0].startswith('articles: '), (name, got))
 
 
+OWN = rv.project_constitution.CONSTITUTION_FILE
+OWN_TEXT = ('version: v1\nconstitution:\n  - id: SEC-1\n    category: security\n    rule: "x"\n'
+            '    check: deterministic\n    severity: blocking\n  - id: INV-2\n'
+            '    category: security\n    rule: "x"\n    check: deterministic\n    severity: blocking\n'
+            '    scope: { paths: ["docs/**"] }\n')
+
+
+class V3OwnArticles(unittest.TestCase):
+
+    def test_a_project_s_own_articles_are_given_and_the_policy_is_not_read(self):
+        """TASK-385 AC2: with a constitution of its own a project's articles are that file's, one without a scope for
+        every path, whatever the evaluation policy holds; a file that states none gives an empty list."""
+        refused = {'result': 'refused', 'sources': {'articles': None},
+                   'findings': [{'reason': 'line', 'line': 3, 'detail': 'd'}]}
+        for text, want in ((OWN_TEXT, [{'id': 'SEC-1', 'scope': ['**']}, {'id': 'INV-2', 'scope': ['docs/**']}]),
+                           ('version: v1\nconstitution: []\n', [])):
+            got, readers = produce(one_done(), {OWN: text}, {TASK: contract()}, policy=refused)
+            self.assertEqual((got['result'], got['findings']), ('present', []))
+            self.assertEqual(got['values']['articles'], want)
+            self.assertNotIn(POLICY, readers.calls)
+
+    def test_a_refused_constitution_refuses_the_call(self):
+        """TASK-385 AC2: a constitution.yaml out of the form refuses the call, though the evaluation policy is there."""
+        got, _ = produce(one_done(), files(**{OWN: 'version: v1\n'}), {TASK: contract()})
+        self.assertEqual((got['result'], got['values'], len(got['findings'])), ('refused', None, 1))
+        self.assertTrue(got['findings'][0].startswith('articles: %s: ' % OWN), got)
+
+    def test_neither_place_says_what_to_write(self):
+        """TASK-385 AC2: with no constitution in either place and no evaluation policy the finding names the file and
+        the lines to write; with the fixed constitution there it names the policy that is missing, as before."""
+        got, _ = produce(one_done(), {}, {TASK: contract()})
+        fixed = rv.scope_reconcile.CONSTITUTION_PATH
+        self.assertEqual(got['findings'], ['articles: ' + rv.project_constitution.neither([fixed + ' is missing'])])
+        got, _ = produce(one_done(), {fixed: 'x'}, {TASK: contract()})
+        self.assertEqual(got['findings'], ['articles: %s is missing' % POLICY])
+
+    def test_a_project_without_a_decision_matrix(self):
+        """TASK-385 AC2: with a constitution of its own and no matrix an id has its version and a path is uncovered
+        "no_row"; the matrix itself is no uncovered entry, so a start does not stop at it; a matrix that was not read
+        stays one."""
+        table = {OWN: OWN_TEXT, 'docs/a.md': 'intent',
+                 '.aieos/intent/requirements/REQ-1.md': '---\nid: REQ-1\nversion: v2\ntitle: T\n---\n'}
+        c = contract(versions={'REQ-1': 'v1', 'docs/a.md': 'old'})
+        got, _ = produce(one_done(), table, {TASK: c})
+        self.assertEqual(got['values']['tasks'][TASK]['intent_current'], {'REQ-1': 'v2'})
+        self.assertEqual(got['uncovered'], [{'ref': TASK, 'detail': 'intent_current, docs/a.md: no_row'}])
+        uncovered = set()
+        with mock.patch.object(rv.base_files, 'read_file', return_value=(None, [MATRIX + ' is a symbolic link'])):
+            self.assertIsNone(rv._matrix(REPO, COMMIT, no_read, uncovered, True))
+        self.assertEqual(len(uncovered), 1)
+
+
 class V4ReadSet(unittest.TestCase):
 
     def test_path_and_interface_entries(self):
@@ -437,8 +489,8 @@ class V8Purity(unittest.TestCase):
 
     def test_the_imports_and_names(self):
         """TASK-283 AC8: the module imports exactly hashlib, re and, from aieos_bootstrap, base_files,
-        base_inputs, evaluation_policy, gitread, intent_files (as TASK-357 adds), intent_map and records; it names no
-        open, exec, eval,
+        base_inputs, evaluation_policy, gitread, intent_files (as TASK-357 adds), intent_map and records, and
+        project_constitution, project_rules and scope_reconcile (as TASK-385 adds); it names no open, exec, eval,
         compile or __import__, and no state directory."""
         text = SRC.read_text(encoding='utf-8')
         names = set()
@@ -451,7 +503,8 @@ class V8Purity(unittest.TestCase):
             elif isinstance(node, ast.Name):
                 self.assertNotIn(node.id, ('open', 'exec', 'eval', 'compile', '__import__'))
         self.assertEqual(names, {'hashlib', 're', 'base_files', 'base_inputs', 'evaluation_policy', 'gitread',
-                                 'intent_files', 'intent_map', 'records'})
+                                 'intent_files', 'intent_map', 'project_constitution', 'project_rules', 'records',
+                                 'scope_reconcile'})
         self.assertNotIn('.aieos', text)
 
 

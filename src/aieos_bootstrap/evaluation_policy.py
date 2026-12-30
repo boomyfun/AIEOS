@@ -135,6 +135,8 @@ EVIDENCE_DEFINING_PATHS = (
     'src/aieos_bootstrap/gate_records.py',
     'src/aieos_bootstrap/gitread.py',
     'src/aieos_bootstrap/intent_files.py',
+    'src/aieos_bootstrap/project_constitution.py',
+    'src/aieos_bootstrap/project_rules.py',
     'src/aieos_bootstrap/records.py',
     'src/aieos_bootstrap/recovery.py',
     'src/aieos_bootstrap/resume_check.py',

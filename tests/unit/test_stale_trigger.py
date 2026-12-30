@@ -195,6 +195,17 @@ class S4Articles(unittest.TestCase):
         self.assertTrue(out['findings'][0].startswith('articles: '))
         self.assertEqual(c.reconcile_calls, [])
 
+    def test_an_empty_list_that_the_project_states_goes_on(self):
+        """TASK-385 AC2: an empty list goes on to reconcile only when the project's own constitution is read as present
+        at the trigger's commit; with one that is absent or refused it is refused as before."""
+        values = {'result': 'present', 'values': {'articles': [], 'tasks': {}}, 'uncovered': [], 'findings': []}
+        for own, want in (('present', 'reconciled'), ('absent', 'refused'), ('refused', 'refused')):
+            c = Calls(values=values)
+            with mock.patch.object(st.project_constitution, 'read', return_value={'result': own}) as reader:
+                self.assertEqual(c.run()['result'], want, own)
+            self.assertEqual(reader.call_args[0][:2], (REPO, COMMIT))
+            self.assertEqual(len(c.reconcile_calls), 1 if want == 'reconciled' else 0)
+
     def test_a_non_empty_list_goes_on_to_reconcile(self):
         c = Calls()
         self.assertEqual(c.run()['result'], 'reconciled')
@@ -544,7 +555,8 @@ class S9Purity(unittest.TestCase):
                 found |= {a.name for a in node.names}
             elif isinstance(node, ast.Import):
                 found |= {a.name for a in node.names}
-        self.assertEqual(found, {'gitread', 'reconcile', 'reconcile_values', 'writer', 'datetime', 're'})
+        self.assertEqual(found, {'gitread', 'project_constitution', 'reconcile', 'reconcile_values', 'writer',
+                                 'datetime', 're'})
 
     def test_no_forbidden_name_and_no_state_directory_string(self):
         tree = self.tree()

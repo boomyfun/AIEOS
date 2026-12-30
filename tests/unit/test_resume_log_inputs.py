@@ -14,8 +14,8 @@ import types
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import eventlog, execution, gitread, resume_check, resume_inputs, resume_log_inputs
-from aieos_bootstrap import scope_reconcile
+from aieos_bootstrap import eventlog, execution, gitread, project_constitution, resume_check, resume_inputs
+from aieos_bootstrap import resume_log_inputs, scope_reconcile
 
 HERE = pathlib.Path(__file__).resolve()
 ROOT = str(HERE.parents[2])
@@ -534,6 +534,82 @@ class TASK088AC6OwnRules(Base):
             self.assertIn(words, found[0])
 
 
+OWN_ARTICLES = project_constitution.CONSTITUTION_FILE
+ARTICLES = ('version: v1\nconstitution:\n  - id: SEC-1\n    category: security\n    rule: "x"\n'
+            '    check: deterministic\n    severity: blocking\n    scope: { paths: ["docs/**"] }\n')
+ARTICLES_READ = [{'id': 'SEC-1', 'scope': {'paths': ['docs/**']}, 'applicability': None, 'violated': None}]
+
+
+class TASK088AC5OwnArticles(Base):
+    def test_a_project_s_own_articles_are_the_ones_read(self):
+        """TASK-088 AC5 as TASK-385 AC2 adds to it: with a constitution of its own a project's articles are that file's,
+        with the fixed file absent and also with it there; two lines give none."""
+        for fixed in (None, CONSTITUTION):
+            for text, want in ((ARTICLES, ARTICLES_READ), ('version: v1\nconstitution: []\n', [])):
+                repo = Repo()
+                base = repo.commit({'a.txt': 'x\n'}, message='base')
+                tree = {'docs/specs/s.md': S_TEXT, OWN: OWN_RULES, OWN_ARTICLES: text,
+                        'docs/tasks/%s.yaml' % TASK: contract(base, IV)}
+                if fixed is not None:
+                    tree['docs/pre-genesis/constitution.md'] = fixed
+                value = self.good(run(repo, repo.commit(tree, [base], 'head')))
+                self.assertEqual(value['articles'], want, fixed is None)
+
+    def test_a_constitution_out_of_form_never_falls_back(self):
+        """TASK-088 AC5 as TASK-385 AC2 adds to it: a constitution.yaml out of the form fails closed, though the fixed
+        file is there and in form."""
+        for text in ('', 'constitution: []\n', ARTICLES + ARTICLES, ARTICLES.replace('blocking', 'high'),
+                     ARTICLES.replace('docs/**', 'docs/specs')):  # the last a folder alone
+            repo, base, head = world(files={OWN_ARTICLES: text})
+            found = self.refused(run(repo, head))
+            self.assertTrue(all(f.startswith(OWN_ARTICLES + ': ') for f in found), found)
+
+    def test_neither_file_says_what_to_write(self):
+        """TASK-088 AC5 as TASK-385 AC2 adds to it: with neither file a project is refused, and the finding names its
+        own file and the two lines to write there."""
+        repo = Repo()
+        base = repo.commit({'a.txt': 'x\n'}, message='base')
+        head = repo.commit({'a.txt': 'x\n', 'docs/specs/s.md': S_TEXT, OWN: OWN_RULES,
+                            'docs/tasks/%s.yaml' % TASK: contract(base, IV)}, [base], 'head')
+        found = self.refused(run(repo, head))
+        self.assertEqual(found, [project_constitution.neither(['docs is missing'])])
+
+
+class TASK385AC3WritePaths(Base):
+    def value(self, path, own=True):
+        """The answer for a contract that writes the one path, with the project's own rules or the fixed file's."""
+        repo = Repo()
+        base = repo.commit({'a.txt': 'x\n'}, message='base')
+        text = contract(base, IV).replace('    - src/aieos_bootstrap/mod.py', '    - ' + path)
+        tree = {'docs/specs/s.md': S_TEXT, 'docs/pre-genesis/constitution.md': CONSTITUTION,
+                'docs/specs/risk-rules-gov-aieos.md': policy(), 'docs/tasks/%s.yaml' % TASK: text}
+        if own:
+            tree[OWN] = OWN_RULES
+        return run(repo, repo.commit(tree, [base], 'head'))
+
+    def test_an_entry_that_is_not_one_file(self):
+        """TASK-088 AC6 as TASK-385 AC3 adds to it: with rules of its own a project's contract names each file by its
+        path; a "*" in a name, a way up and back and a folder are refused by name; with the fixed file's rules each is
+        read as before."""
+        for path in ('d*/x.py', 'docs/../app/x.py', 'docs/', 'app/**', './app/x.py', 'app//x.py', 'app/x.py.'):
+            found = self.refused(self.value(path))
+            self.assertEqual(len(found), 1, found)
+            self.assertIn(repr(path), found[0])
+            self.good(self.value(path, own=False))
+        for path in ('app/x.py', 'docs/a.md', '.github/x.yml', 'a b/c.d'):
+            self.assertEqual(self.good(self.value(path))['risk_rules'], OWN_READ, path)
+
+    def test_a_write_set_out_of_form(self):
+        """TASK-088 AC6 as TASK-385 AC3 adds to it: with rules of its own a contract whose write_set.paths is no list of
+        texts is refused."""
+        for write_set in (None, 'x', {}, {'paths': 'x'}, {'paths': ['x', 1]}):
+            repo, base, head = world(files={OWN: OWN_RULES})
+            real = resume_log_inputs.base_inputs.contract_at(ROOT, head, TASK, repo)[0]
+            changed = ((dict(real[0], write_set=write_set), real[1]), None)
+            with mock.patch.object(resume_log_inputs.base_inputs, 'contract_at', mock.Mock(return_value=changed)):
+                self.assertEqual(self.refused(run(repo, head)), ['contract: write_set.paths is not a list of strs'])
+
+
 class TASK088AC7Output(Base):
     def test_exactly_the_seven_keys(self):
         """TASK-088 AC7: exactly the seven keys, observed_read_set null."""
@@ -592,8 +668,8 @@ class TASK088AC8Modules(Base):
     def test_the_import_sets(self):
         """TASK-088 AC8: by ast, execution.py's and scope_reconcile.py's import sets are exactly those their tests
         pin, and the new module imports only hashlib and re and aieos_bootstrap's base_files, base_inputs,
-        execution, gitread, resume_check and scope_reconcile, and intent_files as TASK-357 and project_rules as
-        TASK-383 adds."""
+        execution, gitread, resume_check and scope_reconcile, and intent_files as TASK-357, project_rules as
+        TASK-383 and project_constitution as TASK-385 adds."""
         self.assertEqual(imports(tree_of('execution.py')),
                          {'datetime', 're', 'aieos_bootstrap.deferred_items', 'aieos_bootstrap.records',
                           'aieos_bootstrap.resume_check', 'aieos_bootstrap.writer'})
@@ -603,8 +679,8 @@ class TASK088AC8Modules(Base):
         self.assertEqual(imports(tree_of('resume_log_inputs.py')),
                          {'hashlib', 're', 'aieos_bootstrap.base_files', 'aieos_bootstrap.base_inputs',
                           'aieos_bootstrap.execution', 'aieos_bootstrap.gitread', 'aieos_bootstrap.resume_check',
-                          'aieos_bootstrap.intent_files', 'aieos_bootstrap.project_rules',
-                          'aieos_bootstrap.scope_reconcile'})
+                          'aieos_bootstrap.intent_files', 'aieos_bootstrap.project_constitution',
+                          'aieos_bootstrap.project_rules', 'aieos_bootstrap.scope_reconcile'})
 
     def test_the_new_functions(self):
         """TASK-088 AC8: by ast, task_states and rework_count use no attribute of writer and task_states calls

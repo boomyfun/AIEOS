@@ -13,7 +13,7 @@ import unittest
 from unittest import mock
 
 from aieos_bootstrap import adapter, adapter_declaration, eventlog, gitread, launcher, reconcile_values
-from aieos_bootstrap import resume_inputs, stale, stale_trigger, startup, writer
+from aieos_bootstrap import resume_check, resume_inputs, stale, stale_trigger, startup, writer
 
 HERE = pathlib.Path(__file__).resolve()
 REPO = str(HERE.parents[2])
@@ -31,7 +31,7 @@ CONFIG_ARGS = list(gitread.CONFIG_LIST)
 
 S_TEXT = '\u0110\u1eb7c t\u1ea3 \u2014 m\u1ed9t d\xf2ng\n'
 S_HASH = hashlib.sha256(S_TEXT.encode('utf-8')).hexdigest()
-RC_TEXT = '# B\u1ed9 ki\u1ec3m tra \u2014 m\u1ed9t b\u1ea3n \u0111\u1ee9ng thay\nX = 1\n'
+RC_TEXT = pathlib.Path(resume_check.__file__).read_bytes().decode('utf-8')  # the installed one (TASK-385)
 CONSTITUTION = '\n'.join([
     '# A stand-in constitution', '', '## 1. The articles', '',
     '### INV-001 \xb7 architecture \xb7 One', '',

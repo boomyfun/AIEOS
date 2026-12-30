@@ -48,6 +48,12 @@ The readers, each this task's choice where TASK-088's contract says so:
   file, project.yaml, when it states them (project_rules.read), and else, as for gov-AIEOS, from the fixed file
   scope_reconcile.POLICY_PATH; a policy file that cannot be read, or names one of the keys out of form, fails closed;
   when neither place has rules, the finding says what to write in the project's own file (TASK-384).
+- Another project (task TASK-385; DEF-0271, DEF-0254): articles come from the project's own constitution.yaml when it
+  has one (project_constitution.read: scope {paths: [...]} or null, so an article without a scope applies only when the
+  contract lists it), and else from the fixed file as written above; one that cannot be read or is out of form fails
+  closed, and when neither is there the finding says what to write. In a project with rules of its own a write path of
+  the contract that is not the path of one file fails closed (project_rules.not_one_file); with the fixed file's rules,
+  as for gov-AIEOS, the write paths are read as before.
 
 Limits, stated (DEF-0100 carries those for specification 3's next revision): seven of the 22 inputs; observed_read_set
 is null; three budgets unreported, which check 8 lists as uncovered, and the retries limit a str that check 8 parses
@@ -62,8 +68,8 @@ and an intent entity at the repository root lists the whole tree, so one such en
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, base_inputs, execution, gitread, intent_files, project_rules, resume_check
-from aieos_bootstrap import scope_reconcile
+from aieos_bootstrap import base_files, base_inputs, execution, gitread, intent_files, project_constitution
+from aieos_bootstrap import project_rules, resume_check, scope_reconcile
 
 TIMEOUT = 30
 KEYS = ('dependencies', 'observed_read_set', 'budget_use', 'intent_current', 'articles', 'risk_rules',
@@ -239,12 +245,34 @@ def _policy_version(text):
     return found[0]
 
 
-def _policy_text(repo, commit, run):
-    """The rules' text: the project's own (project_rules), or the fixed file's when its policy file names none."""
+def _constitution(repo, commit, run):
+    """The articles: the project's own (project_constitution), or the fixed file's when it has no such file."""
+    own = project_constitution.read(repo, commit, run)
+    if own['result'] == 'refused':
+        raise _Stop(own['findings'])
+    if own['result'] == 'present':
+        return own['articles']
+    got = base_files.read_file(repo, commit, scope_reconcile.CONSTITUTION_PATH, run)
+    why = project_constitution.neither(got[1])
+    if why is not None:
+        raise _Stop([why])
+    return _articles(_value(got, scope_reconcile.CONSTITUTION_PATH)['text'])
+
+
+def _policy_text(repo, commit, run, contract):
+    """The rules' text: the project's own (project_rules), or the fixed file's when its policy file names none. With
+    rules of its own each write path of the contract is the path of one file, or the inputs are refused (TASK-385)."""
     own = project_rules.read(repo, commit, run)
     if own['result'] == 'refused':
         raise _Stop(own['findings'])
     if own['result'] == 'present':
+        write_set = contract.get('write_set')
+        paths = write_set.get('paths') if isinstance(write_set, dict) else None
+        if not (isinstance(paths, list) and all(type(p) is str for p in paths)):
+            raise _Stop(['contract: write_set.paths is not a list of strs'])
+        found = project_rules.not_one_file(paths)
+        if found:
+            raise _Stop(found)
         return own['text']
     got = base_files.read_file(repo, commit, scope_reconcile.POLICY_PATH, run)
     why = project_rules.neither(got[1])
@@ -258,14 +286,12 @@ def _log_inputs(repo, commit, task_id, log, read, engine=None):
     run = _memo(gitread.run if read is None else read)
     contract, _ = _value(base_inputs.contract_at(repo, commit, task_id, run), 'contract')
     deps, iv, budgets = _needs(contract)
-    policy = _policy_text(repo, commit, run)
-    constitution = _value(base_files.read_file(repo, commit, scope_reconcile.CONSTITUTION_PATH, run),
-                          scope_reconcile.CONSTITUTION_PATH)['text']
+    policy = _policy_text(repo, commit, run, contract)
     out = {'dependencies': _value(execution.task_states(log, deps), 'log'),
            'observed_read_set': None,
            'budget_use': _budget_use(log, task_id, budgets),
            'intent_current': _intent_current(repo, commit, run, list(iv)),
-           'articles': _articles(constitution),
+           'articles': _constitution(repo, commit, run),
            'risk_rules': _risk_rules(policy),
            'policy_version': _policy_version(policy)}
     if not set(out) <= (resume_check if engine is None else engine).INPUT_KEYS:

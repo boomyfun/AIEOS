@@ -13,7 +13,8 @@ import random
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import base_files, base_inputs, conformance, context_compiler, contract_path, eventlog, gitread, writer
+from aieos_bootstrap import base_files, base_inputs, conformance, context_compiler, contract_path, eventlog, gitread
+from aieos_bootstrap import project_constitution, writer
 
 HERE = pathlib.Path(__file__).resolve()
 ROOT = str(HERE.parents[2])
@@ -408,6 +409,23 @@ class TASK082AC5Sources(Base):
             self.refused(call(log=good_log(rec))[0])
         doubled = dict(FILES, **{'docs/pre-genesis/constitution.md': CONSTITUTION + '### INV-001 · x · y\n'})
         self.refused(call(doubled)[0])
+
+    def test_the_articles_of_a_project_s_own_constitution(self):
+        """TASK-082 AC5 as TASK-385 AC2 adds to it: with a constitution.yaml each applicable article's lines there are
+        given, with the fixed file there too and without it; an id that it does not hold, or a file out of the form,
+        gives findings and never the fixed file's block."""
+        block = ('  - id: %s\n    category: security\n    rule: "x"\n    check: deterministic\n    severity: blocking')
+        own = 'version: v1\nconstitution:\n' + '\n'.join(block % a for a in ('INV-001', 'INV-002', 'INV-003')) + '\n'
+        name = project_constitution.CONSTITUTION_FILE
+        bare = {path: text for path, text in FILES.items() if path != 'docs/pre-genesis/constitution.md'}
+        for files in (FILES, bare):
+            value, findings = call(dict(files, **{name: own}))[0]
+            self.assertIsNone(findings, findings)
+            self.assertEqual(value['articles'], {a: block % a for a in ('INV-001', 'INV-002')})
+        found = self.refused(call(dict(FILES, **{name: own.replace('INV-002', 'INV-004')}))[0])
+        self.assertEqual(found, ['articles: INV-002 is not in ' + name])
+        found = self.refused(call(dict(FILES, **{name: own.replace('blocking', 'high')}))[0])
+        self.assertTrue(found[0].startswith(name + ': '), found)
 
     def test_components_and_interfaces(self):
         """TASK-082 AC5: one component per module, tags [], one interface per entry."""
@@ -816,7 +834,8 @@ class TASK082AC8Purity(Base):
     def test_imports_and_names(self):
         """TASK-082 AC8, amended by TASK-107 AC5 and TASK-267: the module imports exactly hashlib, re and base_files,
         contract_path, deferred_touch, gitread, records and resume_check, and uses exactly the names its contract lists
-        (contract_path's candidates and decide are the TASK-107 amendment; deferred_touch is TASK-267's)."""
+        (contract_path's candidates and decide are the TASK-107 amendment; deferred_touch is TASK-267's,
+        project_constitution TASK-385's)."""
         names = set()
         for n in ast.walk(self.tree()):
             if isinstance(n, ast.Import):
@@ -825,7 +844,7 @@ class TASK082AC8Purity(Base):
                 names |= {'%s.%s' % (n.module, a.name) for a in n.names}
         self.assertEqual(names, {'hashlib', 're', 'aieos_bootstrap.base_files', 'aieos_bootstrap.contract_path',
                                  'aieos_bootstrap.deferred_touch', 'aieos_bootstrap.gitread', 'aieos_bootstrap.intent_files',
-                                 'aieos_bootstrap.records',
+                                 'aieos_bootstrap.project_constitution', 'aieos_bootstrap.records',
                                  'aieos_bootstrap.resume_check'})
         used = {}
         for n in ast.walk(self.tree()):

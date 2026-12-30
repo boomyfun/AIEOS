@@ -15,12 +15,14 @@ values_uncovered (a list: what values_at could not give), reconcile (reconcile's
    It counts the calls and the bytes of each result's out. Once MAX_TRIGGER_READS calls have been made or more than
    MAX_TRIGGER_BYTES bytes counted, every later call is refused with a fixed result and the given read is not called.
 4. reconcile_values.values_at(repo, trigger_commit, log, read=<the counting read>, max_tasks=max_tasks). A refusal of
-   it is passed on unchanged with step "values"; a refused read gives step "bound"; an explicit empty list of articles
-   gives step "articles", since it would make the drift check silent. An uncovered entry for the decision matrix
-   (ref "intent_current"), or an entry "intent_current, <path>: <why>" whose why is neither "no_row" nor a text
-   ending " is missing" (the intent file or its content could not be read or decoded, or the matrix does not map
-   it: form, revisions, entity, argument; a missing intent file, whose why ends " is missing", is not of this
-   class), gives step "values" (task TASK-315): INTENT_FINDING, then at most 19 of those details. An entry
+   it is passed on unchanged with step "values", a missing or refused constitution of a project among them, so a start
+   ends there with the launcher's reason "stale_trigger" (task TASK-385); a refused read gives step "bound"; an
+   explicit empty list of articles gives step "articles", since it would make the drift check silent, unless it is
+   the statement of a project's own constitution that it has none (task TASK-385; project_constitution). An uncovered
+   entry for the decision matrix (ref "intent_current"), or an entry "intent_current, <path>: <why>" whose why is
+   neither "no_row" nor a text ending " is missing" (the intent file or its content could not be read or decoded, or the
+   matrix does not map it: form, revisions, entity, argument; a missing intent file, whose why ends " is missing", is
+   not of this class), gives step "values" (task TASK-315): INTENT_FINDING, then at most 19 of those details. An entry
    "intent_current, <path>: <why>" whose why is exactly "no_row" or ends " is missing" does not refuse step
    "values": it stays in values_uncovered, and what reaches stale.stale, through reconcile.reconcile, is the
    entity's absence from the task's intent_current (reconcile_values.values_at leaves the entity out).
@@ -35,7 +37,7 @@ read_log, and starts no process but through the read.
 Limits: the bound counts calls and the bytes of out, not time or the bytes of err, and the read that reaches the byte
 bound keeps its bytes; values_at keeps every result it reads until it returns, so the byte bound is also about the
 bound of that memory; the log is read once, but another writer may append before reconcile's appends (reconcile's own
-limit); the articles come from values_at (the self-build's policy path only). The bounds were sized from a measurement
+limit); the articles come from values_at. The bounds were sized from a measurement
 on real git with two DONE tasks (decision D-10148), not at the self-build's full count. MAX_TRIGGER_LOG_BYTES
 (16777216, decision D-11004 (2)) bounds the log; a log of exactly that many bytes is accepted.
 
@@ -47,6 +49,7 @@ import datetime
 import re
 
 from aieos_bootstrap import gitread
+from aieos_bootstrap import project_constitution
 from aieos_bootstrap import reconcile
 from aieos_bootstrap import reconcile_values
 from aieos_bootstrap import writer
@@ -171,7 +174,7 @@ def run_trigger(root, repo, trigger_commit, recorder, now, read=None, read_log=N
         if type(values) is not dict or type(values.get('articles')) is not list:
             return _result('refused', 'values', ['values: values_at gave values out of form'], uncovered)
         step = 'articles'
-        if values['articles'] == []:
+        if values['articles'] == [] and project_constitution.read(repo, trigger_commit, counter)['result'] != 'present':
             return _result('refused', 'articles', [EMPTY_ARTICLES], uncovered)
         step = 'reconcile'
         extra = {'drift_only': True} if drift_only else {}

@@ -338,8 +338,8 @@ class Base(unittest.TestCase):
 class AC1TheEntries(unittest.TestCase):
     def test_the_six_entries_follow_the_derive_entry_in_this_order(self):
         paths = evaluation_policy.EVIDENCE_DEFINING_PATHS
-        self.assertEqual(len(paths), 40)
-        self.assertEqual(len(set(paths)), 40)
+        self.assertEqual(len(paths), 42)
+        self.assertEqual(len(set(paths)), 42)
         self.assertEqual(paths[9], 'src/aieos_bootstrap/evaluation_derive.py')
         self.assertEqual(paths[10:22], NEW6 + ('src/aieos_bootstrap/evaluation_intake.py',
                                              'src/aieos_bootstrap/intent_map.py',
@@ -348,7 +348,8 @@ class AC1TheEntries(unittest.TestCase):
                                              'src/aieos_bootstrap/derived_facts.py',
                                              'src/aieos_bootstrap/derived_channel.py'))
         names = ('__init__', 'autonomy', 'contract_path', 'deferred_items', 'deferred_touch', 'eventlog',
-                 'gate_records', 'gitread', 'intent_files', 'records', 'recovery', 'resume_check', 'scope_drift', 'writer')
+                 'gate_records', 'gitread', 'intent_files', 'project_constitution', 'project_rules', 'records',
+                 'recovery', 'resume_check', 'scope_drift', 'writer')
         self.assertEqual(paths[22:], tuple('src/aieos_bootstrap/%s.py' % n for n in names)
                          + ('.aieos/intent/**', 'AIEOS-concept.md', 'docs/pre-genesis/measurement-protocol.md', 'docs/pre-genesis/measurements/**'))
 

@@ -22,7 +22,8 @@ The readers, each this task's choice where TASK-082's contract says so:
   SHA-256 must equal the contract_hash of the task's last task.approved, whose contract_version must equal the contract's.
 - resume_record: the payload of the task's last decision.execution, after that approval, CONTINUE or CONTINUE_WITH,
   naming the task, the contract_hash and the contract_version.
-- articles: each applicable article's block in docs/pre-genesis/constitution.md.
+- articles: each applicable article's block in the project's own constitution.yaml (project_constitution; task
+  TASK-385), or, where a project has no such file, as gov-AIEOS, in docs/pre-genesis/constitution.md.
 - components and interfaces: read from the read_set.interfaces entries "aieos_bootstrap.<module>.<name> ..." (one
   component per module, tags []), a departure from specification 6 :65 for the self-build; no schemas.
 - traced: each traces_to entry's file read whole. An entry of an id form (REQ-, SPEC-) is read by intent_files from
@@ -74,7 +75,8 @@ TASK-085 is to pass HEAD, read: TASK-085 takes the commit as an argument, which 
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, contract_path, deferred_touch, gitread, intent_files, records, resume_check
+from aieos_bootstrap import base_files, contract_path, deferred_touch, gitread, intent_files, project_constitution
+from aieos_bootstrap import records, resume_check
 
 MAX_FILES = 2000
 MAX_FILE_BYTES = 16777216
@@ -538,6 +540,14 @@ def _articles(state, record):
     if not (isinstance(con, dict) and isinstance(con.get('applicable'), list)
             and all(isinstance(a, str) for a in con['applicable'])):
         raise _Stop(['resume record: constitution.applicable is not a list of article ids'])
+    own = project_constitution.read(state['repo'], state['commit'], state['read'])
+    if own['result'] == 'refused':
+        raise _Stop(own['findings'])
+    if own['result'] == 'present':
+        gone = [a for a in con['applicable'] if a not in own['blocks']]
+        if gone:
+            raise _Stop(['articles: %s is not in %s' % (a, project_constitution.CONSTITUTION_FILE) for a in gone])
+        return {a: own['blocks'][a] for a in con['applicable']}
     lines = _read(state, CONSTITUTION_PATH).split('\n')
     out = {}
     for a in con['applicable']:
