@@ -3,6 +3,7 @@ and what is refused, and the read at a commit through a stand-in of base_files.r
 file; the only files read are this repository's policy file and its risk rules, with pathlib's read_bytes."""
 
 import pathlib
+import string
 import unittest
 from unittest import mock
 
@@ -23,7 +24,7 @@ class TheForm(unittest.TestCase):
     def test_the_rules_go_through_the_parser_of_the_present_rules(self):
         """TASK-383 AC1: a text in the form gives rules and a version that scope_reconcile reads as written, wherever
         the other keys of the file stand; the answer has exactly KEYS."""
-        for text in (GOOD, GOOD + ADAPTERS, ADAPTERS + GOOD, GOOD + 'granted_work: [drafting]\n'):
+        for text in (GOOD, GOOD + ADAPTERS, ADAPTERS + GOOD, GOOD + 'granted_work: [drafting]\n# "a", match: x\n'):
             got = project_rules.rules_text(text)
             self.assertEqual((set(got), got['result'], got['findings']), (set(project_rules.KEYS), 'present', []), text)
             self.assertEqual(scope_reconcile.rules_from_policy(got['text']),
@@ -31,6 +32,12 @@ class TheForm(unittest.TestCase):
                               {'match': ['app/**'], 'class': 'critical'}])
             self.assertEqual(scope_reconcile.policy_block(got['text'])[0], 'policy_version: v3')
         self.assertEqual(result(GOOD.replace('app/', 'risk_rules/')), 'present')  # a path may hold a key's name
+        for version in ('v1', 'v9', 'v10', 'v208'):
+            text = project_rules.rules_text(GOOD.replace('v3', version))['text']
+            self.assertEqual(scope_reconcile.policy_block(text)[0], 'policy_version: ' + version)
+        for risk in ('low', 'medium', 'high', 'critical'):
+            text = project_rules.rules_text(GOOD.replace('critical', risk))['text']
+            self.assertEqual(scope_reconcile.rules_from_policy(text)[1], {'match': ['app/**'], 'class': risk})
         for note in ('  # why', '#  - match: { paths: ["b/**"] }', '# risk_rules: none yet'):  # comments between rules
             self.assertEqual(project_rules.rules_text(GOOD.replace('  # why', note))['text'],
                              project_rules.rules_text(GOOD)['text'], note)
@@ -54,10 +61,12 @@ class TheForm(unittest.TestCase):
             'rules twice': version + 'risk_rules:\n' + rule + 'risk_rules:\n' + rule,
             'version twice': version + version + 'risk_rules:\n' + rule,
             'version zero': 'policy_version: v0\nrisk_rules:\n' + rule,
+            'a zero before the version': 'policy_version: v01\nrisk_rules:\n' + rule,
             'version words': 'policy_version: latest\nrisk_rules:\n' + rule,
             'a class of no kind': version + 'risk_rules:\n' + RULE % ('a.txt', 'none'),
             'no risk': version + 'risk_rules:\n' + rule + '  - match: { paths: ["b"] }\n',
             'two matches': version + 'risk_rules:\n  - match: { paths: ["b"] }\n' + rule,
+            'a rule in two halves': version + 'risk_rules:\n  - match: { paths: ["b"] }\n' + rule + '    risk: low\n',
             'no path': version + 'risk_rules:\n  - match: { paths: [] }\n    risk: low\n',
             'an unquoted path': version + 'risk_rules:\n  - match: { paths: [a.txt] }\n    risk: low\n',
             'tags': version + 'risk_rules:\n  - match: { component_tags: [auth] }\n    risk: high\n',
@@ -75,6 +84,7 @@ class TheForm(unittest.TestCase):
             'a key inside braces': '{ adapters: [], "risk_rules": [] }\n',
             'its colon on the next line': '{ adapters: [], risk_rules\n  : [] }\n',
             'an escape in a key': '"\\x72isk_rules": []\n', 'a long escape': '"policy_\\U00000076ersion": v1\n',
+            'a key with a quote in it': "risk'rules: []\n", 'a key with a digit in it': 'policy 2 version: v1\n',
             'a short escape': '"risk_\\u0072ules": []\n', 'a split key': '? "risk_\\\n  rules"\n: []\n',
             'a tag before a key': '? !!str\n  risk_rules\n: []\n',
             'an anchor before a key': '? &a\n  "policy_version"\n: v1\n',
@@ -86,6 +96,7 @@ class TheForm(unittest.TestCase):
             'rules and an indented key': version + 'risk_rules:\n' + rule + 'more:\n  risk_rules:\n',
             'a key behind a quoted text': '{ note: "a\n  # b", risk_rules: [] }\n',
             'one behind single quotes': "{ note: 'a\n# b' , policy_version: v1 }\n",
+            'one behind two blanks': '{ note: "a\n# b"  , risk_rules: [] }\n',
             'an escape behind a quoted text': '{ note: "a\n  # b", "\\x72isk_rules": [] }\n',
             'a key behind another blank': '{ note: a\n' + chr(0xA0) + '# b, risk_rules: [] }\n',
             'rules and one behind a text': version + 'risk_rules:\n' + rule + 'x: { y: "a\n# b", risk_rules: [] }\n',
@@ -112,13 +123,37 @@ class TheForm(unittest.TestCase):
             self.assertEqual(len(got['findings']), 1, name)
             self.assertTrue(got['findings'][0].startswith(project_rules.POLICY_FILE + ': '), name)
             self.assertNotIn('raised', got['findings'][0], name)
+        text = version + 'risk_rules:\n  - match: { paths: ["*", "*"] }\n    risk: low\n'
+        for k in range(len(text)):  # one character too many or too few, wherever it stands
+            for more in (' ' + text[k:], ',' + text[k:], text[k + 1:]):
+                if text[:k] + more != text[:-1]:  # without the last line feed it is in the form
+                    self.assertEqual(result(text[:k] + more), 'refused', text[:k] + more)
+        for key in ('risk_rules', 'policy_version'):  # one character as an escape, in a key alone and in a second one
+            for k in range(len(key)):
+                for form in ('\\x%02x', '\\x%02X', '\\u%04x', '\\u%04X', '\\U%08x', '\\U%08X'):
+                    for letter in (key[k], key[k].upper()):
+                        hidden = '{ "%s": [] }\n' % (key[:k] + form % ord(letter) + key[k + 1:])
+                        for text in (hidden, GOOD + 'x: ' + hidden):
+                            self.assertEqual(result(text), 'refused', text)
+        for digit in '0123456789abcdefABCDEF':  # with rules no escape is taken
+            for kind in 'xuU':
+                self.assertEqual(result(GOOD + 'note: "\\' + kind + digit + '"\n'), 'refused', kind + digit)
+        for code in (*range(10), *range(11, 32), *range(0x7F, 0xA0), 0xFEFF, 0x2028, 0x2029):
+            self.assertEqual(result(GOOD + 'note: ' + chr(code) + '\n'), 'refused', hex(code))
+        for code in range(33, 127):  # the first character after the rules; a # begins a comment
+            want = 'present' if chr(code).isalpha() or chr(code) in '_#' else 'refused'
+            self.assertEqual(result(GOOD + chr(code) + 'x: 1\n'), want, chr(code))
+        for word in ('match', 'Match ', '"match"', "'match'", "'MATCH'  "):
+            self.assertEqual(result(GOOD + 'more: [{ ' + word + ': x }]\n'), 'refused', word)
 
     def test_a_pattern_has_the_one_form(self):
         """TASK-383 AC2: a rule with a pattern out of the form of point 6 of the rules' section 2 is refused, also
         when a pattern in the form stands before it; patterns in the form are taken."""
-        good = ('*.md', 'Makefile', 'app/**', '**/x/**', '**', '.github/**', 'a-b_c.d/*.py', '..a/b..', '*')
+        good = ('*.md', 'Makefile', 'app/**', '**/x/**', '**', '.github/**', 'a-b_c.d/*.py', '..a/b..', '*',
+                string.ascii_letters + string.digits + '._-*')
         bad = ('/app/**', './app/**', 'app/', 'app//b', '../b', 'app/..', 'a/./b', 'app/**.py', '***', 'app/?.py',
                'app/{a}/**', '!app/**', 'C:/app/**', 'my app/**', 'app/** ', 'a,b', 'a]b', 'a"b', 'a\\b', '', chr(0xE9))
+        bad += ('app/.',) + tuple('a%sb' % c for c in ' ' + string.punctuation if c not in '._-*/')
         for patterns, want in ((good, 'present'), (bad, 'refused')):
             for path in patterns:
                 for paths in (path, 'x.txt", "' + path):
@@ -162,8 +197,9 @@ class TheRead(unittest.TestCase):
         self.assertEqual(got['text'], project_rules.rules_text(GOOD)['text'])
         for found in (['.' + 'aieos is missing'], [project_rules.POLICY_FILE + ' is missing']):
             self.assertEqual(self.read((None, found))['result'], 'absent', found)
-        self.assertEqual(self.read(({'blob': 'b' * 40, 'text': ADAPTERS}, None))['result'], 'absent')
-        self.assertEqual(self.read(({'blob': 'b' * 40, 'text': 'risk_rules: []\n'}, None))['result'], 'refused')
+        for text, want in ((ADAPTERS, 'absent'), ('risk_rules: []\n', 'refused')):
+            got = self.read(({'blob': 'b' * 40, 'text': text}, None))
+            self.assertEqual((got['result'], got['blob']), (want, None))
 
     def test_a_read_that_failed_is_not_an_absent_file(self):
         """TASK-383 AC2: any finding of the reader but the two of a missing file gives "refused" with that finding."""

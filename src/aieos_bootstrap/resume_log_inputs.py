@@ -45,7 +45,7 @@ The readers, each this task's choice where TASK-088's contract says so:
   closed.
 - Where the policy is read (task TASK-383; DEF-0271): risk_rules and policy_version come from the project's own policy
   file, project.yaml, when it states them (project_rules.read), and else, as for gov-AIEOS, from the fixed file
-  scope_reconcile.POLICY_PATH; a policy file that names one of the two keys and is not in their form fails closed.
+  scope_reconcile.POLICY_PATH; a policy file that cannot be read, or names one of the keys out of form, fails closed.
 
 Limits, stated (DEF-0100 carries those for specification 3's next revision): seven of the 22 inputs; observed_read_set
 is null; three budgets unreported, which check 8 lists as uncovered, and the retries limit a str that check 8 parses

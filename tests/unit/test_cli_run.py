@@ -1776,7 +1776,8 @@ class TASK383OwnRules(unittest.TestCase):
         """TASK-098 AC1 as TASK-383 AC3 adds to it: with a policy file that names no rules, or none, the answer is
         scope_reconcile.read_base's."""
         fixed = {scope_reconcile.POLICY_PATH: POLICY.encode('utf-8'), scope_reconcile.WORKFLOW_PATH: b'x\n'}
-        for files in (fixed, dict(fixed, **{OWN_FILE: b'adapters:\n'})):
+        for more in ({}, {OWN_FILE: b'adapters:\n'}, {writer.STATE_DIR + '/x': b'x\n'}):  # the last: no such file
+            files = dict(fixed, **more)
             read = GitStore(files).read
             self.assertEqual(launcher._run_base(REPO_DIR, HEAD, read), scope_reconcile.read_base(REPO_DIR, HEAD, read))
         self.assertEqual(self.classed({'a.txt': b'x\n'}, 'a.txt'),

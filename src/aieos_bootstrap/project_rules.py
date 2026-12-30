@@ -24,11 +24,12 @@ line is read for names, comment lines too, since what ends a comment there is no
 out first, since a text of two bytes a letter has one beside each letter;
 (r2) exactly one line ``risk_rules:`` and exactly one line ``policy_version: v<number>``, the number with no leading 0,
 and the line after that one does not begin with a space, since it would go on with the version. A key counts as named
-when its letters stand in the file one after the other, in any case, whatever stands between them: blanks, quotes,
-marks, line breaks. Outside the lines of (r4) each key is named once, by its line; so another spelling, a quoted, an
-indented, a split or a repeated key, a "?" before it, a value on its line and one inside { } are refused;
-(r3) in a file that names a key no character is written as an escape (a backslash, then x, u or U and a hexadecimal
-digit); so that an escape hides no key, the letters are counted with each whole escape read as its character;
+when its letters stand one after the other in the lines that are read, in any case, whatever stands between them:
+blanks, quotes, marks, line breaks. Outside the lines of (r4) each key is named once, by its line; so another spelling,
+a quoted, an indented, a split or a repeated key, a "?" before it, a value on its line and one inside { } are refused;
+(r3) in a file that names a key no line that is read holds an escape (a backslash, then x, u or U and a hexadecimal
+digit); so that an escape hides no key, the letters are counted with each whole escape read as its character; one above
+U+FFFFF stands for no letter and is counted as it is written;
 (r4) the rules are the lines after ``risk_rules:`` up to the next line that begins with no space and is no comment, in
 pairs of exactly ``  - match: { paths: ["<pattern>", ...] }`` and ``    risk: <low, medium, high or critical>``, one
 pair at least. A pattern has the form of point 6 of section 2 of gov-AIEOS's rules: names of letters a to z in either
@@ -59,7 +60,7 @@ _CONTROL = re.compile('[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\ufeff\\u2028\\u2029]'
 _NOT_LETTERS = re.compile('[^a-z]')
 _LETTERS = ('riskrules', 'policyversion')
 _ESCAPE = re.compile('\\\\[xuU][0-9a-fA-F]')
-_WHOLE = re.compile('\\\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U000([0-9a-fA-F]{5}))')  # an escape and its number
+_WHOLE = re.compile('\\\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U000([0-9a-fA-F]{5}))')  # one up to U+FFFFF
 _CLOSED = re.compile('["\'] *[,:\\]}]')  # the end of a quoted text, with more behind it
 _VERSION = re.compile('policy_version: v[1-9][0-9]*')
 _RULES = 'risk_rules:'
@@ -92,7 +93,7 @@ def _named(lines):
 
 
 def _read(raw):
-    """A line with each whole escape as the character it stands for (r3)."""
+    """A line with each whole escape up to U+FFFFF as the character it stands for (r3)."""
     return _WHOLE.sub(lambda m: chr(int(m.group(1) or m.group(2) or m.group(3), 16)), raw)
 
 
