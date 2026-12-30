@@ -5,8 +5,11 @@ records name, and the copy of the older engine. The status read is a stand-in th
 there. No test writes a file or starts a process of its own; Git runs only through gitread, and an equal Git read of a
 replay is made once (kept_read; DEF-0266).
 
-A further module, when the records have grown: a copy of this one under a name of that form, its PART the next number,
-and PARTS raised by one in each. test_the_parts_together_are_every_record fails until all of that is done."""
+A further module, when the records have grown: a copy of this one under a name of that form, with its own first words,
+its PART the next number, and PARTS raised by one in each. test_the_parts_together_are_every_record fails until the
+name, PART and PARTS are right; the first words no test reads. With three parts the record of line 113 is in the first
+one only from 46 replayed records on; before that test_the_first_part_holds_the_two_named_records of the first module
+fails, and has to be changed with the parts."""
 
 import json
 import pathlib
@@ -18,7 +21,7 @@ from aieos_bootstrap import base_files, decision_replay, gitread
 
 PART = 1
 # ---- from here to the closing line the text is the same in each part (TASK-381)
-PARTS = 2  # the number of these modules; each replays its own part of the decision records, together every one
+PARTS = 2  # the number of these modules; together they replay each decision record that the entry replays
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 PIN = '798b0e6f19b4316f428655992f618fa003453026c8c4632b9567439c473af5d7'
 # the engine that wrote the older real records, given as its copy (task TASK-294; DEF-0221 (ii))
@@ -42,7 +45,7 @@ def kept_read(repo, args, timeout=30):
 
 
 def entry_read(repo, args, timeout=30):
-    """kept_read, with a status read that prints nothing (the module docstring says why)."""
+    """kept_read, with a status read that prints nothing (the first module's docstring says why)."""
     if args[0] == 'status':
         return {'exit': 0, 'out': b'', 'err': b'', 'error': None}
     return kept_read(repo, args, timeout)
@@ -80,9 +83,9 @@ def part_of(indexes, number):
 class EntryPartTests(unittest.TestCase):
     def test_the_entry_replays_this_part_of_the_records(self):
         """TASK-381 AC1: the entry runs over the whole log and exits 0. Each record of this part goes through the
-        entry's own replay with real reads; a record of another part is answered "no finding" here, without a replay,
-        and is replayed by the module of that part. What the entry checks of the log itself is checked over the whole
-        log in each module."""
+        entry's own replay with the reads of entry_read; a record of another part is answered "no finding" here,
+        without a replay, and is replayed by the module of that part. The parts of the real list, put together, are the
+        list. The checks that the entry makes of the log before the records run over the whole log in each module."""
         everything = replayable(real_log())
         own, made, left = part_of(everything, PART), [], []
 
@@ -100,6 +103,7 @@ class EntryPartTests(unittest.TestCase):
             rc = decision_replay.main(argv, read=entry_read, out=lines.append)
         self.assertEqual(rc, 0, lines)
         self.assertTrue(own)
+        self.assertEqual([index for number in range(PARTS) for index in part_of(everything, number)], everything)
         self.assertEqual(made, own)
         self.assertEqual(sorted(made + left), everything)
         said = re.findall(r'(?m)^REPLAYED .*:([0-9]+) ok$', '\n'.join(lines))
@@ -114,7 +118,7 @@ class EntryPartTests(unittest.TestCase):
         numbers, blocks = [], set()
         for path in sorted(pathlib.Path(__file__).resolve().parent.glob('test_decision_replay_real_record*.py')):
             text = path.read_text(encoding='utf-8')
-            numbers += [int(x) for x in re.findall(r'(?m)^PART = ([0-9]+)\b', text)]
+            numbers += [int(x) for x in re.findall(r'(?m)^PART = ([0-9]+)$', text)]
             block, _ = text.split('\n' + OPENING, 1)[1].split('\n' + CLOSING, 1)
             blocks.add(block)
         self.assertEqual(sorted(numbers), list(range(PARTS)))

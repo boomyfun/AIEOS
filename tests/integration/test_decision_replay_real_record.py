@@ -4,17 +4,21 @@ base_files and gitread (the repository root is taken from this file's path), and
 that wrote it; the engine given is the checked tree's, whose SHA-256 must be the pinned one. The command-line entry is run over the same repository with the real reads, except the status read,
 which is a stand-in that prints nothing: a CI checkout may hold untracked files that earlier steps made, which the entry's own tree
 check would count, and that check has its own unit tests. No test writes a file or starts a process of its own; Git runs only through
-gitread. Within this module an equal Git read of a replay is made once (kept_read; DEF-0266), except in the test that gives no read. The record needs the repository's history: a shallow clone fails this test, as it should. The whole-repository assertion of the
-entry (exit 0) holds only while every decision record of the tree can be replayed. Task TASK-236 (DEF-0191): the entry is given the
+gitread. Within this module an equal Git read of a replay is made once (kept_read; DEF-0266), except in the test that
+gives no read. The record needs the repository's history: a shallow clone fails this test, as it should. The assertion
+that the entry exits 0 holds only while every decision record of this module's part can be replayed.
+Task TASK-236 (DEF-0191): the entry is given the
 governor pin, as the CI's replay step gives it, so a decision.acceptance record is replayed too (line 113, of TASK-233); its evaluated
 commit is on the branch task/TASK-233, which the checkout must hold. A decision.execution record of an older engine replays through its byte-identical copy when the copy is given (task TASK-291; DEF-0210);
-a change of the pin here needs that copy only for a record of the engine that PIN replaced: since task TASK-294 (DEF-0100 point A4; DEF-0221 (ii)) the real records
+a change of the pin here needs that copy only for a record of the engine that PIN replaced: since task TASK-294
+(DEF-0100 point A4; DEF-0221 (ii)) the older real records, line 13 among them,
 are those of the engine HISTORICAL_PIN, replayed with its copy given as historical= and as --historical-engine, and without the copy they fail with the finding
 of the missing loader; the engine that PIN replaced at task TASK-326 wrote no record (TASK-326 contract, D7), so that change needed no new copy;
 a decision.acceptance record of another governor than the pinned one is replayed when its copy is given by --historical-governor, which this module does not give.
 Task TASK-381 (DEF-0275): the records are split over the modules named test_decision_replay_real_record*.py, so that
 each ends within the local 110-second cap; this one holds the first part (EntryPartTests) and the tests of single
-records and pins."""
+records and pins. In EntryPartTests a stand-in answers for each record of another part, so its exit 0 says nothing of
+those records; the module of their part replays them."""
 
 import hashlib
 import json
@@ -30,7 +34,7 @@ RECORD_LINE = 13
 ACCEPTANCE_LINE = 113
 
 # ---- from here to the closing line the text is the same in each part (TASK-381)
-PARTS = 2  # the number of these modules; each replays its own part of the decision records, together every one
+PARTS = 2  # the number of these modules; together they replay each decision record that the entry replays
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 PIN = '798b0e6f19b4316f428655992f618fa003453026c8c4632b9567439c473af5d7'
 # the engine that wrote the older real records, given as its copy (task TASK-294; DEF-0221 (ii))
@@ -54,7 +58,7 @@ def kept_read(repo, args, timeout=30):
 
 
 def entry_read(repo, args, timeout=30):
-    """kept_read, with a status read that prints nothing (the module docstring says why)."""
+    """kept_read, with a status read that prints nothing (the first module's docstring says why)."""
     if args[0] == 'status':
         return {'exit': 0, 'out': b'', 'err': b'', 'error': None}
     return kept_read(repo, args, timeout)
@@ -92,9 +96,9 @@ def part_of(indexes, number):
 class EntryPartTests(unittest.TestCase):
     def test_the_entry_replays_this_part_of_the_records(self):
         """TASK-381 AC1: the entry runs over the whole log and exits 0. Each record of this part goes through the
-        entry's own replay with real reads; a record of another part is answered "no finding" here, without a replay,
-        and is replayed by the module of that part. What the entry checks of the log itself is checked over the whole
-        log in each module."""
+        entry's own replay with the reads of entry_read; a record of another part is answered "no finding" here,
+        without a replay, and is replayed by the module of that part. The parts of the real list, put together, are the
+        list. The checks that the entry makes of the log before the records run over the whole log in each module."""
         everything = replayable(real_log())
         own, made, left = part_of(everything, PART), [], []
 
@@ -112,6 +116,7 @@ class EntryPartTests(unittest.TestCase):
             rc = decision_replay.main(argv, read=entry_read, out=lines.append)
         self.assertEqual(rc, 0, lines)
         self.assertTrue(own)
+        self.assertEqual([index for number in range(PARTS) for index in part_of(everything, number)], everything)
         self.assertEqual(made, own)
         self.assertEqual(sorted(made + left), everything)
         said = re.findall(r'(?m)^REPLAYED .*:([0-9]+) ok$', '\n'.join(lines))
@@ -126,7 +131,7 @@ class EntryPartTests(unittest.TestCase):
         numbers, blocks = [], set()
         for path in sorted(pathlib.Path(__file__).resolve().parent.glob('test_decision_replay_real_record*.py')):
             text = path.read_text(encoding='utf-8')
-            numbers += [int(x) for x in re.findall(r'(?m)^PART = ([0-9]+)\b', text)]
+            numbers += [int(x) for x in re.findall(r'(?m)^PART = ([0-9]+)$', text)]
             block, _ = text.split('\n' + OPENING, 1)[1].split('\n' + CLOSING, 1)
             blocks.add(block)
         self.assertEqual(sorted(numbers), list(range(PARTS)))
