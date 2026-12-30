@@ -1,0 +1,148 @@
+# Task contract TASK-383 (piece B of v0.2, first task: another project's own risk rules are the ones that aieos run and the start check read; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-30; the next free id after TASK-382).
+# Authority: docs/plan/v0.2-plan.md, revision 5, row B and line 99; DEF-0271, entry of 2026-12-29 (D-11903 (3)); specification 7 section 3 (for a product project the rules are those of its own project.yaml); specification 2 section 7 (the keys policy_version and risk_rules); D-12017, ruling (6); the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 8 paths. src/aieos_bootstrap/project_rules.py: new, reads a project's own rules from its policy file at a commit and gives "present", "absent" or "refused". src/aieos_bootstrap/launcher.py: run_task's default reader of the rules asks it first; three sentences of the docstring; no line that stood there moves. src/aieos_bootstrap/resume_log_inputs.py: the two inputs risk_rules and policy_version ask it first. tests/unit/test_project_rules.py: new. tests/unit/test_cli_run.py, test_launcher.py, test_resume_log_inputs.py and tests/integration/test_writer_files.py: new cases, the lists of imports, one stand-in, one citation of a line.
+# THE FORM, by lines and not as YAML: exactly one line "policy_version: v<number>" and exactly one line "risk_rules:", then pairs of a line '  - match: { paths: ["<pattern>", ...] }' and a line "    risk: <class>", one pair at least. Specification 2 section 7 names the keys and their meaning and leaves the fixed form to the task that builds a reader, as it did for deferred_flow; the revision that writes this form down follows the landing. Rules by component tags or by touches are refused: no reader knows the components of another project.
+# ABSENT, NOT GUESSED: "absent" is only a missing policy file or one that names neither key. Then both callers read the fixed file as before, so gov-AIEOS changes nothing, and a project with neither is refused in the words of before. A file that names a key and is out of form, or that could not be read, is "refused" and never leads to another file.
+# WHAT IT LOOSENS, for another project: a path that its own rules class low gets the class low, so aieos run makes a single task where it made a drafting task before (no class). The rules are read at the commit, so uncommitted ones do not count. For the self-build nothing: its policy file names neither key, in none of its versions in the history of main.
+# WHAT STILL STOPS ANOTHER PROJECT: the start check's inputs stop next at the constitution (docs/pre-genesis/constitution.md), and the launcher reads the check's own source in the project (src/aieos_bootstrap/resume_check.py). Both need words of specifications 2 and 3 first; they are the next tasks of piece B. The evaluation, the reconciliation, the scope check and its review still read the fixed file.
+# SPECIFICATIONS: none changes before this code; see THE FORM.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. Expected to fail, since the base's files stand in no reader of a project's own rules or hold the old lists of imports: in tests/integration/test_writer_files.py test_init_then_run, test_the_same_intent_under_another_name; in tests/unit/test_cli_run.py test_callees_default_at_call_time; in tests/unit/test_launcher.py test_the_import_sets; in tests/unit/test_resume_log_inputs.py test_the_import_sets. Any other failing base test is a stop.
+# EVALUATOR PATHS: all 8 paths match both evaluator lists of the workflow (src/aieos_bootstrap/**, tests/unit/**, tests/integration/**), so the push is reported as an evaluator change.
+# GENESIS: no path of the write set is named in docs/genesis/genesis-charter-v9.md.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'launcher[.]py|resume_log_inputs|project_rules|risk-rules-gov|risk_rules|policy_version|run_task|_run_class|read_base|test_cli_run|test_launcher|test_writer_files' -- 'docs/Deferred/DEF-*.md'; 60 files, sha256 of that list 863e7e91193994a9c469ca46c36c174e123975a066c9984cc68ab994c8ce541c; 18 of them open.
+#   DEF-0030: not taken (3): its open points are the collect step and the workflow, each its own contract.
+#   DEF-0031: not taken (3): its texts wait for the Genesis amendment of the plan's section 8.
+#   DEF-0092: not taken (4): it waits for a change of the hook or the workflow.
+#   DEF-0100: not taken (3): the inputs with no full source wait for specification 3's next revision; where the rules come from is no point of it.
+#   DEF-0101: not taken (3): a detector of a change made and undone during a session needs a design.
+#   DEF-0105: its event comes, since run_task changes; taken in part (AC5): two sentences of launcher.py on the tasks folder that are out of date. Not taken: the ignore rule that aieos init could write for another project, (3), a later task of piece B, which also settles what init writes there; the state commit, (3), piece D.
+#   DEF-0131: not taken (3): the rounds of a mending and answers to a session are piece D's.
+#   DEF-0139: not taken (4): it waits for a change of claude_starter.py or of the workflow.
+#   DEF-0157: its event comes, since a caller it names changes; not taken (3): half-written records need their own design (piece D). No append and no write of run_task changes here.
+#   DEF-0213: not taken (3): the log's protection against a changed line.
+#   DEF-0233: not taken (4): recovery's walk is not changed and none of its figures is reached.
+#   DEF-0237: its event comes, since two files it names are in the write set; not taken (3): its point (3) needs a design, and its point (1) alone would not close it.
+#   DEF-0248: not taken (4): it waits for a contract that holds done.py or the done path of cli.py.
+#   DEF-0256: not taken (3): four readers need one reading of an entry that ends in "/".
+#   DEF-0265: taken in part (AC5): the stale citation in tests/integration/test_writer_files.py. Its point on tests/unit/test_cli_run.py changes together with cli.py, which this task does not hold.
+#   DEF-0269: not taken (4): it waits for a change of _run_kept_path or _run_contract; neither is changed.
+#   DEF-0271: taken in part (AC1 to AC3): of the fixed paths in its entry of 2026-12-29, the risk rules for aieos run and for the start check. It stays open: the constitution, the check's own source, the evaluation, the repository and the starter's paths.
+#   DEF-0273: not taken (3): the launched session is pieces A and C.
+# DEF-0195, which the search does not find and D-12017 names: not taken (4): it waits for the mechanism of DEF-0194 (piece F).
+# TOUCH LIST (point (6) (b)): the items above; specification 2 section 7 and specification 7 section 3 (a revision after the landing); src/aieos_bootstrap/scope_reconcile.py, whose parser reads the rules of every project and which does not change.
+# BATCH (point (6) (c)): the second accepted task of batch 38, if it is accepted; it closes no item.
+# SIZE (rule 15): by script on the scratch trial: outside tests 3 files, 164 added and 15 removed lines. Tests: 5 files, 227 added and 13 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: high, risk high, as row B of the plan and by the rules of the base for every path. The change touches the evaluator (GOV-003). owner_kept_act is false: no secret, token, setting or permission; no path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high; no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: dated lines on DEF-0105, DEF-0265 and DEF-0271; the roadmap, with the tasks of piece B in order. Then, its own decision, the revision of specifications 2 and 7 that writes the form down.
+# KNOWN LIMITS: (1) After this task another project still cannot start a session. (2) A project without rules of its own is sent to gov-AIEOS's fixed path; a file there would be taken for its rules, as before this task. (3) If gov-AIEOS's own policy file ever gained the two keys, run and the start check would read them while the evaluation went on with the fixed file; that file is of class critical and an evaluator path. (4) The form is read by lines: a key indented below another key, or a line after "---", is judged as a line. (5) That a pattern is well formed is judged where a rule is used. (6) The trial on a made-up project and the comparison of the self-build's results are scratch runs and no tests of the repository. (7) aieos init writes no rules, so a person or an AI must state them; what init offers is a later task of piece B. (8) No floor is set under a project's own rules: they may class any path low, the project's own tests and checks among them. What holds without them, and does not change: run refuses every write path under the project-state directory, so no task that it makes can change the rules, and the statement owner_kept_act false is refused for the files that _run_kept_path lists. Whether some paths need a floor is weighed with the revision of the specifications, the next task of piece B.
+task: TASK-383
+contract_version: v1
+task_type: implementation
+objective: >-
+  In a project that is not AIEOS itself, aieos run and the inputs of the start check use the risk rules that the project
+  states in its own policy file, and nothing changes for AIEOS's own development.
+traces_to:
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/specs/spec-07-cli-and-zero-friction-path.md
+  - docs/Deferred/DEF-0271-aieos-evaluate-reads-one-fixed-repository-and-gov-aieos-sources-only.md
+input_state:
+  base_commit: 1bb5fafd197df064b9d4f3445fd3144c345f130c
+  depends_on: [TASK-382]
+  intent_versions:
+    docs/specs/spec-02-aieos-file-format.md: efd212ca0bae479166bb2dc83a7eee2d8a7b4c87b1c2c6d07a4fb5bf47be8998
+    docs/specs/spec-07-cli-and-zero-friction-path.md: 33ed119dffa9605f7af92e45f08680730445307b74c501ca552cfb993afe57d9
+    docs/Deferred/DEF-0271-aieos-evaluate-reads-one-fixed-repository-and-gov-aieos-sources-only.md: ba13b32c4ba64bc0130c3f24323c57a96b8c4bdfdd5c7ab90e662448e670a0d3
+write_set:
+  paths:
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/project_rules.py
+    - src/aieos_bootstrap/resume_log_inputs.py
+    - tests/integration/test_writer_files.py
+    - tests/unit/test_cli_run.py
+    - tests/unit/test_launcher.py
+    - tests/unit/test_project_rules.py
+    - tests/unit/test_resume_log_inputs.py
+read_set:
+  paths:
+    - .aieos/project.yaml
+    - docs/Deferred/DEF-0271-aieos-evaluate-reads-one-fixed-repository-and-gov-aieos-sources-only.md
+    - docs/plan/v0.2-plan.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - src/aieos_bootstrap/adapter_declaration.py
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/scope_drift.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - src/aieos_bootstrap/writer.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      In a project whose policy file states its rules in the form above, aieos run gives a write set the class of those rules
+      and a path that they do not name no class, and log_inputs gives those rules and their version, each read at the commit;
+      a file at gov-AIEOS's fixed path does not change that. Tests hold it for both callers.
+  - AC2: >-
+      A policy file that names one of the two keys and is out of the form, or that could not be read, is refused with a finding
+      that names it: run gives no class and says why, log_inputs gives no inputs, and neither reads the fixed file in its place.
+      Each departure from the form that the tests plant is refused, and each check of the form that is taken out fails a test.
+  - AC3: >-
+      A project with no policy file, or one that names neither key, is read as before, words of refusal included. For
+      gov-AIEOS a script shows, at four commits of main, that the class of every tracked path and the inputs of the newest
+      contracts are byte for byte those of the base's code; every version of its policy file on main reads as "absent".
+  - AC4: >-
+      On a made-up project with none of gov-AIEOS's files, init, a policy file with own rules, run and approve work without a
+      model session, and the inputs of the start check pass the rules and stop at the constitution by its name.
+  - AC5: >-
+      The docstrings are true of the code at the commit: the two sentences of DEF-0105, the citation of DEF-0265 and every new
+      one. No line of launcher.py that stood at the base moves. No other module of the core changes.
+  - AC6: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address; the whole suite, one module per run, in a clone, passes; the rule steps, bandit and
+      pyflakes, as the workflow runs them, are clean; the local G0 names TASK-383 and passes its scope.
+  - AC7: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-383; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside those named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC8: >-
+      Reviews and limits, stated at acceptance: a review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair. Each brief gives the diff of every commit and asks by name whether a file out of form can be read as
+      absent, whether a rule can be read as milder than it is written, and whether anything changes for gov-AIEOS. The items
+      taken in part get a dated Log line; each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC6]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC7, AC8, INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
