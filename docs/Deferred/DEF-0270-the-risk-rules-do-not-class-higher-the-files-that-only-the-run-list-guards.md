@@ -24,3 +24,4 @@ Grep over docs/Deferred, pattern `CLAUDE\.local|AGENTS\.md|\.mcp\.json|CODEOWNER
 
 ## Log
 - 2026-12-26: opened (D-11569).
+- 2026-12-30 (session 4f6b121c; decided by: decision agent (A41, A51), D-12034): the question is answered in the text: the floor of specification 2 section 10b (revision 62) makes the files named under What critical for every project, this repository included, by one rule that the core adds; the risk rules themselves are not changed. By a trial it changes the class of no file that is here today and of none of the 27 recorded start decisions that name a commit and a runtime. Not built: task 3a of piece B builds it, and this item is closed with that task's acceptance. Status and Blocks v0.1 are unchanged.
