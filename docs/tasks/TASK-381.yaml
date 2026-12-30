@@ -1,0 +1,126 @@
+# Task contract TASK-381 (the replay of the project's real decision records is split over two test modules, so that each ends within the local 110 second cap: DEF-0275; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-30; the next free id after TASK-380).
+# Authority: DEF-0275; D-11983, ruling (7); D-11995, ruling (7), third point; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT CHANGES: 2 test files, no file outside tests. tests/integration/test_decision_replay_real_record.py keeps its tests of single records and pins and replays the first part of the records. tests/integration/test_decision_replay_real_record_2.py is new and replays the second part.
+# WHICH OF THE TWO WAYS OF DEF-0275, AND WHY: the first, the split. It halves the time of one module and can be repeated: a further module is a copy with the next number. The second way, fewer starts of Git, would change src/aieos_bootstrap, the reader on which the CI's replay step rests. Equal reads are already made once (TASK-346), and what is left are reads of single objects, one start each, so it could save a constant share only and would need new forms in gitread.py.
+# EVERY RECORD STAYS REPLAYED: the two modules together replay each record that the one module replayed before; AC2 and AC3 show it, and a test fails when a part is missing, doubled or left behind. The CI's INV-010 step, which replays the whole log in one run on every push, is not changed.
+# WHAT ONE TEST LOSES: before, one test ran the entry with every record truly replayed. Now that test, in each module, runs the entry over the whole log, but the records of the other part are answered "no finding" by a stand-in, without a replay. The whole run in one process is then done by the CI's step alone, and by hand where a decision asks for it.
+# PRECEDENT: D-10455 gave the tests of the older engine their own module for the same cap (test_decision_replay_historical_record.py).
+# NOT IN THIS TASK: src, the workflow, the time limit of a local run, any other module.
+# BASE TESTS: no src file changes, so no failing base test is expected in the GOV-003 step. One is a stop.
+# EVALUATOR PATHS: both paths match the evaluator lists of the workflow (tests/**), so the push is reported as an evaluator change (GOV-003).
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'decision_replay|real_record|kept_read|110[- ]second' -- 'docs/Deferred/DEF-*.md'; 27 files, sha256 of that list 5daa82705efccc64ac2f71c4a73cae5e3afcd14784138b026a95aa1edaeab8dc; 8 of them open.
+#   DEF-0137: not taken (5): it stays open for the test gaps of decision_replay_texts and for wording in src; neither is touched.
+#   DEF-0139: not taken (5): it tells of a suite run in one command that met the cap once; the suite has since been run one module at a time.
+#   DEF-0165: not taken (5): wording in files that this task does not change.
+#   DEF-0188: not taken (5): it is about a guard that does not see a copy bound in a dynamic way; no such copy is made here.
+#   DEF-0213: not taken (3): it needs a log that shows tampering.
+#   DEF-0233: not taken (3): the recovery of a start is another program and piece D's.
+#   DEF-0265: not taken (5): its point on this module is done (TASK-346); its open points stand in src files that this task does not change.
+#   DEF-0275: taken (AC1 to AC4).
+# TOUCH LIST (point (6) (b)): the items above. DEF-0266 and DEF-0161, which name the same kind of limit, are done.
+# BATCH (point (6) (c)): the fifth accepted task of batch 37, if it is accepted; it closes one item.
+# SIZE (rule 15): outside tests 0 files. Tests, by script on the scratch trial: 2 files, 223 added and 23 removed lines.
+# CHANGE CLASS: the evaluator changes (GOV-003: tests/**), risk high, declared above the class of the path (rule R2, tests/**: medium), as TASK-372. owner_kept_act is false; no path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high.
+# LOOSENS: no gate, class or evidence. What the test of the entry gives up is said above under WHAT ONE TEST LOSES.
+# OWED AFTER THE LANDING, by the records commit: DEF-0275 closes with a dated line and the times measured.
+# KNOWN LIMITS: (1) the time of each module still grows with the records; the split gives room and no bound, and nothing warns before the cap is near. (2) The two modules together do a little more work than the one did, since each reads the log and runs the entry's checks of the log itself. (3) The parts are cut by the count of the records and not by their cost, so one part may take longer. (4) The middle part of both modules is the same text twice, since no test module may import another; a test compares the two. (5) The times are of this machine.
+task: TASK-381
+contract_version: v1
+task_type: implementation
+objective: >-
+  Each test module that replays the project's real decision records ends within the local 110 second cap with room to
+  spare, and together the modules replay every record that the one module replayed before.
+traces_to:
+  - docs/Deferred/DEF-0275-the-replay-test-of-the-real-record-nears-the-local-cap-again.md
+input_state:
+  base_commit: d667ea96d9aad4cfb4cd2e0af7ad65d6525cadfd
+  depends_on: []
+  intent_versions:
+    docs/Deferred/DEF-0275-the-replay-test-of-the-real-record-nears-the-local-cap-again.md: 73ef1927f36c56253b554609a02ee46f3be298bb97e8fc87e63f5aa4d76825b7
+write_set:
+  paths:
+    - tests/integration/test_decision_replay_real_record.py
+    - tests/integration/test_decision_replay_real_record_2.py
+read_set:
+  paths:
+    - docs/Deferred/DEF-0275-the-replay-test-of-the-real-record-nears-the-local-cap-again.md
+    - .github/workflows/aieos-checks.yml
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/gitread.py
+    - tests/integration/test_decision_replay_historical_record.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/**
+  - tests/conformance/**
+  - tests/property/**
+  - tests/unit/**
+  - tests/run_tests.py
+constitution: [INV-002, INV-003, INV-007, INV-010, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      In each module one test runs the replay entry over the whole real log, with the two pins and the older engine given,
+      and wants exit 0. Each record of the module's own part goes through the entry's own replay function, once and in
+      order; a record of another part is answered by a stand-in without a replay. The test compares the records that were
+      replayed with the part, both kinds together with every record that is no violation-path record, and the lines and the
+      count that the entry prints with that same list.
+  - AC2: >-
+      In each module one test wants that the modules of this name are as many as PARTS says, that their numbers run from 0
+      without a gap or a double, that the text between the two marked lines is the same in each, and that the parts of a list
+      put together are the list.
+  - AC3: >-
+      The first module keeps every other test of the base with its assertions, and one more test shows that the records of
+      lines 13 and 113 are in its part. No module imports another test module, writes a file or starts a process of its own.
+      A planted difference in the replay of one record fails the module of that record's part and leaves the other green.
+      Planted changes each fail a test: the same number in two modules, a different PARTS in one, PARTS raised in both with no
+      third module, and a cut that leaves a record out.
+  - AC4: >-
+      At the code commit, in a clean clone, one module per process, nothing else running: each of the two modules ends with
+      exit 0 in at most 75 seconds by the printed times; a time-out is not a pass. The acceptance gives both times, the number
+      of records of each part and the last times of the module before the split.
+  - AC5: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no file outside the
+      write set changes; no added line holds CR, tab, a non-ASCII character, a token or an address; the whole suite, one
+      module per run, in a clone, passes; the rule steps, bandit and pyflakes, as the workflow runs them, are clean; the
+      local G0 names TASK-381 and passes its scope.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-381; OPS-002 reports 0
+      owner-kept paths; the log shows both modules among the tests that ran and the INV-010 step's replay of the whole log;
+      the expected shape is written before the push. CI of main after the landing succeeds.
+  - AC7: >-
+      Reviews, stated at acceptance: a Haiku 5.5 review and a decision_agent_review. Each review brief gives the diff of every
+      commit and asks by name whether a record can go without a replay in both modules, and whether any code ends the
+      process early, prints test-result lines, replaces the runner or writes files that a later step reads (D-11784 (3)).
+      DEF-0275 gets a dated Log line; each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 2h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3]}
+  - {gate: G3, check: constitution, args: [AC4, AC5, AC6, AC7, INV-002, INV-003, INV-007, INV-010, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
