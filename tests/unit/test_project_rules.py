@@ -1,6 +1,6 @@
 """Unit tests of aieos_bootstrap.project_rules (task TASK-383): the one form of a project's own rules, what is absent
 and what is refused, and the read at a commit through a stand-in of base_files.read_file. No test runs Git or writes a
-file; the only files read are this repository's policy file and its risk rules, with pathlib's read_bytes."""
+file; the only file read is this repository's policy file, with pathlib's read_bytes."""
 
 import pathlib
 import string
@@ -63,6 +63,9 @@ class TheForm(unittest.TestCase):
             'version zero': 'policy_version: v0\nrisk_rules:\n' + rule,
             'a zero before the version': 'policy_version: v01\nrisk_rules:\n' + rule,
             'version words': 'policy_version: latest\nrisk_rules:\n' + rule,
+            'a digit of another script': 'policy_version: v1' + chr(0x661) + '\nrisk_rules:\n' + rule,
+            'a first digit of another script': 'policy_version: v' + chr(0x661) + '\nrisk_rules:\n' + rule,
+            'a line of another blank': version + 'risk_rules:\n' + rule + chr(0xA0) + '\n' + rule,
             'a class of no kind': version + 'risk_rules:\n' + RULE % ('a.txt', 'none'),
             'no risk': version + 'risk_rules:\n' + rule + '  - match: { paths: ["b"] }\n',
             'two matches': version + 'risk_rules:\n  - match: { paths: ["b"] }\n' + rule,
@@ -98,8 +101,11 @@ class TheForm(unittest.TestCase):
             'one behind single quotes': "{ note: 'a\n# b' , policy_version: v1 }\n",
             'one behind two blanks': '{ note: "a\n# b"  , risk_rules: [] }\n',
             'an escape behind a quoted text': '{ note: "a\n  # b", "\\x72isk_rules": [] }\n',
+            'rules and an escape behind one': version + 'risk_rules:\n' + rule + 'x: ["a\n# b", "\\x72isk_rules"]\n',
+            'an escaped line feed in a key': '"risk_\\x0arules": []\n',
             'a key behind another blank': '{ note: a\n' + chr(0xA0) + '# b, risk_rules: [] }\n',
             'rules and one behind a text': version + 'risk_rules:\n' + rule + 'x: { y: "a\n# b", risk_rules: [] }\n',
+            'one behind a text before them': '"a\n# b": risk_rules\n' + version + 'risk_rules:\n' + rule,
             'one behind a text in the rules': version + 'risk_rules:\n' + rule + '# b", risk_rules: []\n' + rule,
             'a rule that lost its indent': version + 'risk_rules:\n' + rule + (RULE % ('app/**', 'high'))[2:],
             'a rule behind another blank': version + 'risk_rules:\n' + rule + chr(0xA0) + RULE % ('app/**', 'high'),
@@ -140,8 +146,8 @@ class TheForm(unittest.TestCase):
                 self.assertEqual(result(GOOD + 'note: "\\' + kind + digit + '"\n'), 'refused', kind + digit)
         for code in (*range(10), *range(11, 32), *range(0x7F, 0xA0), 0xFEFF, 0x2028, 0x2029):
             self.assertEqual(result(GOOD + 'note: ' + chr(code) + '\n'), 'refused', hex(code))
-        for code in range(33, 127):  # the first character after the rules; a # begins a comment
-            want = 'present' if chr(code).isalpha() or chr(code) in '_#' else 'refused'
+        for code in (*range(33, 127), 0xE9, 0x661):  # the first character after the rules; a # begins a comment
+            want = 'present' if chr(code) in string.ascii_letters + '_#' else 'refused'
             self.assertEqual(result(GOOD + chr(code) + 'x: 1\n'), want, chr(code))
         for word in ('match', 'Match ', '"match"', "'match'", "'MATCH'  "):
             self.assertEqual(result(GOOD + 'more: [{ ' + word + ': x }]\n'), 'refused', word)

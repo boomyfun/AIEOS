@@ -11,8 +11,9 @@ never the working tree) and gives a mapping with exactly result, blob, text and 
 
 What a caller does with "absent" is the caller's: the two that exist, resume_log_inputs and launcher.run_task, then read
 the fixed file of gov-AIEOS (scope_reconcile.POLICY_PATH) as before this task, so nothing changes for the self-build,
-whose policy file names neither key, and a project that has neither file is still refused. "Refused" is never read as
-"absent": a file that means to state rules and fails the form does not send a caller to another file.
+whose policy file names neither key, and a project that has neither file gets what it got before: no inputs from the
+first, no class from the second. "Refused" is never read as "absent": a file that means to state rules and fails the
+form does not send a caller to another file.
 
 The text given for "present" is the project's own lines put into the form that the present readers of the rules take
 (a section "## 3. The rules" with one yaml block: scope_reconcile.rules_from_policy and policy_block), so the rules of
