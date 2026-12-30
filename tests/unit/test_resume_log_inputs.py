@@ -428,6 +428,9 @@ class TASK088AC5Articles(Base):
         self.refused(run(repo, head))
 
 
+FLOOR_READ = {'match': {'paths': list(scope_reconcile.FLOOR_PATHS)}, 'risk': 'critical'}
+
+
 class TASK088AC6Rules(Base):
     def test_rules_and_version(self):
         """TASK-088 AC6: each rule as {match: {paths: [...]}, risk: class} in order, a component_tags rule as its
@@ -437,7 +440,7 @@ class TASK088AC6Rules(Base):
         value = self.good(run(repo, head))
         rules = value['risk_rules']
         self.assertEqual(rules, [{'match': {'paths': ['docs/specs/**']}, 'risk': 'medium'},
-                                 {'match': {'paths': ['src/**', 'tests/**']}, 'risk': 'high'}])
+                                 {'match': {'paths': ['src/**', 'tests/**']}, 'risk': 'high'}, FLOOR_READ])
         self.assertEqual(value['policy_version'], 'v9')
         outside = {'contract': {'risk': 'low', 'write_set': {'paths': ['docs/x.md']}}, 'risk_rules': rules}
         self.assertEqual(resume_check._task_risk(outside), ('low', ['docs/x.md']))
@@ -463,9 +466,10 @@ class TASK088AC6Rules(Base):
 
 
 OWN = '.' + 'aieos/project.yaml'
-OWN_RULES = ('policy_version: v2\nrisk_rules:\n  - match: { paths: ["*.txt"] }\n    risk: low\n'
+OWN_RULES = ('policy_version: v2\nrisk_rules:\n  - match: { paths: ["*.md"] }\n    risk: low\n'
              '  - match: { paths: ["app/**"] }\n    risk: high\n')
-OWN_READ = [{'match': {'paths': ['*.txt']}, 'risk': 'low'}, {'match': {'paths': ['app/**']}, 'risk': 'high'}]
+OWN_READ = [{'match': {'paths': ['*.md']}, 'risk': 'low'}, {'match': {'paths': ['app/**']}, 'risk': 'high'},
+            FLOOR_READ]
 
 
 class TASK088AC6OwnRules(Base):
@@ -489,6 +493,8 @@ class TASK088AC6OwnRules(Base):
                      OWN_RULES.replace('low', 'none'), ' ' + OWN_RULES.replace('\n', '\n '),
                      OWN_RULES.replace('  - match: { paths: ["app', '- match: { paths: ["app'),  # a strict rule astray
                      OWN_RULES.replace('"app', '"/app'),  # one that would match no file
+                     OWN_RULES.replace('*.md', '**'), OWN_RULES.replace('*.md', 'app/*.py'),  # low below the floor
+                     OWN_RULES.replace('app/**', 'src'), OWN_RULES.replace('app/**', 'docs/specs'),  # a folder alone
                      OWN_RULES.replace('\n', '\r'), '"\\x72isk_rules": []\n', '? "risk_\\\n  rules"\n: []\n'):
             repo, base, head = world(files={OWN: text})
             found = self.refused(run(repo, head))
@@ -504,14 +510,28 @@ class TASK088AC6OwnRules(Base):
             repo, base, head = world(files={OWN: text})
             self.assertEqual(self.good(run(repo, head)), plain)
 
-    def test_neither_file_is_refused_as_before(self):
-        """TASK-088 AC6 as TASK-383 adds to it: with no rules of its own and no fixed file a project is refused with the
-        words of before."""
+    def test_a_rule_below_the_floor_in_the_fixed_file_is_named(self):
+        """TASK-088 AC6 as TASK-384 AC1 adds to it: the floor holds for the fixed file too, and the finding names the
+        rule, the path and the least class."""
+        low = policy(rules=['  - match: { paths: ["docs/**"] }', '    risk: low', '  - match: { paths: ["src/**"] }',
+                            '    risk: low'])
+        repo, base, head = world(files={'docs/specs/risk-rules-gov-aieos.md': low})
+        found = self.refused(run(repo, head))
+        self.assertEqual(len(found), 1, found)
+        self.assertIn('rule 2 gives low to "src/**"', found[0])
+        self.assertIn('medium', found[0])
+
+    def test_neither_file_says_what_to_write(self):
+        """TASK-088 AC6 as TASK-383 and TASK-384 AC5 add to it: with no rules of its own and no fixed file a project is
+        refused, and the finding names its own file and the lines to write there."""
         repo = Repo()
         base = repo.commit({'a.txt': 'x\n'}, message='base')
         head = repo.commit({'a.txt': 'x\n', 'docs/tasks/%s.yaml' % TASK: contract(base, IV)}, [base], 'head')
-        self.assertEqual(self.refused(run(repo, head)),
-                         ['docs/specs/risk-rules-gov-aieos.md: docs/specs is missing'])
+        found = self.refused(run(repo, head))
+        self.assertEqual(len(found), 1, found)
+        self.assertTrue(found[0].startswith(OWN + ' states no risk rules; '), found)
+        for words in ('policy_version: v1', 'risk_rules:', '  - match: { paths: [', '    risk: low'):
+            self.assertIn(words, found[0])
 
 
 class TASK088AC7Output(Base):

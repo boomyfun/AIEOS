@@ -314,7 +314,7 @@ def _block(text):
     return lines[start + 1:end]
 
 
-def rules_from_policy(text):
+def _written_rules(text):
     """AC4: the policy's risk_rules in the governor's form, each exactly {match, class}; an entry out of form is passed
     on as the refused rule, and a block or a risk_rules key that cannot be found gives the single refused rule."""
     block = _block(text)
@@ -512,3 +512,39 @@ def reconcile_scope(root, repo, commit, values, recorder, now, read=None, read_l
             return _result('refused', 'append', ['append: the writer gave %r for %s' % (outcome, _shown(eid))] + extra,
                            appended, duplicate, detected, exempt, uncovered, facts)
     return _result('reconciled', None, [], appended, duplicate, detected, exempt, uncovered, facts)
+
+
+# ---- The floor (task TASK-384; specification 2 section 10b; DEF-0270) ----
+
+FLOOR_PATHS = (writer.STATE_DIR + '/**', '.github/**', '**/.claude/**', '**/.claude-plugin/**', 'CLAUDE.md',
+               'CLAUDE.local.md', 'AGENTS.md', '.mcp.json', 'CODEOWNERS', '.env', '.env.*', '**/migrations/**',
+               '**/contracts/**')
+
+
+def _for_texts(pattern):
+    """Whether a rule may give a pattern low: it begins with docs/, or its last name ends in .md."""
+    return pattern.startswith('docs/') or pattern.rpartition('/')[2].endswith('.md')
+
+
+def _below_floor(rule):
+    """The first pattern to which a rule gives low against the floor, or None."""
+    return next((p for p in rule['match'] if not _for_texts(p)), None) if rule['class'] == 'low' else None
+
+
+def rules_from_policy(text):
+    """The rules of a policy's text for every reader of them: the ones it states (_written_rules), with the floor. A
+    rule that gives low to a pattern that is not for texts becomes the refused rule. When no rule is refused and there
+    is one at least, the floor's own rule stands behind them: critical for FLOOR_PATHS. An empty list stays empty, so
+    that a reader still sees that no rule was stated. The floor judges the place and the name of a path, never what the
+    file holds, and FLOOR_PATHS is not complete (specification 2 section 10b names what is not on it)."""
+    rules = [r if _below_floor(r) is None else dict(REFUSED_RULE) for r in _written_rules(text)]
+    if rules and all(r['class'] is not None for r in rules):
+        rules.append({'match': list(FLOOR_PATHS), 'class': 'critical'})
+    return rules
+
+
+def floor_findings(text):
+    """One finding for each rule of a policy's text that is refused because it gives low against the floor."""
+    return ['rule %d gives low to "%s"; low is only for a path that begins with docs/ or whose last name ends in .md, '
+            'and medium is the least for any other' % (n, _below_floor(rule))
+            for n, rule in enumerate(_written_rules(text), 1) if _below_floor(rule) is not None]

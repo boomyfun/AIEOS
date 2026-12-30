@@ -11,7 +11,7 @@ import pathlib
 import re
 import unittest
 
-from aieos_bootstrap import eventlog, gitread, records, scope_drift, scope_reconcile
+from aieos_bootstrap import eventlog, gitread, records, scope_drift, scope_reconcile, writer
 
 SRC = pathlib.Path(__file__).resolve().parents[2] / 'src' / 'aieos_bootstrap' / 'scope_reconcile.py'
 NOW = datetime.datetime(2026, 10, 15, 9, 0, 0, tzinfo=datetime.timezone.utc)
@@ -308,12 +308,57 @@ class BaseRead(unittest.TestCase):
 
 class PolicyFacts(unittest.TestCase):
     def test_the_rules_are_translated_into_match_and_class_only(self):
-        """TASK-034 AC4: every entry becomes exactly {match, class}; component_tags give src/** and tests/**."""
+        """TASK-034 AC4: every entry becomes exactly {match, class}; component_tags give src/** and tests/**; the
+        floor's own rule stands last (TASK-384)."""
         rules = scope_reconcile.rules_from_policy(POLICY_TEXT)
-        self.assertEqual(len(rules), 7)
+        self.assertEqual(len(rules), 8)
+        self.assertEqual(rules[7], {'match': list(scope_reconcile.FLOOR_PATHS), 'class': 'critical'})
         self.assertTrue(all(set(r) == {'match', 'class'} for r in rules))
         self.assertEqual(rules[0], {'match': ['docs/**', '*.md'], 'class': 'low'})
         self.assertEqual(rules[2], {'match': ['src/**', 'tests/**'], 'class': 'high'})
+
+    def test_the_floor(self):
+        """TASK-034 AC4 as TASK-384 AC1 and AC2 add to it: a rule that gives low to a path that is not for texts, a tags
+        rule among them, is the refused rule and is named by floor_findings; behind rules that are all in form stands
+        the floor's own; a list with a refused rule and an empty list get none."""
+        text = '## 3. The rules\n\n```yaml\nrisk_rules:\n  - match: { %s }\n    risk: %s\n```\n'
+        for match in ('**', '*', 'app/**', 'Docs/**', 'docs*/**', 'docs', '*md', '**/docs/**', 'x.md/**',
+                      'docs/**", "a.py'):
+            given = text % ('paths: ["%s"]' % match, 'low')
+            self.assertEqual(scope_reconcile.rules_from_policy(given), [scope_reconcile.REFUSED_RULE], match)
+            found = scope_reconcile.floor_findings(given)
+            self.assertEqual(len(found), 1, match)
+            self.assertIn('rule 1 gives low to "%s"' % match.split('"')[-1], found[0])
+            self.assertIn('medium is the least', found[0])
+            for risk in ('medium', 'high', 'critical'):
+                other = text % ('paths: ["%s"]' % match, risk)
+                self.assertEqual(scope_reconcile.rules_from_policy(other)[0]['class'], risk, match)
+                self.assertEqual(scope_reconcile.floor_findings(other), [])
+        for match in ('docs/**', '*.md', 'docs/a.py', 'app/*.md', '**/*.md', 'docs/**/x'):
+            given = text % ('paths: ["%s"]' % match, 'low')
+            self.assertEqual(scope_reconcile.rules_from_policy(given), [
+                {'match': [match], 'class': 'low'}, {'match': list(scope_reconcile.FLOOR_PATHS), 'class': 'critical'}])
+        tags = text % ('component_tags: [auth]', 'low')
+        self.assertEqual(scope_reconcile.rules_from_policy(tags), [scope_reconcile.REFUSED_RULE])
+        self.assertEqual(scope_reconcile.rules_from_policy('## 3. The rules\n\n```yaml\nrisk_rules:\n```\n'), [])
+
+    def test_what_the_floor_raises_and_what_it_does_not_see(self):
+        """TASK-034 AC4 as TASK-384 AC2 adds to it: a fixed path is critical at the depth that specification 2 section
+        10b gives it, over a rule that classes docs/** and *.md low. Its two limits, shown and not closed: a program
+        below docs/ stays low, and so does a text that steers an AI and is not on the list; a folder called contracts
+        for another reason is critical."""
+        rules = scope_reconcile.rules_from_policy('## 3. The rules\n\n```yaml\nrisk_rules:\n'
+                                                  '  - match: { paths: ["docs/**", "*.md"] }\n    risk: low\n```\n')
+        self.assertEqual([r['class'] for r in rules], ['low', 'critical'])
+        for path in (writer.STATE_DIR + '/project.yaml', '.github/x.yml', '.claude/a.md', 'app/.claude/a.md',
+                     'docs/.claude-plugin/plugin.json', 'CLAUDE.md', 'docs/CLAUDE.md', 'app/CLAUDE.local.md',
+                     'docs/AGENTS.md', 'x/.mcp.json', 'docs/CODEOWNERS', '.env', 'docs/.env', 'docs/.env.local',
+                     'migrations/1.sql', 'docs/x/migrations/1.md', 'docs/contracts/a.md'):
+            self.assertEqual(scope_drift.path_class(rules, path), 'critical', path)
+        for path in ('docs/tool.py', 'docs/build.sh', 'GEMINI.md', 'docs/copilot-instructions.md', 'app/contract.md'):
+            self.assertEqual(scope_drift.path_class(rules, path), 'low', path)
+        for path in ('app/a.py', 'app/key.pem', 'app/' + writer.STATE_DIR + '/x', 'docs.txt'):
+            self.assertIsNone(scope_drift.path_class(rules, path), path)
 
     def test_an_entry_out_of_form_is_passed_on_as_the_refused_rule(self):
         """TASK-034 AC4: an unknown match key, an unknown class, an entry without its risk line, a block or key that
@@ -458,7 +503,7 @@ class TheCall(unittest.TestCase):
 
     def test_claims_gets_the_contracts_and_the_rules(self):
         """TASK-034 AC5 and TASK-034 AC6: claims gets the write set of a contract whose bytes hash to the task's last
-        task.approved event, and the seven risk rules of the policy, in their order."""
+        task.approved event, and the seven risk rules of the policy, in their order, with the floor's."""
         repo, p, c = world(['src/x.py'], trailer='AIEOS-Task: TASK-090')
         mem = Memory()
         approve(mem, 'TASK-090', CONTRACT)
@@ -477,7 +522,8 @@ class TheCall(unittest.TestCase):
             {'match': ['docs/plan/**', 'docs/WORKING-RECORDS.md'], 'class': 'high'},
             {'match': ['**/contracts/**'], 'class': 'critical'},
             {'match': ['docs/pre-genesis/**', 'docs/specs/**'], 'class': 'critical'},
-            {'match': ['.github/**'], 'class': 'critical'}])
+            {'match': ['.github/**'], 'class': 'critical'},
+            {'match': list(scope_reconcile.FLOOR_PATHS), 'class': 'critical'}])
 
 
 class TheAppend(unittest.TestCase):
@@ -517,7 +563,7 @@ class TheResult(unittest.TestCase):
         out, _ = run(repo, c)
         self.assertEqual(tuple(out), scope_reconcile.RESULT_KEYS)
         self.assertEqual(tuple(out['facts']), scope_reconcile.FACT_KEYS)
-        self.assertEqual(out['facts']['rules'], 7)
+        self.assertEqual(out['facts']['rules'], 8)
         self.assertEqual(out['uncovered'], sorted(out['uncovered'], key=lambda u: (u['ref'], u['detail'])))
         self.assertEqual(out['facts']['contracts'], {'TASK-090': 'no task.approved event',
                                                      'TASK-091': 'no task.approved event'})
@@ -987,9 +1033,10 @@ class MergesAndEventIds(unittest.TestCase):
 
 class Naming(unittest.TestCase):
     def test_every_test_names_its_criteria(self):
-        """TASK-034 AC14, TASK-035 AC7 and TASK-176 AC6 (as amended by TASK-228 AC5 and TASK-229 AC5): every test
-        function of this module names "TASK-034 ACn", "TASK-035 ACn", "TASK-176 ACn", "TASK-228 ACn" or "TASK-229 ACn"
-        (at least one) in its own docstring, and no other task's AC in qualified form."""
+        """TASK-034 AC14, TASK-035 AC7 and TASK-176 AC6 (as amended by TASK-228 AC5, TASK-229 AC5 and TASK-384 AC1):
+        every test function of this module names "TASK-034 ACn", "TASK-035 ACn", "TASK-176 ACn", "TASK-228 ACn",
+        "TASK-229 ACn" or "TASK-384 ACn" (at least one) in its own docstring, and no other task's AC in qualified
+        form."""
         # The loaded classes' docstrings are read, not this file (TASK-034 AC14: the tests open only package sources).
         tests = [(cls.__name__, name, getattr(cls, name).__doc__ or '') for cls in list(globals().values())
                  if isinstance(cls, type) and issubclass(cls, unittest.TestCase) for name in vars(cls)
@@ -998,7 +1045,8 @@ class Naming(unittest.TestCase):
         for cls_name, name, doc in tests:
             named = set(re.findall(r'(TASK-\d+) AC', doc))
             self.assertTrue(named, (cls_name, name))
-            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-176', 'TASK-228', 'TASK-229'}, (cls_name, name))
+            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-176', 'TASK-228', 'TASK-229', 'TASK-384'},
+                                 (cls_name, name))
 
 
 if __name__ == '__main__':

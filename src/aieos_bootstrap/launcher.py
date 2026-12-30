@@ -368,8 +368,8 @@ limit).
 
 run_task (task TASK-098; `aieos run`, specification 7 section 3 :30, specification 1 section 12) records the intent
 as a claim and makes and records one task; it returns a mapping with exactly RUN_KEYS and never raises an Exception.
-It drafts nothing and runs no model: it classes the literal write set at the base by the project's own rules
-(project_rules, TASK-383), else scope_reconcile.read_base's, by scope_drift.path_class, each path as it is and in its
+It drafts nothing and runs no model: it classes the literal write set at the base by the project's own rules (refused
+ones give none; project_rules), or read_base's if it has none, by scope_drift.path_class, each path as it is and in its
 lowercased form against the rules with their patterns lowercased, failing closed to no class; a low class gives a
 single task from a fixed template, anything else a drafting task from another fixed template, both ending owner_kept_act: true, or owner_kept_act: false
 when the caller states the text false (task TASK-115: accepted only with source_class decision_agent, and refused when
@@ -933,7 +933,7 @@ def start(root, repo, task_id, adapter_name, holder, recorder, now, expires_at, 
         inputs, code_sha256, found = _inputs(repo, head, task_id, log, read, adapter_name, max_risk, view)
         if found:
             return _result('refused', 'inputs', found, session_id, head, gone=gone)
-        gone = list(gone) + _granted_reading(repo, head, inputs, read)
+        gone = list(gone) + _granted_reading(repo, head, inputs, read) + _rule_lines(repo, head, read)
         step = 'start'
         started = start(root, task_id, session_id, holder, inputs, code_sha256, expires_at, recorder, now,
                         start_session=start_session, read_log=read_log, append=append, grant=grant, release=release,
@@ -2480,20 +2480,20 @@ def _run_class(read_base, read, root, head, write):
     try:
         base = read_base(root, head, read)
     except Exception as exc:
-        return None, ['class: the policy at the base was not read (%s)' % _run_why(exc)]
+        return None, ['class: ' + _run_why(exc)]
     try:
         rules = scope_reconcile.rules_from_policy(base['policy'])
         if not rules or any(rule.get('class') not in RISKS for rule in rules):
-            return None, ["class: the policy's rules are not in form"]
+            return None, _run_unfit(base['policy'])
         lowered = [{'match': [p.lower() for p in rule['match']], 'class': rule['class']} for rule in rules]
         best = None
         for path in write:
             both = [scope_drift.path_class(rules, path), scope_drift.path_class(lowered, path.lower())]
             if None in both:
-                return None, ['class: %s matches no rule' % path]
+                return None, ['class: %s matches no rule' % path] + list(base.get('told', ()))
             cls = max(both, key=RISKS.index)
             best = cls if best is None or RISKS.index(cls) > RISKS.index(best) else best
-        return best, []
+        return best, list(base.get('told', ()))
     except Exception as exc:
         return None, ['class: a step raised %s' % type(exc).__name__]
 
@@ -2677,20 +2677,45 @@ def run_task(root, task_id, intent, source_class, who, write, clock, read=None, 
 
 
 class _rules_refused(Exception):
-    """The project's own policy file was not read, or names its rules and is out of their form (task TASK-383)."""
+    """The project's own rules were not read, are refused, or stand in neither place (tasks TASK-383, TASK-384)."""
 
 
 def _run_base(root, head, read):
-    """run_task's read_base when none is given (task TASK-383; DEF-0271): the rules of the project's own policy file at
-    the head (project_rules); a file that names none, or no file, gives scope_reconcile.read_base's answer as before."""
+    """run_task's read_base when none is given (task TASK-383; DEF-0271), by the three answers of project_rules.read:
+    "present" gives the project's own rules at the head and the lines on patterns that meet no file; "refused" raises
+    with its findings; "absent" gives scope_reconcile.read_base's answer, and where the fixed file is missing too, a
+    raise that says what to write."""
     own = project_rules.read(root, head, read)
     if own['result'] == 'refused':
         raise _rules_refused('; '.join(own['findings']))
     if own['result'] == 'present':
-        return {'policy_blob': own['blob'], 'policy': own['text']}
-    return scope_reconcile.read_base(root, head, read)
+        return {'policy_blob': own['blob'], 'policy': own['text'],
+                'told': project_rules.unmet(root, head, own['text'], read)}
+    try:
+        return scope_reconcile.read_base(root, head, read)
+    except Exception:
+        why = project_rules.neither(base_files.read_file(root, head, scope_reconcile.POLICY_PATH, read)[1])
+        if why is None:
+            raise
+        raise _rules_refused(why) from None
 
 
 def _run_why(exc):
-    """What _run_class says of a failed read: the findings on the project's own rules, else the exception's type."""
-    return str(exc) if isinstance(exc, _rules_refused) else type(exc).__name__
+    """What _run_class says when it got no rules: the finding on the project's own rules, which were not read, are
+    refused or are not there; for any other failure, that the policy was not read, and the exception's type."""
+    if isinstance(exc, _rules_refused):
+        return "the project's own rules give no class (%s)" % exc
+    return 'the policy at the base was not read (%s)' % type(exc).__name__
+
+
+def _run_unfit(policy):
+    """What _run_class says of rules that hold a refused one: the floor's findings (task TASK-384), else the form."""
+    return ['class: ' + f for f in scope_reconcile.floor_findings(policy)] or [
+        "class: the policy's rules are not in form"]
+
+
+def _rule_lines(repo, head, read):
+    """Step 6b (task TASK-384): start's lines on the patterns of a project's own rules that meet no file at the head;
+    none for rules from the fixed file. They refuse nothing."""
+    own = project_rules.read(repo, head, read)
+    return project_rules.unmet(repo, head, own['text'], read) if own['result'] == 'present' else []

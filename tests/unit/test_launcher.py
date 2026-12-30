@@ -56,6 +56,16 @@ def contract(base, depends, risk='high'):
     return '\n'.join(lines) + '\n'
 
 
+LOW_POLICY = POLICY.replace('src/**', 'docs/**').replace('risk: medium', 'risk: low')
+
+
+def low_contract(base):
+    """A contract of risk low that writes one page below docs/, the kind of path that a rule may class low
+    (TASK-384)."""
+    return contract(base, (), 'low').replace('write_set:\n  paths:\n    - src/aieos_bootstrap/mod.py',
+                                             'write_set:\n  paths:\n    - docs/page.md')
+
+
 def raw_tree(text):
     """The cat-file tree bytes of a tree held as its cat-file -p text (TASK-284)."""
     raw = b''
@@ -137,7 +147,10 @@ class Repo:
         if args[0] == 'rev-list':
             return ok((' '.join([oid] + self.parents.get(oid, [])) + '\n').encode('ascii'))
         if args[0] == 'diff-tree':
-            return ok(b''.join(p.encode('utf-8') + b'\x00' for p in self._changed(oid)))
+            # against the empty tree, which no commit here holds, every file (TASK-384)
+            whole = args[-2] != '--root' and args[-2] not in self.objects
+            return ok(b''.join(p.encode('utf-8') + b'\x00' for p in (sorted(self.files[oid]) if whole
+                                                                    else self._changed(oid))))
         if args[1] == '-t':
             return ok((self.objects[oid][0] + '\n').encode('ascii'))
         if args[1] == 'tree':
@@ -1305,14 +1318,14 @@ class TASK086AC1Declaration(Base):
         self.assertEqual(r['reason'], 'declaration')
         for name in ('read_log', 'start', 'start_session', 'append', 'grant'):
             self.assertEqual(c.of(name), [], name)
-        # TASK-188 AC3, the granted case: a task of risk low, with the policy's rule for src/** set to low, as
+        # TASK-188 AC3, the granted case: a task of risk low, a page below docs/ that the policy's rule classes low, as
         # test_a_low_declaration_and_the_task_risk builds it
         repo = Repo()
         base = repo.commit({'src/aieos_bootstrap/mod.py': 'X = 1\n'}, message='base')
         tree = {'src/aieos_bootstrap/mod.py': 'X = 1\n', 'docs/specs/s.md': S_TEXT,
                 'docs/pre-genesis/constitution.md': CONSTITUTION,
-                'docs/specs/risk-rules-gov-aieos.md': POLICY.replace('risk: medium', 'risk: low'),
-                'src/aieos_bootstrap/resume_check.py': RC_TEXT, 'docs/tasks/%s.yaml' % TASK: contract(base, (), 'low')}
+                'docs/specs/risk-rules-gov-aieos.md': LOW_POLICY,
+                'src/aieos_bootstrap/resume_check.py': RC_TEXT, 'docs/tasks/%s.yaml' % TASK: low_contract(base)}
         repo.head = repo.commit(tree, [base], 'head')
         c = calls_for(repo, approved_log(repo))
         fake, seen = served('adapters:\n' + item)
@@ -1369,14 +1382,14 @@ class TASK086AC1Declaration(Base):
         task of risk low passes check 7 and is granted, a task of risk medium gets check 7 fired and the decision
         "STOP: runtime insufficient", no grant; the tier in the inputs is the declaration's."""
         # The setup of the first half: the stand-in policy classes src/** medium, so a contract that writes under src/**
-        # is a medium task whatever it declares; here the same tree has the policy's rule for src/** set to low, so the
-        # task is of class low and its declared risk is low.
+        # is a medium task whatever it declares; here the policy's one rule classes docs/** low and the contract writes
+        # a page there, so the task is of class low and its declared risk is low.
         repo = Repo()
         base = repo.commit({'src/aieos_bootstrap/mod.py': 'X = 1\n'}, message='base')
         tree = {'src/aieos_bootstrap/mod.py': 'X = 1\n', 'docs/specs/s.md': S_TEXT,
                 'docs/pre-genesis/constitution.md': CONSTITUTION,
-                'docs/specs/risk-rules-gov-aieos.md': POLICY.replace('risk: medium', 'risk: low'),
-                'src/aieos_bootstrap/resume_check.py': RC_TEXT, 'docs/tasks/%s.yaml' % TASK: contract(base, (), 'low')}
+                'docs/specs/risk-rules-gov-aieos.md': LOW_POLICY,
+                'src/aieos_bootstrap/resume_check.py': RC_TEXT, 'docs/tasks/%s.yaml' % TASK: low_contract(base)}
         repo.head = repo.commit(tree, [base], 'head')
         c = calls_for(repo, approved_log(repo))
         r = launch(c, max_risk='low', stub=('end',))
@@ -1712,6 +1725,19 @@ class TASK374GrantedReading(Base):
 
     def record(self, c):
         return next(call[1][2] for call in c.of('append') if call[1][1] == 'decision.execution')
+
+    def test_a_start_tells_a_rule_that_meets_nothing(self):
+        """TASK-086 AC1, as TASK-384 AC4 adds to it: with rules in the project's own policy file, one of them for a
+        misspelt folder, the start is granted as before and its answer names the rule and the path; with the rules in
+        the fixed file only, no such line is there."""
+        own = ('policy_version: v1\nrisk_rules:\n  - match: { paths: ["docs/**"] }\n    risk: low\n'
+               '  - match: { paths: ["src/**", "scr/**"] }\n    risk: high\n')
+        for text, want in ((own, 1), ('', 0)):
+            r, _ = self.launch(self.world(self.LIST + self.GRANT + text))
+            self.assertEqual(r['result'], 'granted', r['findings'])
+            told = [f for f in r['findings'] if f.startswith('policy: ')]
+            self.assertEqual(len(told), want, told)
+            self.assertTrue(all('rule 2 of ' in f and '"scr/**"' in f for f in told), told)
 
     def test_a_granted_drafting_task_is_leased(self):
         """TASK-086 AC1, as TASK-374 AC3 adds to it: with the grant at HEAD the drafting task of aieos run, risk

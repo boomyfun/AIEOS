@@ -40,12 +40,14 @@ The readers, each this task's choice where TASK-088's contract says so:
   lowercase words joined by ", ", else null. A constitution with no such heading, or an id twice, fails closed.
 - risk_rules: scope_reconcile.rules_from_policy at the commit, each {match, class} given as {match: {paths: match},
   risk: class}; a component_tags rule thus comes as its TAGS_MATCH paths (src/** and tests/**), the risk rules' point
-  3 reading; a refused rule (class null) fails closed.
+  3 reading; a refused rule (class null) fails closed. The floor's own rule comes last (TASK-384), and a rule below the
+  floor is one of the refused, with the floor's finding.
 - policy_version: the value of the one "policy_version: <v>" line of scope_reconcile.policy_block's lines, or fail
   closed.
 - Where the policy is read (task TASK-383; DEF-0271): risk_rules and policy_version come from the project's own policy
   file, project.yaml, when it states them (project_rules.read), and else, as for gov-AIEOS, from the fixed file
-  scope_reconcile.POLICY_PATH; a policy file that cannot be read, or names one of the keys out of form, fails closed.
+  scope_reconcile.POLICY_PATH; a policy file that cannot be read, or names one of the keys out of form, fails closed;
+  when neither place has rules, the finding says what to write in the project's own file (TASK-384).
 
 Limits, stated (DEF-0100 carries those for specification 3's next revision): seven of the 22 inputs; observed_read_set
 is null; three budgets unreported, which check 8 lists as uncovered, and the retries limit a str that check 8 parses
@@ -221,7 +223,8 @@ def _risk_rules(text):
     out = []
     for n, rule in enumerate(scope_reconcile.rules_from_policy(text)):
         if rule.get('class') is None or not isinstance(rule.get('match'), list):
-            raise _Stop(['risk rules: rule %d is refused by rules_from_policy' % (n + 1)])
+            raise _Stop(['risk rules: %s' % f for f in scope_reconcile.floor_findings(text)]
+                        or ['risk rules: rule %d is refused by rules_from_policy' % (n + 1)])
         out.append({'match': {'paths': list(rule['match'])}, 'risk': rule['class']})
     return out
 
@@ -243,8 +246,11 @@ def _policy_text(repo, commit, run):
         raise _Stop(own['findings'])
     if own['result'] == 'present':
         return own['text']
-    return _value(base_files.read_file(repo, commit, scope_reconcile.POLICY_PATH, run),
-                  scope_reconcile.POLICY_PATH)['text']
+    got = base_files.read_file(repo, commit, scope_reconcile.POLICY_PATH, run)
+    why = project_rules.neither(got[1])
+    if why is not None:
+        raise _Stop([why])
+    return _value(got, scope_reconcile.POLICY_PATH)['text']
 
 
 def _log_inputs(repo, commit, task_id, log, read, engine=None):

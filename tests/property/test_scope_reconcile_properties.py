@@ -141,7 +141,8 @@ class Properties(unittest.TestCase):
         """TASK-034 AC15, TASK-034 AC6, TASK-034 AC7 and TASK-228 AC5 (DEF-0061 t1): the event is appended exactly when
         claims, given the facts the oracle states for the first parent and the contracts whose hash the log approves,
         returns one; detected, exempt and the contract facts agree; every kind of case occurs."""
-        self.assertEqual(scope_reconcile.rules_from_policy(POLICY_TEXT), RULES)
+        self.assertEqual(scope_reconcile.rules_from_policy(POLICY_TEXT), RULES + [
+            {'match': list(scope_reconcile.FLOOR_PATHS), 'class': 'critical'}])
         self.assertEqual(scope_reconcile.evaluator_from_workflow(WORKFLOW_TEXT), EVALUATOR)
         rng = random.Random(3401)
         seen = dict.fromkeys(['matched', 'hash differs', 'no value given', 'no task.approved event', 'no trailer',

@@ -975,7 +975,8 @@ class RunEndToEnd(unittest.TestCase):
 
 class TASK339StoreCheck(unittest.TestCase):
     """Task TASK-339 AC1 and AC2: run and import through cli.main over a temporary folder with a real local store;
-    only the Git reader, the base read and the read of the project's own rules are stood in."""
+    the Git reader, the base read and the read of the project's own rules are stood in, and three tests replace one
+    more name of writer each: STORE_NAME, read_sessions and read_log."""
 
     POLICY = RunEndToEnd.POLICY
     Out = RunEndToEnd.Out

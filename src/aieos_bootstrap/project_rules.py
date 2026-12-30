@@ -6,13 +6,21 @@ project the rules are those of its own project.yaml). It reads and refuses; it c
 never the working tree) and gives a mapping with exactly result, blob, text and findings:
 - "present": the file holds its own rules in the one form below; blob is the file's blob id and text the rules' text;
 - "absent": there is no project-state directory, no policy file in it, or a policy file that names none of the two keys;
-- "refused": the file was not read, or it names one of the two keys and is not in the form; findings say why.
-``rules_text(text)`` does the same for a text, without blob. Neither raises an Exception.
+- "refused": the file was not read, or it names one of the two keys and is not in the form, or it is below the floor, or
+  one of its patterns is the path of a folder at the commit; findings say why, and for a failed read whether the commit
+  or the file was not read.
+``rules_text(text)`` does the same for a text, without blob and without the look at folders. ``unmet(repo, commit, text,
+run=None)`` gives, for a "present" text, one line for each pattern that meets no file at the commit (task TASK-384);
+``neither(found)`` gives the message for a project that has rules in neither place. None of them raises an Exception.
+
+The floor (task TASK-384; specification 2 section 10b) is scope_reconcile's, so it holds for the rules of either
+place: a rule that gives low to a pattern that is not for texts is refused here with the number of the rule, and every
+reader gets the floor's own critical rule behind the rules stated.
 
 What a caller does with "absent" is the caller's: the two that exist, resume_log_inputs and launcher.run_task, then read
-the fixed file of gov-AIEOS (scope_reconcile.POLICY_PATH) as before this task, so nothing changes for the self-build,
-whose policy file names neither key, and a project that has neither file gets what it got before: no inputs from the
-first, no class from the second. "Refused" is never read as "absent": a file that means to state rules and fails the
+the fixed file of gov-AIEOS (scope_reconcile.POLICY_PATH), as before task TASK-383: the self-build's policy file names
+neither key. A project that has neither file gets no inputs from the first and no class from the second, with the
+message of neither(found). "Refused" is never read as "absent": a file that means to state rules and fails the
 form does not send a caller to another file.
 
 The text given for "present" is the project's own lines put into the form that the present readers of the rules take
@@ -41,18 +49,22 @@ out of account, holds match, in any case, with a colon behind it. A rule by comp
 parser reads tags as src/** and tests/**, which is gov-AIEOS's own layout, and no reader knows the components of
 another project.
 
-Limits: a pattern is judged by its form and not against the project's files, so one that matches no file is not
-reported: a misspelt folder, or the name of a folder alone ("app" matches files of that name, not what is below a folder
-app); no reader takes a list of non-task paths from a project's policy file; the evaluation, scope drift and its review
-still read the fixed file only (DEF-0271); a policy file under another name or in another case of its name is a missing
-one; a file is judged by its lines and letters, not as YAML, so one that only speaks of risk rules in another value is
-refused too, and rules or a version in the form inside a quoted text are taken as they stand; "absent" sends a project
-without rules of its own to the fixed path of gov-AIEOS, so a project should state its rules.
+Limits: a pattern that meets no file is told by aieos run and at the start of a session and refuses nothing; where the
+files were not listed (a name that is not UTF-8, or more than base_files.MAX_ENTRIES files, among others) the line says
+so; only a pattern without "*" that is the path of a folder from the root is refused, so "lib" for a folder app/lib is
+only told; a pattern that is the path of a submodule is neither refused nor told, since the list of files names the
+submodule by its own path and no file in it; letters are compared as they are written; no reader takes a list of
+non-task paths from a project's policy file; the evaluation, scope drift and its review still read the fixed file only
+(DEF-0271); a policy file under another name or in another case of its name is a missing one; a file is judged by its
+lines and letters, not as YAML, so one that only speaks of risk rules in another value is refused too, and rules or a
+version in the form inside a quoted text are taken as they stand; "absent" sends a project without rules of its own to
+the fixed path of gov-AIEOS, so a project should state its rules.
 """
 
+import hashlib
 import re
 
-from aieos_bootstrap import base_files, writer
+from aieos_bootstrap import base_files, gitread, governor, scope_reconcile, writer
 
 POLICY_FILE = writer.STATE_DIR + '/project.yaml'
 KEYS = ('result', 'blob', 'text', 'findings')
@@ -73,6 +85,7 @@ _KEY = re.compile('[A-Za-z_]')
 _ASTRAY = re.compile('match["\' ]*:', re.IGNORECASE)
 _HEAD = '## 3. The rules\n\n```yaml\n%s\n' + _RULES + '\n'
 _TAIL = '\n```\n'
+MAX_LINES = 20
 
 
 def _answer(result, text=None, findings=(), blob=None):
@@ -133,7 +146,9 @@ def _rules(text):
                             'each; a path of letters, digits, . _ - and *, with no / at its start or end)' % (k + 1))
     if len(block) % 2:
         return _refused('the last rule of risk_rules has no risk line')
-    return _answer('present', _HEAD % versions[0] + '\n'.join(block) + _TAIL)
+    text = _HEAD % versions[0] + '\n'.join(block) + _TAIL
+    low = scope_reconcile.floor_findings(text)
+    return _refused(low[0]) if low else _answer('present', text)
 
 
 def rules_text(text):
@@ -150,6 +165,71 @@ def read(repo, commit, run=None):
     if found is not None:
         if found in _MISSING:
             return _answer('absent')
-        return _answer('refused', findings=['policy: %s' % f for f in found])
+        what = POLICY_FILE if _is_commit(repo, commit, run) else 'the commit %s' % (commit,)
+        return _answer('refused', findings=['policy: %s was not read: %s' % (what, f) for f in found])
     out = rules_text(got['text'])
-    return dict(out, blob=got['blob']) if out['result'] == 'present' else out
+    if out['result'] != 'present':
+        return out
+    for n, pattern in _patterns(out['text']):
+        if '*' not in pattern and base_files.read_file(repo, commit, pattern, run)[1] == [
+                '%s is a tree, not a blob' % pattern]:  # base_files' own words
+            return _refused('rule %d names the folder "%s" alone, which stands for no file below it; write "%s/**"'
+                            % (n, pattern, pattern))
+    return dict(out, blob=got['blob'])
+
+
+def _is_commit(repo, commit, run):
+    """Whether Git answers that the commit is one, asked after a read of the policy file failed."""
+    try:
+        got = (gitread.run if run is None else run)(repo, ['cat-file', '-t', commit], base_files.TIMEOUT)
+        return got['error'] is None and got['exit'] == 0 and got['out'] == b'commit\n'
+    except Exception:
+        return False
+
+
+def _patterns(text):
+    """(the number of its rule, the pattern) for each pattern of a text that read gave as "present", the floor's own
+    rule left out: it is the last one."""
+    rules = scope_reconcile.rules_from_policy(text)[:-1]
+    return [(n, pattern) for n, rule in enumerate(rules, 1) for pattern in rule['match']]
+
+
+def _files(repo, commit, run):
+    """The paths of the commit's files, by one call of Git against the empty tree, or None if they were not listed.
+    Unlike base_files.list_paths it takes a name with a space, a symbolic link and a submodule; a name that is not
+    UTF-8 gives None."""
+    try:
+        make = hashlib.sha1 if len(commit) == 40 else hashlib.sha256
+        empty = make(b'tree 0\0', usedforsecurity=False).hexdigest()
+        ask = gitread.run if run is None else run
+        got = ask(repo, gitread.DIFF_PARENT + [empty, commit], base_files.TIMEOUT)
+        parsed = gitread.parse_paths(got['out'])
+        done = got['error'] is None and got['exit'] == 0 and parsed['error'] is None
+        return parsed['paths'] if done and len(parsed['paths']) <= base_files.MAX_ENTRIES else None
+    except Exception:
+        return None
+
+
+def unmet(repo, commit, text, run=None):
+    """One line for each pattern of a "present" text that meets no file at the commit, at most MAX_LINES, or one line
+    that this was not looked at; see the module docstring."""
+    paths = _files(repo, commit, run)
+    if paths is None:
+        return ['policy: the files at the commit were not listed, so whether each path in the rules of %s meets a '
+                'file was not looked at' % POLICY_FILE]
+    out = ['policy: rule %d of %s names "%s", which meets no file at the commit; if the name is misspelt, the rule '
+           'holds for nothing' % (n, POLICY_FILE, pattern) for n, pattern in _patterns(text)
+           if not any(governor.matches(pattern, path) for path in paths)]
+    more = len(out) - MAX_LINES
+    return out[:MAX_LINES] + (['policy: %d more paths in the rules meet no file' % more] if more > 0 else [])
+
+
+def neither(found):
+    """For a project whose rules are "absent": the message for the person when found, the findings of base_files on
+    the fixed file, say that it is missing too, else None."""
+    names = scope_reconcile.POLICY_PATH.split('/')
+    if found not in [['/'.join(names[:k + 1]) + ' is missing'] for k in range(len(names))]:
+        return None
+    return ('%s states no risk rules; write there the line "policy_version: v1", the line "risk_rules:" and two '
+            'lines for each rule, such as \'  - match: { paths: ["docs/**", "*.md"] }\' and "    risk: low" for the '
+            'texts, and the same with "medium" or more for each folder of the program' % POLICY_FILE)

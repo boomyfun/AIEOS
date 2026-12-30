@@ -6,7 +6,7 @@ import pathlib
 import re
 import unittest
 
-from aieos_bootstrap import base_files, resume_log_inputs
+from aieos_bootstrap import base_files, project_rules, resume_log_inputs
 
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 COMMIT = 'ed4d482e42396f0ec0b2a447a1b3b43174051f36'
@@ -49,11 +49,11 @@ class TASK088AC9Repository(unittest.TestCase):
         self.assertEqual(headings[0], 'INV-001')
 
     def test_risk_rules_and_version(self):
-        """TASK-088 AC9: twelve rules, the second (R2) a paths rule as the policy writes it and the third (R3)
-        {match: {paths: [src/**, tests/**]}, risk: high}; policy_version "v4"."""
+        """TASK-088 AC9: twelve rules and the floor's, the second (R2) a paths rule as the policy writes it and the
+        third (R3) {match: {paths: [src/**, tests/**]}, risk: high}; policy_version "v4"."""
         self.assertIsNone(self.findings, self.findings)
         rules = self.value['risk_rules']
-        self.assertEqual(len(rules), 12)
+        self.assertEqual(len(rules), 13)
         self.assertEqual(rules[1], {'match': {'paths': ['src/**', 'tests/**']}, 'risk': 'medium'})
         self.assertEqual(rules[2], {'match': {'paths': ['src/**', 'tests/**']}, 'risk': 'high'})
         self.assertEqual(self.value['policy_version'], 'v4')
@@ -65,6 +65,20 @@ class TASK088AC9Repository(unittest.TestCase):
         self.assertEqual(self.value['dependencies'],
                          {d: {'state': None, 'stale_evidence': False} for d in DEPENDENCIES})
         self.assertEqual(self.value['budget_use']['retries'], {'used': 0, 'reported': True})
+
+
+class TASK384Files(unittest.TestCase):
+    def test_one_call_of_git_lists_what_the_walk_lists(self):
+        """TASK-384 AC4: over this repository and the real Git, the listing against the empty tree gives the paths that
+        base_files.list_paths reads tree by tree, and every rule text over it is judged without a refusal."""
+        paths, found = base_files.list_paths(ROOT, COMMIT, '')
+        self.assertIsNone(found, found)
+        self.assertEqual(sorted(project_rules._files(ROOT, COMMIT, None)), paths)
+        text = project_rules.rules_text('policy_version: v1\nrisk_rules:\n'
+                                        '  - match: { paths: ["docs/**", "dosc/**"] }\n    risk: high\n')['text']
+        told = project_rules.unmet(ROOT, COMMIT, text)
+        self.assertEqual(len(told), 1, told)
+        self.assertIn('"dosc/**"', told[0])
 
 
 if __name__ == '__main__':

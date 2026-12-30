@@ -1311,6 +1311,7 @@ class GitStore:
         self.calls = []
         self.objects = {}
         self.trees = set()
+        self.files = list(files)
         root = {}
         for path, data in files.items():
             node = root
@@ -1348,6 +1349,8 @@ class GitStore:
             out = b'tree\n' if args[2] in self.trees else b'commit\n' if args[2] == HEAD else b'blob\n'
         elif list(args[:2]) == ['cat-file', 'tree']:
             out = raw_tree(self.objects[args[2]])
+        elif list(args[:-2]) == gitread.DIFF_PARENT:  # against the empty tree: every file (TASK-384)
+            out = b''.join(p.encode('utf-8') + b'\0' for p in sorted(self.files))
         else:
             out = self.objects[args[2]]
         return {'exit': 0, 'out': out, 'err': b'', 'error': None}
@@ -1465,12 +1468,14 @@ class TASK347KeptActs(unittest.TestCase):
             self.assertIsNone(launcher._run_kept_path(path), path)
 
     def test_why_the_names_are_listed_under_this_repository_rules(self):
-        """TASK-098 AC1 as TASK-347 AC4 adds to it: by this repository's rules the listed names below are low, so the
-        list is their guard; a nested CLAUDE.md is not low; and the bare names below that do not end .md are not low."""
+        """TASK-098 AC1 as TASK-347 AC4 adds to it: by this repository's rules README.md is low, so the list is its
+        guard; the other names are critical by the floor; a nested CLAUDE.md is not low; and the bare names below that
+        do not end .md are not low."""
         text = (HERE.parents[2] / 'docs' / 'specs' / 'risk-rules-gov-aieos.md').read_bytes().decode('utf-8')
         rules = scope_reconcile.rules_from_policy(text)
-        for path in ('README.md', 'docs/CODEOWNERS', 'docs/AGENTS.md', 'docs/.env'):
-            self.assertEqual(scope_drift.path_class(rules, path), 'low', path)
+        self.assertEqual(scope_drift.path_class(rules, 'README.md'), 'low')
+        for path in ('docs/CODEOWNERS', 'docs/AGENTS.md', 'docs/.env'):  # by the floor since TASK-384 (DEF-0270)
+            self.assertEqual(scope_drift.path_class(rules, path), 'critical', path)
         for path in ('docs/CLAUDE.md', 'settings.json', 'x.yml', 'CODEOWNERS', '.env'):
             self.assertNotEqual(scope_drift.path_class(rules, path), 'low', path)
 
@@ -1726,7 +1731,7 @@ class TASK163Trace(unittest.TestCase):
 
 
 OWN_FILE = writer.STATE_DIR + '/project.yaml'
-OWN_RULES = ('policy_version: v1\nrisk_rules:\n  - match: { paths: ["*.txt"] }\n    risk: low\n'
+OWN_RULES = ('policy_version: v1\nrisk_rules:\n  - match: { paths: ["*.md"] }\n    risk: low\n'
              '  - match: { paths: ["app/**"] }\n    risk: high\n')
 
 
@@ -1743,11 +1748,12 @@ class TASK383OwnRules(unittest.TestCase):
         """TASK-098 AC1 as TASK-383 AC1 adds to it: a project with rules in its policy file, no workflow and none of
         gov-AIEOS's files gets the class of its own rules; a path that they do not name gets none; a fixed file added
         there does not count."""
-        everything_low = b'## 3. The rules\n\n```yaml\nrisk_rules:\n  - match: { paths: ["**"] }\n    risk: low\n```\n'
+        everything_low = (b'## 3. The rules\n\n```yaml\nrisk_rules:\n'
+                          b'  - match: { paths: ["**/*.md"] }\n    risk: low\n```\n')
         for more in ({}, {scope_reconcile.POLICY_PATH: everything_low, scope_reconcile.WORKFLOW_PATH: b'x\n'}):
-            files = dict({OWN_FILE: OWN_RULES.encode('ascii'), 'a.txt': b'x\n'}, **more)
-            self.assertEqual(self.classed(files, 'a.txt'), ('single', 'low', []))
-            self.assertEqual(self.classed(files, 'app/a.txt'), ('drafting', 'high', []))
+            files = dict({OWN_FILE: OWN_RULES.encode('ascii'), 'a.md': b'x\n', 'app/a.py': b'x\n'}, **more)
+            self.assertEqual(self.classed(files, 'a.md'), ('single', 'low', []))
+            self.assertEqual(self.classed(files, 'app/a.md'), ('drafting', 'high', []))
             self.assertEqual(self.classed(files, 'b.py'), ('drafting', None, ['class: b.py matches no rule']))
 
     def test_rules_out_of_form_give_no_class(self):
@@ -1761,7 +1767,7 @@ class TASK383OwnRules(unittest.TestCase):
             kind, risk, found = self.classed(dict(fixed, **{OWN_FILE: own}), 'docs/a.md')
             self.assertEqual((kind, risk, len(found)), ('drafting', None, 1), own)
             self.assertIn(OWN_FILE + ': ', found[0])
-        mild = rules.replace(b'*.txt', b'**')  # a mild rule for every path, then a strict one that lost its indent
+        mild = rules.replace(b'*.md', b'**').replace(b'low', b'medium')  # for every path; then a strict rule astray
         astray = mild.replace(b'  - match: { paths: ["app', b'- match: { paths: ["app')
         rooted = mild.replace(b'"app', b'"/app')  # or whose pattern would match no file
         for own, want in ((mild, 'high'), (astray, None), (rooted, None)):
@@ -1769,8 +1775,53 @@ class TASK383OwnRules(unittest.TestCase):
         files = dict(fixed, **{OWN_FILE: b'risk_rules: []\n'})
         kind, risk, found = self.classed(files, 'docs/a.md')
         self.assertEqual((kind, risk, len(found)), ('drafting', None, 1))
-        self.assertTrue(found[0].startswith('class: the policy at the base was not read (%s: no line "risk_rules:"'
+        self.assertTrue(found[0].startswith("class: the project's own rules give no class (%s: no line \"risk_rules:\""
                                             % OWN_FILE), found)
+
+    def test_the_floor_and_a_folder_named_alone(self):
+        """TASK-098 AC2 as TASK-384 AC1 and AC3 add to it: a low rule that is not for texts, and a pattern that is a
+        folder of the commit, give no class and a finding with the rule and what to write, also in a project that holds
+        a name with a space; the same pattern gives none where no such folder is there, and a file named so is no
+        folder."""
+        rules = OWN_RULES.encode('ascii')
+        files = {'app/a.py': b'x\n', 'my notes.txt': b'x\n'}
+        for old, new, words in ((b'*.md', b'**', 'rule 1 gives low to "**"'),
+                                (b'*.md', b'app/a.py', 'rule 1 gives low to "app/a.py"'),
+                                (b'app/**', b'app', 'rule 2 names the folder "app" alone')):
+            kind, risk, found = self.classed(dict(files, **{OWN_FILE: rules.replace(old, new)}), 'a.md')
+            self.assertEqual((kind, risk, len(found)), ('drafting', None, 1), new)
+            self.assertIn(words, found[0])
+        self.assertIn('write "app/**"', found[0])
+        alone = {OWN_FILE: rules.replace(b'app/**', b'app')}
+        for more, told in (({'my notes.txt': b'x\n'}, 2), ({'app': b'x\n'}, 1), ({'lib/app/a.py': b'x\n'}, 2)):
+            kind, risk, found = self.classed(dict(alone, **more), 'a.md')
+            self.assertEqual((kind, risk, len(found)), ('single', 'low', told), (more, found))
+
+    def test_a_rule_that_meets_nothing_is_told(self):
+        """TASK-098 AC1 as TASK-384 AC4 adds to it: a misspelt folder is told with its rule and refuses nothing, beside
+        the class and beside a path that no rule names; where the files are not listed, the finding says that; more than
+        twenty are cut; nothing is told of the fixed file's rules."""
+        files = {OWN_FILE: OWN_RULES.replace('app/**', 'ap/**').encode('ascii'), 'a.md': b'x\n', 'app/a b.py': b'x\n'}
+        for path, want in (('a.md', ('single', 'low', 1)), ('app/x.py', ('drafting', None, 2))):
+            kind, risk, found = self.classed(files, path)
+            self.assertEqual((kind, risk, len(found)), want, found)
+            self.assertIn('rule 2 of %s names "ap/**", which meets no file' % OWN_FILE, found[-1])
+        text = project_rules.rules_text(OWN_RULES)['text']
+        good = {'exit': 0, 'out': b'a.md\0', 'err': b'', 'error': None}
+        for bad in (dict(good, exit=128), dict(good, error='timeout'), dict(good, out=b'\xff\0'), None):
+            found = project_rules.unmet(REPO_DIR, HEAD, text, lambda *a, bad=bad: bad)
+            self.assertEqual(len(found), 1)
+            self.assertIn('not looked at', found[0])
+        self.assertEqual(len(project_rules.unmet(REPO_DIR, HEAD, text, lambda *a: good)), 1)
+        many = OWN_RULES.replace('"app/**"', ', '.join('"d%d/**"' % k for k in range(25)))
+        found = project_rules.unmet(REPO_DIR, HEAD, project_rules.rules_text(many)['text'], lambda *a: good)
+        self.assertEqual((len(found), found[-1]), (21, 'policy: 5 more paths in the rules meet no file'))
+        fixed = {scope_reconcile.POLICY_PATH: POLICY.encode('utf-8'), scope_reconcile.WORKFLOW_PATH: b'x\n'}
+        self.assertEqual(self.classed(fixed, 'docs/a.md'), ('single', 'low', []))
+        low = POLICY.replace('docs/**', '**')
+        kind, risk, found = self.classed(dict(fixed, **{scope_reconcile.POLICY_PATH: low.encode('utf-8')}), 'docs/a.md')
+        self.assertEqual((kind, risk), ('drafting', None))
+        self.assertIn('medium is the least', found[0])
 
     def test_without_own_rules_the_reader_is_the_one_of_before(self):
         """TASK-098 AC1 as TASK-383 AC3 adds to it: with a policy file that names no rules, or none, the answer is
@@ -1780,7 +1831,12 @@ class TASK383OwnRules(unittest.TestCase):
             files = dict(fixed, **more)
             read = GitStore(files).read
             self.assertEqual(launcher._run_base(REPO_DIR, HEAD, read), scope_reconcile.read_base(REPO_DIR, HEAD, read))
-        self.assertEqual(self.classed({'a.txt': b'x\n'}, 'a.txt'),
+        kind, risk, found = self.classed({'a.txt': b'x\n'}, 'a.txt')  # neither file: what to write (TASK-384 AC5)
+        self.assertEqual((kind, risk, len(found)), ('drafting', None, 1))
+        self.assertTrue(found[0].startswith("class: the project's own rules give no class (%s states no risk rules; "
+                                            % OWN_FILE), found)
+        only = {scope_reconcile.POLICY_PATH: POLICY.encode('utf-8')}  # the fixed file is there, the workflow is not
+        self.assertEqual(self.classed(only, 'docs/a.md'),
                          ('drafting', None, ['class: the policy at the base was not read (_Stop)']))
 
 

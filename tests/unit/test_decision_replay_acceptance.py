@@ -22,13 +22,13 @@ FENCE = {'epoch': 'e0', 'counter': 1}
 
 A_SHA = 'b6a98d9ce9a2d9149288fa3df42d377c3e42737afdcdaf714e33c0a100b51060'
 PIN = '94e9304305697f915bc3f98960ee965e0336553782241fb94446db5bc42c1a48'
-P = '1122ff902969e417bce3569c1568f0b02a02ab31'
-CONTRACT_SHA = 'f0d969d4fee48a4ff15eb407d4c18a099a338a0453f0ff188dd109bd803c6906'
-E = '7fd8ed7d0544f6387f2f8aa3a08724133879983f'
-CONTENT = '4c92dbd91d3b07f95676dcbf7f6ff1bd5dcda1cb31f042a00c2065e8452c3deb'
-RECORD_ID = 'decision-9c6f2b96a051418db9beb944443bde0918d83274a747918084e657175e102e18'
+P = '2c158ba13adc387ff9df5694870e43c85dd3e185'
+CONTRACT_SHA = '7624b95974bfcc692581f61b0cb2e980031839aef7c15117dc81980fcf8be016'
+E = '8acb33567223dbab269ca4fbd71adff04f6059b0'
+CONTENT = 'caa1133e92294f4853e3630651704ce72d3d66d8ebdf23ff39f7804743189113'
+RECORD_ID = 'decision-ca63134caf83a5800fa1264e8423853fd4f521ff2ab6b8bfabfeb3ff4ec075be'
 EVENT_ID = '9412c94ca85ddcd95947a19d8e2f7d627b591f4691143210217c085860a5aa4a'
-RECORD_ID_NOTED = 'decision-553b8196a98b285ba39f3a49350e7d705cdfc1b6d14a3e9c3936b3bc51f2bc64'
+RECORD_ID_NOTED = 'decision-cec253a4aa9d0656aa4aeebec0ef9ca8466de0f01150f809e367019fd9703c16'
 EVENT_ID_NOTED = '5ee2b77d5f4ad945996255db5ebf5db2622912c60d4ec148d7384c60aed7ab27'
 
 POLICY_PATH = 'docs/specs/evaluation-policy-gov-aieos.md'
@@ -40,7 +40,7 @@ POLICY_TEXT = ('## 3. The sources\n\n```yaml\nowner_kept_rules: []\narticles: []
                '    - {dimension: functional, evidence_types: [build]}\nrequirement_profiles: []\ndelegation: true\n'
                'auto_accept:\n  low: false\n```\n')
 RISK_TEXT = ('## 3. The rules\n\n```yaml\npolicy_version: v7\nrisk_rules:\n'
-             '  - match: { paths: ["docs/**", "src/**"] }\n    risk: low\n```\n')
+             '  - match: { paths: ["docs/**"] }\n    risk: low\n```\n')
 GOVERNOR_TEXT = '# a stand-in governor file: the replay hashes it and imports the real module\n'
 OTHER_GOVERNOR = '# another stand-in governor file\n'
 RESUME_TEXT = '# a stand-in resume check file\n'
@@ -78,13 +78,13 @@ GATED = ('aieos_bootstrap.governor', 'aieos_bootstrap.evaluation_sources', 'aieo
 # TASK-168: the manifest record that aieos evaluate appends before its decision. The literal ids below are typed here from
 # a separate script that imports none of the code under test.
 MANIFEST_RECORDER = 'tests'
-MANIFEST_SHA = '3a8aac405695f65336c3a099fe17d3ed21177bee427ac4c7d4c83d139cd90ff6'
-MANIFEST_ID = '102dca4299bbe5bd1986bbf4ad686c5fbf9b2b8a9391c78b9b19eade8ae34ff5'
-MANIFEST_EVENT = 'dd87d82f496f74d68334e54305933fc3a8f4cf9abdaea4d1ec489d95eb6c1b57'
-RECORD_ID_M = 'decision-b3b1b9a86951ce5c593276d4390a005c047702a141f9c8aa0dffe09e5527efeb'
-EVENT_ID_M = 'a7e56a5e99fd1230bd75fc350f2801327efdf073a8047c473ba2dd03c5117535'
-RECORD_ID_NOTED_M = 'decision-260c04c8cf1e81dd5898105c2e11b867b9d55783683ec27bc0f6de9efefe5293'
-EVENT_ID_NOTED_M = '1fa86502877fd45bfd24dbd113aefa23691540173cedc14c68c2115c622c8979'
+MANIFEST_SHA = '6924f0e3337c1469004573bc901d150ca8f4c63d705c5340eef283c44f811345'
+MANIFEST_ID = 'ea20b655c1591b8605445428444209acf53538f640e749067b6bac0fb5203266'
+MANIFEST_EVENT = '7045d4adaed027f508fc3bf9c2c673aa6189eb8ed327bc67976071c8fe6afdeb'
+RECORD_ID_M = 'decision-e6bb2cb82917f3d33c0f3969d03b69532db9a04f24be4c52095dfbc1e9865cb1'
+EVENT_ID_M = '2e872c2d7c35ce36618c28fc3d9f6d379ed011fc0206e9e4cf6ee52d85f571b1'
+RECORD_ID_NOTED_M = 'decision-1a0f62e2309494d83314496d8e1dd4132b6356dc6751e16a2ebb33de602759f5'
+EVENT_ID_NOTED_M = 'ed6db9876e4fde5c059b064aec5a72047cfd8b006d4cbb722268cb206985b53a'
 NO_MANIFEST = 'manifest: no manifest record of the log before the line matches'
 
 

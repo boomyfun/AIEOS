@@ -11,8 +11,8 @@ from aieos_bootstrap import base_files, project_rules, scope_reconcile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RULE = '  - match: { paths: ["%s"] }\n    risk: %s\n'
-GOOD = '# rules\npolicy_version: v3\n\nrisk_rules:\n' + RULE % ('*.txt", "notes/**', 'low') + '  # why\n\n' + RULE % (
-    'app/**', 'critical')
+GOOD = ('# rules\npolicy_version: v3\n\nrisk_rules:\n' + RULE % ('*.md", "docs/notes/**', 'low') + '  # why\n\n'
+        + RULE % ('app/**', 'critical'))
 ADAPTERS = 'adapters:\n  - adapter: x\n    tier: T0\n'
 
 
@@ -28,14 +28,15 @@ class TheForm(unittest.TestCase):
             got = project_rules.rules_text(text)
             self.assertEqual((set(got), got['result'], got['findings']), (set(project_rules.KEYS), 'present', []), text)
             self.assertEqual(scope_reconcile.rules_from_policy(got['text']),
-                             [{'match': ['*.txt', 'notes/**'], 'class': 'low'},
-                              {'match': ['app/**'], 'class': 'critical'}])
+                             [{'match': ['*.md', 'docs/notes/**'], 'class': 'low'},
+                              {'match': ['app/**'], 'class': 'critical'},
+                              {'match': list(scope_reconcile.FLOOR_PATHS), 'class': 'critical'}])
             self.assertEqual(scope_reconcile.policy_block(got['text'])[0], 'policy_version: v3')
         self.assertEqual(result(GOOD.replace('app/', 'risk_rules/')), 'present')  # a path may hold a key's name
         for version in ('v1', 'v9', 'v10', 'v208'):
             text = project_rules.rules_text(GOOD.replace('v3', version))['text']
             self.assertEqual(scope_reconcile.policy_block(text)[0], 'policy_version: ' + version)
-        for risk in ('low', 'medium', 'high', 'critical'):
+        for risk in ('medium', 'high', 'critical'):
             text = project_rules.rules_text(GOOD.replace('critical', risk))['text']
             self.assertEqual(scope_reconcile.rules_from_policy(text)[1], {'match': ['app/**'], 'class': risk})
         for note in ('  # why', '#  - match: { paths: ["b/**"] }', '# risk_rules: none yet'):  # comments between rules
@@ -52,7 +53,7 @@ class TheForm(unittest.TestCase):
 
     def test_what_names_the_rules_and_is_out_of_form_is_refused(self):
         """TASK-383 AC2: each departure from the form is refused with a finding that names the file, never absent."""
-        rule = RULE % ('a.txt', 'low')
+        rule = RULE % ('a.md', 'low')
         version = 'policy_version: v1\n'
         bad = {
             'no version': 'risk_rules:\n' + rule, 'no rules': version, 'an empty list': version + 'risk_rules:\n',
@@ -129,7 +130,7 @@ class TheForm(unittest.TestCase):
             self.assertEqual(len(got['findings']), 1, name)
             self.assertTrue(got['findings'][0].startswith(project_rules.POLICY_FILE + ': '), name)
             self.assertNotIn('raised', got['findings'][0], name)
-        text = version + 'risk_rules:\n  - match: { paths: ["*", "*"] }\n    risk: low\n'
+        text = version + 'risk_rules:\n  - match: { paths: ["*", "*"] }\n    risk: high\n'
         for k in range(len(text)):  # one character too many or too few, wherever it stands
             for more in (' ' + text[k:], ',' + text[k:], text[k + 1:]):
                 if text[:k] + more != text[:-1]:  # without the last line feed it is in the form
@@ -163,8 +164,20 @@ class TheForm(unittest.TestCase):
         for patterns, want in ((good, 'present'), (bad, 'refused')):
             for path in patterns:
                 for paths in (path, 'x.txt", "' + path):
-                    text = 'policy_version: v1\nrisk_rules:\n' + RULE % ('**', 'low') + RULE % (paths, 'critical')
+                    text = 'policy_version: v1\nrisk_rules:\n' + RULE % ('**', 'medium') + RULE % (paths, 'critical')
                     self.assertEqual(result(text), want, paths)
+
+    def test_a_low_rule_that_is_not_for_texts_is_refused(self):
+        """TASK-384 AC1: the finding names the file, the number of the rule, the path and the least class; the text with
+        medium in its place is taken."""
+        for path in ('**', '*', 'app/**', 'Docs/**', 'docs*/**', 'docs', 'a.py'):
+            text = GOOD + RULE % (path, 'low')
+            got = project_rules.rules_text(text)
+            self.assertEqual((got['result'], len(got['findings'])), ('refused', 1), path)
+            self.assertTrue(got['findings'][0].startswith(
+                '%s: rule 3 gives low to "%s"; ' % (project_rules.POLICY_FILE, path)), got)
+            self.assertIn('medium is the least', got['findings'][0])
+            self.assertEqual(result(GOOD + RULE % (path, 'medium')), 'present', path)
 
     def test_every_line_break_shows_a_key(self):
         """TASK-383 AC2: after any line break that str.splitlines knows, also behind a comment or before a #, a key
@@ -189,10 +202,10 @@ class TheForm(unittest.TestCase):
 
 
 class TheRead(unittest.TestCase):
-    def read(self, answer):
+    def read(self, answer, run='run'):
         with mock.patch.object(base_files, 'read_file', mock.Mock(return_value=answer)) as reader:
-            got = project_rules.read('repo', 'c' * 40, 'run')
-        reader.assert_called_once_with('repo', 'c' * 40, project_rules.POLICY_FILE, 'run')
+            got = project_rules.read('repo', 'c' * 40, run)
+        reader.assert_called_once_with('repo', 'c' * 40, project_rules.POLICY_FILE, run)
         return got
 
     def test_the_three_outcomes(self):
@@ -208,11 +221,45 @@ class TheRead(unittest.TestCase):
             self.assertEqual((got['result'], got['blob']), (want, None))
 
     def test_a_read_that_failed_is_not_an_absent_file(self):
-        """TASK-383 AC2: any finding of the reader but the two of a missing file gives "refused" with that finding."""
+        """TASK-383 AC2 as TASK-384 AC5 adds to it: any finding of the reader but the two of a missing file gives
+        "refused" with that finding, which names the policy file, or the commit when Git does not answer that it is
+        one."""
+        answer = {'exit': 0, 'out': b'commit\n', 'err': b'', 'error': None}
+        runs = [(lambda *a: answer, project_rules.POLICY_FILE)]
+        for bad in (dict(answer, exit=128), dict(answer, error='timeout'), dict(answer, out=b'tree\n'), None):
+            runs.append((lambda *a, bad=bad: bad, 'the commit ' + 'c' * 40))
         for why in ('cat-file -p exited with 128', project_rules.POLICY_FILE + ' is a symbolic link',
                     'argument: repo is not a str', project_rules.POLICY_FILE + ' does not decode as UTF-8'):
-            got = self.read((None, [why]))
-            self.assertEqual((got['result'], got['findings']), ('refused', ['policy: ' + why]))
+            for run, what in runs:
+                got = self.read((None, [why]), run)
+                self.assertEqual((got['result'], got['findings']),
+                                 ('refused', ['policy: %s was not read: %s' % (what, why)]))
+
+    def test_the_path_of_a_submodule_is_neither_refused_nor_told(self):
+        """TASK-384 AC3 and AC4, a limit shown and not closed: base_files calls the path a submodule and no tree, and
+        the list of files holds that path, so a rule that names it stands without a word."""
+        text = 'policy_version: v1\nrisk_rules:\n' + RULE % ('vendor/lib', 'high')
+        for why, want in (('vendor/lib is a submodule', 'present'), ('vendor/lib is a tree, not a blob', 'refused')):
+            answers = [({'blob': 'b' * 40, 'text': text}, None), (None, [why])]
+            with mock.patch.object(base_files, 'read_file', mock.Mock(side_effect=answers)):
+                got = project_rules.read('repo', 'c' * 40, 'run')
+            self.assertEqual(got['result'], want, why)
+        listed = {'exit': 0, 'out': b'a.md\0vendor/lib\0', 'err': b'', 'error': None}
+        given = project_rules.rules_text(text)['text']
+        self.assertEqual(project_rules.unmet('repo', 'c' * 40, given, lambda *a: listed), [])
+
+    def test_neither_place(self):
+        """TASK-384 AC5: the message is given only when the fixed file or a folder above it is missing, and the rules
+        that it tells to write are in the form."""
+        fixed = scope_reconcile.POLICY_PATH
+        for found in (['docs is missing'], ['docs/specs is missing'], [fixed + ' is missing']):
+            words = project_rules.neither(found)
+            self.assertTrue(words.startswith(project_rules.POLICY_FILE + ' states no risk rules; '), found)
+        for found in (None, [], ['cat-file -p exited with 128'], [fixed + ' is a symbolic link'], ['src is missing']):
+            self.assertIsNone(project_rules.neither(found), found)
+        rule = '  - match: { paths: ["docs/**", "*.md"] }'
+        self.assertIn(rule, words)
+        self.assertEqual(result('policy_version: v1\nrisk_rules:\n' + rule + '\n    risk: low\n'), 'present')
 
 
 if __name__ == '__main__':

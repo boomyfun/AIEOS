@@ -146,8 +146,8 @@ class RepositoryHistory(unittest.TestCase):
     def test_the_base_read_over_this_repositorys_history(self):
         """TASK-034 AC12, TASK-034 AC3 (decision D-714 C1) and TASK-228 AC5 (DEF-0061 t2): at fc5c4e5c, a one-parent
         commit of main whose first parent 57bbe378 holds policy v3, the module's base read with gitread.run reads and
-        decodes the policy and the workflow, the rules are the policy's eleven, each with its match list and class, and
-        the evaluator list equals the workflow's literal at that parent."""
+        decodes the policy and the workflow, the rules are the policy's eleven, each with its match list and class, the
+        floor's own, and the evaluator list equals the workflow's literal at that parent."""
         r = gitread.run(ROOT, ['cat-file', '-p', FIXC])
         self.assertIsNone(r['error'])
         parsed = gitread.parse_commit(r['out'])
@@ -168,7 +168,8 @@ class RepositoryHistory(unittest.TestCase):
              'class': 'critical'},
             {'match': ['.github/**', '.claude/**', 'CLAUDE.md'], 'class': 'critical'},
             {'match': ['.aieos/**'], 'class': 'critical'},
-            {'match': ['tests/conformance/**'], 'class': 'critical'}])
+            {'match': ['tests/conformance/**'], 'class': 'critical'},
+            {'match': list(scope_reconcile.FLOOR_PATHS), 'class': 'critical'}])
         evaluator = scope_reconcile.evaluator_from_workflow(base['workflow'])
         self.assertEqual(evaluator, ['.github/**', 'src/aieos_bootstrap/**', 'tests/conformance/**',
                                      'docs/pre-genesis/conformance-scenarios-initial.md', 'docs/records/**',
