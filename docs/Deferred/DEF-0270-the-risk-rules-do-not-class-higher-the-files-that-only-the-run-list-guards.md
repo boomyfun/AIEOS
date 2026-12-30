@@ -1,6 +1,6 @@
 # DEF-0270: the risk rules do not class higher the files that only the list of `aieos run` guards
 
-- Status: open
+- Status: done
 - Opened: 2026-12-26 (session a8e50aac; docs/runs/TASK-347-acceptance.md)
 - Deferred by: decision agent (A41, A51), D-11562 (2) and D-11569
 - Decision group: A (the repository's risk rules)
@@ -25,3 +25,4 @@ Grep over docs/Deferred, pattern `CLAUDE\.local|AGENTS\.md|\.mcp\.json|CODEOWNER
 ## Log
 - 2026-12-26: opened (D-11569).
 - 2026-12-30 (session 4f6b121c; decided by: decision agent (A41, A51), D-12034): the question is answered in the text: the floor of specification 2 section 10b (revision 62) makes the files named under What critical for every project, this repository included, by one rule that the core adds; the risk rules themselves are not changed. By a trial it changes the class of no file that is here today and of none of the 27 recorded start decisions that name a commit and a runtime. Not built: task 3a of piece B builds it, and this item is closed with that task's acceptance. Status and Blocks v0.1 are unchanged.
+- 2026-12-30 (session 4f6b121c; TASK-384, docs/runs/TASK-384-acceptance.md; decided by: decision agent (A41, A51), D-12042): done: the parser that every reader of the risk rules calls (`rules_from_policy` in scope_reconcile.py) adds one rule that classes the files named under What critical, for this repository and for every project; the risk rules themselves are not changed. Shown by test_what_the_floor_raises_and_what_it_does_not_see (tests/unit/test_scope_reconcile.py), which tries each path, and by test_why_the_names_are_listed_under_this_repository_rules (tests/unit/test_cli_run.py), which now expects critical for docs/CODEOWNERS, docs/AGENTS.md and docs/.env. A comparison by script at five commits of main found no file that is there and no recorded start decision with another class. A limit: only `aieos run` finds these names in another letter case; the other readers compare letters as they are written (DEF-0271).
