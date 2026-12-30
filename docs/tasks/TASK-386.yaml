@@ -1,0 +1,150 @@
+# Task contract TASK-386 (step 2 of the order of work of v0.2: a start of a session reads the history of the project with one start of Git, and the replay of the real decision records is split over three modules; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-31; the next free id after TASK-385).
+# Authority: docs/plan/v0.2-plan.md, revision 6, section 3; DEF-0233; DEF-0276; DEF-0137 (the entry on TASK-381); DEF-0265; D-12001 (2), D-12063 (3), D-12067 (3) to (6), D-12069; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result, the list of base tests, the times and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHY: every start of a session goes over the whole history, and until now it starts Git once for each commit. Timed apart on this machine that took 64.39 seconds for 1908 commits (D-12067), and it grows with each commit. The test of this walk and the replay modules come near the 110 seconds that one local program run has, so a slow day can stop a task without a fault in it.
+# WHAT CHANGES: 9 paths. src/aieos_bootstrap/gitread.py: one more fixed form of a subcommand that it has already, ["rev-list", "--header", "-n", <limit>, <id>], and parse_listed, which gives the bytes of a commit only when they hash to the commit's own id. src/aieos_bootstrap/startup.py: one such read before the walk; the walk takes a commit from it, and reads alone each commit that it does not give; and the wording of the findings of the re-adoption after its append, and of two limits (AC4). tests/integration/test_decision_replay_real_record_3.py, new: the third part of the replay; the two other parts say so. The tests of the reader and of the walk.
+# WHAT IT DOES NOT SAY: no text may say that a start now checks the id of every commit. Only a commit taken from the one read is proved by its id. A commit read alone is accepted as before, without a comparison. The walk itself still decides which commits belong, from the parents that each commit names; the one read is only a store of bytes.
+# FIGURES, by script on the scratch draft at a clone of 1910 commits: the walk took 0.07 and 0.16 seconds with one start of Git, whose answer has 1836756 bytes; with that read made to fail it took 56.50 seconds, and the result was equal. The replay modules in one whole suite on this machine: 26.847, 22.364 and 16.777 seconds for the three parts, and 18.159 seconds for tests/integration/test_startup_repo.py. All times are of single runs and vary with the load.
+# WHEN THE ONE READ FAILS: a time-out, a Git that cannot be started, another exit code than 0, an answer that is no bytes or an exception gives an empty store, and the start goes on as today; a single record out of form is left out, and its commit is read alone. A time-out costs up to 30 seconds more (the default of gitread.run; startup passes none), and they come out of the lease's spare time, like the walk itself (DEF-0233 (2)). gitread has no bound on the size of an answer; the walk keeps every parsed commit already, so the memory of a start grows by a small factor.
+# ODD COMMITS: Git can print a commit otherwise than it is stored, for example one with an encoding header, or with spaces at the end of a line. Then the proof fails and that commit is read alone. Tried on made-up commits with the real Git in a scratch clone: each was either proved or read alone, and its bytes were equal to those of "cat-file -p".
+# THE FORM: the limit is the walk's own max_commits, in plain digits from 1 to 100000, and the id is a full one; anything else is refused before a process starts. No executable and no subcommand is added, and the process is started as before; "--header" is an option of git that no form held until now. The rule of the workflow on gitread.py checks the subcommands, the keywords and the shape of the call and not the forms, so nothing under .github/ changes; the rule run on the draft shows it (AC5). SHA-1 is called with usedforsecurity=False, as in base_files.py.
+# THE OTHER WAY, NOT TAKEN: D-12067 (4) fixed before the trial that the reads of trees in base_files.py are changed only if the first replay module then starts Git at least 300 times less. Before the change base_files.py asks there for a type 127 times of 498 in all and reads a tree 101 times, so it could save 101 starts at the most. By that rule the way falls away, and base_files.py is not in this task.
+# THREE PARTS: each decision record is still replayed, now by one of three modules, and a whole replay at a closing needs the OK of all three at the same commit. Nothing warns by itself before the cap is near, so the docstring of the second module names the figure at which a fourth part is made: one part takes 60 seconds or more in a suite on the machine that has the cap. No test measures that.
+# CHANGED TESTS THAT COUNT OR NAME READS: tests/unit/test_startup.py test_given_head_skips_rev_parse and test_line_of_history (:242 and :254 at the base), which now expect the one read first; its test of the allowed names of gitread; the stand-in of tests/property/test_startup_properties.py, which answers the one read with a time-out; tests/integration/test_startup_repo.py, which now holds that at most ten commits are read alone. Two tests of the replay modules have new names, since what they hold changed: test_the_parts_are_counted_and_share_one_text and test_the_parts_hold_the_two_named_records.
+# WHAT IT LOOSENS: no check, gate, class or bound. A read that fails stops nothing that it did not stop before. The words of the findings that the re-adoption gives after its append change (AC4); its results and its reasons do not.
+# SPECIFICATIONS: no rule changes. Specification 7 says at :90 that a further form of gitread is a change under its own decision and that the readers need none; and at :53 that the answer of the re-adoption says "with the watermark unchanged". This contract is that decision for the form. Both sentences are put right at the next revision of specification 7, at the latest with task 6 (D-12061 (5)).
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. Expected to fail, since the base's files count two parts, or know no read before the walk, or hold the old lists of imports and names: in tests/integration/test_decision_replay_real_record.py test_the_parts_together_are_every_record; in tests/integration/test_decision_replay_real_record_2.py test_the_parts_together_are_every_record; in tests/integration/test_startup_repo.py test_the_walk_over_this_repository; in tests/property/test_startup_properties.py test_parents_before_children_and_each_commit_once; in tests/unit/test_gitread.py test_imports_and_calls; in tests/unit/test_startup.py test_given_head_skips_rev_parse, test_line_of_history, test_no_process_file_clock_environment_or_store_change. Any other failing base test is a stop.
+# EVALUATOR PATHS: all 9 paths match both evaluator lists of the workflow (src/aieos_bootstrap/**, tests/unit/**, tests/integration/**, tests/property/**), so the push is reported as an evaluator change.
+# GENESIS: no path of the write set is named in docs/genesis/genesis-charter-v9.md.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'gitread|startup[.]py|test_startup|rev-list|decision_replay_real_record' -- 'docs/Deferred/DEF-*.md'; 38 files, sha256 of that list 5638c437d80f9f075d8ff24443e59f936b89dbeaed07418797e7b04834c4e5ba; 9 of them open.
+#   DEF-0030: not taken (3): its open points are the collect step and the workflow, each its own contract. Its citation of startup.py :235-:248 moves with this task; the records commit brings it up to date.
+#   DEF-0087: not taken (4): its open points wait for a change of writer.py.
+#   DEF-0101: not taken (3): a detector of a change made and undone during a session needs a design.
+#   DEF-0105: not taken (3): the ignore rule that aieos init could write is task 5 of piece B; the state commit is piece D. Its point on refs/replace (entry on TASK-359) was due with this task and is not taken, by D-12070 (2): its mend changes what every reader of the core accepts and the words of five modules that this task does not hold. This task does not make it worse. New date: the next task after this one that changes gitread.py or base_files.py, at the latest before the first program (step 10 of the order).
+#   DEF-0137: its point of the entry on TASK-381 is taken as a criterion of its own (AC3), with the words named there. It stays open for the rest.
+#   DEF-0213: not taken (3): the log's protection against a changed line needs a log that shows tampering.
+#   DEF-0233: taken in part (AC2): the walk starts Git once. It stays open: past the bound of 10000 commits every start is still refused, and the note at LAUNCH_LEASE does not count the walk.
+#   DEF-0265: taken in part (AC4): the citation in tests/unit/test_startup.py, the finding of the re-adoption and limits (9) and (11) of startup.py. It stays open: its points on cli.py and on other files that this task does not hold.
+#   DEF-0276: taken (AC3): the third part and the figure at which a fourth is made. It closes at the landing.
+# TOUCH LIST (point (6) (b)): the items above; specification 7 at its next revision.
+# BATCH (point (6) (c)): the fifth accepted task of batch 38, if it is accepted; it closes one item, DEF-0276. The batch ends with it, so its entries that count are weighed then.
+# PLANTED FAULTS (AC5), each seen by a test on the scratch draft, 19 in all: a setting that raised is told as not made; a setting not reached is told as unchanged; a commit taken without the proof, SHA-1; a commit taken without the proof, SHA-256; a limit above the bound let through; a limit with a leading zero let through; a name in place of an id let through; the four spaces kept; all leading spaces cut; one form of the line end only; an id out of form not left out; data that are no bytes not refused; a failed list stops the start; the list is not used; a commit not listed is refused; another limit than the walk has; the parts number the same part twice; the text of one part differs; a part under a name that is no module name.
+# SIZE (rule 15): by script on the scratch draft: outside tests 2 files, 83 added and 24 removed lines, 107 changed lines. Tests: 7 files, 283 added and 49 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: high, risk high, by the rules of the base for every path. The change touches the evaluator (GOV-003). owner_kept_act is false: no secret, token, setting or permission; no path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high; no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: DEF-0276 closed; dated lines on DEF-0030, DEF-0137, DEF-0233 and DEF-0265, the last naming the sentence of specification 7 :53 with its date; the roadmap and the count of batch 38.
+# KNOWN LIMITS: (1) A commit read alone is not compared with its id, as before; one replaced through refs/replace in the local repository fails the proof, is read alone and is taken as replaced, as before (DEF-0105). (2) The walk still goes over the whole history, and past 10000 commits every start is refused. (3) When the one read runs out of its 30 seconds, they are lost and the start is slower than today. (4) The note at LAUNCH_LEASE does not count the walk or that time (DEF-0233 (2)). (5) No test measures a time; the test on this repository holds the number of commits read alone. (6) The replay still grows with each decision record; the figure for a fourth part is read by a person in the times of a suite. (7) A replay module under a name outside the pattern test_decision_replay_real_record*.py is not counted. (8) Two greens at different commits do not add up to a whole replay. (9) The re-adoption still cannot say whether another append moved the watermark; it says only what it did itself, and when its setting raised, that the watermark may be set. (10) The times and the odd commits are scratch runs and no tests of the repository.
+task: TASK-386
+contract_version: v1
+task_type: implementation
+objective: >-
+  A start of a session reads the project's history with one start of Git and accepts each commit so given only by its own
+  id, and every real decision record is replayed in modules that end well within one local program run.
+traces_to:
+  - docs/plan/v0.2-plan.md
+  - docs/Deferred/DEF-0233-the-recovery-walk-grows-with-the-history.md
+  - docs/Deferred/DEF-0276-one-of-the-two-replay-modules-of-the-real-record-gave-no-result-within-the-local-cap.md
+input_state:
+  base_commit: a117b48bc0e57417c016a34ce6cd31bb2b92be94
+  depends_on: [TASK-385]
+  intent_versions:
+    docs/plan/v0.2-plan.md: c8519e763073b295ec854621acf26cfc1d444f47b32a74cd5f4c10281d51adf9
+    docs/Deferred/DEF-0233-the-recovery-walk-grows-with-the-history.md: 000c4abc0c3e5824917ea530a06d235da3f5359890cfd5a6e1d68302ab63cc9f
+    docs/Deferred/DEF-0276-one-of-the-two-replay-modules-of-the-real-record-gave-no-result-within-the-local-cap.md: be7140e2102156e1ec79c1786b84a63c1be2741ea22d03fd91523bf6ef8a1fc4
+write_set:
+  paths:
+    - src/aieos_bootstrap/gitread.py
+    - src/aieos_bootstrap/startup.py
+    - tests/integration/test_decision_replay_real_record.py
+    - tests/integration/test_decision_replay_real_record_2.py
+    - tests/integration/test_decision_replay_real_record_3.py
+    - tests/integration/test_startup_repo.py
+    - tests/property/test_startup_properties.py
+    - tests/unit/test_gitread.py
+    - tests/unit/test_startup.py
+read_set:
+  paths:
+    - docs/plan/v0.2-plan.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/Deferred/DEF-0233-the-recovery-walk-grows-with-the-history.md
+    - docs/Deferred/DEF-0276-one-of-the-two-replay-modules-of-the-real-record-gave-no-result-within-the-local-cap.md
+    - docs/Deferred/DEF-0137-the-ci-inv-010-step-fails-on-every-decision-record-until-a-replay-recomputes-it.md
+    - docs/Deferred/DEF-0265-five-sentences-the-late-reviews-found-untrue-still-stand.md
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/decision_replay.py
+    - src/aieos_bootstrap/launcher.py
+    - src/aieos_bootstrap/recovery.py
+    - src/aieos_bootstrap/writer.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-010, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      gitread takes the form ["rev-list", "--header", "-n", <limit>, <id>] with a limit in plain digits from 1 to 100000 and
+      a full object id, and refuses every other writing of it before a process starts. parse_listed gives the bytes of a
+      commit only when they hash to its id, SHA-1 or SHA-256, and leaves every other record out without an exception.
+  - AC2: >-
+      startup.recover makes that read once before its walk, with the walk's own bound. A commit that it gives is not read
+      again; one that it does not give is read alone; one that HEAD does not reach is not in the walk. With the read
+      refused, timed out, ended with another exit code, out of form or raising, the walk is the same as before. The bound
+      refuses as before. On this repository at most ten commits are read alone.
+  - AC3: >-
+      Three modules replay every decision record that the entry replays, each record in exactly one of them, the records of
+      lines 13 and 113 among them. A test fails when the parts do not fit their number or their text, and when the name of a
+      counted file is no module name. The docstring of the second module says at which figure a further part is made and
+      how, and that no test measures it. The words that DEF-0137 names in its entry on TASK-381 are put right.
+  - AC4: >-
+      A finding of startup.readopt after its append says that the re-adoption did not set the watermark, and no longer that
+      the watermark is unchanged; when the setting itself raised, it says that the watermark may be set. Results, reasons and
+      what is written stay the same. Limits (9) and (11) of the module say one thing each, and tests/unit/test_startup.py
+      cites no line of writer.py.
+  - AC5: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address; each planted fault of the list above fails a test; the whole suite, one
+      module per run, in a clone, passes; the rule steps, bandit and pyflakes, as the workflow runs them, are clean with the
+      workflow unchanged; the local G0 names TASK-386 and passes its scope. The walk on this repository gives the same
+      result with the one read and with that read made to fail.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-386; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside those named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC7: >-
+      Reviews and limits, stated at acceptance: a review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair. Each brief gives the diff of every commit and has the sentences of startup.py and gitread.py on the
+      walk read whole against the code. It asks by name: whether bytes that are not those of a commit can enter the walk
+      through the one read; whether a commit that HEAD reaches can be left out; whether any text says more than that the
+      commits taken from that read are proved; whether a decision record is replayed by no part; and whether a sentence of
+      the re-adoption can still be untrue. Each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-010, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
