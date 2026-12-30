@@ -5,7 +5,7 @@ specification 2 sections 4.1 and 10b). It reads and refuses; it checks no articl
 the working tree) and gives a mapping with exactly result, blob, articles, blocks and findings:
 - "present": the file has the one form below; articles are the Resume Check's, {id, scope, applicability, violated} with
   scope {paths: [...]} or null, applicability {task_types: [...]} or null and violated null; blocks the lines of each
-  article by its id, as they are written, for a session's Work Order;
+  article by its id, each as it is written, without comment lines and lines of blanks, for a session's Work Order;
 - "absent": there is no project-state directory or no such file in it;
 - "refused": the file was not read, or is not in the form, or a pattern of a scope is the path of a folder at the
   commit; findings say why. "Refused" is never read as "absent", so such a file sends no caller to another one.
@@ -33,8 +33,10 @@ Limits: no check of an article runs in another project, so every article that ap
 nothing; an article without a scope is for the whole project and reaches a session only when its contract lists it
 (specification 3 section 2, check 6), which told says; the types of evidence and of tasks are words that no list bounds
 here, so a misspelt task type makes an article apply to no task and is not told; a scope that meets no file is told and
-refuses nothing, with the limits that project_rules.unmet states; the evaluation and the scope's drift and review do not
-read this file (DEF-0271, task 6 of piece B); reconcile_values does, for the look at each start.
+refuses nothing, with the limits that project_rules.unmet states; where the look for a folder named alone failed, the
+scope is taken; a file under another name or in another case of its name is a missing one; the evaluation and the
+scope's drift and review do not read this file (DEF-0271, task 6 of piece B); reconcile_values does, for the look at
+each start, and takes an article without a scope for every path there, also one that no contract lists.
 """
 
 import re
@@ -80,8 +82,7 @@ def _parse(text):
     while k < len(lines):
         start, head = k, _ID.fullmatch(lines[k])
         if head is None:
-            return _refused('"%s" is not the first line of an article, "  - id: <LETTERS>-<number>", nor a field in '
-                            'its place' % lines[k][:80])
+            return _refused('"%s" is not the first line of an article, "  - id: <LETTERS>-<number>"' % lines[k][:80])
         name, k, got = head.group(1), k + 1, {}
         if name in blocks:
             return _refused('the id %s is there twice' % name)
@@ -91,9 +92,14 @@ def _parse(text):
             if found is not None and field == 'evidence_required' and not must:
                 return _refused('article %s: evidence_required is for the checks partial and judgment' % name)
             if found is None and must:
-                return _refused('article %s: its %s is missing, out of its place or out of form' % (name, field))
+                return _refused('article %s: its %s is missing, out of its place or out of form; in its place stands '
+                                '"%s"' % (name, field, ''.join(lines[k:k + 1])[:80]))
             if found is not None:
                 got[field], k = found.group(1), k + 1
+        line = ''.join(lines[k:k + 1])
+        if line.startswith(' ') and not line.lstrip(' ').startswith('- '):
+            return _refused('article %s: its field %s is out of its place, out of form or no field of an article: "%s"'
+                            % (name, line.strip(' ').partition(':')[0][:40], line[:80]))
         blocks[name] = '\n'.join(lines[start:k])
         articles.append({
             'id': name, 'violated': None,

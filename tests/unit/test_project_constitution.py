@@ -93,6 +93,40 @@ class TheForm(unittest.TestCase):
         for text in (None, 3, b'version: v1\n', ['x']):
             self.assertEqual(result(text), 'refused')
 
+    def test_a_departure_inside_an_article_names_it_and_its_field(self):
+        """TASK-385 AC1: inside an article the finding holds the article's id and the name of the field, for a field it
+        must have and for one it may have, out of form, out of its place, there twice or not known."""
+        scope, tasks = FIRST.splitlines()[6:]
+        for name, field, old, new in (
+                ('INV-001', 'category', 'category: correctness', 'category: governance'),
+                ('INV-001', 'rule', 'rule: "Every', 'rule: Every'),
+                ('INV-001', 'check', 'check: judgment', 'check: tool'),
+                ('INV-001', 'evidence_required', '[human_review, ai_review]', '[]'),
+                ('INV-001', 'severity', 'severity: blocking', 'severity: high'),
+                ('INV-001', 'scope', '["docs/**", "*.md"]', '[docs/**]'),
+                ('INV-001', 'scope', '["docs/**", "*.md"]', '[]'),
+                ('INV-001', 'scope', scope, '    scope: { components: [core] }'),
+                ('INV-001', 'scope', scope, scope + '\n' + scope), ('INV-001', 'scope', scope, scope[1:]),
+                ('INV-001', 'scope', scope + '\n' + tasks, tasks + '\n' + scope),
+                ('INV-001', 'applicability', '[documentation, research]', '[]'),
+                ('SEC-12', 'evidence_required', 'deterministic\n', 'deterministic\n    evidence_required: [x]\n'),
+                ('SEC-12', 'evidence_required', 'deterministic\n', 'deterministic\n    evidence_required: []\n'),
+                ('SEC-12', 'tool', 'warning\n', 'warning\n    tool: x\n'),
+                ('SEC-12', 'enforcement', 'warning\n', 'warning\n    enforcement: x\n')):
+            self.assertEqual(GOOD.count(old), 1, old)
+            got = project_constitution.parse(GOOD.replace(old, new))
+            self.assertEqual((got['result'], len(got['findings'])), ('refused', 1), new)
+            self.assertTrue(got['findings'][0].startswith('%s: article %s: ' % (FILE, name)), got)
+            self.assertIn(field, got['findings'][0])
+
+    def test_every_word_of_the_form_is_taken(self):
+        """TASK-385 AC1: each category, each check and each severity that the form names."""
+        for old, words in (('category: security', ('architecture', 'correctness', 'security', 'operational')),
+                           ('severity: warning', ('blocking', 'warning', 'advisory'))):
+            for word in words:
+                self.assertEqual(result(GOOD.replace(old, old.split(' ')[0] + ' ' + word)), 'present', word)
+        self.assertEqual(result(GOOD.replace('check: judgment', 'check: partial')), 'present')
+
 
 class TheRead(unittest.TestCase):
     def read(self, *answers):

@@ -206,6 +206,18 @@ class S4Articles(unittest.TestCase):
             self.assertEqual(reader.call_args[0][:2], (REPO, COMMIT))
             self.assertEqual(len(c.reconcile_calls), 1 if want == 'reconciled' else 0)
 
+    def test_the_bound_in_the_second_look_at_the_constitution(self):
+        """TASK-385 AC2: a bound that is crossed while the project's statement is read again gives step "bound",
+        not that the list is empty."""
+        values = {'result': 'present', 'values': {'articles': [], 'tasks': {}}, 'uncovered': [], 'findings': []}
+
+        def crossing(repo, commit, run):
+            run.crossed = True
+            return {'result': 'refused'}
+        with mock.patch.object(st.project_constitution, 'read', crossing):
+            got = Calls(values=values).run()
+        self.assertEqual((got['result'], got['step'], got['findings']), ('refused', 'bound', [st.BOUND_FINDING]))
+
     def test_a_non_empty_list_goes_on_to_reconcile(self):
         c = Calls()
         self.assertEqual(c.run()['result'], 'reconciled')

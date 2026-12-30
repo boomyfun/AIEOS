@@ -58,8 +58,9 @@ The readers, each this task's choice where TASK-088's contract says so:
 Limits, stated (DEF-0100 carries those for specification 3's next revision): seven of the 22 inputs; observed_read_set
 is null; three budgets unreported, which check 8 lists as uncovered, and the retries limit a str that check 8 parses
 (a whole number with no sign, space or leading zero), so check 8 compares only the retries use with its limit (since
-TASK-294); stale_evidence a reading; every article's scope its prose and violated
-null; component_tags rules read as point 3's paths until the architecture names components; intent_current of a path
+TASK-294); stale_evidence a reading; every article's scope its prose, or its paths or null where they come from a
+project's own constitution, and violated null;
+component_tags rules read as point 3's paths until the architecture names components; intent_current of a path
 as its file hash, a non-UTF-8 or over-size file, an id's own file too, failing the call; the repository read at one
 moment; a symbolic link, a submodule or an out-of-form name under a listed folder fails the call (base_files' rules),
 and an intent entity at the repository root lists the whole tree, so one such entry anywhere fails it.

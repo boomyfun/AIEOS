@@ -92,10 +92,12 @@ the grant):
    follows holds for start's default callees only: a caller can replace the trigger, recover, the git reader,
    the log reader and the log appender through the trigger=, recover=, read=, read_log= and append= arguments
    of start. A constitution of the project's own that was not read or is out of its form (task TASK-385;
-   reconcile_values._own_articles), and without one the fixed constitution missing too, a policy that cannot be read or
-   that the policy reader refuses, a policy with no articles list or an empty one (reconcile_values._articles;
+   reconcile_values._own_articles), and without one the policy and the fixed constitution missing too, a policy that
+   cannot be read or that the policy reader refuses, a policy with no articles list or an empty one
+   (reconcile_values._articles;
    run_trigger's step "articles"), a decision matrix that cannot be read (a project with a constitution of its own may
-   have none), an intent file that exists but cannot be read or
+   have none, but a file at the root named docs counts as a matrix that cannot be read), an intent file that exists but
+   cannot be read or
    decoded, an intent file whose path holds, above the file, a part that is not a folder, an intent file whose result
    from the matrix is form, revisions, entity or argument (stale_trigger._intent_failures), an intent path out of the
    path-name form (the same function), an id key whose file a rule of specification 2 section 10a refuses (a
@@ -159,18 +161,21 @@ the grant):
 6. The 22 inputs at HEAD: resume_inputs.git_inputs (ten), resume_log_inputs.log_inputs (seven), task_id, runtime
    {adapter, max_risk} (the adapter name the caller's, the tier the one step "declaration" gave) and task_view's
    log_seq, task_state and approved_contract_hash;
-   code_sha256 the SHA-256 of the installed resume_check.py, the file the running check was loaded from (task TASK-385;
+   code_sha256 the SHA-256 of the installed resume_check.py as it is on the disk at that moment (task TASK-385;
    specification 3 section 9). A project that holds src/aieos_bootstrap/resume_check.py at HEAD, as gov-AIEOS does,
    must hold the same file (base_files), or the inputs are refused; one that holds no such path needs none.
    A reader's findings give "refused" with the reason "inputs", no adapter.start call and no record; among them, in a
    project with rules of its own, a write path that is not the path of one file (task TASK-385). A constitution that is
-   missing or refused ends a start earlier, with the reason "stale_trigger" (3b4).
+   missing or refused ends a start earlier, with the reason "stale_trigger" (3b4); but where a project without one of
+   its own holds the evaluation policy at gov-AIEOS's path, 3b4 takes the articles from there, and a fixed constitution
+   that is missing ends the start here.
 6a. The granted reading (task TASK-374; specification 2 section 7.1; decision matrix row A106): when the step
    "declaration" gave "low", adapter_declaration.granted_reading judges the contract of step 6 and the policy file at
    HEAD; when it answers "critical", that value takes the place of "low" in the inputs of this one start. Its line,
    the granted one or the refused one, begins "declaration: " and is kept after the scope lines, so the answer of the
    start shows it. Only a contract in the form of the drafting task of aieos run gets a line; another one, the
-   drafting task of aieos import for one, gets none.
+   drafting task of aieos import for one, gets none. Any project whose own policy file grants the reading gets it, so
+   a start above "low" is not gov-AIEOS's alone.
 7. adapter.start, which opens the session row and runs execution.execute (the Resume Check, its record, its state
    effect and the grant on CONTINUE or CONTINUE_WITH).
 8. When no fencing token was granted and the row was opened (adapter.start's reason neither "argument" nor
@@ -724,20 +729,24 @@ def session_id_of(task_id, now, head_commit):
 
 
 def _installed():
-    """The bytes of the installed resume_check.py, the file that the running check was loaded from."""
+    """The bytes of the installed resume_check.py as it is on the disk now, at the place the running check came from."""
     return pathlib.Path(resume_check.__file__).read_bytes()
+
+
+_NO_FOLDER = (['src is a blob, not a tree'], ['src/aieos_bootstrap is a blob, not a tree'])  # base_files' own words
 
 
 def _engine(repo, head, read):
     """Step 6 (task TASK-385): (the SHA-256 of the installed resume_check.py, None), or (None, findings) when it was not
     read, or when the project holds a file at RESUME_CHECK that was not read or is not the same file, so that no start
-    names a check that did not judge it. A project that holds no such path needs none."""
+    takes a project's other check for the one that judges. A change of the installed file after the import is not seen.
+    A project that holds no such path needs none, also where "src" or a name below it is a file and no folder."""
     try:
         code = hashlib.sha256(_installed()).hexdigest()
     except Exception as exc:
         return None, ['the installed resume_check.py was not read: %s' % type(exc).__name__]
     own, found = base_files.read_file(repo, head, RESUME_CHECK, read)
-    if project_rules.is_missing(found, RESUME_CHECK):
+    if project_rules.is_missing(found, RESUME_CHECK) or found in _NO_FOLDER:
         return code, None
     if found is not None:
         return None, ['%s: %s' % (RESUME_CHECK, f) for f in found]

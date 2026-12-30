@@ -548,6 +548,10 @@ def _articles(state, record):
         if gone:
             raise _Stop(['articles: %s is not in %s' % (a, project_constitution.CONSTITUTION_FILE) for a in gone])
         return {a: own['blocks'][a] for a in con['applicable']}
+    why = project_constitution.neither(
+        base_files.read_file(state['repo'], state['commit'], CONSTITUTION_PATH, state['read'])[1])
+    if why is not None:
+        raise _Stop(['articles: ' + why])
     lines = _read(state, CONSTITUTION_PATH).split('\n')
     out = {}
     for a in con['applicable']:

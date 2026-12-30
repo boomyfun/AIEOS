@@ -23,10 +23,11 @@ class TASK385AC4Engine(unittest.TestCase):
         return got
 
     def test_a_project_without_the_path(self):
-        """TASK-385 AC4: with the path or a folder above it missing, the hash is that of the file the running check was
-        loaded from, byte for byte."""
+        """TASK-385 AC4: with the path or a folder above it missing, or a file in the place of such a folder, the hash
+        is that of the installed file, byte for byte."""
         self.assertEqual(launcher._installed(), REAL)
-        for found in (['src is missing'], ['src/aieos_bootstrap is missing'], [FILE + ' is missing']):
+        for found in (['src is missing'], ['src/aieos_bootstrap is missing'], [FILE + ' is missing'],
+                      ['src is a blob, not a tree'], ['src/aieos_bootstrap is a blob, not a tree']):
             self.assertEqual(self.engine((None, found)), (HASH, None), found)
 
     def test_a_project_that_holds_the_same_file(self):
@@ -42,7 +43,7 @@ class TASK385AC4Engine(unittest.TestCase):
 
     def test_a_path_that_was_not_read_is_not_a_missing_one(self):
         """TASK-385 AC4: every other finding of the reader gives findings and no hash."""
-        for why in ('cat-file -p exited with 128', FILE + ' is a symbolic link', 'src is a blob, not a tree',
+        for why in ('cat-file -p exited with 128', FILE + ' is a symbolic link', 'src is a symbolic link',
                     FILE + ' does not decode as UTF-8', 'docs is missing'):
             self.assertEqual(self.engine((None, [why])), (None, ['%s: %s' % (FILE, why)]))
 

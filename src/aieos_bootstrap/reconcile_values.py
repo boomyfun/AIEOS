@@ -41,7 +41,8 @@ A project with a constitution of its own (task TASK-385; DEF-0271; project_const
 that file's, an article without a scope standing for every path, and the evaluation policy is not read; an
 empty list there is the project's own statement that it has none. One that is refused refuses the call.
 Such a project needs no decision matrix: where it has none, every path among the intent_versions is
-left out with one uncovered entry "no_row", and an id is read as above.
+left out with one uncovered entry "no_row", and an id is read as above. A file at the root named docs, in
+the place of the folder, is not taken as having none: the matrix then counts as one that cannot be read.
 
 What it does not do: it gives no rule results (the caller passes rule_results, as run_trigger does for main_run,
 and with none every applicable article is uncovered "no rule result"); it calls no reconcile and

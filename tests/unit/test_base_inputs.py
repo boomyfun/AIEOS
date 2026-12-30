@@ -426,6 +426,9 @@ class TASK082AC5Sources(Base):
         self.assertEqual(found, ['articles: INV-002 is not in ' + name])
         found = self.refused(call(dict(FILES, **{name: own.replace('blocking', 'high')}))[0])
         self.assertTrue(found[0].startswith(name + ': '), found)
+        found = self.refused(call(bare)[0])
+        self.assertEqual(len(found), 1)
+        self.assertTrue(found[0].startswith('articles: ' + name + ' is missing; '), found)
 
     def test_components_and_interfaces(self):
         """TASK-082 AC5: one component per module, tags [], one interface per entry."""
