@@ -1,6 +1,6 @@
 # DEF-0275: the replay test of the real record nears the local 110 second cap again, and its work grows with every decision record
 
-- Status: open
+- Status: done
 - Opened: 2026-12-30 (D-11981 (3); D-11983 (7))
 - Deferred by: decision agent (A41, A51), D-11983
 - Decision group: A (a test-time matter; nothing is placed or measured here)
@@ -40,3 +40,4 @@ modules that ended at the cap once, among the stops of one session. No open item
 ## Log
 - 2026-12-30: opened (session 4f6b121c; decided by: decision agent (A41, A51), D-11983 (7) and D-11984).
 - 2026-12-30 (session 4f6b121c; eleventh real run, docs/runs/eleventh-real-run-result.md; decided by: decision agent (A41, A51), D-11987 and D-11993): newer times of the module on this machine, its 8 tests ended OK each time: 50.926, 46.082 and 45.466 seconds with 37 records, in the suites of 2026-12-30, and 31.933 seconds with 39 records in the trial of this closing. All four lie below the 57 to 76 seconds named above for 37 records, so they speak for the load of the machine more than for growth. "Why deferred" names the third launch of piece A as the next work; it has run, so a change of code may come sooner now. On a slow day the time can near the cap all the same, and the due date stands: before the next task that changes src or tests, at the latest before the first code commit of piece B. No new finding. Status and Blocks v0.1 are unchanged.
+- 2026-12-30 (session 4f6b121c; TASK-381, docs/runs/TASK-381-acceptance.md; decided by: decision agent (A41, A51), D-11996, D-12001 and D-12002; landed at D-12003): done, by the first of the two ways: the replay of the whole log is split over two modules, tests/integration/test_decision_replay_real_record.py and tests/integration/test_decision_replay_real_record_2.py. At f9213a5eb76bfbfe6e20f2dbbbac21667ce9ef08 they took 19.362 and 13.668 seconds with 18 records each. The times vary from run to run with no known cause: with one planted fault the first took 61.446 seconds in one run and 24.358 in another. The time still grows with the records, and nothing warns before the cap is near; the docstring of the second module says how a third is made. Every record stays replayed, and a whole replay at a closing needs the OK of both modules at the same commit. Before a module is added, renamed or edited, the point of this task on DEF-0137 is read: a file whose name is no module name is counted and not run.
