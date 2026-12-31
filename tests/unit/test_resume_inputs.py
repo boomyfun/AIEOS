@@ -593,7 +593,8 @@ class TASK085AC7Modules(Base):
         self.refused(base_inputs.submitted_commits('log', TASK))
 
     def test_base_inputs_imports_and_attributes(self):
-        """TASK-085 AC7: base_inputs.py's imports and used attributes are still exactly those test_base_inputs pins."""
+        """TASK-085 AC7: base_inputs.py's imports and used attributes are still exactly those test_base_inputs pins
+        (project_rules and scope_reconcile are TASK-388's)."""
         tree = self.tree(BASE_SRC)
         names = set()
         for n in ast.walk(tree):
@@ -604,7 +605,8 @@ class TASK085AC7Modules(Base):
         self.assertEqual(names, {'hashlib', 're', 'aieos_bootstrap.base_files', 'aieos_bootstrap.contract_path',
                                  'aieos_bootstrap.deferred_touch', 'aieos_bootstrap.gitread',
                                  'aieos_bootstrap.intent_files', 'aieos_bootstrap.project_constitution',
-                                 'aieos_bootstrap.records', 'aieos_bootstrap.resume_check'})
+                                 'aieos_bootstrap.project_rules', 'aieos_bootstrap.records',
+                                 'aieos_bootstrap.resume_check', 'aieos_bootstrap.scope_reconcile'})
         used = {}
         for n in ast.walk(tree):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in (

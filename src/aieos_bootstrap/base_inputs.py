@@ -48,7 +48,11 @@ The readers, each this task's choice where TASK-082's contract says so:
 
 Limits, stated: the commit and the log are the caller's; the resume record is the task's last decision.execution, not
 one bound to the session; the task's later state events are not projected; a listing fails whole on a symbolic link, a
-submodule or an out-of-form name under its prefix (base_files' rules); a line's corrects field is not read. TASK-107's
+submodule or an out-of-form name under its prefix (base_files' rules) at a commit that holds gov-AIEOS's own policy
+file, and in every other project a second reading takes such entries as paths (_listing; TASK-388; DEF-0271); a Work
+Order whose patterns take in one of them is refused with its path, since its text is not read; a write path without "/"
+is there the one file at the root, also where the read-set names it too (_files); a name that is not UTF-8 fails the
+listing everywhere; a line's corrects field is not read. TASK-107's
 limits: the contract is read from the committed base only, never the working tree; the call bounds: the state candidate
 adds one base_files read to the docs-only calls (identical calls are cached, so the root listing is not repeated); DEF-0113 is not
 done by TASK-107. TASK-108's limits: the handoff reader is done (DEF-0095's reader half) and reads the committed base only, never the
@@ -76,7 +80,7 @@ import hashlib
 import re
 
 from aieos_bootstrap import base_files, contract_path, deferred_touch, gitread, intent_files, project_constitution
-from aieos_bootstrap import records, resume_check
+from aieos_bootstrap import project_rules, records, resume_check, scope_reconcile
 
 MAX_FILES = 2000
 MAX_FILE_BYTES = 16777216
@@ -100,6 +104,9 @@ _KEY = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_./\-]*):(?: (.*))?')
 _FLOW_KEY = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_./\-]*): ')
 _REFUSED_CHARS = re.compile('[﻿\r\x00-\x09\x0b-\x1f\x7f\x80-\x9f  ]')
 _LEADING = '@`%?|>!&*\',[]{}#'
+# base_files' own words for the three entries that a project may hold and its strict listing refuses (TASK-388)
+_ODD = re.compile('the listing of tree [0-9a-f]+ has a name out of the path-name form: .*|'
+                  '(.+) is a (?:symbolic link|submodule)', re.DOTALL)
 
 
 class _Stop(Exception):
@@ -254,15 +261,18 @@ class _Parser:
         return _check_plain(' '.join(parts), 'line %d' % number)
 
     def flow(self, first, indent, depth, number):
-        text = first.rstrip(' ')
-        while not _closed(text):
+        parts = [first.rstrip(' ')]
+        opened, quoted = _open(parts[0], 0, False)
+        while opened > 0 or quoted:
             if self.i >= len(self.lines):
                 raise _Stop(['contract: line %d: an unclosed flow collection' % number])
             line = self.lines[self.i]
             if line.strip() == '' or _indent(line) <= indent:
                 raise _Stop(['contract: line %d: an unclosed flow collection' % number])
-            text += ' ' + line.strip(' ')
+            parts.append(' ' + line.strip(' '))
+            opened, quoted = _open(parts[-1], opened, quoted)
             self.i += 1
+        text = ''.join(parts)
         value, k = _flow_value(text, 0, depth + 1, number)
         if text[k:].strip(' '):
             raise _Stop(['contract: line %d: text after a flow collection closes' % number])
@@ -308,8 +318,9 @@ class _Parser:
                 result.append(self.plain(item, indent, j + 1))
 
 
-def _closed(text):
-    depth, quoted = 0, False
+def _open(text, depth, quoted):
+    """(how many brackets are open, whether a quote is) after text, given the two before it: each line of a flow
+    collection is read once (TASK-388)."""
     for ch in text:
         if quoted:
             if ch == '"':
@@ -320,7 +331,7 @@ def _closed(text):
             depth += 1
         elif ch in ']}':
             depth -= 1
-    return depth <= 0 and not quoted
+    return depth, quoted
 
 
 def _dq(text, k, number):
@@ -458,16 +469,39 @@ def _contract_text(state, task_id):
 
 
 def _listing(state, prefix):
-    """The paths under prefix, or [] when base_files says it is missing."""
+    """The paths under prefix, or [] when base_files says it is missing. Where the strict listing is refused for a
+    symbolic link, a submodule or a name out of form below the prefix, _second reads once more (TASK-388)."""
     if prefix in state['listings']:
         return state['listings'][prefix]
     value, found = base_files.list_paths(state['repo'], state['commit'], prefix, state['read'])
     if found:
-        if not _absent(found, prefix):
+        value = [] if _absent(found, prefix) else _second(state, prefix, found)
+        if value is None:
             raise _Stop(['listing of %r: %s' % (prefix, f) for f in found])
-        value = []
     state['listings'][prefix] = value
     return value
+
+
+def _second(state, prefix, found):
+    """The paths under prefix by project_rules.every_file, which takes a name with a space, a quote, a backslash or a
+    sign outside ASCII, a symbolic link and a submodule each as one path; or None, and the strict refusal stands: at a
+    commit that holds gov-AIEOS's own policy file, for any other refusal, when the prefix itself is or lies below a link
+    or a submodule, and when that call gave no list."""
+    head = prefix + '/' if prefix else ''
+    odd = _ODD.fullmatch(found[0]) if len(found) == 1 else None
+    if odd is None or not (odd.group(1) or head).startswith(head):
+        return None
+    if not _another(state):
+        return None
+    every = project_rules.every_file(state['repo'], state['commit'], state['read'])
+    return None if every is None else sorted(path for path in every if path.startswith(head))
+
+
+def _another(state):
+    """Whether the commit is of another project than gov-AIEOS: it holds no scope_reconcile.POLICY_PATH (TASK-388). A
+    read of that path that fails in another way counts as gov-AIEOS, which is the strict side."""
+    path = scope_reconcile.POLICY_PATH
+    return project_rules.is_missing(base_files.read_file(state['repo'], state['commit'], path, state['read'])[1], path)
 
 
 def _prefix(pattern):
@@ -658,15 +692,18 @@ def _derived(state, record):
 def _files(state, contract, derived):
     ws = contract.get('write_set')
     rs = contract.get('read_set')
-    patterns = (ws.get('paths', []) if isinstance(ws, dict) else []) + rs.get('paths', [])
+    writes = ws.get('paths', []) if isinstance(ws, dict) else []
+    patterns = writes + rs.get('paths', [])
     if not all(isinstance(p, str) for p in patterns):
         raise _Stop(['contract: a write_set or read_set path is not a str'])
     if len(patterns) > MAX_PATTERNS:
         raise _Stop(['contract: more than MAX_PATTERNS (%d) patterns' % MAX_PATTERNS])
     chosen = []
     for pattern in patterns:
+        # In another project a write path is the path of one file (project_rules.not_one_file), also without a "/".
+        alone = pattern in writes and '/' not in pattern and '*' not in pattern and _another(state)
         for path in _listing(state, _prefix(pattern)):
-            if path not in chosen and resume_check.matches(pattern, path):
+            if path not in chosen and (path == pattern if alone else resume_check.matches(pattern, path)):
                 chosen.append(path)
     for path in derived:
         if path not in chosen:

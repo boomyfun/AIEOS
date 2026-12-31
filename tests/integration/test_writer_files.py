@@ -16,8 +16,8 @@ from unittest import mock
 
 from aieos_bootstrap import (adapter, base_files, base_inputs, cli, eventlog, evaluate_command, evaluation_sources,
                              execution, gitread, handoff_file, launcher, project_constitution, read_set_record,
-                             reconcile_values, records, recovery, resume_check, resume_inputs, startup, submit,
-                             violation, writer)
+                             reconcile_values, records, recovery, resume_check, resume_inputs, scope_reconcile, startup,
+                             submit, violation, writer)
 
 
 # TASK-192: trees for the read stand-in of this module (a test module may import only the standard library and the own
@@ -2128,6 +2128,129 @@ class TASK385AnotherProject(unittest.TestCase):
                 self.assertTrue(any(words in f for f in out['findings']), (words, out['findings']))
                 self.assertIsNone(out['fencing_token'])
                 self.assertEqual(writer.held_leases(root), [])
+
+
+class Whole(Repo):
+    """Repo with the listing against the empty tree, and with a symbolic link and a submodule: a text that is a Link
+    or a Sub stands for one."""
+
+    class Link(str):
+        entry = ('120000', 'blob')
+
+    class Sub(str):
+        entry = ('160000', 'commit')
+
+    def _tree(self, node):
+        entries = []
+        for name in sorted(node):
+            value = node[name]
+            if isinstance(value, dict):
+                entries.append(('040000', 'tree', self._tree(value), name))
+                continue
+            mode, kind = getattr(value, 'entry', ('100644', 'blob'))
+            entries.append((mode, kind, value if kind == 'commit' else self._put('blob', value.encode('utf-8')), name))
+        return self._put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('utf-8'))
+
+    def __call__(self, repo, args, timeout=30):
+        if args[0] == 'diff-tree' and args[-2] == hashlib.sha1(b'tree 0\x00', usedforsecurity=False).hexdigest():
+            self.calls.append((repo, list(args), timeout))
+            return ok(b''.join(p.encode('utf-8') + b'\x00' for p in sorted(self.files[args[-1]])))
+        return Repo.__call__(self, repo, args, timeout)
+
+
+class TASK388SomebodyElsesProject(TASK385AnotherProject):
+    """TASK-388 AC8: the project of TASK385AnotherProject with what a project of somebody else can hold. The tests of
+    that class run again over it."""
+
+    ODD = {'old copy/README.md': 'x\n', 'app/trang th\u01b0.html': 'x\n', 'app/"q".txt': 'x\n', 'README.md': 'a\n',
+           'app/link': Whole.Link('../README.md'), 'vendor/lib': Whole.Sub('c' * 40), 'main.py': 'A = 1\n',
+           'lib/main.py': 'B = 1\n'}
+    RULES = TASK385AnotherProject.RULES.replace('["docs/**"]', '["docs/**", "*.md"]').replace(
+        '["app/**"]', '["app/**", "lib/**", "main.py"]')
+
+    def made_up(self, articles, path='docs/page.md', more=(), odd=None):
+        odd = self.ODD if odd is None else odd
+        mem = Whole()
+        first = dict({'docs/idea.md': S_TEXT, 'docs/page.md': 'x\n'}, **odd)
+        base = mem.commit(first, message='base')
+        text = contract(base, (), 'low').replace('src/aieos_bootstrap/mod.py', path)
+        text = text.replace('docs/specs/s.md', 'docs/idea.md').replace('constitution: [INV-001]', 'constitution: []')
+        tree = dict(first, **{writer.STATE_DIR + '/project.yaml': self.RULES,
+                              writer.STATE_DIR + '/tasks/%s.yaml' % TASK: text})
+        if articles is not None:
+            tree[project_constitution.CONSTITUTION_FILE] = articles
+        tree.update(more)
+        mem.head = mem.commit(tree, [base], 'head')
+        return mem
+
+    def granted(self, root, mem, out):
+        """The files that the Work Order of a granted start gives."""
+        self.assertEqual((out['result'], out['decision']), ('granted', 'CONTINUE'), out['findings'])
+        value, found = base_inputs.work_order_inputs(REPO, mem.head, TASK, out['session_id'], writer.read_log(root),
+                                                     mem)
+        self.assertIsNone(found, found)
+        return sorted(value['files'])
+
+    def test_a_file_at_the_root(self):
+        """TASK-388 AC2, AC4 and AC8: README.md at the root is worked on with the class of the project's own rule,
+        low, and the Work Order holds that one file and not the one of the same name below a folder; main.py gets
+        medium and not critical, so a runtime without a measurement is still not leased it."""
+        mem = self.made_up(self.ARTICLES, 'README.md')
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(self.granted(root, mem, self.start(root, mem)), ['README.md'])
+        with tempfile.TemporaryDirectory() as root:
+            out = self.start(root, self.made_up(self.ARTICLES, 'main.py'))
+            self.assertEqual((out['result'], out['reason']), ('not granted', 'decision'), out['findings'])
+            self.assertIn(b'max_risk low is below the task risk medium', writer.read_log(root))
+
+    def test_what_still_stops_a_start(self):
+        """TASK-388 AC1, AC3 and AC4: a write path that is a folder, a link, a submodule or below one, or that no rule
+        covers, gives "refused" with a finding that names it, no lease and no record; with the odd names, the link and
+        the submodule in a project that holds gov-AIEOS's own policy file the inputs of the check are refused."""
+        mem = self.made_up(self.ARTICLES, odd=dict(self.ODD, **{scope_reconcile.POLICY_PATH: 'x\n'}))
+        value, found = resume_inputs.git_inputs(REPO, mem.head, TASK, b'', mem)
+        self.assertIsNone(value)
+        self.assertIn('listing of ', found[0])
+        for mem, words in ((self.made_up(self.ARTICLES, 'app'), "'app' is not the path of a file"),
+                           (self.made_up(self.ARTICLES, 'app/link'), 'app/link is a symbolic link'),
+                           (self.made_up(self.ARTICLES, 'app/link/x.md'), 'app/link is a symbolic link'),
+                           (self.made_up(self.ARTICLES, 'vendor/lib/x.md'), 'vendor/lib is a submodule'),
+                           (self.made_up(self.ARTICLES, 'other.py'), "covers the write path 'other.py'"),
+                           (self.made_up(self.ARTICLES, 'docs/page.md/x.md'), 'docs/page.md is a blob, not a tree')):
+            with tempfile.TemporaryDirectory() as root:
+                out = self.start(root, mem)
+                self.assertEqual(out['result'], 'refused', out['findings'])
+                self.assertTrue(any(words in f for f in out['findings']), (words, out['findings']))
+                self.assertEqual(writer.held_leases(root), [])
+                self.assertNotIn(b'decision.execution', writer.read_log(root))
+
+    def test_the_store_command_and_a_start(self):
+        """TASK-388 AC5 and AC8: aieos init, then aieos store, in an empty folder make what a start needs; a second
+        aieos store changes nothing; without init, and with a store that is damaged, it refuses and leaves all as it
+        is."""
+        def say(root, *argv):
+            out = io.StringIO()
+            return cli.main(list(argv) + ['--root', root], out, {}, lambda: NOW), out.getvalue()
+        mem = self.made_up(self.ARTICLES)
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(say(root, 'store')[0], 1)
+            self.assertEqual(os.listdir(root), [])
+            self.assertEqual(say(root, 'init')[0], 0)
+            code, text = say(root, 'store')
+            self.assertEqual((code, text.split('\n')[0]), (0, 'store: made'))
+            before = read(writer.store_path(root))
+            code, text = say(root, 'store')
+            self.assertEqual((code, text.split('\n')[0]), (0, 'store: it was there already'))
+            self.assertEqual(read(writer.store_path(root)), before)
+            self.assertEqual(self.granted(root, mem, self.start(root, mem)), ['docs/page.md'])
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(say(root, 'init')[0], 0)
+            with mock.patch.object(writer, '_SCHEMA', ()):
+                self.assertEqual(say(root, 'store')[0], 1)
+            before = read(writer.store_path(root))
+            code, text = say(root, 'store')
+            self.assertEqual((code, text.startswith('finding: store: a step raised ')), (1, True), text)
+            self.assertEqual(read(writer.store_path(root)), before)
 
 
 class DoneRealWriterFiles(unittest.TestCase):

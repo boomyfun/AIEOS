@@ -78,8 +78,8 @@ What it does:
   (task TASK-244). done is also a command of COMMANDS (above): it
   takes its task as argv[1] and only --root and --json (task TASK-312). main-run takes a run id as argv[1], --root and
   --repo (each required, once) and --json (task TASK-349). scope-review takes the flags named above (task TASK-354).
-  readopt, a command of COMMANDS with no positional argument, takes its own flags, --root, --adopt and --json, as
-  named above, and none of scope-review's others (task TASK-369).
+  readopt, a command of COMMANDS with no positional argument, takes exactly --root, --adopt and --json, as named above
+  (task TASK-369).
   Anything else gives exit 2 and USAGE, with neither the clock nor a command's callee called.
 - tasks calls the clock once, then execution.list_tasks(root, now) once, looked up at each call. A list gives exit 0
   and one line "<task> <state> <contract_hash> lease=<lease>" per item (or "no task may be taken"), or under --json
@@ -132,6 +132,8 @@ What it does:
   answer out of form, its types checked exactly, gives "init: init_project gave an answer out of form"; a raise in
   init_project gives "init: a step raised <type>", and a raise in _render_init "cli: a step raised <type>". init
   creates folders only, through the writer, and is refused where a project-state directory exists.
+- store (task TASK-388), ``aieos store``, makes the local store that every start needs: store_command.run(root, as_json,
+  environ) gives the exit code and the output, its refusal inside a runtime among them; its docstring says the rest.
 - launch <task> (task TASK-094; specification 7 :34-35), ``aieos launch``, launches a session for the task from
   outside the runtime through launcher.launch_outside; the task must fully match TASK. After the parse it is refused
   inside a runtime: in_runtime(environ) true gives exit 1 and the one finding LAUNCH_RUNTIME_REFUSAL; else, with no
@@ -214,7 +216,7 @@ What it does:
   no regular file (a device, a pipe) may never return.
 - run <task> <intent> (task TASK-098; specification 7 section 3 :30), ``aieos run``, records the intent and makes
   and records its task through launcher.run_task, which classes the --write paths at the base and fills a fixed
-  template; it drafts nothing: doing the change or drafting the proposal set is a launched session's.
+  template; it drafts nothing: doing the change or drafting a concept is a launched session's.
   After the parse it is refused inside a runtime: in_runtime(environ) true gives exit 1 and the one finding
   RUN_RUNTIME_REFUSAL; else launcher.run_task(root, task, intent, class, who, write, clock) once, looked up at each
   call, who being --by, the decision id (decision_agent) or the name (human_authority), as approve's is (r3).
@@ -267,14 +269,16 @@ from aieos_bootstrap import mcp_server
 from aieos_bootstrap import scope_review
 from aieos_bootstrap import startup
 from aieos_bootstrap import status_flow
+from aieos_bootstrap import store_command
 
 RUNTIME_VARS = ('AIEOS_SESSION_ID', 'AIEOS_ROOT', 'AIEOS_BASE')
-COMMANDS = ('tasks', 'end', 'status', 'init', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept',
+COMMANDS = ('tasks', 'end', 'status', 'init', 'store', 'launch', 'approve', 'edit', 'reject', 'decision', 'accept',
             'done', 'main-run', 'scope-review', 'readopt', 'defer', 'import', 'run', 'evaluate')
 USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli end <session> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli status --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli init --root <path> [--json]\n'
+         '       python -m aieos_bootstrap.cli store --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli launch <task> --root <path> [--json]\n'
          '       python -m aieos_bootstrap.cli approve <task> --root <path> --class <decision_agent|human_authority> '
          '--by <decision id or name> [--json]\n'
@@ -309,6 +313,7 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  end <session>  end a crashed session from outside the runtime\n'
          '  status         the status of the project\n'
          '  init           create the project-state layout in a folder that has none\n'
+         '  store          make this machine\'s local store, which a start needs (after init, or after a clone)\n'
          '  launch <task>  launch a session for a task through the pinned runtime starter\n'
          '  approve <task> approve the task\'s drafted contract version\n'
          '  edit <task>    record an edit note on the task\'s drafted contract version\n'
@@ -330,7 +335,8 @@ USAGE = ('usage: python -m aieos_bootstrap.cli tasks --root <path> [--json]\n'
          '  --class <c>    who acts, decision_agent or human_authority, as the caller states it (not checked)\n'
          '  --by <who>     the decision id (decision_agent) or the name (human_authority); accept and scope-review '
          'take a decision id\n'
-         '  --open <item>=<reason> why an open deferred item that the task touches stays open (accept only; one for each)\n'
+         '  --open <item>=<reason> why an open deferred item that the task touches stays open (accept only; one for '
+         'each such item)\n'
          '  --note <text>  the edit note (edit only)\n'
          '  --write <path> a file the run task may change (run only; any number of times)\n'
          '  --trace <path> a file the run task traces to (run only; any number of times)\n'
@@ -436,7 +442,8 @@ def _parse(argv):
     --owner-kept-act false (once, with --class decision_agent only; it is kept out of the required flags); for
     evaluate, main-run and scope-review, --repo is in the note's place (and scope-review's --by is who), for
     accept its --open arguments, a tuple of (item, reason), for readopt its --adopt, or None; trace is run's
-    --trace paths, a tuple, () for every other command;
+    --trace paths, a tuple, () for every other command; for decision a tuple of --id, --file, --model, --session and
+    --line, the last an int, is in the note's place;
     reviews is evaluate's --reviews path, or None."""
     if type(argv) is not list or not argv or any(type(a) is not str for a in argv):
         return None
@@ -1302,6 +1309,8 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
             return _init(root, as_json, environ)
         except Exception as exc:
             return 1, _findings(['cli: a step raised %s' % type(exc).__name__], as_json)
+    if command == 'store':
+        return store_command.run(root, as_json, environ)
     if command == 'launch':
         try:
             return _launch(session, root, as_json, environ, clock, starter, capture, restore, requested_model,
@@ -1371,9 +1380,11 @@ def _run(argv, environ, clock, starter=None, capture=None, restore=None, stdin=N
 def main(argv, stdout, environ, clock, starter=None, capture=None, restore=None, stdin=None, requested_model=None,
          work_order=None):
     """Run one command; return 0, 1 or 2; never raise an Exception. environ is read by end, init, launch, approve,
-    edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record,
+    edit, reject, import, run and evaluate, after the parse, through in_runtime, and by decision record, accept,
     scope-review, readopt, done and main-run in the same
-    way; defer passes it to defer_command.run, which reads it for open, limit, drop and close; tasks and status do not read it. stdin is None unless a caller passes one, and only evaluate reads it; the
+    way; store passes it to store_command.run, which reads it for the same names; defer passes it to
+    defer_command.run, which reads it for open, limit, drop and close; tasks and status do not read it. stdin is
+    None unless a caller passes one, and only evaluate reads it; the
     entry line passes sys.stdin. starter is None unless a caller passes one; the entry line passes the starter of src/aieos_runtime. capture and restore (task
     TASK-148) are None unless a caller passes them; the entry line passes the two functions of
     src/aieos_runtime.task_capture, and launch hands them to launcher.launch_outside only when both are given.

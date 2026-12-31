@@ -48,7 +48,9 @@ stays the caller's to join (R5 F4: derived_read_set is computed from the write s
 direct_imports leaves unresolved and the files it cannot parse are not returned, so the record's unresolved and
 unanalysed stay []); schemas always []; a merge on the chain fails closed; renames are not detected; one component per
 module (TASK-082's reading); a shallow clone's cut reads as a root; a symbolic link, a submodule or an out-of-form name
-under a listed folder fails the call (base_files' rules); the repository is read at one moment.
+under a listed folder fails the call where base_inputs reads strictly, and in another project is a path like any other
+(base_inputs._listing; TASK-388), its write paths being looked at in resume_log_inputs; the repository is read at one
+moment.
 """
 
 import re

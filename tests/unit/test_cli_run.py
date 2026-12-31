@@ -1256,7 +1256,7 @@ class TASK115AC4Stale(unittest.TestCase):
             ('cli.py', old_used, used, 2),
             ('cli.py', "it drafts nothing: doing the change or drafting the proposal set is a launched session's, the "
              "owner's.",
-             "it drafts nothing: doing the change or drafting the proposal set is a launched session's.", 1),
+             "it drafts nothing: doing the change or drafting a concept is a launched session's.", 1),
             ('cli.py', "Nothing runs this module but its tests and the owner's own use.",
              'Nothing runs this module but its tests and its uses on a real project, each decided on its own.', 1),
             ('launcher.py', "It starts no runtime: no process but through gitread, no hook placed, no setting changed;"

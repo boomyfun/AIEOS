@@ -14,7 +14,7 @@ import unittest
 from unittest import mock
 
 from aieos_bootstrap import base_files, base_inputs, conformance, context_compiler, contract_path, eventlog, gitread
-from aieos_bootstrap import project_constitution, writer
+from aieos_bootstrap import project_constitution, scope_reconcile, writer
 
 HERE = pathlib.Path(__file__).resolve()
 ROOT = str(HERE.parents[2])
@@ -106,6 +106,9 @@ def ok(out):
     return {'exit': 0, 'out': out, 'err': b'', 'error': None}
 
 
+POLICY = scope_reconcile.POLICY_PATH
+
+
 class Git:
     """A stand-in for gitread.run over objects held in memory, ids being Git's own hashes; it counts its calls."""
 
@@ -144,6 +147,15 @@ class Git:
             entries.append((mode, kind, oid, name))
         return self._put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('utf-8'))
 
+    def _below(self, tree, at):
+        """Every path below a tree, as Git's listing against the empty tree gives them (TASK-388)."""
+        out = []
+        for line in self.objects[tree][1].split(b'\n')[:-1]:
+            head, name = line.split(b'\t', 1)
+            _, kind, oid = head.split(b' ')
+            out += self._below(oid.decode('ascii'), at + name + b'/') if kind == b'tree' else [at + name]
+        return out
+
     def __call__(self, repo, args, timeout=30):
         self.calls.append(list(args))
         oid = args[-1]
@@ -151,6 +163,8 @@ class Git:
             return {'exit': 128, 'out': b'', 'err': b'fatal', 'error': None}
         if args[0] == 'rev-parse':
             return ok((oid + '\n').encode('ascii'))
+        if args[0] == 'diff-tree':
+            return ok(b''.join(p + b'\x00' for p in self._below(self.root, b'')))
         if args[1] == '-t':
             return ok((self.objects[oid][0] + '\n').encode('ascii'))
         if args[1] == 'tree':
@@ -524,11 +538,103 @@ class TASK082AC6Files(Base):
         self.assertIn('read_set', ' '.join(cm.exception.findings))
 
     def test_other_finding_fails(self):
-        """TASK-082 AC6: a listing finding other than "is missing" (a symbolic link under a prefix) fails the call."""
+        """TASK-082 AC6: a listing finding other than "is missing" (a symbolic link under a prefix) fails the call, at
+        a commit that holds gov-AIEOS's own policy file."""
         link = gid('blob', b'target')
-        git = Git(FILES, {'docs/specs/': [('120000', 'blob', link, 'link')]})
+        git = Git(dict(FILES, **{POLICY: 'x\n'}), {'docs/specs/': [('120000', 'blob', link, 'link')]})
         git.objects[link] = ('blob', b'target')
         self.assertIn('symbolic link', ' '.join(self.refused(call(git=git)[0])))
+
+    def odd(self, files=None):
+        """A tree with a link, a submodule and three names out of form."""
+        link = gid('blob', b'target')
+        entries = {'docs/specs/': [('120000', 'blob', link, 'link'), ('160000', 'commit', 'c' * 40, 'sub')]}
+        git = Git(dict(FILES, **{'docs/my page.md': 'x\n', 'docs/"q".md': 'x\n', 'docs/th\u01b0.md': 'x\n'},
+                       **(files or {})), entries)
+        git.objects[link] = ('blob', b'target')
+        return git
+
+    def test_another_project_with_such_entries(self):
+        """TASK-082 AC6 as TASK-388 AC1 adds to it: at a commit without that file the same entries
+        are paths like any other and stop nothing; with the file, or when the look for it fails, one of them stops the
+        listing; a tree without them is read by the strict listing alone, in both."""
+        git = self.odd()
+        value, found = call(git=git)[0]
+        self.assertIsNone(found, found)
+        paths, found = base_inputs.paths_under(ROOT, git.head, 'docs', git)
+        self.assertIsNone(found, found)
+        for path in ('docs/specs/link', 'docs/specs/sub', 'docs/my page.md', 'docs/"q".md', 'docs/th\u01b0.md'):
+            self.assertIn(path, paths)
+        self.assertEqual(paths, sorted(p.decode('utf-8') for p in git._below(git.root, b'') if p[:5] == b'docs/'))
+        git = self.odd(files={POLICY: 'x\n'})
+        self.assertIsNone(base_inputs.paths_under(ROOT, git.head, 'docs', git)[0])
+        git = self.odd()
+        with mock.patch.object(base_files, 'read_file', mock.Mock(return_value=(None, ['cat-file -p exited with 1']))):
+            self.assertIsNone(base_inputs.paths_under(ROOT, git.head, 'docs', git)[0])
+        for files in (FILES, dict(FILES, **{POLICY: 'x\n'})):
+            git = Git(files)
+            self.assertIsNone(base_inputs.paths_under(ROOT, git.head, 'docs', git)[1])
+            self.assertEqual([c for c in git.calls if c[0] == 'diff-tree'], [])
+
+    def test_what_the_second_reading_does_not_take(self):
+        """TASK-082 AC6 as TASK-388 AC1 adds to it: a prefix that is, or lies under, a link or a submodule is refused;
+        a name that is not UTF-8 or an answer that gives no list leaves the first refusal; so does any other refusal of
+        the strict listing."""
+        for prefix in ('docs/specs/link', 'docs/specs/sub', 'docs/specs/sub/x'):
+            git = self.odd()
+            found = self.refused(base_inputs.paths_under(ROOT, git.head, prefix, git))
+            self.assertIn('is a s', found[0])
+        git = self.odd()
+        real = git.__call__
+        for bad in (ok(b'docs/\xff\x00'), {'exit': 128, 'out': b'', 'err': b'', 'error': None}):
+            found = self.refused(base_inputs.paths_under(
+                ROOT, git.head, 'docs', lambda repo, args, timeout=30, bad=bad:
+                bad if args[0] == 'diff-tree' else real(repo, args, timeout)))
+            self.assertEqual(len(found), 1, found)
+        with mock.patch.object(base_files, 'list_paths', mock.Mock(return_value=(None, ['cat-file -p exited with 1']))):
+            self.assertEqual(self.refused(base_inputs.paths_under(ROOT, git.head, 'docs', git)),
+                             ["listing of 'docs': cat-file -p exited with 1"])
+
+    def test_a_pattern_that_takes_in_such_an_entry(self):
+        """TASK-082 AC6 as TASK-388 AC2 adds to it: a Work Order whose read-set takes in a link or a name out of form is
+        refused, and the finding names the path."""
+        for new, name in (('docs/specs/l*', 'docs/specs/link'), ('docs/my*', 'docs/my page.md')):
+            git = self.odd()
+            state = {'repo': ROOT, 'commit': git.head, 'read': git, 'listings': {}}
+            with self.assertRaises(base_inputs._Stop) as stop:
+                base_inputs._files(state, {'write_set': {'paths': []}, 'read_set': {'paths': [new]}}, [])
+            self.assertTrue(stop.exception.findings[0].startswith(name + ': '), stop.exception.findings)
+
+    def test_a_write_path_at_the_root(self):
+        """TASK-082 AC6 as TASK-388 AC2 adds to it: in another project a write path without "/" gives the one file at
+        the root, also where the read-set names it; at a commit of gov-AIEOS, and for a read-set that names no write
+        path, it gives that name in any folder, as before."""
+        files = dict(FILES, **{'main.py': 'A = 1\n', 'lib/main.py': 'B = 1\n'})
+        for more, writes, reads, want in (({}, ['main.py'], [], ['main.py']), ({}, ['gone.py'], [], []),
+                                          ({}, ['main.py'], ['main.py'], ['main.py']),
+                                          ({}, [], ['main.py'], ['lib/main.py', 'main.py']),
+                                          ({POLICY: 'x\n'}, ['main.py'], [], ['lib/main.py', 'main.py'])):
+            git = Git(dict(files, **more))
+            state = {'repo': ROOT, 'commit': git.head, 'read': git, 'listings': {}}
+            got = base_inputs._files(state, {'write_set': {'paths': writes}, 'read_set': {'paths': reads}}, [])
+            self.assertEqual(sorted(got), want)
+
+    def test_a_long_list_in_brackets_is_read_once(self):
+        """TASK-082 AC2 as TASK-388 AC6 adds to it: a list in brackets over many lines gives the value of the same list
+        on one line, a bracket and a line's end inside quotes among them, and each of its characters is looked at
+        once."""
+        items = ['a%d' % k for k in range(300)] + ['"b ] c"', '"d', 'e [ f"', 'g']
+        spread = 'x: [%s]\n' % ',\n  '.join(items)
+        seen, real = [], base_inputs._open
+
+        def count(text, depth, quoted):
+            seen.append(len(text))
+            return real(text, depth, quoted)
+        with mock.patch.object(base_inputs, '_open', count):
+            value = base_inputs._parse_contract_text(spread)
+        self.assertEqual(value, base_inputs._parse_contract_text('x: [%s]\n' % ', '.join(items)))
+        self.assertEqual((len(value['x']), value['x'][-2]), (303, 'd, e [ f'))
+        self.assertLessEqual(sum(seen), len(spread))
 
     def test_file_refusals(self):
         """TASK-082 AC6: a matched file and a derived file that base_files refuses (not UTF-8) give findings naming the
@@ -696,14 +802,16 @@ class TASK082AC7HandoffOrder(Base):
         self.assertEqual(value['last_handoff']['ref'], hand_path('sa'))
 
     def test_a_session_part_out_of_form(self):
-        """TASK-082 AC7 (amended by TASK-108): a name under the task's head with a session part out of form is a finding; a name out of the path-name form is refused by the listing first; the TASK-1000 head is not the task's."""
+        """TASK-082 AC7 (amended by TASK-108): a name under the task's head with a session part out of form is a
+        finding; a name out of the path-name form is refused by the listing first where gov-AIEOS's policy file is
+        (TASK-388); the TASK-1000 head is not the task's."""
         for bad in ('.', '..', 'a+b', 's' * 129):
             files = dict(FILES, **{'docs/handoffs/%s-%s.md' % (TASK, bad): 'x\n'})
             found = self.refused(call(files)[0])
             self.assertTrue(any('the session part is out of form' in f for f in found), (bad, found))
-        files = dict(FILES, **{'docs/handoffs/%s-a b.md' % TASK: 'x\n'})
-        found = self.refused(call(files)[0])
-        self.assertTrue(any('out of the path-name form' in f for f in found), found)
+        for more, words in (({}, 'the session part is out of form'), ({POLICY: 'x\n'}, 'out of the path-name form')):
+            found = self.refused(call(dict(FILES, **{'docs/handoffs/%s-a b.md' % TASK: 'x\n'}, **more))[0])
+            self.assertTrue(any(words in f for f in found), found)
         files = dict(FILES, **{'docs/handoffs/TASK-1000-s0.md': 'x\n', hand_path('s1', state=True, task='TASK-1000'): 'y\n'})
         value, found = call(files)[0]
         self.assertIsNone(found, found)
@@ -721,12 +829,17 @@ class TASK082AC7HandoffOrder(Base):
         self.assertEqual(contract_path.candidates(TASK)[0][0], writer.STATE_DIR)
 
     def test_a_refused_state_listing(self):
-        """TASK-082 AC7 (amended by TASK-108): a state handoffs folder that cannot be listed (a symbolic link in it) is a refusal, never an empty answer."""
+        """TASK-082 AC7 (amended by TASK-108): a state handoffs folder that cannot be listed (a symbolic link in it,
+        where gov-AIEOS's policy file is; TASK-388) is a refusal, never an empty answer; a link in the place of the
+        task's handoff is refused everywhere."""
         blob = gid('blob', FILES['src/aieos_bootstrap/other.py'].encode('utf-8'))
         files = dict(FILES, **{hand_path('s0', state=True): 'x\n'})
-        git = Git(files, {STATE + '/handoffs/': [('120000', 'blob', blob, 'link.md')]})
-        found = self.refused(call(files, git=git)[0])
-        self.assertTrue(any('listing of' in f for f in found), found)
+        for more, name, words in (({POLICY: 'x\n'}, 'link.md', 'listing of'), ({}, TASK + '-s1.md', 'symbolic link')):
+            tree = dict(FILES if name[0] == 'T' else files, **more)
+            link = {STATE + '/handoffs/': [('120000', 'blob', blob, name)]}
+            git = Git(dict(tree, **{STATE + '/handoffs/keep': 'x\n'}), link)
+            found = self.refused(call(tree, git=git)[0])
+            self.assertTrue(any(words in f for f in found), found)
 
     def test_the_call_bounds(self):
         """TASK-082 AC7 (amended by TASK-108): no identical call repeats with a state handoffs folder; the folder adds a bounded number of calls to the docs-only list."""
@@ -838,7 +951,7 @@ class TASK082AC8Purity(Base):
         """TASK-082 AC8, amended by TASK-107 AC5 and TASK-267: the module imports exactly hashlib, re and base_files,
         contract_path, deferred_touch, gitread, records and resume_check, and uses exactly the names its contract lists
         (contract_path's candidates and decide are the TASK-107 amendment; deferred_touch is TASK-267's,
-        project_constitution TASK-385's)."""
+        project_constitution TASK-385's, project_rules and scope_reconcile TASK-388's)."""
         names = set()
         for n in ast.walk(self.tree()):
             if isinstance(n, ast.Import):
@@ -847,8 +960,9 @@ class TASK082AC8Purity(Base):
                 names |= {'%s.%s' % (n.module, a.name) for a in n.names}
         self.assertEqual(names, {'hashlib', 're', 'aieos_bootstrap.base_files', 'aieos_bootstrap.contract_path',
                                  'aieos_bootstrap.deferred_touch', 'aieos_bootstrap.gitread', 'aieos_bootstrap.intent_files',
-                                 'aieos_bootstrap.project_constitution', 'aieos_bootstrap.records',
-                                 'aieos_bootstrap.resume_check'})
+                                 'aieos_bootstrap.project_constitution', 'aieos_bootstrap.project_rules',
+                                 'aieos_bootstrap.records', 'aieos_bootstrap.resume_check',
+                                 'aieos_bootstrap.scope_reconcile'})
         used = {}
         for n in ast.walk(self.tree()):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in (

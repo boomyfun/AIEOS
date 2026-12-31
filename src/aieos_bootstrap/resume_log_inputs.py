@@ -52,8 +52,11 @@ The readers, each this task's choice where TASK-088's contract says so:
   has one (project_constitution.read: scope {paths: [...]} or null, so an article without a scope applies only when the
   contract lists it), and else from the fixed file as written above; one that cannot be read or is out of form fails
   closed, and when neither is there the finding says what to write. In a project with rules of its own a write path of
-  the contract that is not the path of one file fails closed (project_rules.not_one_file); with the fixed file's rules,
-  as for gov-AIEOS, the write paths are read as before.
+  the contract that is not the path of one file fails closed (project_rules.not_one_file), as does one that at the
+  commit is a folder, a symbolic link, a submodule or below one (not_a_file) and one that no rule covers (covering);
+  and risk_rules then holds, for each rule, the write paths that it covers and not its patterns, a rule that covers
+  none left out, so that a file at the root gets the class of the rules that name it (task TASK-388). With the fixed
+  file's rules, as for gov-AIEOS, the write paths and the rules are read as before.
 
 Limits, stated (DEF-0100 carries those for specification 3's next revision): seven of the 22 inputs; observed_read_set
 is null; three budgets unreported, which check 8 lists as uncovered, and the retries limit a str that check 8 parses
@@ -62,8 +65,9 @@ TASK-294); stale_evidence a reading; every article's scope its prose, or its pat
 project's own constitution, and violated null;
 component_tags rules read as point 3's paths until the architecture names components; intent_current of a path
 as its file hash, a non-UTF-8 or over-size file, an id's own file too, failing the call; the repository read at one
-moment; a symbolic link, a submodule or an out-of-form name under a listed folder fails the call (base_files' rules),
-and an intent entity at the repository root lists the whole tree, so one such entry anywhere fails it.
+moment; a symbolic link, a submodule or an out-of-form name under a listed folder fails the call where base_inputs reads
+strictly (gov-AIEOS), and an intent entity at the repository root lists the whole tree, so one such entry anywhere
+fails it there.
 """
 
 import hashlib
@@ -261,8 +265,9 @@ def _constitution(repo, commit, run):
 
 
 def _policy_text(repo, commit, run, contract):
-    """The rules' text: the project's own (project_rules), or the fixed file's when its policy file names none. With
-    rules of its own each write path of the contract is the path of one file, or the inputs are refused (TASK-385)."""
+    """(text, paths): the rules' text of the project's own (project_rules) and the contract's write paths, each the path
+    of one file, or the inputs are refused (TASK-385, TASK-388); or the fixed file's text and None when the project's
+    policy file names no rules."""
     own = project_rules.read(repo, commit, run)
     if own['result'] == 'refused':
         raise _Stop(own['findings'])
@@ -271,15 +276,15 @@ def _policy_text(repo, commit, run, contract):
         paths = write_set.get('paths') if isinstance(write_set, dict) else None
         if not (isinstance(paths, list) and all(type(p) is str for p in paths)):
             raise _Stop(['contract: write_set.paths is not a list of strs'])
-        found = project_rules.not_one_file(paths)
+        found = project_rules.not_one_file(paths) or project_rules.not_a_file(repo, commit, paths, run)
         if found:
             raise _Stop(found)
-        return own['text']
+        return own['text'], paths
     got = base_files.read_file(repo, commit, scope_reconcile.POLICY_PATH, run)
     why = project_rules.neither(got[1])
     if why is not None:
         raise _Stop([why])
-    return _value(got, scope_reconcile.POLICY_PATH)['text']
+    return _value(got, scope_reconcile.POLICY_PATH)['text'], None
 
 
 def _log_inputs(repo, commit, task_id, log, read, engine=None):
@@ -287,13 +292,18 @@ def _log_inputs(repo, commit, task_id, log, read, engine=None):
     run = _memo(gitread.run if read is None else read)
     contract, _ = _value(base_inputs.contract_at(repo, commit, task_id, run), 'contract')
     deps, iv, budgets = _needs(contract)
-    policy = _policy_text(repo, commit, run, contract)
+    policy, paths = _policy_text(repo, commit, run, contract)
+    rules, found = _risk_rules(policy), []
+    if paths is not None:
+        rules, found = project_rules.covering(rules, paths)
+    if found:
+        raise _Stop(found)
     out = {'dependencies': _value(execution.task_states(log, deps), 'log'),
            'observed_read_set': None,
            'budget_use': _budget_use(log, task_id, budgets),
            'intent_current': _intent_current(repo, commit, run, list(iv)),
            'articles': _constitution(repo, commit, run),
-           'risk_rules': _risk_rules(policy),
+           'risk_rules': rules,
            'policy_version': _policy_version(policy)}
     if not set(out) <= (resume_check if engine is None else engine).INPUT_KEYS:
         raise _Stop(['log_inputs: a key the engine\'s INPUT_KEYS does not name'])

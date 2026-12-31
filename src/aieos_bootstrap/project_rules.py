@@ -13,7 +13,9 @@ never the working tree) and gives a mapping with exactly result, blob, text and 
 run=None)`` gives, for a "present" text, one line for each pattern that meets no file at the commit (task TASK-384);
 ``neither(found)`` gives the message for a project that has rules in neither place. None of them raises an Exception.
 Four more functions (task TASK-385) are shared by the readers of a project's own files: ``not_one_file(paths)`` for the
-write paths of a contract, and ``names_a_folder``, ``is_missing`` and ``unmet_patterns``.
+write paths of a contract, and ``names_a_folder``, ``is_missing`` and ``unmet_patterns``; and three (task TASK-388):
+``every_file``, the paths of a commit whatever their names, ``not_a_file``, what stands at a write path, and
+``covering``, the rules as the start check gets them.
 
 The floor (task TASK-384; specification 2 section 10b) is scope_reconcile's, so it holds for the rules of either
 place: a rule that gives low to a pattern that is not for texts is refused here with the number of the rule, and every
@@ -57,7 +59,9 @@ rules), and at the start of a session, and refuses nothing; where the files were
 or more than base_files.MAX_ENTRIES files, among others), one line says so; only a pattern without "*" that is the path
 of a folder from the root is refused, so "lib" for a folder app/lib is only told, and nothing is refused where the look
 for that folder failed; a pattern that is the path of a submodule is neither refused nor told, since the list of files
-names the submodule by its own path and no file in it; letters are compared as they are written; no reader takes a list
+names the submodule by its own path and no file in it; letters are compared as they are written; "docs/**" covers what
+is below a folder docs and no file of that name (task TASK-388), while aieos run, the evaluation and scope drift still
+read it as covering such a file too (governor.matches); no reader takes a list
 of non-task paths from a project's policy file; the evaluation, scope drift and its review still read the fixed file
 only (DEF-0271); a policy file under another name or in another case of its name is a missing one; a file is judged by
 its lines and letters, not as YAML, so one that only speaks of risk rules in another value is refused too, and rules
@@ -205,6 +209,39 @@ def not_one_file(paths):
             if '*' in path or '\\' in path or any(n == '' or n.endswith(('.', ' ')) for n in path.split('/'))]
 
 
+def not_a_file(repo, commit, paths, run=None):
+    """One finding for each write path that at the commit is no file and no free place for one (task TASK-388): a
+    folder, a symbolic link, a submodule, a place below a file, a link or a submodule, or a name that base_files does
+    not look up (a space, a quote, a backslash, a sign outside ASCII). A path that is missing is free; a file that is
+    no UTF-8 text or is too long to read is a file. A look that failed is a finding too."""
+    out = []
+    for path in paths:
+        found = base_files.read_file(repo, commit, path, run)[1]
+        if found is None or is_missing(found, path) or found == ['%s does not decode as UTF-8' % path] or (
+                len(found) == 1 and found[0].startswith('the blob %s is over ' % path)):  # base_files' own words
+            continue
+        out.append('contract: the write path %r is not the path of a file that a session can write: %s'
+                   % (path, '; '.join(found)))
+    return out
+
+
+def covering(rules, paths):
+    """(rules, findings) for the start check (task TASK-388; DEF-0254). The check reads a path without "/" as that name
+    in any folder, so by the patterns themselves a file at the root meets each rule on a whole folder tree. So each
+    rule gets, in the place of its patterns, the write paths that it covers as _meets reads them, and a rule that covers
+    none is left out. One finding for each write path that no rule covers. Left on the strict side: when one contract
+    writes a file at the root and one of the same name in a folder, each also gets the class of the other."""
+    out = []
+    for rule in rules:
+        mine = [path for path in paths if any(_meets(pattern, path) for pattern in rule['match']['paths'])]
+        if mine:
+            out.append(dict(rule, match={'paths': mine}))
+    bare = [path for path in paths if not any(path in rule['match']['paths'] for rule in out)]
+    return out, ['contract: no rule of %s covers the write path %r, so it has no risk class; write a rule there that '
+                 'names it or the folder it is in, its letters as they are written' % (POLICY_FILE, path)
+                 for path in bare]
+
+
 def _is_commit(repo, commit, run):
     """Whether Git answers that the commit is one, asked after a read of the policy file failed."""
     try:
@@ -237,12 +274,20 @@ def _files(repo, commit, run):
         return None
 
 
+def every_file(repo, commit, run=None):
+    """_files for another reader: a list in no stated order, or None."""
+    return _files(repo, commit, run)
+
+
 def _meets(pattern, path):
-    """Whether a file's path matches a pattern, as governor.matches reads them, but by the matching of the start check,
-    whose steps are bounded by the lengths of the two, so that many names or stars in a pattern do not raise. The time
-    of a start grows with the patterns, their names and the files. Both get a "/" in front, since meet reads a path
-    without one as that name in any folder. A "*" in a file's own name stands for any text there."""
-    return resume_check.meet('/' + (pattern if '/' in pattern else '**/' + pattern), '/' + path)
+    """Whether a file's path matches a pattern, as governor.matches reads them but for one point: "**" at the end stands
+    for one name at least, so "docs/**" does not match a file that is itself named docs (task TASK-388). It goes by the
+    matching of the start check, whose steps are bounded by the lengths of the two, so that many names or stars in a
+    pattern do not raise. The time of a start grows with the patterns, their names and the files. Both get a "/" in
+    front, since meet reads a path without one as that name in any folder. A "*" in a file's own name stands for any
+    text there."""
+    whole = '/' + (pattern if '/' in pattern else '**/' + pattern)
+    return resume_check.meet(whole + '/*' if whole.endswith('/**') else whole, '/' + path)
 
 
 def unmet(repo, commit, text, run=None):

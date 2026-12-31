@@ -2,12 +2,13 @@
 and what is refused, and the read at a commit through a stand-in of base_files.read_file. No test runs Git or writes a
 file; the only file read is this repository's policy file, with pathlib's read_bytes."""
 
+import hashlib
 import pathlib
 import string
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import base_files, project_rules, scope_reconcile
+from aieos_bootstrap import base_files, project_rules, resume_check, scope_reconcile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RULE = '  - match: { paths: ["%s"] }\n    risk: %s\n'
@@ -262,6 +263,68 @@ class TheRead(unittest.TestCase):
             self.assertIn('the write path %r is not the path of one file' % path, found[0])
         self.assertEqual(project_rules.not_one_file(good), [])
         self.assertEqual(len(project_rules.not_one_file(bad)), len(bad))
+
+    def test_what_stands_at_a_write_path(self):
+        """TASK-388 AC3: a file, one that is no text or too long, and a missing path are places to write; a folder, a
+        link, a submodule, a path below one of them or below a file, a name that is not looked up and a failed look
+        each give one finding that names the path."""
+        for found in (None, ['a/b.md is missing'], ['a is missing'], ['a/b.md does not decode as UTF-8'],
+                      ['the blob a/b.md is over MAX_BYTES (1048576)']):
+            with mock.patch.object(base_files, 'read_file', mock.Mock(return_value=(None, found))):
+                self.assertEqual(project_rules.not_a_file('r', 'c' * 40, ['a/b.md'], 'run'), [], found)
+        for found in ('a/b.md is a tree, not a blob', 'a/b.md is a symbolic link', 'a is a submodule',
+                      'a is a blob, not a tree', 'argument: path has a name out of form', 'cat-file -p exited with 1',
+                      'x is missing'):
+            with mock.patch.object(base_files, 'read_file', mock.Mock(return_value=(None, [found]))):
+                got = project_rules.not_a_file('r', 'c' * 40, ['a/b.md'], 'run')
+            self.assertEqual(len(got), 1, found)
+            self.assertIn("the write path 'a/b.md' is not the path of a file that a session can write: " + found,
+                          got[0])
+
+    def test_the_words_of_base_files_that_are_matched(self):
+        """TASK-388 AC3: the two findings of base_files that not_a_file takes as a file are its real words."""
+        for data in (b'\xff', b'x' * (base_files.MAX_BYTES + 1)):
+            oid = hashlib.sha1(b'blob %d\x00' % len(data) + data, usedforsecurity=False).hexdigest()
+            with mock.patch.object(base_files, '_call', mock.Mock(return_value=data)):
+                with self.assertRaises(base_files._Stop) as stop:
+                    base_files._blob_text({'total': 0}, 'a.md', oid)
+            with mock.patch.object(base_files, 'read_file', mock.Mock(return_value=(None, stop.exception.findings))):
+                self.assertEqual(project_rules.not_a_file('r', 'c' * 40, ['a.md'], 'run'), [])
+
+    def test_the_rules_as_the_start_check_gets_them(self):
+        """TASK-388 AC4: each rule keeps its class and gets the write paths that it covers in the place of its patterns;
+        one that covers none is left out; a path that no rule covers is named. A file at the root gets the class of the
+        rule that names it, and a file named docs none by "docs/**". The check then gives each path its highest
+        class."""
+        def rules(*pairs):
+            return [{'match': {'paths': list(p)}, 'risk': r} for p, r in pairs]
+        given = rules((('docs/**', '*.md'), 'low'), (('main.py', 'app/**'), 'medium'), (('**/.claude/**',), 'critical'))
+        out, found = project_rules.covering(given, ['main.py', 'README.md', 'app/x.md'])
+        self.assertEqual(found, [])
+        self.assertEqual(out, rules((('README.md', 'app/x.md'), 'low'), (('main.py', 'app/x.md'), 'medium')))
+        self.assertEqual(given[0]['match']['paths'], ['docs/**', '*.md'])
+        for path, bare in (('docs', True), ('docs/a', False), ('Docs/a', True), ('x.py', True), ('a/.claude/b', False)):
+            out, found = project_rules.covering(given, [path])
+            self.assertEqual((len(found), out == []), (int(bare), bare), path)
+            self.assertEqual([repr(path) in f for f in found], [True] * len(found))
+        out, _ = project_rules.covering(given, ['app/x.md', 'main.py'])
+        inputs = {'contract': {'risk': 'low', 'write_set': {'paths': ['app/x.md', 'main.py']}}, 'risk_rules': out}
+        self.assertEqual(resume_check._task_risk(inputs), ('medium', []))
+
+    def test_names_near_the_fixed_list_at_the_root(self):
+        """TASK-388 AC4: a file at the root gets critical from the fixed list when its name stands there as written.
+        In other letters, or as a short name of Windows, it gets the class of the project's own rule alone, here
+        low, and a file named like a folder of the list is not covered by the rule on that folder (DEF-0271)."""
+        text = project_rules.rules_text('policy_version: v1\nrisk_rules:\n' + RULE % ('*.md', 'low'))['text']
+        given = [{'match': {'paths': r['match']}, 'risk': r['class']} for r in scope_reconcile.rules_from_policy(text)]
+        for path, risk in (('CLAUDE.md', 'critical'), ('AGENTS.md', 'critical'), ('claude.md', 'low'),
+                           ('agents.md', 'low'), ('CLAUDE~1.md', 'low'), ('contracts/a.md', 'critical'),
+                           ('.claude', None), ('contracts', None)):
+            out, found = project_rules.covering(given, [path])
+            self.assertEqual((len(found), out == []), (int(risk is None), risk is None), path)
+            if risk is not None:
+                inputs = {'contract': {'risk': 'low', 'write_set': {'paths': [path]}}, 'risk_rules': out}
+                self.assertEqual(resume_check._task_risk(inputs), (risk, []), path)
 
     def test_neither_place(self):
         """TASK-384 AC5: the message is given only when the fixed file or a folder above it is missing, and the rules

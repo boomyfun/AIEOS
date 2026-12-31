@@ -467,15 +467,15 @@ class TASK088AC6Rules(Base):
 
 OWN = '.' + 'aieos/project.yaml'
 OWN_RULES = ('policy_version: v2\nrisk_rules:\n  - match: { paths: ["*.md"] }\n    risk: low\n'
-             '  - match: { paths: ["app/**"] }\n    risk: high\n')
-OWN_READ = [{'match': {'paths': ['*.md']}, 'risk': 'low'}, {'match': {'paths': ['app/**']}, 'risk': 'high'},
-            FLOOR_READ]
+             '  - match: { paths: ["app/**", "src/**"] }\n    risk: high\n')
+OWN_READ = [{'match': {'paths': ['src/aieos_bootstrap/mod.py']}, 'risk': 'high'}]
 
 
 class TASK088AC6OwnRules(Base):
     def test_a_project_s_own_rules_are_the_ones_read(self):
         """TASK-088 AC6 as TASK-383 adds to it: with rules in the project's policy file, those and their version are
-        given, with the fixed file absent and also with it there: a fixed file added to a project changes nothing."""
+        given, with the fixed file absent and also with it there: a fixed file added to a project changes nothing. As
+        TASK-388 AC4 changes it: a rule gives the write paths that it covers, and one that covers none is left out."""
         for fixed in (None, policy()):
             repo = Repo()
             base = repo.commit({'src/aieos_bootstrap/mod.py': 'X = 1\n'}, message='base')
@@ -590,14 +590,22 @@ class TASK385AC3WritePaths(Base):
     def test_an_entry_that_is_not_one_file(self):
         """TASK-088 AC6 as TASK-385 AC3 adds to it: with rules of its own a project's contract names each file by its
         path; a "*" in a name, a way up and back and a folder are refused by name; with the fixed file's rules each is
-        read as before."""
+        read as before. As TASK-388 AC3 and AC4 add to it: so are a folder that the path names, a name that is not
+        looked up and a path that no rule covers, and the floor's own rule is given where it covers the path."""
         for path in ('d*/x.py', 'docs/../app/x.py', 'docs/', 'app/**', './app/x.py', 'app//x.py', 'app/x.py.'):
             found = self.refused(self.value(path))
             self.assertEqual(len(found), 1, found)
             self.assertIn(repr(path), found[0])
             self.good(self.value(path, own=False))
-        for path in ('app/x.py', 'docs/a.md', '.github/x.yml', 'a b/c.d'):
-            self.assertEqual(self.good(self.value(path))['risk_rules'], OWN_READ, path)
+        for path, risk in (('app/x.py', 'high'), ('docs/a.md', 'low'), ('.github/x.yml', 'critical'), ('b.md', 'low')):
+            self.assertEqual(self.good(self.value(path))['risk_rules'], [{'match': {'paths': [path]}, 'risk': risk}])
+        for path, words in (('a b/c.d', 'a name out of form'), ('docs/specs', 'is a tree, not a blob'),
+                            ('docs/specs/s.md/x.md', 'is a blob, not a tree'), ('main.py', 'covers the write path')):
+            found = self.refused(self.value(path))
+            self.assertEqual(len(found), 1, found)
+            self.assertIn(repr(path), found[0])
+            self.assertIn(words, found[0])
+            self.good(self.value(path, own=False))
 
     def test_a_write_set_out_of_form(self):
         """TASK-088 AC6 as TASK-385 AC3 adds to it: with rules of its own a contract whose write_set.paths is no list of
