@@ -1,0 +1,148 @@
+# Task contract TASK-387 (step 3 of the order of work of v0.2: what a session that drafts a concept is given: a form that asks for what the reviews ask, and letters outside ASCII as letters; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2026-12-31; the next free id after TASK-386).
+# Authority: docs/plan/v0.2-plan.md, revision 6, section 3; DEF-0273; DEF-0277; D-12066 (4), (10) and (11), D-12067, D-12070, D-12076 (7), D-12077; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result, the list of base tests, the times and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHY: `aieos run` writes the form of the concept into the contract of a drafting task, and the session gets that contract through the tool get_work_order. In four places the form asks for less than the seven questions by which the reviews judge (limit L-C of docs/runs/TASK-382-acceptance.md), so a session can keep to the form and still be refused. And the words of a person who does not write in ASCII reach the session as codes.
+# WHAT CHANGES: 5 paths. src/aieos_bootstrap/concept_form.py: words of the text CRITERIA only. src/aieos_bootstrap/mcp_server.py: the one function that makes the text of a tool's answer (_tool_result), and its docstring. Their two test modules. tests/unit/test_writer.py: one transaction around each of four inserts (AC4).
+# THE WORDS:
+#   part 3: "A promise made here has a point in part 2 too." (loose place of L-B)
+#   AC2: the list holds each choice that "the person's words and the file with the idea" do not state; until now a choice that any traced file states was excused (L-C; question 4).
+#   AC3: "It agrees with the person's words and with itself." takes the place of "No two sentences contradict each other." (L-C; question 6).
+#   AC3: the concept does not say how the work is built; "unless the person asked for that" is gone (L-C; question 6; loose place of L-B).
+#   AC3: "No sentence calls it approved, gives a permission, lowers a check or speaks for the one who decides." (L-C; question 7).
+# NO OTHER WORD: by script, the draft with these places put back is the text of the base, the ends of lines aside. 3342 to 3488 characters; the bound of the test, below a fourteenth of LAUNCH_WORK_ORDER_MAX, is not moved.
+# WHAT IT DOES TO THE BAR: the seven questions of the reviews are not touched and no milder reading is brought in; that question is the owner's and is not answered. Every changed place asks for more than before or for the same.
+# LOOSE PLACES of L-A and L-B of TASK-382 that are not taken: "in what the concept leaves out" (the wide reading asks for more, and the narrow one would ask for less); a wish that stands only in the short order (the request of the next launch shows that none does); "nothing to see", "made up for an example", "gets" and "several places" (a definition of each needs more room than is left); who else sees the person's things, and cost (no word of the form without the owner's answer on what matters); part 5 and the title as places of a choice ("every choice that the concept makes" holds them).
+# THE LETTERS: json.dumps with ensure_ascii=False in _tool_result, so for the answers of all seven tools. The line on the wire stays ASCII and one line, since main writes it as before, and the client turns it back into the same text. Read as JSON the answer is the same object as before.
+# THE BOUND OF A LAUNCH: `aieos launch` measures the text in characters and refuses one over 49000. The results behind this figure were seen when every text was ASCII, so one character was one byte. With letters as they are a text has fewer characters and can hold more bytes than any that was seen to arrive; a Work Order that was refused can now start. This is not mended here but named, in the docstring of mcp_server.py and as KNOWN LIMITS (2): the measure stands in launcher.py, which this task does not hold and task 4 of piece B changes. Nothing wrong is accepted by it: a session that does not get its order whole does no work that passes the reviews. For a next launch before that, its request gives the bytes of the Work Order beside its characters.
+# SPECIFICATIONS: none changes. Specification 6 :52 says that the answer is a JSON object and :45 that the shapes are proposed; neither says how a letter is written. Specification 7 :36 says that the text is measured in characters, which stays true. Specification 2 quotes no word of the form that changes.
+# THE WRITER'S TESTS: tests/unit/test_writer.py came near the 110 seconds that one local program run has (DEF-0277), since four places lay down some 10,000 rows each time with a transaction for every row. The 8 added lines put one transaction around each insert; the rows, the assertions and the 251 tests are the same. In the suite on the draft it took 9.292 seconds. The time is printed and not tested. For the other module of that item no small way was found.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. By a run of all of them over the draft's src in scratch, tests/ being the base's alone, these fail, since they hold the old words: in tests/unit/test_concept_form.py test_the_choices_are_listed_and_compared, test_the_places_with_two_readings_say_which_one_holds. Any other failing base test is a stop.
+# EVALUATOR PATHS: all 5 paths match both evaluator lists of the workflow (src/aieos_bootstrap/**, tests/unit/**), so the push is reported as an evaluator change. tests/unit/test_writer.py is on the workflow's list WRITER_TESTS already; nothing under .github/ changes.
+# GENESIS: no path of the write set is named in docs/genesis/genesis-charter-v9.md.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'concept_form|mcp_server|test_writer([.]py|\b)|LAUNCH_WORK_ORDER_MAX' -- 'docs/Deferred/DEF-*.md'; 27 files, sha256 of that list f788ba8bfb420bb56b9a6584361c1784a06c21d11ac750147832bab561a9badb; 11 of them open.
+#   DEF-0065: not taken (4): it waits for a caller of the replay adapter; it names mcp_server only in a list of files.
+#   DEF-0077: not taken (2): interpreters in the shell list wait for CC-2's scope or the owner's word.
+#   DEF-0078: not taken (4): no list needs quoted arguments yet; its relaxing needs a measured run.
+#   DEF-0084: not taken (4): it waits for the contracts of the hook process.
+#   DEF-0087: not taken (4): it waits for a change of the reads functions of writer.py. The four inserts are no point of it.
+#   DEF-0090: not taken (3): a count of lost reads needs a design in specification 2.
+#   DEF-0092: not taken (4): it waits for a change of the hook program; its point on _earlier_handoffs is another function of mcp_server.py, on which no other writer acts today.
+#   DEF-0093: not taken (4): it waits for the next revision of specification 5.
+#   DEF-0256: not taken (3): four readers need one reading of an entry that ends in "/"; it names the launch's bound only as a citation.
+#   DEF-0273: taken in part (AC1, AC2, AC3): the four places, the loose places, the letters and the two docstrings owed. It stays open: the duties of the next launch, placing and tracing a concept, the bytes of a Work Order, `aieos import`, and the writing of software.
+#   DEF-0277: taken in part (AC4): tests/unit/test_writer.py. It stays open for tests/integration/test_decision_replay_historical_record.py.
+# DUE DATES: a second search, for sentences of the open items that name a file of the write set and speak of something due or owed, finds these debts of DEF-0273 and no other of this write set.
+# TOUCH LIST (point (6) (b)): the items above. The one caller of the form is launcher.py, which this task does not change; tests/unit/test_cli_run.py reads it by its name. The callers of _tool_result are _answer and through it handle and work_order_text.
+# BATCH (point (6) (c)): the first accepted task of batch 39, if it is accepted; it closes no item.
+# OLD CONTRACTS: TASK-379 and TASK-380 hold older words and are not changed; both were refused and are not launched again.
+# BUILT, NOT RUN: no launch and no model session in this task but its reviews.
+# PLANTED FAULTS (AC5), each seen by a test on the scratch draft, 10 in all: a promise in part 3 without a point; a choice excused by any traced file; no word on the person's words; how the work is built, when asked for; the concept may call itself approved; the concept may give a permission; the concept may lower a check; the concept may speak for the one who decides; letters outside ASCII as codes; the line on the wire not ASCII.
+# SIZE (rule 15): by script on the scratch draft: outside tests 2 files, 15 added and 9 removed lines, 24 changed lines. Tests: 3 files, 36 added and 7 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: critical, risk critical, as TASK-378 and TASK-382: it changes the criteria by which a task of class critical is judged. D-12066 (11) had taken "high" from the draft; the stricter class of the two earlier tasks is kept. owner_kept_act is false: no secret, token, setting or permission; no path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review. The change touches the evaluator: no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: dated lines on DEF-0273 and DEF-0277; the roadmap.
+# KNOWN LIMITS: (1) A clearer form does not show that a launched session can meet it; only a launch can, and none is made before the owner has answered. (2) The bound of a launch counts characters, and what arrives with many letters of two or more bytes was never observed; due when launcher.py is next changed, at the latest with task 4 of piece B. (3) A person who asks how the work is built finds that wish only in their quoted words. (4) No code compares a concept with the form; the reviews judge it, by models of one maker with the worker. (5) The tests look for fixed phrases, so an added sentence that contradicts one of them would pass; the reviews read the whole form. (6) The loose places named above stay. (7) Signs that cannot be seen reach the session as they are and no longer as codes, so a reader of the text can miss them. (8) Whether the runtime shows the letters to the model as letters was not observed; the line that it gets is the same kind of JSON as before. (9) The time of tests/unit/test_writer.py is not held by a test, and why the machine is slower on some days is not known.
+task: TASK-387
+contract_version: v1
+task_type: implementation
+objective: >-
+  A session that drafts a concept is given a form that asks for what the reviews ask, and gets the words of the person in
+  their own letters.
+traces_to:
+  - docs/plan/v0.2-plan.md
+  - docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md
+  - docs/Deferred/DEF-0277-two-other-test-modules-come-near-the-local-cap-on-slow-days.md
+input_state:
+  base_commit: ed279b8524427e0548ec7412c0958ce1aaa7b553
+  depends_on: [TASK-386]
+  intent_versions:
+    docs/plan/v0.2-plan.md: c8519e763073b295ec854621acf26cfc1d444f47b32a74cd5f4c10281d51adf9
+    docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md: 2cc66849bacbfd8c6394c0ec30b49151fb3d53a8846c5220e9de0ed55078965f
+    docs/Deferred/DEF-0277-two-other-test-modules-come-near-the-local-cap-on-slow-days.md: 12c1c403f4d9b2a7af542cbb4ce94e6e2675fc367c7a211d092cdf46f22b8196
+write_set:
+  paths:
+    - src/aieos_bootstrap/concept_form.py
+    - src/aieos_bootstrap/mcp_server.py
+    - tests/unit/test_concept_form.py
+    - tests/unit/test_mcp_server.py
+    - tests/unit/test_writer.py
+read_set:
+  paths:
+    - docs/plan/v0.2-plan.md
+    - docs/runs/TASK-382-acceptance.md
+    - docs/runs/eleventh-real-run-pre-run-record.md
+    - docs/specs/spec-06-mcp-protocol-and-work-orders.md
+    - docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md
+    - docs/Deferred/DEF-0277-two-other-test-modules-come-near-the-local-cap-on-slow-days.md
+    - src/aieos_bootstrap/base_inputs.py
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_cli_run.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The criteria that aieos run writes into the contract of a drafting task say the five changed places listed above under
+      THE WORDS, each in one place. A test holds each of them, and a planted return of any one to the words of the base fails
+      a test. With those places put back the text is the base's, the ends of lines aside, and the test's bound is not moved.
+  - AC2: >-
+      The text of every tool answer of mcp_server holds letters outside ASCII as they are. Read as JSON it is the object that
+      it was before. The line on the wire stays ASCII and one line, also with a line break of another kind and with a lone half of a
+      pair. The docstring of the module says it, and says what the launch's bound does not cover.
+  - AC3: >-
+      The two docstrings owed by DEF-0273 in tests/unit/test_concept_form.py are true: one names the tests that hold the two
+      readings it does not hold itself, the other says which names the form forbids. No added line is over 120 characters.
+  - AC4: >-
+      tests/unit/test_writer.py gains 8 lines and loses none: one transaction around each of the four inserts of some 10,000
+      rows. The same 251 tests pass, and no assertion changes. The time in the suite is printed, not tested.
+  - AC5: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address; each planted fault of the list above fails a test; the whole suite, one
+      module per run, in a clone, passes; the rule steps, bandit and pyflakes, as the workflow runs them, are clean with the
+      workflow unchanged; the local G0 names TASK-387 and passes its scope.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-387; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside those named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC7: >-
+      Reviews and limits, stated at acceptance: a review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. Each brief gives the diff of every commit, the form
+      whole and the seven questions, and asks by name: whether the form still asks for less than a question does; whether a
+      changed place asks for less than before; whether two sentences of the form contradict each other; whether any
+      tool's answer can differ as an object from before, or its line be more than one line; and whether a sentence says more
+      of the letters or of the bound than the code gives. DEF-0273 gets a dated Log line; each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 2h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC3, AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
