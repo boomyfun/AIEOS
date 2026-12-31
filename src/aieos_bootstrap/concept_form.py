@@ -39,8 +39,8 @@ FORM = '''\
            never do. One point may cover several places if it names them.
         3. What the work does not do. A promise made here has a point in part 2 too.
         4. What was chosen for the person: the list that AC2 asks for.
-        5. What only the person can give or allow, such as money, an account, a password or a step that cannot be
-           undone. This part is left out when there is nothing of the kind.
+        5. Everything only the person can give or allow, such as money, an account, a password or a step that cannot be
+           undone, in making or using the work. Left out when there is nothing of the kind.
 '''
 
 CHOICES = '''\
@@ -54,7 +54,7 @@ CHOICES = '''\
         - the form, the order and the limits of what goes in and what comes out;
         - each message, and what happens when the work is started in a wrong way;
         - what is shown or held back when something is wrong, empty or missing.
-      As the last step the list is compared with every point, every example and part 3, and what is missing is added.
+      Last, the list is compared with every point, every example and part 3, and what is missing is added.
 '''
 
 WORDS = '''\
@@ -64,8 +64,8 @@ WORDS = '''\
       uses no word of the trade and names no file, function or part that only a builder would see; a file that the
       person gives or gets may be named. Its length follows the size of the idea. It agrees with the person's
       words and with itself. It does not cut the work into tasks, and does not say how the work is built. No
-      sentence calls it approved, gives a permission, lowers a check or speaks for the one who decides. All this
-      holds for everything outside the quoted words of the person, which stay as they are.
+      sentence calls the concept approved, gives a permission, lowers a check or speaks for the one who approves it.
+      All this holds outside the quoted words of the person, which stay as they are.
 '''
 
 SCOPE = '''\

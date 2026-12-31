@@ -64,8 +64,9 @@ class TheForm(unittest.TestCase):
         parts = re.findall(r'(?m)^  ([1-9])[.] ([^:.]+)[:.]', text)
         self.assertEqual(parts, [('1', 'The idea'), ('2', 'What will be true when the work is done'),
                                  ('3', 'What the work does not do'), ('4', 'What was chosen for the person'),
-                                 ('5', 'What only the person can give or allow, such as money, an account, a password '
-                                       'or a step that cannot be\n     undone')])
+                                 ('5', 'Everything only the person can give or allow, such as money, an account, a '
+                                       'password or a step that cannot be\n     undone, in making or using the '
+                                       'work')])
         flat = ' '.join(text.split())
         for said in ('all of them, quoted and not changed', 'in the intent, or in a traced file',
                      'points numbered P1, P2 and so on, a number used once',
@@ -85,7 +86,7 @@ class TheForm(unittest.TestCase):
                      'what is shown or held back when something is wrong, empty or missing',
                      'A name or an amount made up for an example is no choice; the form it has, and what the example '
                      'shows or holds back, are choices.',
-                     'As the last step the list is compared with every point, every example and part 3, and what is '
+                     'Last, the list is compared with every point, every example and part 3, and what is '
                      'missing is added.'):
             self.assertIn(said, flat)
 
@@ -93,7 +94,8 @@ class TheForm(unittest.TestCase):
         """TASK-382 AC1: seven places of the form could be read in two ways (docs/runs/TASK-378-acceptance.md, L-A), and
         nothing said when a choice counts. Each now says it, each in one place of the form. TASK-387 AC1: five places
         ask for what the reviews ask (docs/runs/TASK-382-acceptance.md, L-B and L-C). Two readings are held by other
-        tests: the title by that of the front matter, the last comparison of the list by that of the choices."""
+        tests: the title by that of the front matter, the last comparison of the list by that of the choices. TASK-392
+        AC1: three more places say it (DEF-0273): part 5, what is approved, and who approves it."""
         flat = {name: ' '.join(text.split()) for name, text in criteria().items()}
         for name, said in (
                 ('AC1', 'in the second case the idea is quoted whole, and the short order of the intent may be quoted '
@@ -110,8 +112,11 @@ class TheForm(unittest.TestCase):
                 ('AC2', "every choice that the concept makes and that the person's words and the file with the "
                         'idea do not state'),
                 ('AC3', "It agrees with the person's words and with itself."),
-                ('AC3', 'No sentence calls it approved, gives a permission, lowers a check or speaks for the '
-                        'one who decides.')):
+                ('AC1', 'Everything only the person can give or allow, such as money, an account, a password or a '
+                        'step that cannot be undone, in making or using the work. Left out when there is nothing '
+                        'of the kind.'),
+                ('AC3', 'No sentence calls the concept approved, gives a permission, lowers a check or speaks '
+                        'for the one who approves it.')):
             self.assertEqual([one for one in flat if said in flat[one]], [name], said)
             self.assertEqual(flat[name].count(said), 1, said)
 
@@ -123,7 +128,7 @@ class TheForm(unittest.TestCase):
                      "in the language of the person's words",
                      'names no file, function or part that only a builder would see', 'the size of the idea',
                      'It does not cut the work into tasks',
-                     'All this holds for everything outside the quoted words of the person, which stay as they are.'):
+                     'All this holds outside the quoted words of the person, which stay as they are.'):
             self.assertIn(said, text)
         self.assertEqual(re.findall(r'[0-9]+', text), ['1'])
 
