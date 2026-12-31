@@ -58,3 +58,4 @@ tests, not for its time. DEF-0233 is another program. No open item is about the 
 
 ## Log
 - 2026-12-31: opened (session 4f6b121c; decided by: decision agent (A41, A51), D-12075 (6), D-12076 and D-12078).
+- 2026-12-31 (session 4f6b121c; TASK-387, docs/runs/TASK-387-acceptance.md; decided by: decision agent (A41, A51), D-12078 and D-12085; landed at D-12086): the first module is done: tests/unit/test_writer.py has one transaction around each of the four inserts and took 10.205 seconds in the suite at the accepted commit, with the same 251 tests. The second module took 41.654 seconds there, so it stayed under 60. The item stays open for it, as "Resume when" says. The three parts of the replay (DEF-0276, done) took 44.087, 36.370 and 29.962 seconds; a fourth part is due when one of them takes 60 or more. Status and Blocks v0.1 are unchanged.
