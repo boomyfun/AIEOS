@@ -1,6 +1,6 @@
 # DEF-0276: one of the two replay modules of the real record gave no result within the local cap, and nothing says when a further part is due
 
-- Status: open
+- Status: done
 - Opened: 2026-12-31 (D-12063 (3); D-12067 (5))
 - Deferred by: decision agent (A41, A51), D-12067 and D-12071
 - Decision group: A (a test-time matter; nothing is placed or measured here)
@@ -40,3 +40,4 @@ time of a CI step and is done; DEF-0233 is another program. No open item is abou
 
 ## Log
 - 2026-12-31: opened (session 4f6b121c; decided by: decision agent (A41, A51), D-12067 (5) and D-12071). A scratch trial with three parts took 36.531, 34.903 and 13.950 seconds in one suite.
+- 2026-12-31 (session 4f6b121c; TASK-386, docs/runs/TASK-386-acceptance.md; decided by: decision agent (A41, A51), D-12071, D-12073 and D-12076; landed at D-12077): done. A third part of the replay stands on main, tests/integration/test_decision_replay_real_record_3.py, and the docstring of the second module names the figure at which a fourth is made: one part takes 60 seconds or more in a suite on the machine that has the cap. The three parts took 30.328, 18.735 and 14.146 seconds in the suite at the accepted commit. No test measures a time, so a person reads the figure in the times of a suite. A correction of the contract of TASK-386, which is not edited: its line BASE TESTS expected test_the_parts_together_are_every_record of two modules to fail. They do not, since the workflow's step takes away tests/ wholly before it lays the base's tests in its place; the other six tests named there failed, and no other.
