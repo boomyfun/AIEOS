@@ -78,7 +78,8 @@ class TheForm(unittest.TestCase):
         """TASK-378 AC2: every choice that the concept makes and nobody stated is in the list, with the kinds that the
         first run missed and a last comparison."""
         flat = ' '.join(criteria()['AC2'].split())
-        for said in ('every choice that the concept makes and that the intent and the traced files do not state',
+        for said in ("every choice that the concept makes and that the person's words and the file with the idea do "
+                     'not state',
                      'the order and the limits of what goes in and what comes out',
                      'when the work is started in a wrong way',
                      'what is shown or held back when something is wrong, empty or missing',
@@ -90,8 +91,9 @@ class TheForm(unittest.TestCase):
 
     def test_the_places_with_two_readings_say_which_one_holds(self):
         """TASK-382 AC1: seven places of the form could be read in two ways (docs/runs/TASK-378-acceptance.md, L-A), and
-        nothing said when a choice counts. Each now says it, each in one place of the form. The seventh reading, the
-        title, is held by the test of the front matter."""
+        nothing said when a choice counts. Each now says it, each in one place of the form. TASK-387 AC1: five places
+        ask for what the reviews ask (docs/runs/TASK-382-acceptance.md, L-B and L-C). Two readings are held by other
+        tests: the title by that of the front matter, the last comparison of the list by that of the choices."""
         flat = {name: ' '.join(text.split()) for name, text in criteria().items()}
         for name, said in (
                 ('AC1', 'in the second case the idea is quoted whole, and the short order of the intent may be quoted '
@@ -103,14 +105,19 @@ class TheForm(unittest.TestCase):
                         'have been chosen.'),
                 ('AC2', 'A choice counts when the person would notice it, in what they type, see, get, keep or lose.'),
                 ('AC3', 'only a builder would see; a file that the person gives or gets may be named.'),
-                ('AC3', 'It does not cut the work into tasks, and does not say how the work is built unless the person '
-                        'asked for that.')):
+                ('AC3', 'It does not cut the work into tasks, and does not say how the work is built.'),
+                ('AC1', 'What the work does not do. A promise made here has a point in part 2 too.'),
+                ('AC2', "every choice that the concept makes and that the person's words and the file with the "
+                        'idea do not state'),
+                ('AC3', "It agrees with the person's words and with itself."),
+                ('AC3', 'No sentence calls it approved, gives a permission, lowers a check or speaks for the '
+                        'one who decides.')):
             self.assertEqual([one for one in flat if said in flat[one]], [name], said)
             self.assertEqual(flat[name].count(said), 1, said)
 
     def test_the_words_are_for_a_person_who_does_not_write_code(self):
-        """TASK-378 AC3: plain words, the language of the person, no file or function name, no cut into tasks, and no
-        figure for the length."""
+        """TASK-378 AC3: plain words, the language of the person, no file, function or part that only a builder would
+        see, no cut into tasks, and no figure for the length."""
         text = criteria()['AC3']
         for said in ('A person who does not write code understands every sentence',
                      "in the language of the person's words",

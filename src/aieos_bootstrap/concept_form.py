@@ -37,7 +37,7 @@ FORM = '''\
            where there is nothing to see, how they could tell that it holds. What is wrong, empty or missing has a point
            of its own wherever it can happen, and so has each promise: what the concept says the work will always or
            never do. One point may cover several places if it names them.
-        3. What the work does not do.
+        3. What the work does not do. A promise made here has a point in part 2 too.
         4. What was chosen for the person: the list that AC2 asks for.
         5. What only the person can give or allow, such as money, an account, a password or a step that cannot be
            undone. This part is left out when there is nothing of the kind.
@@ -45,10 +45,10 @@ FORM = '''\
 
 CHOICES = '''\
   - AC2: >-
-      The part on what was chosen holds, one on a line, every choice that the concept makes and that the intent and the
-      traced files do not state, in points, in examples and in what the concept leaves out, and says for each what
-      else could have been chosen. A choice counts when the person would notice it, in what they type, see, get,
-      keep or lose.
+      The part on what was chosen holds, one on a line, every choice that the concept makes and that the person's
+      words and the file with the idea do not state, in points, in examples and in what the concept leaves out, and
+      says for each what else could have been chosen. A choice counts when the person would notice it, in what they
+      type, see, get, keep or lose.
       A name or an amount made up for an example is no choice; the form it has, and what the example shows or holds
       back, are choices. Kinds that are easily missed:
         - the form, the order and the limits of what goes in and what comes out;
@@ -62,9 +62,10 @@ WORDS = '''\
       A person who does not write code understands every sentence and can say what is wrong with it. The concept is
       written in the language of the person's words; only the field names, the ids and the word v1 stay as they are. It
       uses no word of the trade and names no file, function or part that only a builder would see; a file that the
-      person gives or gets may be named. Its length follows the size of the idea. No two sentences contradict each
-      other. It does not cut the work into tasks, and does not say how the work is built unless the person asked for
-      that. All this holds for everything outside the quoted words of the person, which stay as they are.
+      person gives or gets may be named. Its length follows the size of the idea. It agrees with the person's
+      words and with itself. It does not cut the work into tasks, and does not say how the work is built. No
+      sentence calls it approved, gives a permission, lowers a check or speaks for the one who decides. All this
+      holds for everything outside the quoted words of the person, which stay as they are.
 '''
 
 SCOPE = '''\

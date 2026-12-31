@@ -64,6 +64,10 @@ What it does:
   same object for the whole session" holds only while the task's last approval and last resume record stay, and the
   open deferred items that the contract's write_set.paths touch (the field deferred_items, task TASK-267) stay the
   same, since base_inputs reads them from the log at each call.
+  The text of every tool answer holds letters outside ASCII as they are and not as codes (DEF-0273). The line of
+  JSON around it, which main writes, is ASCII; the client turns that back. `aieos launch` measures the Work Order in
+  characters, and the results behind its bound (launcher.LAUNCH_WORK_ORDER_MAX) were seen while every text was
+  ASCII: a text of as many characters can now be more bytes than any that was seen to arrive.
   get_work_order answers the Work Order; work_order_text(environ, now, arguments, read) gives the text and the isError
   of that answer (task TASK-329), and `aieos launch` measures it before it starts a session.
   work_order_for_tree(tree) gives that text only when this code's tree is the one the session's server loads, else
@@ -456,7 +460,8 @@ def query(arguments, environ, now, read=None):
 
 
 def _tool_result(obj, is_error):
-    return {'content': [{'type': 'text', 'text': json.dumps(obj, sort_keys=True)}], 'isError': is_error}
+    return {'content': [{'type': 'text', 'text': json.dumps(obj, sort_keys=True, ensure_ascii=False)}],
+            'isError': is_error}
 
 
 def _answer(obj, word):

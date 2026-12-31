@@ -1276,8 +1276,10 @@ class R16AddReads(ReadsCase):
         self.tied()
         con = sqlite3.connect(writer.store_path(self.root), isolation_level=None)
         try:
+            con.execute('BEGIN')
             con.executemany('INSERT INTO reads (session_id, task_id, seq, path) VALUES (?, ?, ?, ?)',
                             [('s-1', 'TASK-067', i, 'p%d' % i) for i in range(10001)])
+            con.execute('COMMIT')
         finally:
             con.close()
         self.refused(self.add(['p0']), 'bound')
@@ -1905,8 +1907,10 @@ class R21TheReviewPoints(ReadsCase):
         con = sqlite3.connect(writer.store_path(root), isolation_level=None)
         try:
             con.execute('DELETE FROM reads WHERE session_id = ? AND task_id = ?', (sid, task))
+            con.execute('BEGIN')
             con.executemany('INSERT INTO reads (session_id, task_id, seq, path) VALUES (?, ?, ?, ?)',
                             [(sid, task, i, self.HOSTILE + '-p%d' % i) for i in range(n)])
+            con.execute('COMMIT')
         finally:
             con.close()
 
@@ -2047,8 +2051,10 @@ class R21TheReviewPoints(ReadsCase):
         self.assertEqual(self.add(['a']).value, 1)
         con = sqlite3.connect(writer.store_path(self.root), isolation_level=None)
         try:
+            con.execute('BEGIN')
             con.executemany('INSERT INTO reads (session_id, task_id, seq, path) VALUES (?, ?, ?, ?)',
                             [('s-1', 'TASK-067', i, 'p%d' % i) for i in range(1, 10001)])
+            con.execute('COMMIT')
         finally:
             con.close()
         before = self.dump()
@@ -2092,8 +2098,10 @@ class R21TheReviewPoints(ReadsCase):
         self.tied()
         con = sqlite3.connect(writer.store_path(self.root), isolation_level=None)
         try:
+            con.execute('BEGIN')
             con.executemany('INSERT INTO reads (session_id, task_id, seq, path) VALUES (?, ?, ?, ?)',
                             [('s-1', 'TASK-067', i, 'p%d' % i) for i in range(10001)])
+            con.execute('COMMIT')
         finally:
             con.close()
         seen = []
