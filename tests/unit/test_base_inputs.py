@@ -604,7 +604,16 @@ class TASK082AC6Files(Base):
             with mock.patch.object(base_files, name, 2):
                 self.refused(project_rules.every_file(ROOT, git.head, '', git))
         self.refused(project_rules.every_file(ROOT, git.head, '', lambda *a: None))
-        self.refused(project_rules.every_file(ROOT, git.head, 3, git))
+        for prefix in (3, 0, None, [], 'a' * (base_files.MAX_PATH + 1), 'docs/\udcff'):
+            self.assertEqual(self.refused(project_rules.every_file(ROOT, git.head, prefix, git)), [
+                'argument: prefix is not a str of UTF-8 of at most MAX_PATH characters'])
+        git = self.odd(files={'old copy/th\u01b0/a b.md': 'x\n'})
+        for prefix, want in (('old copy', ['old copy/th\u01b0/a b.md']), ('old copy/th\u01b0', [
+                'old copy/th\u01b0/a b.md']), ('old copy/gone', []), ('no such', [])):
+            self.assertEqual(base_inputs.paths_under(ROOT, git.head, prefix, git), (want, None))
+        for prefix in ('docs/', '/docs', 'docs//specs', './docs', 'docs/..', 'old copy/'):
+            self.assertIn('argument: prefix has a name out of form',
+                          self.refused(base_inputs.paths_under(ROOT, git.head, prefix, git))[0])
         with mock.patch.object(base_files, 'list_paths', mock.Mock(return_value=(None, ['cat-file -p exited with 1']))):
             self.assertEqual(self.refused(base_inputs.paths_under(ROOT, git.head, 'docs', git)),
                              ["listing of 'docs': cat-file -p exited with 1"])
@@ -615,8 +624,9 @@ class TASK082AC6Files(Base):
         for new, name in (('docs/specs/l*', 'docs/specs/link'), ('docs/my*', 'docs/my page.md'),
                           ('docs/*/*/x.md', 'docs/specs/link'), ('docs/*/sub/x.md', 'docs/specs/sub'),
                           ('x.md', 'docs/specs/link'), ('**/x.md', 'docs/specs/link'), ('*.py', 'docs/specs/link'),
-                          ('docs/specs/', 'docs/specs/link'), ('docs/**', 'docs/specs/link')):
-            git = self.odd()
+                          ('docs/specs/', 'docs/specs/link'), ('docs/**', 'docs/specs/link'),
+                          ('old copy/**', 'old copy/a.md'), ('old copy/a.md', 'old copy/a.md')):
+            git = self.odd(files={'old copy/a.md': 'x\n'})
             state = {'repo': ROOT, 'commit': git.head, 'read': git, 'listings': {}}
             with self.assertRaises(base_inputs._Stop) as stop:
                 base_inputs._files(state, {'write_set': {'paths': []}, 'read_set': {'paths': [new]}}, [])
@@ -636,7 +646,7 @@ class TASK082AC6Files(Base):
         self.assertEqual(value['traced']['top.md'], 'the top\n')
 
     def test_the_links_of_a_commit(self):
-        """TASK-082 AC6 as TASK-388 AC2 adds to it: links_at gives each link and submodule with its id, nothing at a
+        """TASK-082 AC6 as TASK-388 AC2 adds to it: links_at gives each link and submodule with its id, None at a
         commit that holds gov-AIEOS's own policy file, and findings for a listing that is refused."""
         git = self.odd()
         want = {'docs/specs/link': gid('blob', b'target'), 'docs/specs/sub': 'c' * 40}
@@ -646,8 +656,16 @@ class TASK082AC6Files(Base):
         with mock.patch.object(base_files, 'MAX_ENTRIES', 2):
             self.refused(base_inputs.links_at(ROOT, git.head, git))
         git = self.odd(files={POLICY: 'x\n'})
-        self.assertEqual(base_inputs.links_at(ROOT, git.head, git), ({}, None))
+        self.assertEqual(base_inputs.links_at(ROOT, git.head, git), (None, None))
         self.refused(base_inputs.links_at(ROOT, 'HEAD', git))
+
+    def test_a_write_path_below_a_submodule_in_other_letters(self):
+        """TASK-082 AC6 as TASK-388 AC3 adds to it, a limit shown and not closed (DEF-0254): a write path below a link
+        or a submodule is refused; the same path in other letters, which Windows takes for the same, is not."""
+        git = self.odd()
+        for path, count in (('docs/specs/sub/x.md', 1), ('docs/specs/link/x.md', 1), ('docs/specs/Sub/x.md', 0),
+                            ('Docs/specs/link/x.md', 0)):
+            self.assertEqual(len(project_rules.not_a_file(ROOT, git.head, [path], git)), count, path)
 
     def test_a_write_path_at_the_root(self):
         """TASK-082 AC6 as TASK-388 AC2 adds to it: in a project with rules of its own a write path without "/" gives

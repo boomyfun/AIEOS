@@ -52,13 +52,13 @@ Limits, stated: the commit and the log are the caller's; the resume record is th
 one bound to the session; the task's later state events are not projected; a listing fails whole on a symbolic link, a
 submodule or an out-of-form name under its prefix (base_files' rules) at a commit that holds gov-AIEOS's own policy
 file, or where the look for that file fails, and in every other project a second reading takes such entries as paths
-(_listing; TASK-388; DEF-0271); there a Work Order is refused with the path when one of its patterns takes in such an
-entry, whose text is not read, or can stand for a file below a link or a submodule (_hidden), which would be left out:
-so in a project that holds one, a read-set entry without "/" or one that begins with "**/" is refused, the folder is
-written in front, and a text at the root can be named in traces_to; in a project with rules of its own a write path
-without "/" is the one file at the root (_files); a name that is not UTF-8 fails the listing everywhere;
-a line's corrects field is not read. TASK-107's
-limits: the contract is read from the committed base only, never the working tree; the call bounds: the state candidate
+(_listing; TASK-388; DEF-0271), also below a folder whose own name is out of form; there a Work Order is refused with
+the path when one of its patterns takes in such an entry, whose text is not read, or can stand for a file below a link
+or a submodule (_hidden), which would be left out: so in a project that holds one, a read-set entry without "/" or one
+that begins with "**/" is refused, the folder is written in front, and a text at the root can be named in traces_to; in
+a project with rules of its own a write path without "/" is the one file at the root (_files); a name that is not UTF-8
+fails the listing everywhere; a line's corrects field is not read. TASK-107's limits:
+the contract is read from the committed base only, never the working tree; the call bounds: the state candidate
 adds one base_files read to the docs-only calls (identical calls are cached, so the root listing is not repeated); DEF-0113 is not
 done by TASK-107. TASK-108's limits: the handoff reader is done (DEF-0095's reader half) and reads the committed base only, never the
 working tree; its call bound: the state folder's handoffs folder adds one base_files listing to the docs-only calls (cached by
@@ -110,9 +110,10 @@ _KEY = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_./\-]*):(?: (.*))?')
 _FLOW_KEY = re.compile(r'([A-Za-z0-9_][A-Za-z0-9_./\-]*): ')
 _REFUSED_CHARS = re.compile('[﻿\r\x00-\x09\x0b-\x1f\x7f\x80-\x9f  ]')
 _LEADING = '@`%?|>!&*\',[]{}#'
-# base_files' own words for the three entries that a project may hold and its strict listing refuses (TASK-388)
+# base_files' own words for what a project may hold and its strict listing refuses (TASK-388): a name out of form,
+# below the listed folder or in that folder's own path, a symbolic link and a submodule
 _ODD = re.compile('the listing of tree [0-9a-f]+ has a name out of the path-name form: .*|'
-                  '(.+) is a (?:symbolic link|submodule)', re.DOTALL)
+                  'argument: prefix has a name out of form: .*|.+ is a (?:symbolic link|submodule)', re.DOTALL)
 
 
 class _Stop(Exception):
@@ -476,7 +477,8 @@ def _contract_text(state, task_id):
 
 def _listing(state, prefix):
     """The paths under prefix, or [] when base_files says it is missing. Where the strict listing is refused for a
-    symbolic link, a submodule or a name out of form below the prefix, _second reads once more (TASK-388)."""
+    symbolic link, a submodule or a name out of form, below the prefix or in it, _second reads once more
+    (TASK-388)."""
     if prefix in state['listings']:
         return state['listings'][prefix]
     value, found = base_files.list_paths(state['repo'], state['commit'], prefix, state['read'])
@@ -485,17 +487,17 @@ def _listing(state, prefix):
     elif found:
         got, found = _second(state, prefix, found)
         value, state.setdefault('odd', {})[prefix] = got or ([], {})
-    if found:
+    if found and not _absent(found, prefix):
         raise _Stop(['listing of %r: %s' % (prefix, f) for f in found])
     state['listings'][prefix] = value
     return value
 
 
 def _second(state, prefix, found):
-    """What project_rules.every_file gives for prefix: it takes a name with a space, a quote, a backslash or a sign
-    outside ASCII, a symbolic link and a submodule each as one path, and its own refusal is the one given, also for a
-    prefix that is or lies below a link or a submodule. Or (None, found), and the strict refusal stands: at a commit
-    that holds gov-AIEOS's own policy file, and for any other refusal."""
+    """What project_rules.every_file gives for prefix: it takes each name that is UTF-8, in the prefix too, and a
+    symbolic link and a submodule each as one path, and its own refusal is the one given, also for a prefix that
+    is missing, or that is or lies below a link or a submodule. Or (None, found), and the strict refusal stands: at
+    a commit that holds gov-AIEOS's own policy file, and for any other refusal."""
     if len(found) != 1 or _ODD.fullmatch(found[0]) is None or not _another(state):
         return None, found
     return project_rules.every_file(state['repo'], state['commit'], prefix, state['read'])
@@ -955,14 +957,14 @@ def paths_under(repo, commit, prefix, read=None):
 def _links_at(repo, commit, read):
     state = _plain_state(repo, commit, read)
     if not _another(state):
-        return {}
+        return None
     _listing(state, '')
     return state.get('odd', {}).get('', {})
 
 
 def links_at(repo, commit, read=None):
     """{path: id} of every symbolic link and submodule at commit: (a dict, None), or (None, findings). At a commit that
-    holds gov-AIEOS's own policy file, where no listing takes one, it is {} and nothing is looked at (TASK-388)."""
+    holds gov-AIEOS's own policy file, where no listing takes one, the value is None, unlisted (TASK-388)."""
     try:
         return _links_at(repo, commit, read), None
     except _Stop as s:

@@ -14,7 +14,8 @@ engine.
 
 As for HEAD, the commit is an argument: the launcher reads HEAD once and passes it; nothing here reads HEAD. read is injectable:
 gitread.run is the default, taken at call time, and within one call the read in use is wrapped by a memo keyed by its
-arguments and passed to every base_files and base_inputs call, so each (commit, folder) is listed once. Every Git read
+arguments, the time limit among them, and passed to every base_files and base_inputs call, so a call that Git has
+answered is not made again with the same ones. Every Git read
 is one of gitread's four fixed forms; there is no new form. The log is a value, read only for task.submitted through
 base_inputs.submitted_commits. The module never raises: every failure, a RecursionError or MemoryError among them, is
 given as findings. It writes nothing, opens no file, reads no clock and no environment, and starts no process but
@@ -33,7 +34,9 @@ The readers, each this task's choice where TASK-085's contract says so:
   diff-tree; a path is modified when the listing of its folder holds it at the commit and at its parent, added when
   only at the commit, deleted when only at the parent, and a path in neither fails closed; at most MAX_PATHS paths a
   commit. Behind them, in another project than gov-AIEOS, each link or submodule whose id differs from the parent's
-  (base_inputs.links_at; TASK-388): Git leaves out a submodule that its configuration says to ignore.
+  (base_inputs.links_at; TASK-388): Git leaves out a submodule that its configuration says to ignore. There each path
+  is looked for in the listing of the whole commit, since its folder can be a file, a link or a submodule in one of
+  the two commits; for gov-AIEOS such a change fails the call.
   submitted is true when a task.submitted of the task names the commit.
 - components and interfaces: base_inputs.components_of. schemas: [] for the self-build (a non-empty read_set.schemas
   fails closed, as components_of refuses it).
@@ -50,7 +53,8 @@ stays the caller's to join (R5 F4: derived_read_set is computed from the write s
 direct_imports leaves unresolved and the files it cannot parse are not returned, so the record's unresolved and
 unanalysed stay []); schemas always []; a merge on the chain fails closed; renames are not detected; one component per
 module (TASK-082's reading); a shallow clone's cut reads as a root; a symbolic link, a submodule or an out-of-form name
-under a listed folder fails the call where base_inputs reads strictly, and in another project is listed as one path
+under a listed folder fails the call where base_inputs reads strictly; in another project each file, link and submodule
+is one path there, also below a folder whose own name is out of form, and a name that is not UTF-8 fails the call
 (base_inputs._listing; TASK-388), its write paths being looked at in resume_log_inputs; a module below a linked folder
 is not in that list, so an import of it is one of the unresolved; the repository is read at one moment.
 """
@@ -226,8 +230,8 @@ def _commits(state, commit, base, submitted):
         parsed = gitread.parse_paths(_out(state, gitread.DIFF_TREE + [c]))
         if parsed['error'] is not None:
             raise _Stop(['diff-tree of %s is out of form: %s' % (c, parsed['error'])])
-        after, before = (_value(base_inputs.links_at(state['repo'], k, state['read']), 'links at %s' % k)
-                         for k in (c, parent))
+        links = [_value(base_inputs.links_at(state['repo'], k, state['read']), 'links at %s' % k) for k in (c, parent)]
+        after, before = (found or {} for found in links)
         parsed['paths'] += sorted(p for p in set(after) | set(before)
                                   if after.get(p) != before.get(p) and p not in parsed['paths'])
         if len(parsed['paths']) > MAX_PATHS:
@@ -235,7 +239,8 @@ def _commits(state, commit, base, submitted):
         paths = []
         for path in parsed['paths']:
             folder = path.rsplit('/', 1)[0] if '/' in path else ''
-            here_in, parent_in = path in _listed(state, c, folder), path in _listed(state, parent, folder)
+            here_in, parent_in = (path in _listed(state, k, folder if found is None else '')
+                                  for k, found in zip((c, parent), links))
             if here_in and parent_in:
                 change = 'modified'
             elif here_in:

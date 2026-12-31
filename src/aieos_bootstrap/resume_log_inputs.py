@@ -243,6 +243,14 @@ def _risk_rules(text):
     return out
 
 
+def _covered(rules, paths):
+    """The rules as they are, or, for a project with rules of its own, with the write paths they cover (covering)."""
+    out, found = (rules, []) if paths is None else project_rules.covering(rules, paths)
+    if found:
+        raise _Stop(found)
+    return out
+
+
 def _policy_version(text):
     block = scope_reconcile.policy_block(text)
     if block is None:
@@ -296,17 +304,12 @@ def _log_inputs(repo, commit, task_id, log, read, engine=None):
     contract, _ = _value(base_inputs.contract_at(repo, commit, task_id, run), 'contract')
     deps, iv, budgets = _needs(contract)
     policy, paths = _policy_text(repo, commit, run, contract)
-    rules, found = _risk_rules(policy), []
-    if paths is not None:
-        rules, found = project_rules.covering(rules, paths)
-    if found:
-        raise _Stop(found)
     out = {'dependencies': _value(execution.task_states(log, deps), 'log'),
            'observed_read_set': None,
            'budget_use': _budget_use(log, task_id, budgets),
            'intent_current': _intent_current(repo, commit, run, list(iv)),
            'articles': _constitution(repo, commit, run),
-           'risk_rules': rules,
+           'risk_rules': _covered(_risk_rules(policy), paths),
            'policy_version': _policy_version(policy)}
     if not set(out) <= (resume_check if engine is None else engine).INPUT_KEYS:
         raise _Stop(['log_inputs: a key the engine\'s INPUT_KEYS does not name'])

@@ -64,6 +64,10 @@ class Sub(str):
     """The commit that a submodule stands at, in the place of a file's text (TASK-388)."""
 
 
+class Link(str):
+    """The target of a symbolic link, in the place of a file's text (TASK-388)."""
+
+
 class Repo:
     """A stand-in for gitread.run over commits held in memory, ids being Git's own hashes; it records its calls."""
 
@@ -87,6 +91,8 @@ class Repo:
                 entries.append(('040000', 'tree', self._tree(value), name))
             elif isinstance(value, Sub):
                 entries.append(('160000', 'commit', value, name))
+            elif isinstance(value, Link):
+                entries.append(('120000', 'blob', self._put('blob', value.encode('utf-8')), name))
             else:
                 entries.append(('100644', 'blob', self._put('blob', value.encode('utf-8')), name))
         return self._put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('utf-8'))
@@ -350,6 +356,57 @@ class TASK085AC3Commits(Base):
             got = [[(p['path'], p['change']) for p in c['paths']] for c in self.good(run(repo, here))['commits'][-4:]]
             self.assertEqual([set(paths) for paths in got], want)
             self.assertEqual([len(paths) for paths in got], [2, 2, 1, 2])
+
+    def test_a_commit_below_a_folder_with_an_odd_name(self):
+        """TASK-085 AC3 as TASK-388 AC1 adds to it: a commit that adds, changes or deletes a file below a folder whose
+        own name has a space, a quote or a letter outside ASCII, its last file too, names the path; in a project with
+        gov-AIEOS's own policy file the strict refusal stands."""
+        odd = ('old copy/a.md', 't\u00e0i li\u1ec7u/"b"/m\u1edbi.md')
+        for own in ({}, {base_inputs.scope_reconcile.POLICY_PATH: 'x\n'}):
+            repo, base, c1, c2, c3 = history()
+            here = repo.commit(dict(repo.files[c3], **own), [c3], 'c4')
+            for text in ('one\n', 'two\n', None):
+                files = {k: v for k, v in repo.files[here].items() if k not in odd}
+                here = repo.commit(dict(files, **({p: text for p in odd} if text else {})), [here], 'c5')
+            if own:
+                self.assertIn('argument: prefix has a name out of form', self.refused(run(repo, here))[0])
+                continue
+            got = [[(p['path'], p['change']) for p in c['paths']] for c in self.good(run(repo, here))['commits'][-3:]]
+            self.assertEqual(got, [[(p, change) for p in odd] for change in ('added', 'modified', 'deleted')])
+
+    def test_a_folder_that_was_something_else(self):
+        """TASK-085 AC3 as TASK-388 AC1 adds to it: a file, a link or a submodule that becomes a folder, and a folder
+        that becomes one of them, are named path by path; in a project with gov-AIEOS's own policy file such a change
+        of a file fails the call, as before."""
+        for one in ('x\n', Link('top.txt'), Sub('c' * 40)):
+            for at in ('v', 'w/v'):
+                repo, base, c1, c2, c3 = history()
+                c4 = repo.commit(dict(repo.files[c3], **{at: one}), [c3], 'c4')
+                c5 = repo.commit(dict(repo.files[c3], **{at + '/x.md': 'x\n'}), [c4], 'c5')
+                c6 = repo.commit(repo.files[c4], [c5], 'c6')
+                got = [{p['path']: p['change'] for p in c['paths']} for c in self.good(run(repo, c6))['commits'][-2:]]
+                self.assertEqual(got, [{at: 'deleted', at + '/x.md': 'added'}, {at: 'added', at + '/x.md': 'deleted'}])
+        repo, base, c1, c2, c3 = history()
+        own = dict(repo.files[c3], **{base_inputs.scope_reconcile.POLICY_PATH: 'x\n'})
+        c4 = repo.commit(dict(own, v='x\n'), [c3], 'c4')
+        c5 = repo.commit(dict(own, **{'v/x.md': 'x\n'}), [c4], 'c5')
+        self.assertIn('v is a blob, not a tree', self.refused(run(repo, c5))[0])
+
+    def test_a_submodule_that_becomes_a_file(self):
+        """TASK-085 AC3 as TASK-388 AC1 adds to it: a submodule that becomes a file is one changed path, and a path
+        that only the comparison of the links gives counts toward MAX_PATHS."""
+        repo, base, c1, c2, c3 = history()
+        c4 = repo.commit(dict(repo.files[c3], **{'vendor/lib': Sub('c' * 40)}), [c3], 'c4')
+        c5 = repo.commit(dict(repo.files[c3], **{'vendor/lib': 'x\n'}), [c4], 'c5')
+        self.assertEqual(self.good(run(repo, c5))['commits'][-1]['paths'],
+                         [{'path': 'vendor/lib', 'change': 'modified'}])
+        most = max(len(c['paths']) for c in self.good(run(repo, c3))['commits'])
+        names = ['n%d.txt' % k for k in range(most)]
+        c4 = repo.commit(dict(repo.files[c3], **dict({n: 'x\n' for n in names}, sub=Sub('c' * 40))), [c3], 'c4')
+        repo.diff_override[c4] = names
+        with mock.patch.object(resume_inputs, 'MAX_PATHS', most):
+            self.good(run(repo, c3))
+            self.assertIn('MAX_PATHS', self.refused(run(repo, c4))[0])
 
     def test_each_folder_listed_once(self):
         """TASK-085 AC3: each (commit, folder) is listed once (a counting stand-in)."""

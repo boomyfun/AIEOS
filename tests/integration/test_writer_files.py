@@ -2213,6 +2213,13 @@ class TASK388SomebodyElsesProject(TASK385AnotherProject):
             self.assertEqual((out['result'], out['reason']), ('not granted', 'decision'), out['findings'])
             self.assertIn(b'max_risk low is below the task risk medium', writer.read_log(root))
 
+    def test_a_changed_file_below_an_odd_folder(self):
+        """TASK-388 AC1 and AC8: a start is granted also when a commit after the contract's base changed a file below a
+        folder whose own name holds a space, and added one below a folder with letters outside ASCII."""
+        mem = self.made_up(self.ARTICLES, more={'old copy/README.md': 'y\n', 't\u00e0i li\u1ec7u/a.md': 'x\n'})
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(self.granted(root, mem, self.start(root, mem)), ['docs/page.md'])
+
     def test_what_still_stops_a_start(self):
         """TASK-388 AC1, AC3 and AC4: a write path that is a folder, a link, a submodule or below one, or that no rule
         covers, gives "refused" with a finding that names it, no lease and no record; with the odd names, the link and

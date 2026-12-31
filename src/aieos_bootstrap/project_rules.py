@@ -214,7 +214,10 @@ def not_a_file(repo, commit, paths, run=None):
     """One finding for each write path that at the commit is no file and no free place for one (task TASK-388): a
     folder, a symbolic link, a submodule, a place below a file, a link or a submodule, or a name that base_files does
     not look up (a space, a quote, a backslash, a sign outside ASCII). A path that is missing is free; a file that is
-    no UTF-8 text or is too long to read is a file. A look that failed is a finding too."""
+    no UTF-8 text or is too long to read is a file. A look that failed is a finding too. Not closed
+    (DEF-0254): letters are compared as they are written, so another spelling of a link or a submodule, which Windows
+    takes for the same, counts as missing here, and a file written there can land behind the link or in the
+    submodule."""
     out = []
     for path in paths:
         found = base_files.read_file(repo, commit, path, run)[1]
@@ -230,12 +233,12 @@ def covering(rules, paths):
     """(rules, findings) for the start check (task TASK-388; DEF-0254). The check reads a path without "/" as that name
     in any folder, so by the patterns themselves a file at the root meets each rule on a whole folder tree. So each
     rule gets, in the place of its patterns, the write paths that it covers as _covers reads them, and a rule that
-    covers none is left out.
-    One finding for each write path that no rule covers. Left on the strict side: when one contract
-    writes a file at the root and one of the same name in a folder, each also gets the class of the other.
+    covers none is left out. One finding for each write path that no rule covers. Left on the strict side: when one
+    contract writes a file at the root and one of the same name in a folder, each also gets the class of the other.
     Not closed (DEF-0254): the judge of a session's writes (claude_code.judge) and the capture of its change
-    (capture_submit) still read a write path without "/" as that name in any folder. So a task that may write
-    README.md, low here, can have a change of contracts/README.md taken too, which alone would be critical."""
+    (capture_submit) still read a write path without "/" as that name in any folder, as scope_drift, evaluation and
+    deferred_touch do. So a task that may write README.md, low here, can have a change of contracts/README.md taken
+    too, which alone would be critical."""
     out = []
     for rule in rules:
         mine = [path for path in paths if any(_covers(pattern, path) for pattern in rule['match']['paths'])]
@@ -281,13 +284,19 @@ def _files(repo, commit, run):
 
 def every_file(repo, commit, prefix, run=None):
     """((paths, odd), None), or (None, findings): the sorted paths below a folder ("" for the root) by the walk of
-    base_files.list_paths, with its steps (base_files' private _names, _start, _root, _walk_trees, _listing and
-    _kind_check) and its bounds, but for two points (task TASK-388): a name with a space, a quote, a backslash or a
-    sign outside ASCII is taken, and a symbolic link and a submodule below the folder are each one path, and stand
-    in odd with their ids. A name that is not UTF-8 is refused. No setting of Git on submodules takes part."""
+    base_files.list_paths, with its steps (base_files' private _start, _root, _walk_trees, _listing and _kind_check)
+    and its bounds, but for two points (task TASK-388): every name that is UTF-8 is taken, in the folder's own path
+    too, so one with a space, a quote, a backslash, a control character or a sign outside ASCII; and a symbolic link
+    and a submodule below the folder are each one path, and stand in odd with their ids. A name that is not UTF-8 is
+    refused. No setting of Git on submodules takes part."""
     paths, odd, places = [], {}, 0
     try:
-        names = base_files._names(prefix, 'prefix', True)
+        if type(prefix) is not str or len(prefix) > base_files.MAX_PATH or any(
+                '\ud800' <= ch <= '\udfff' for ch in prefix):
+            raise base_files._Stop(['argument: prefix is not a str of UTF-8 of at most MAX_PATH characters'])
+        names = prefix.split('/') if prefix else []
+        if any(name in ('', '.', '..') for name in names):
+            raise base_files._Stop(['argument: prefix has a name out of form: %r' % prefix])
         state = base_files._start(repo, commit, run)
         stack = [(base_files._walk_trees(state, base_files._root(state, commit), names), names)]
         while stack:

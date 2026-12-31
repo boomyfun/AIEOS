@@ -654,7 +654,8 @@ class TASK088AC7Output(Base):
 
     def test_failing_closed(self):
         """TASK-088 AC7: a read that raises (RuntimeError, RecursionError, MemoryError), an answer out of form, or a
-        refused log give (None, findings); no call raises or returns a partial dict."""
+        refused log give (None, findings); no call raises or returns a partial dict. A refused log is told before a
+        refused rule and before a write path without a rule."""
         repo, base, head = world()
         for exc in (RuntimeError, RecursionError, MemoryError):
             def raising(r, args, timeout=30, exc=exc):
@@ -662,6 +663,12 @@ class TASK088AC7Output(Base):
             self.refused(resume_log_inputs.log_inputs(ROOT, head, TASK, b'', raising))
         self.refused(resume_log_inputs.log_inputs(ROOT, head, TASK, b'', lambda r, args, timeout=30: 'x'))
         self.refused(run(repo, head, b'not a line\n'))
+        low = policy(rules=['  - match: { paths: ["src/**"] }', '    risk: low'])
+        for files, words in (({'docs/specs/risk-rules-gov-aieos.md': low}, 'risk rules: '),
+                             ({OWN: OWN_RULES.replace('"src/**"', '"lib/**"')}, 'covers the write path')):
+            repo, base, head = world(files=files)
+            self.assertIn(words, self.refused(run(repo, head))[0])
+            self.assertIn('log: ', self.refused(run(repo, head, b'not a line\n'))[0])
 
     def test_the_keys_are_checked_against_the_given_engine(self):
         """TASK-088 AC7 (TASK-309, DEF-0221): the seven keys are checked against INPUT_KEYS of the given engine; with no
