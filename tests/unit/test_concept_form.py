@@ -75,8 +75,8 @@ class TheForm(unittest.TestCase):
             self.assertIn(said, flat)
 
     def test_the_choices_are_listed_and_compared(self):
-        """TASK-378 AC2: every choice that the concept makes and nobody stated is in the list, with the kinds that the
-        first run missed and a last comparison."""
+        """TASK-378 AC2: every choice that the concept makes and that neither the person's words nor the file with the
+        idea state is in the list, with the kinds that the first run missed and a last comparison."""
         flat = ' '.join(criteria()['AC2'].split())
         for said in ("every choice that the concept makes and that the person's words and the file with the idea do "
                      'not state',

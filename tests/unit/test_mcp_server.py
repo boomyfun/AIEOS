@@ -248,16 +248,28 @@ class AC5Mapping(unittest.TestCase):
     def test_letters_outside_ascii_are_letters_in_the_answer(self):
         """TASK-078 AC5: the text of a tool's answer holds letters outside ASCII as they are, and the line on the wire
         stays ASCII and one line, also with a line break of another kind and with a lone half of a pair."""
-        words = 'm\u01b0\u1ee3n s\u00e1ch \u2028 \U0001f4da'
-        with mock.patch.object(mcp_server, 'status', return_value=({'x': words}, None)):
-            out = io.StringIO()
-            mcp_server.main(io.StringIO(call() + '\n'), out, {}, lambda: None)
-        self.assertTrue(out.getvalue().isascii())
-        self.assertEqual(out.getvalue().count('\n'), 1)
-        text = json.loads(out.getvalue())['result']['content'][0]['text']
-        self.assertEqual(text, '{"x": "%s"}' % words)
-        lone = mcp_server._tool_result({'x': '\ud800'}, False)
-        self.assertEqual(json.loads(json.dumps(lone)), lone)
+        for words in ('m\u01b0\u1ee3n s\u00e1ch \u2028 \U0001f4da', 'half \ud800'):
+            with mock.patch.object(mcp_server, 'status', return_value=({'x': words}, None)):
+                out = io.StringIO()
+                mcp_server.main(io.StringIO(call() + '\n'), out, {}, lambda: None)
+            self.assertTrue(out.getvalue().isascii())
+            self.assertEqual(out.getvalue().count('\n'), 1)
+            text = json.loads(out.getvalue())['result']['content'][0]['text']
+            self.assertEqual(text, '{"x": "%s"}' % words)
+
+    def test_an_error_that_a_launch_prints_is_ascii(self):
+        """TASK-078 AC5: for this code's own tree work_order_for_tree gives a launch what a session gets, but the text
+        of an error, which the launch prints, holds letters outside ASCII as codes; read as JSON it is the same
+        object."""
+        measured = mcp_server.work_order_for_tree(str(SRC.parent))
+        error = {'error': 'core_error', 'detail': ['a name out of form: ghi ch\u00fa \u01b0.md']}
+        for answer, is_error in (((None, error), True), (({'x': 'ch\u00fa'}, None), False)):
+            with mock.patch.object(mcp_server, 'get_work_order', return_value=answer):
+                given, sent = measured(ENV, T0), mcp_server.work_order_text(ENV, T0)
+            self.assertEqual((given[1], sent[1]), (is_error, is_error))
+            self.assertEqual((given[0].isascii(), sent[0].isascii()), (is_error, False))
+            self.assertEqual(json.loads(given[0]), json.loads(sent[0]))
+            self.assertEqual(given[0] == sent[0], not is_error)
 
     def test_the_answer_forms(self):
         """TASK-078 AC5: a tool error is a result with isError true and the text {"error": <word>}; a success a result
@@ -324,7 +336,9 @@ class AC8Statements(unittest.TestCase):
                       'lists seven tools', 'AIEOS_SESSION_ID', 'AIEOS_BASE is read only by _base',
                       '"expired" exists only between a lease\'s expiry and the next expire_leases',
                       'core_error for more than one unexpired row', 'hand-kept copy', 'are the owner\'s acts',
-                      'at most tier T2, as a target and unmeasured', 'writes nothing'):
+                      'at most tier T2, as a target and unmeasured', 'writes nothing',
+                      'holds letters outside ASCII as they are and not as codes',
+                      'can now be more bytes than any that was seen to arrive'):
             self.assertIn(words, doc, words)
         wdoc = ' '.join(writer.session_leases.__doc__.split())
         for words in ('task TASK-078', 'hand-kept copy', 'and the next expire_leases',
