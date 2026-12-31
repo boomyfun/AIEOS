@@ -53,10 +53,13 @@ The readers, each this task's choice where TASK-088's contract says so:
   contract lists it), and else from the fixed file as written above; one that cannot be read or is out of form fails
   closed, and when neither is there the finding says what to write. In a project with rules of its own a write path of
   the contract that is not the path of one file fails closed (project_rules.not_one_file), as does one that at the
-  commit is a folder, a symbolic link, a submodule or below one (not_a_file) and one that no rule covers (covering);
+  commit is a folder, a symbolic link, a submodule, below one of the two or below a file, or a name that is not looked
+  up (not_a_file), and one that no rule covers (covering);
   and risk_rules then holds, for each rule, the write paths that it covers and not its patterns, a rule that covers
-  none left out, so that a file at the root gets the class of the rules that name it (task TASK-388). With the fixed
-  file's rules, as for gov-AIEOS, the write paths and the rules are read as before.
+  none left out, so that a file at the root gets the class of the rules that name it (task TASK-388). Not every later
+  step reads such a path as one file: the judge of a session's writes and the capture of its change take it as that
+  name in any folder (project_rules.covering; DEF-0254). With the fixed file's rules,
+  as for gov-AIEOS, the write paths and the rules are read as before.
 
 Limits, stated (DEF-0100 carries those for specification 3's next revision): seven of the 22 inputs; observed_read_set
 is null; three budgets unreported, which check 8 lists as uncovered, and the retries limit a str that check 8 parses

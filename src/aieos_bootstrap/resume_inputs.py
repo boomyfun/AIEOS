@@ -32,7 +32,9 @@ The readers, each this task's choice where TASK-085's contract says so:
   out, oldest first, at most MAX_COMMITS; a merge commit on the chain fails closed. Each commit's paths come from
   diff-tree; a path is modified when the listing of its folder holds it at the commit and at its parent, added when
   only at the commit, deleted when only at the parent, and a path in neither fails closed; at most MAX_PATHS paths a
-  commit. submitted is true when a task.submitted of the task names the commit.
+  commit. Behind them, in another project than gov-AIEOS, each link or submodule whose id differs from the parent's
+  (base_inputs.links_at; TASK-388): Git leaves out a submodule that its configuration says to ignore.
+  submitted is true when a task.submitted of the task names the commit.
 - components and interfaces: base_inputs.components_of. schemas: [] for the self-build (a non-empty read_set.schemas
   fails closed, as components_of refuses it).
 - symbols: for each read_set.interfaces entry, its whole text as interface, its first word naming the module and the
@@ -48,9 +50,9 @@ stays the caller's to join (R5 F4: derived_read_set is computed from the write s
 direct_imports leaves unresolved and the files it cannot parse are not returned, so the record's unresolved and
 unanalysed stay []); schemas always []; a merge on the chain fails closed; renames are not detected; one component per
 module (TASK-082's reading); a shallow clone's cut reads as a root; a symbolic link, a submodule or an out-of-form name
-under a listed folder fails the call where base_inputs reads strictly, and in another project is a path like any other
-(base_inputs._listing; TASK-388), its write paths being looked at in resume_log_inputs; the repository is read at one
-moment.
+under a listed folder fails the call where base_inputs reads strictly, and in another project is listed as one path
+(base_inputs._listing; TASK-388), its write paths being looked at in resume_log_inputs; a module below a linked folder
+is not in that list, so an import of it is one of the unresolved; the repository is read at one moment.
 """
 
 import re
@@ -224,6 +226,10 @@ def _commits(state, commit, base, submitted):
         parsed = gitread.parse_paths(_out(state, gitread.DIFF_TREE + [c]))
         if parsed['error'] is not None:
             raise _Stop(['diff-tree of %s is out of form: %s' % (c, parsed['error'])])
+        after, before = (_value(base_inputs.links_at(state['repo'], k, state['read']), 'links at %s' % k)
+                         for k in (c, parent))
+        parsed['paths'] += sorted(p for p in set(after) | set(before)
+                                  if after.get(p) != before.get(p) and p not in parsed['paths'])
         if len(parsed['paths']) > MAX_PATHS:
             raise _Stop(['the commit %s changes more than MAX_PATHS (%d) paths' % (c, MAX_PATHS)])
         paths = []

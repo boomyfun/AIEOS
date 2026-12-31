@@ -5,13 +5,17 @@ specification 7 section 3). It imports the standard library (json, os) and this 
 RUNTIME_VARS in environ (an empty value counts) it gives exit 1 and RUNTIME_REFUSAL, nothing looked at. In a folder
 without the project-state directory it gives exit 1 and NO_LAYOUT: a store made first would make that directory, and
 aieos init refuses where it stands. Else it calls writer.open_store(root) once: that makes a store where none is, and
-one that is there it checks and leaves as it is. Exit 0 says which of the two it was, and always that the folder stays
+one that is there it checks and does not write to, though SQLite then takes back what a stopped process left half
+written. Exit 0 says which of the two it was, and always that the folder stays
 out of Git, with the line for the ignore file; nothing here writes that file or looks whether the line is there. Any
 raise, a store that is damaged or of another form among them, gives exit 1 and "store: a step raised <type>"; nothing
-is repaired or removed (DEF-0041 (j)). Under --json the output is one line with exactly created, findings and ignore.
+is repaired or removed (DEF-0041 (j)). Under --json the output is one line with exactly created, findings and ignore,
+or, with exit 1, with findings alone.
 
 Limits: a store is of one machine: after a clone of the project it is made again, with a counter that begins at 0;
-whether a store was there is looked at before the call, so of two runs at once both can say that they made it.
+whether a store was there is looked at before the call, so of two runs at once both can say that they made it, or one
+can be refused though a good store then stands; a first making that fails can leave the folder and an empty file, which
+the next run refuses; a symbolic link in the place of the store or of a folder above it is followed (writer.py).
 """
 import json
 import os

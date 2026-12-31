@@ -60,6 +60,10 @@ def ok(out):
     return {'exit': 0, 'out': out, 'err': b'', 'error': None}
 
 
+class Sub(str):
+    """The commit that a submodule stands at, in the place of a file's text (TASK-388)."""
+
+
 class Repo:
     """A stand-in for gitread.run over commits held in memory, ids being Git's own hashes; it records its calls."""
 
@@ -81,6 +85,8 @@ class Repo:
             value = node[name]
             if isinstance(value, dict):
                 entries.append(('040000', 'tree', self._tree(value), name))
+            elif isinstance(value, Sub):
+                entries.append(('160000', 'commit', value, name))
             else:
                 entries.append(('100644', 'blob', self._put('blob', value.encode('utf-8')), name))
         return self._put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('utf-8'))
@@ -326,6 +332,24 @@ class TASK085AC3Commits(Base):
         repo, base, c1, c2, c3 = history()
         repo.diff_override[c3] = ['nowhere.txt']
         self.refused(run(repo, c3))
+
+    def test_a_submodule_that_git_leaves_out(self):
+        """TASK-085 AC3 as TASK-388 AC1 adds to it: a commit that adds, moves or removes a submodule names its path,
+        once, also where diff-tree leaves it out, as Git does when its configuration says to ignore it; one that does
+        not touch it does not name it."""
+        for hidden in (False, True):
+            repo, base, c1, c2, c3 = history()
+            here, want = c3, []
+            for sub, change in (('c', 'added'), ('d', 'modified'), ('d', None), (None, 'deleted')):
+                files = {k: v for k, v in repo.files[here].items() if k != 'vendor/lib'}
+                files['top.txt'] = '%s %s\n' % (sub, change)
+                here = repo.commit(dict(files, **({'vendor/lib': Sub(sub * 40)} if sub else {})), [here], 'c4')
+                if hidden:
+                    repo.diff_override[here] = ['top.txt']
+                want.append({('top.txt', 'modified')} | ({('vendor/lib', change)} if change else set()))
+            got = [[(p['path'], p['change']) for p in c['paths']] for c in self.good(run(repo, here))['commits'][-4:]]
+            self.assertEqual([set(paths) for paths in got], want)
+            self.assertEqual([len(paths) for paths in got], [2, 2, 1, 2])
 
     def test_each_folder_listed_once(self):
         """TASK-085 AC3: each (commit, folder) is listed once (a counting stand-in)."""
@@ -614,7 +638,8 @@ class TASK085AC7Modules(Base):
                 used.setdefault(n.value.id, set()).add(n.attr)
         self.assertEqual(used, {'base_files': {'read_file', 'list_paths', 'MAX_BYTES'},
                                 'contract_path': {'candidates', 'decide'}, 'deferred_touch': {'touched'},
-                                'gitread': {'run'}, 'records': {'check_log'}, 'resume_check': {'matches'}})
+                                'gitread': {'run'}, 'records': {'check_log'},
+                                'resume_check': {'matches', 'meet', 'entry_patterns'}})
 
     def test_new_module_imports_and_names(self):
         """TASK-085 AC7: the new module imports re and four aieos_bootstrap modules, and names no refused name."""

@@ -2168,12 +2168,14 @@ class TASK388SomebodyElsesProject(TASK385AnotherProject):
     RULES = TASK385AnotherProject.RULES.replace('["docs/**"]', '["docs/**", "*.md"]').replace(
         '["app/**"]', '["app/**", "lib/**", "main.py"]')
 
-    def made_up(self, articles, path='docs/page.md', more=(), odd=None):
+    def made_up(self, articles, path='docs/page.md', more=(), odd=None, reads=None):
         odd = self.ODD if odd is None else odd
         mem = Whole()
         first = dict({'docs/idea.md': S_TEXT, 'docs/page.md': 'x\n'}, **odd)
         base = mem.commit(first, message='base')
-        text = contract(base, (), 'low').replace('src/aieos_bootstrap/mod.py', path)
+        text, listed = contract(base, (), 'low'), 'read_set:\n  paths:\n    - '
+        text = text.replace(listed + 'src/aieos_bootstrap/mod.py', listed + (reads or path))
+        text = text.replace('src/aieos_bootstrap/mod.py', path)
         text = text.replace('docs/specs/s.md', 'docs/idea.md').replace('constitution: [INV-001]', 'constitution: []')
         tree = dict(first, **{writer.STATE_DIR + '/project.yaml': self.RULES,
                               writer.STATE_DIR + '/tasks/%s.yaml' % TASK: text})
@@ -2193,11 +2195,19 @@ class TASK388SomebodyElsesProject(TASK385AnotherProject):
 
     def test_a_file_at_the_root(self):
         """TASK-388 AC2, AC4 and AC8: README.md at the root is worked on with the class of the project's own rule,
-        low, and the Work Order holds that one file and not the one of the same name below a folder; main.py gets
+        low, and the Work Order holds that one file and not the one of the same name below a folder; with README.md in
+        the read-set too the Work Order is refused, since that could stand for a file behind the link; main.py gets
         medium and not critical, so a runtime without a measurement is still not leased it."""
+        mem = self.made_up(self.ARTICLES, 'README.md', reads='docs/idea.md')
+        with tempfile.TemporaryDirectory() as root:
+            self.assertEqual(self.granted(root, mem, self.start(root, mem)), ['README.md', 'docs/idea.md'])
         mem = self.made_up(self.ARTICLES, 'README.md')
         with tempfile.TemporaryDirectory() as root:
-            self.assertEqual(self.granted(root, mem, self.start(root, mem)), ['README.md'])
+            out = self.start(root, mem)
+            value, found = base_inputs.work_order_inputs(REPO, mem.head, TASK, out['session_id'],
+                                                         writer.read_log(root), mem)
+            self.assertIsNone(value)
+            self.assertTrue(found[0].startswith('app/link: '), found)
         with tempfile.TemporaryDirectory() as root:
             out = self.start(root, self.made_up(self.ARTICLES, 'main.py'))
             self.assertEqual((out['result'], out['reason']), ('not granted', 'decision'), out['findings'])

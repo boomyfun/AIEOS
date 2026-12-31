@@ -28,6 +28,8 @@ class TASK388AC5Store(unittest.TestCase):
         self.assertEqual(store_command.run(ROOT, False, {}, made), (1, 'finding: store: a step raised ValueError\n'))
         made.assert_called_once_with(ROOT)
         made = mock.Mock()
+        doc = ' '.join(store_command.__doc__.split())
+        self.assertIn('exactly created, findings and ignore, or, with exit 1, with findings alone.', doc)
         for name in store_command.RUNTIME_VARS:
             self.assertEqual(store_command.run(ROOT, True, {name: ''}, made),
                              (1, json.dumps({'findings': [store_command.RUNTIME_REFUSAL]}) + '\n'))

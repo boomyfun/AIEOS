@@ -5,7 +5,9 @@ specification 7 revision 2, section 6).
 that context_compiler.build_work_order takes, or (None, findings), a non-empty list of strs, and no partial value.
 
 The module reads through base_files only: every file is read at the commit with base_files.read_file and
-base_files.list_paths, and the commit is an argument: TASK-083 passes the session's base, and TASK-085 is to pass HEAD;
+base_files.list_paths, but that a folder is listed by project_rules.every_file, which takes the steps of base_files'
+walk, where _listing says so (TASK-388); and the commit is an argument: TASK-083 passes the session's base, and
+TASK-085 is to pass HEAD;
 nothing here reads AIEOS_BASE. read is injectable: it is passed through to base_files, gitread.run being the default,
 taken at call time, and within one call the read in use is wrapped by a cache keyed by its arguments. As for the log,
 the log is a value: the bytes writer.read_log returns, checked by records.check_log. The module never raises: every
@@ -49,10 +51,13 @@ The readers, each this task's choice where TASK-082's contract says so:
 Limits, stated: the commit and the log are the caller's; the resume record is the task's last decision.execution, not
 one bound to the session; the task's later state events are not projected; a listing fails whole on a symbolic link, a
 submodule or an out-of-form name under its prefix (base_files' rules) at a commit that holds gov-AIEOS's own policy
-file, and in every other project a second reading takes such entries as paths (_listing; TASK-388; DEF-0271); a Work
-Order whose patterns take in one of them is refused with its path, since its text is not read; a write path without "/"
-is there the one file at the root, also where the read-set names it too (_files); a name that is not UTF-8 fails the
-listing everywhere; a line's corrects field is not read. TASK-107's
+file, or where the look for that file fails, and in every other project a second reading takes such entries as paths
+(_listing; TASK-388; DEF-0271); there a Work Order is refused with the path when one of its patterns takes in such an
+entry, whose text is not read, or can stand for a file below a link or a submodule (_hidden), which would be left out:
+so in a project that holds one, a read-set entry without "/" or one that begins with "**/" is refused, the folder is
+written in front, and a text at the root can be named in traces_to; in a project with rules of its own a write path
+without "/" is the one file at the root (_files); a name that is not UTF-8 fails the listing everywhere;
+a line's corrects field is not read. TASK-107's
 limits: the contract is read from the committed base only, never the working tree; the call bounds: the state candidate
 adds one base_files read to the docs-only calls (identical calls are cached, so the root listing is not repeated); DEF-0113 is not
 done by TASK-107. TASK-108's limits: the handoff reader is done (DEF-0095's reader half) and reads the committed base only, never the
@@ -72,7 +77,8 @@ TASK-085 adds four public wrappers over these helpers, by added lines only, for 
 (the contract at a commit through _read and _parse_contract_text, CONTRACT_NEEDS and its task checked, with the
 SHA-256 of the file's bytes; no log, approval or resume record is read), components_of (_components), paths_under
 (_listing, an absent prefix giving []) and submitted_commits (the commit of each task.submitted of a task that
-_log_events gives). Each gives (value, None) or (None, findings) and never raises. Where the second paragraph says that
+_log_events gives). TASK-388 adds a fifth, links_at. Each gives (value, None) or (None, findings) and never raises.
+Where the second paragraph says that
 TASK-085 is to pass HEAD, read: TASK-085 takes the commit as an argument, which the launcher reads and passes.
 """
 
@@ -320,7 +326,7 @@ class _Parser:
 
 def _open(text, depth, quoted):
     """(how many brackets are open, whether a quote is) after text, given the two before it: each line of a flow
-    collection is read once (TASK-388)."""
+    collection is counted once (TASK-388)."""
     for ch in text:
         if quoted:
             if ch == '"':
@@ -474,27 +480,35 @@ def _listing(state, prefix):
     if prefix in state['listings']:
         return state['listings'][prefix]
     value, found = base_files.list_paths(state['repo'], state['commit'], prefix, state['read'])
+    if found and _absent(found, prefix):
+        value, found = [], None
+    elif found:
+        got, found = _second(state, prefix, found)
+        value, state.setdefault('odd', {})[prefix] = got or ([], {})
     if found:
-        value = [] if _absent(found, prefix) else _second(state, prefix, found)
-        if value is None:
-            raise _Stop(['listing of %r: %s' % (prefix, f) for f in found])
+        raise _Stop(['listing of %r: %s' % (prefix, f) for f in found])
     state['listings'][prefix] = value
     return value
 
 
 def _second(state, prefix, found):
-    """The paths under prefix by project_rules.every_file, which takes a name with a space, a quote, a backslash or a
-    sign outside ASCII, a symbolic link and a submodule each as one path; or None, and the strict refusal stands: at a
-    commit that holds gov-AIEOS's own policy file, for any other refusal, when the prefix itself is or lies below a link
-    or a submodule, and when that call gave no list."""
-    head = prefix + '/' if prefix else ''
-    odd = _ODD.fullmatch(found[0]) if len(found) == 1 else None
-    if odd is None or not (odd.group(1) or head).startswith(head):
-        return None
-    if not _another(state):
-        return None
-    every = project_rules.every_file(state['repo'], state['commit'], state['read'])
-    return None if every is None else sorted(path for path in every if path.startswith(head))
+    """What project_rules.every_file gives for prefix: it takes a name with a space, a quote, a backslash or a sign
+    outside ASCII, a symbolic link and a submodule each as one path, and its own refusal is the one given, also for a
+    prefix that is or lies below a link or a submodule. Or (None, found), and the strict refusal stands: at a commit
+    that holds gov-AIEOS's own policy file, and for any other refusal."""
+    if len(found) != 1 or _ODD.fullmatch(found[0]) is None or not _another(state):
+        return None, found
+    return project_rules.every_file(state['repo'], state['commit'], prefix, state['read'])
+
+
+def _hidden(state, prefix, pattern):
+    """A _Stop when the pattern can stand for a file below a symbolic link or a submodule that the second reading of
+    prefix gave as one path, so that no such file is left out in silence (TASK-388)."""
+    for path in sorted((state or {}).get('odd', {}).get(prefix, ())):
+        if any(resume_check.meet(p, path + '/**') for p in resume_check.entry_patterns(pattern)):
+            raise _Stop(['%s: it is a symbolic link or a submodule, which is not read, and the pattern %r can stand '
+                         'for a file below it; write a pattern for each folder beside it, with that folder in front (a '
+                         'text at the root can be named in traces_to)' % (path, pattern)])
 
 
 def _another(state):
@@ -699,10 +713,15 @@ def _files(state, contract, derived):
     if len(patterns) > MAX_PATTERNS:
         raise _Stop(['contract: more than MAX_PATTERNS (%d) patterns' % MAX_PATTERNS])
     chosen = []
-    for pattern in patterns:
-        # In another project a write path is the path of one file (project_rules.not_one_file), also without a "/".
-        alone = pattern in writes and '/' not in pattern and '*' not in pattern and _another(state)
-        for path in _listing(state, _prefix(pattern)):
+    for k, pattern in enumerate(patterns):
+        # With rules of its own in a project a write path is the path of one file (project_rules.not_one_file), also
+        # without a "/"; an entry of the read-set that is spelt like it is read as before.
+        alone = (k < len(writes) and '/' not in pattern and '*' not in pattern and project_rules.read(
+            state['repo'], state['commit'], state['read'])['result'] == 'present')
+        listing = _listing(state, _prefix(pattern))
+        if not alone:
+            _hidden(state, _prefix(pattern), pattern)
+        for path in listing:
             if path not in chosen and (path == pattern if alone else resume_check.matches(pattern, path)):
                 chosen.append(path)
     for path in derived:
@@ -730,7 +749,9 @@ def _handoff_files(state, task_id):
     names = {}
     for prefix, listed in ((state_dir, state_dir + '/handoffs'), (HANDOFF_PREFIX, HANDOFF_PREFIX)):
         head = '%s/handoffs/%s-' % (prefix, task_id)
-        for p in _listing(state, listed):
+        listing = _listing(state, listed)
+        _hidden(state, listed, head + '*.md')
+        for p in listing:
             if p.startswith(head) and p.endswith('.md') and '/' not in p[len(head):]:
                 session = p[len(head):-len('.md')]
                 if _SESSION.fullmatch(session) is None or session in ('.', '..'):
@@ -929,6 +950,25 @@ def paths_under(repo, commit, prefix, read=None):
         return None, s.findings
     except Exception as e:
         return None, ['paths_under: an unexpected %s' % type(e).__name__]
+
+
+def _links_at(repo, commit, read):
+    state = _plain_state(repo, commit, read)
+    if not _another(state):
+        return {}
+    _listing(state, '')
+    return state.get('odd', {}).get('', {})
+
+
+def links_at(repo, commit, read=None):
+    """{path: id} of every symbolic link and submodule at commit: (a dict, None), or (None, findings). At a commit that
+    holds gov-AIEOS's own policy file, where no listing takes one, it is {} and nothing is looked at (TASK-388)."""
+    try:
+        return _links_at(repo, commit, read), None
+    except _Stop as s:
+        return None, s.findings
+    except Exception as e:
+        return None, ['links_at: an unexpected %s' % type(e).__name__]
 
 
 def _submitted_commits(log, task_id):

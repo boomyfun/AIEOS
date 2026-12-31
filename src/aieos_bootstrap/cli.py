@@ -1,5 +1,6 @@
 """The bootstrap's command-line entry point and its commands, tasks, end, status, init, launch, approve, edit, reject,
-import, run and evaluate, decision record, main-run, scope-review and readopt (tasks TASK-091, TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097,
+import, run and evaluate, decision record, main-run, scope-review, readopt and store (tasks TASK-091,
+TASK-092, TASK-093, TASK-095, TASK-094, TASK-096, TASK-097,
 TASK-098, TASK-162 and TASK-204; specification 7 revision 4, section 3 :26, :28, :29, :30, :31, :32, :33-35; section 4;
 section 5 :45, :48; section 10 points 4, 5, 6, 10, 11 and 15; specification 7 revision 14, section 3 :37-:46; specification 7
 revision 20, section 3).
@@ -79,7 +80,7 @@ What it does:
   takes its task as argv[1] and only --root and --json (task TASK-312). main-run takes a run id as argv[1], --root and
   --repo (each required, once) and --json (task TASK-349). scope-review takes the flags named above (task TASK-354).
   readopt, a command of COMMANDS with no positional argument, takes exactly --root, --adopt and --json, as named above
-  (task TASK-369).
+  (task TASK-369), and store, another, exactly --root and --json (task TASK-388).
   Anything else gives exit 2 and USAGE, with neither the clock nor a command's callee called.
 - tasks calls the clock once, then execution.list_tasks(root, now) once, looked up at each call. A list gives exit 0
   and one line "<task> <state> <contract_hash> lease=<lease>" per item (or "no task may be taken"), or under --json
@@ -239,7 +240,7 @@ What it does:
   record also calls it after the parse, before it reads its file; accept also calls it after the parse;
   done also calls it after the parse, before the clock; main-run also calls it after the parse, before the run is
   read; scope-review also calls it after the parse, before the clock; readopt also calls it after the parse, before
-  the log is read.
+  the log is read; store does not call it: store_command looks for the same three names.
 
 Limits, stated: a determined agent can start a nested runtime with an environment it chooses (spec 5 :120); a root
 value beginning "--" cannot be given; a root that names no folder gives only list_tasks' "a step raised" finding; a

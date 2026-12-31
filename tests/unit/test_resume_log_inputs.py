@@ -468,23 +468,29 @@ class TASK088AC6Rules(Base):
 OWN = '.' + 'aieos/project.yaml'
 OWN_RULES = ('policy_version: v2\nrisk_rules:\n  - match: { paths: ["*.md"] }\n    risk: low\n'
              '  - match: { paths: ["app/**", "src/**"] }\n    risk: high\n')
-OWN_READ = [{'match': {'paths': ['src/aieos_bootstrap/mod.py']}, 'risk': 'high'}]
+OWN_PATHS = ('src/aieos_bootstrap/mod.py', 'docs/a.md', '.github/x.yml')
+OWN_READ = [{'match': {'paths': ['docs/a.md']}, 'risk': 'low'}, {'match': {'paths': [OWN_PATHS[0]]}, 'risk': 'high'},
+            {'match': {'paths': ['.github/x.yml']}, 'risk': 'critical'}]
 
 
 class TASK088AC6OwnRules(Base):
     def test_a_project_s_own_rules_are_the_ones_read(self):
         """TASK-088 AC6 as TASK-383 adds to it: with rules in the project's policy file, those and their version are
         given, with the fixed file absent and also with it there: a fixed file added to a project changes nothing. As
-        TASK-388 AC4 changes it: a rule gives the write paths that it covers, and one that covers none is left out."""
+        TASK-388 AC4 changes it: each rule, the floor's own among them, gives the write paths that it covers, and one
+        that covers none is left out."""
+        more = ['\n    - '.join(OWN_PATHS[:n]) for n in (3, 1)]
         for fixed in (None, policy()):
             repo = Repo()
             base = repo.commit({'src/aieos_bootstrap/mod.py': 'X = 1\n'}, message='base')
             tree = {'src/aieos_bootstrap/mod.py': 'X = 1\n', 'docs/specs/s.md': S_TEXT, OWN: OWN_RULES,
-                    'docs/pre-genesis/constitution.md': CONSTITUTION, 'docs/tasks/%s.yaml' % TASK: contract(base, IV)}
+                    'docs/pre-genesis/constitution.md': CONSTITUTION}
             if fixed is not None:
                 tree['docs/specs/risk-rules-gov-aieos.md'] = fixed
-            value = self.good(run(repo, repo.commit(tree, [base], 'head')))
-            self.assertEqual((value['risk_rules'], value['policy_version']), (OWN_READ, 'v2'), fixed is None)
+            for paths, want in zip(more, (OWN_READ, OWN_READ[1:2])):
+                tree['docs/tasks/%s.yaml' % TASK] = contract(base, IV).replace(OWN_PATHS[0], paths)
+                value = self.good(run(repo, repo.commit(tree, [base], 'head')))
+                self.assertEqual((value['risk_rules'], value['policy_version']), (want, 'v2'), fixed is None)
 
     def test_a_policy_file_out_of_form_never_falls_back(self):
         """TASK-088 AC6 as TASK-383 adds to it: a policy file that names a key of the rules and is out of the form fails

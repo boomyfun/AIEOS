@@ -14,7 +14,7 @@ import unittest
 from unittest import mock
 
 from aieos_bootstrap import base_files, base_inputs, conformance, context_compiler, contract_path, eventlog, gitread
-from aieos_bootstrap import project_constitution, scope_reconcile, writer
+from aieos_bootstrap import project_constitution, project_rules, scope_reconcile, writer
 
 HERE = pathlib.Path(__file__).resolve()
 ROOT = str(HERE.parents[2])
@@ -107,6 +107,8 @@ def ok(out):
 
 
 POLICY = scope_reconcile.POLICY_PATH
+OWN = {project_rules.POLICY_FILE: 'policy_version: v1\nrisk_rules:\n  - match: { paths: ["main.py", "lib/**"] }\n'
+                                  '    risk: medium\n'}
 
 
 class Git:
@@ -145,10 +147,11 @@ class Git:
                 entries.append(('100644', 'blob', self._put('blob', data), name))
         for mode, kind, oid, name in extra.get(at, []):
             entries.append((mode, kind, oid, name))
-        return self._put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('utf-8'))
+        text = ''.join('%s %s %s\t%s\n' % e for e in entries)
+        return self._put('tree', text.encode('utf-8', 'surrogateescape'))
 
     def _below(self, tree, at):
-        """Every path below a tree, as Git's listing against the empty tree gives them (TASK-388)."""
+        """Every path below a tree (TASK-388)."""
         out = []
         for line in self.objects[tree][1].split(b'\n')[:-1]:
             head, name = line.split(b'\t', 1)
@@ -164,7 +167,8 @@ class Git:
         if args[0] == 'rev-parse':
             return ok((oid + '\n').encode('ascii'))
         if args[0] == 'diff-tree':
-            return ok(b''.join(p + b'\x00' for p in self._below(self.root, b'')))
+            # as Git answers where .gitmodules or its configuration says to ignore the submodule sub
+            return ok(b''.join(p + b'\x00' for p in self._below(self.root, b'') if p[-4:] != b'/sub'))
         if args[1] == '-t':
             return ok((self.objects[oid][0] + '\n').encode('ascii'))
         if args[1] == 'tree':
@@ -556,8 +560,8 @@ class TASK082AC6Files(Base):
 
     def test_another_project_with_such_entries(self):
         """TASK-082 AC6 as TASK-388 AC1 adds to it: at a commit without that file the same entries
-        are paths like any other and stop nothing; with the file, or when the look for it fails, one of them stops the
-        listing; a tree without them is read by the strict listing alone, in both."""
+        are paths like any other and stop nothing, a submodule that Git is told to ignore among them; with the file, or
+        when the look for it fails, one of them stops the listing. No comparison of trees is asked of Git."""
         git = self.odd()
         value, found = call(git=git)[0]
         self.assertIsNone(found, found)
@@ -566,6 +570,7 @@ class TASK082AC6Files(Base):
         for path in ('docs/specs/link', 'docs/specs/sub', 'docs/my page.md', 'docs/"q".md', 'docs/th\u01b0.md'):
             self.assertIn(path, paths)
         self.assertEqual(paths, sorted(p.decode('utf-8') for p in git._below(git.root, b'') if p[:5] == b'docs/'))
+        self.assertEqual([c for c in git.calls if c[0] == 'diff-tree'], [])
         git = self.odd(files={POLICY: 'x\n'})
         self.assertIsNone(base_inputs.paths_under(ROOT, git.head, 'docs', git)[0])
         git = self.odd()
@@ -578,43 +583,84 @@ class TASK082AC6Files(Base):
 
     def test_what_the_second_reading_does_not_take(self):
         """TASK-082 AC6 as TASK-388 AC1 adds to it: a prefix that is, or lies under, a link or a submodule is refused;
-        a name that is not UTF-8 or an answer that gives no list leaves the first refusal; so does any other refusal of
-        the strict listing."""
+        any other refusal of the strict listing stands; and beside such an entry a name that is not UTF-8 and a mode
+        that fits no file are refused with their own finding, as each bound of base_files is."""
         for prefix in ('docs/specs/link', 'docs/specs/sub', 'docs/specs/sub/x'):
             git = self.odd()
             found = self.refused(base_inputs.paths_under(ROOT, git.head, prefix, git))
             self.assertIn('is a s', found[0])
+        blob = gid('blob', b'target')
+        for entry, words in (('\udcff.md', 'is a name that is not UTF-8'), ('x.md', 'has the mode 100664')):
+            mode = '100664' if entry == 'x.md' else '100644'
+            git = Git(dict(FILES, **{'docs/my page.md': 'x\n'}), {'docs/specs/': [(mode, 'blob', blob, entry)]})
+            found = self.refused(base_inputs.paths_under(ROOT, git.head, 'docs', git))
+            self.assertTrue(len(found) == 1 and words in found[0], found)
         git = self.odd()
-        real = git.__call__
-        for bad in (ok(b'docs/\xff\x00'), {'exit': 128, 'out': b'', 'err': b'', 'error': None}):
-            found = self.refused(base_inputs.paths_under(
-                ROOT, git.head, 'docs', lambda repo, args, timeout=30, bad=bad:
-                bad if args[0] == 'diff-tree' else real(repo, args, timeout)))
-            self.assertEqual(len(found), 1, found)
+        every, found = project_rules.every_file(ROOT, git.head, '', git)
+        self.assertIsNone(found, found)
+        self.assertEqual(every, (sorted(p.decode('utf-8') for p in git._below(git.root, b'')),
+                                 {'docs/specs/link': blob, 'docs/specs/sub': 'c' * 40}))
+        for name in ('MAX_PLACES', 'MAX_ENTRIES', 'MAX_DEPTH', 'MAX_TREES', 'MAX_TOTAL_BYTES'):
+            with mock.patch.object(base_files, name, 2):
+                self.refused(project_rules.every_file(ROOT, git.head, '', git))
+        self.refused(project_rules.every_file(ROOT, git.head, '', lambda *a: None))
+        self.refused(project_rules.every_file(ROOT, git.head, 3, git))
         with mock.patch.object(base_files, 'list_paths', mock.Mock(return_value=(None, ['cat-file -p exited with 1']))):
             self.assertEqual(self.refused(base_inputs.paths_under(ROOT, git.head, 'docs', git)),
                              ["listing of 'docs': cat-file -p exited with 1"])
 
     def test_a_pattern_that_takes_in_such_an_entry(self):
-        """TASK-082 AC6 as TASK-388 AC2 adds to it: a Work Order whose read-set takes in a link or a name out of form is
-        refused, and the finding names the path."""
-        for new, name in (('docs/specs/l*', 'docs/specs/link'), ('docs/my*', 'docs/my page.md')):
+        """TASK-082 AC6 as TASK-388 AC2 adds to it: a Work Order whose read-set takes in a link or a name out of form,
+        or can stand for a file below a link or a submodule, is refused, and the finding names the path."""
+        for new, name in (('docs/specs/l*', 'docs/specs/link'), ('docs/my*', 'docs/my page.md'),
+                          ('docs/*/*/x.md', 'docs/specs/link'), ('docs/*/sub/x.md', 'docs/specs/sub'),
+                          ('x.md', 'docs/specs/link'), ('**/x.md', 'docs/specs/link'), ('*.py', 'docs/specs/link'),
+                          ('docs/specs/', 'docs/specs/link'), ('docs/**', 'docs/specs/link')):
             git = self.odd()
             state = {'repo': ROOT, 'commit': git.head, 'read': git, 'listings': {}}
             with self.assertRaises(base_inputs._Stop) as stop:
                 base_inputs._files(state, {'write_set': {'paths': []}, 'read_set': {'paths': [new]}}, [])
             self.assertTrue(stop.exception.findings[0].startswith(name + ': '), stop.exception.findings)
+        got = base_inputs._files(state, {'write_set': {'paths': ['docs/specs/new.md']}, 'read_set': {'paths': [
+            'docs/specs/*.md', 'src/**', 'docs/x/**']}}, [])
+        self.assertEqual(sorted(got), sorted(p for p in FILES if p[:4] == 'src/' or p[:11] == 'docs/specs/'))
+
+    def test_a_text_at_the_root_beside_a_link(self):
+        """TASK-082 AC5 as TASK-388 AC2 adds to it: in a project that holds a link a text at the root is given when
+        traces_to names it, though no read-set entry can name it."""
+        text = CONTRACT.replace('  - docs/specs/s.md#2\n', '  - top.md\n')
+        git = self.odd(files={'top.md': 'the top\n', 'docs/tasks/TASK-100.yaml': text})
+        log = good_log(resume_record(contract_hash=contract_hash(text)), approval_hash=contract_hash(text))
+        value, found = call(log=log, git=git)[0]
+        self.assertIsNone(found, found)
+        self.assertEqual(value['traced']['top.md'], 'the top\n')
+
+    def test_the_links_of_a_commit(self):
+        """TASK-082 AC6 as TASK-388 AC2 adds to it: links_at gives each link and submodule with its id, nothing at a
+        commit that holds gov-AIEOS's own policy file, and findings for a listing that is refused."""
+        git = self.odd()
+        want = {'docs/specs/link': gid('blob', b'target'), 'docs/specs/sub': 'c' * 40}
+        self.assertEqual(base_inputs.links_at(ROOT, git.head, git), (want, None))
+        git = Git(FILES)
+        self.assertEqual(base_inputs.links_at(ROOT, git.head, git), ({}, None))
+        with mock.patch.object(base_files, 'MAX_ENTRIES', 2):
+            self.refused(base_inputs.links_at(ROOT, git.head, git))
+        git = self.odd(files={POLICY: 'x\n'})
+        self.assertEqual(base_inputs.links_at(ROOT, git.head, git), ({}, None))
+        self.refused(base_inputs.links_at(ROOT, 'HEAD', git))
 
     def test_a_write_path_at_the_root(self):
-        """TASK-082 AC6 as TASK-388 AC2 adds to it: in another project a write path without "/" gives the one file at
-        the root, also where the read-set names it; at a commit of gov-AIEOS, and for a read-set that names no write
-        path, it gives that name in any folder, as before."""
+        """TASK-082 AC6 as TASK-388 AC2 adds to it: in a project with rules of its own a write path without "/" gives
+        the one file at the root, also beside gov-AIEOS's policy file and beside a link; an entry of the read-set that
+        is spelt like it, a "*" in its name, and a project without rules of its own give each file, as before."""
         files = dict(FILES, **{'main.py': 'A = 1\n', 'lib/main.py': 'B = 1\n'})
-        for more, writes, reads, want in (({}, ['main.py'], [], ['main.py']), ({}, ['gone.py'], [], []),
-                                          ({}, ['main.py'], ['main.py'], ['main.py']),
-                                          ({}, [], ['main.py'], ['lib/main.py', 'main.py']),
-                                          ({POLICY: 'x\n'}, ['main.py'], [], ['lib/main.py', 'main.py'])):
-            git = Git(dict(files, **more))
+        both, link = ['lib/main.py', 'main.py'], {'docs/': [('160000', 'commit', 'c' * 40, 'sub')]}
+        for more, writes, reads, want in ((OWN, ['main.py'], [], ['main.py']), (OWN, ['gone.py'], [], []),
+                                          (dict(OWN, **{POLICY: 'x\n'}), ['main.py'], [], ['main.py']),
+                                          (OWN, ['main.py'], ['main.py'], both), (OWN, [], ['main.py'], both),
+                                          (OWN, ['mai*.py'], [], both), ({}, ['main.py'], [], both),
+                                          ({POLICY: 'x\n'}, ['main.py'], [], both)):
+            git = Git(dict(files, **more), link if want == ['main.py'] and POLICY not in more else {})
             state = {'repo': ROOT, 'commit': git.head, 'read': git, 'listings': {}}
             got = base_inputs._files(state, {'write_set': {'paths': writes}, 'read_set': {'paths': reads}}, [])
             self.assertEqual(sorted(got), want)
@@ -840,6 +886,9 @@ class TASK082AC7HandoffOrder(Base):
             git = Git(dict(tree, **{STATE + '/handoffs/keep': 'x\n'}), link)
             found = self.refused(call(tree, git=git)[0])
             self.assertTrue(any(words in f for f in found), found)
+        for name, stops in (('handoffs', True), ('other', False)):
+            found = call(git=Git(FILES, {'docs/': [('160000', 'commit', 'c' * 40, name)]}))[0][1]
+            self.assertEqual(found is not None and found[0].startswith('docs/handoffs: '), stops, found)
 
     def test_the_call_bounds(self):
         """TASK-082 AC7 (amended by TASK-108): no identical call repeats with a state handoffs folder; the folder adds a bounded number of calls to the docs-only list."""
@@ -970,7 +1019,8 @@ class TASK082AC8Purity(Base):
                 used.setdefault(n.value.id, set()).add(n.attr)
         self.assertEqual(used, {'base_files': {'read_file', 'list_paths', 'MAX_BYTES'},
                                 'contract_path': {'candidates', 'decide'}, 'deferred_touch': {'touched'},
-                                'gitread': {'run'}, 'records': {'check_log'}, 'resume_check': {'matches'}})
+                                'gitread': {'run'}, 'records': {'check_log'},
+                                'resume_check': {'matches', 'meet', 'entry_patterns'}})
 
     def test_refused_names_and_strings(self):
         """TASK-082 AC8: no refused name, call, string or handler."""

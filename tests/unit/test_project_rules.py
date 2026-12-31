@@ -8,7 +8,7 @@ import string
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import base_files, project_rules, resume_check, scope_reconcile
+from aieos_bootstrap import base_files, capture_submit, governor, project_rules, resume_check, scope_reconcile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RULE = '  - match: { paths: ["%s"] }\n    risk: %s\n'
@@ -249,6 +249,18 @@ class TheRead(unittest.TestCase):
         given = project_rules.rules_text(text)['text']
         self.assertEqual(project_rules.unmet('repo', 'c' * 40, given, lambda *a: listed), [])
 
+    def test_what_is_told_is_read_as_before(self):
+        """TASK-388 AC4: "docs/**" covers no file that is itself named docs for the start check; the lines told of a
+        pattern that meets no file do not follow that: neither that file nor a submodule makes one."""
+        listed = {'exit': 0, 'out': b'docs\0vendor/lib\0', 'err': b'', 'error': None}
+        pairs = [('rule 1', 'docs/**'), ('rule 2', 'vendor/lib/**'), ('rule 3', 'app/**')]
+        words = ('policy', 'rules', 'f')
+        told = project_rules.unmet_patterns('repo', 'c' * 40, lambda: pairs, words, lambda *a: listed)
+        self.assertEqual(len(told), 1, told)
+        self.assertIn('"app/**"', told[0])
+        rule = {'match': {'paths': ['docs/**']}, 'risk': 'low'}
+        self.assertEqual(len(project_rules.covering([rule], ['docs'])[1]), 1)
+
     def test_a_write_path_that_is_not_one_file(self):
         """TASK-385 AC3: one finding for each entry with a "*", a backslash, an empty name or a name that ends with "."
         or a space, which names the entry; none for the path of one file, whatever its letters. The last four are
@@ -310,6 +322,19 @@ class TheRead(unittest.TestCase):
         out, _ = project_rules.covering(given, ['app/x.md', 'main.py'])
         inputs = {'contract': {'risk': 'low', 'write_set': {'paths': ['app/x.md', 'main.py']}}, 'risk_rules': out}
         self.assertEqual(resume_check._task_risk(inputs), ('medium', []))
+
+    def test_a_write_path_at_the_root_after_the_start(self):
+        """TASK-388 AC4, a limit shown and not closed (DEF-0254): README.md is one file for the start check, low here,
+        and contracts/README.md alone is critical; the matcher that the judge of a session's writes uses and the
+        capture of its change take the second as inside a write set that names the first."""
+        text = project_rules.rules_text('policy_version: v1\nrisk_rules:\n' + RULE % ('*.md', 'low'))['text']
+        given = [{'match': {'paths': r['match']}, 'risk': r['class']} for r in scope_reconcile.rules_from_policy(text)]
+        for path, risk in (('README.md', 'low'), ('contracts/README.md', 'critical')):
+            inputs = {'contract': {'risk': 'low', 'write_set': {'paths': [path]}},
+                      'risk_rules': project_rules.covering(given, [path])[0]}
+            self.assertEqual(resume_check._task_risk(inputs), (risk, []))
+            self.assertTrue(governor.matches('README.md', path))
+            self.assertEqual(capture_submit._scope([path], ['README.md'], [], '.' + 'aieos'), [])
 
     def test_names_near_the_fixed_list_at_the_root(self):
         """TASK-388 AC4: a file at the root gets critical from the fixed list when its name stands there as written.
