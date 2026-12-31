@@ -1,0 +1,134 @@
+# Task contract TASK-392 (the small task on the form of the concept, due before the first launch under row A113: three places of the form say which reading holds; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2027-01-01; TASK-389 stays reserved for piece B, TASK-390 and TASK-391 are used, so this is the next free id).
+# Authority: docs/plan/v0.2-plan.md, revision 7; decision matrix rows A112 and A113; DEF-0273; D-12113 (7), D-12115, D-12124 (5)(c), D-12126; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result, the list of base tests and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHY: `aieos run` writes the form of the concept into the contract of a drafting task. Three places of it can be read in two ways, and one of them had a share in two refused runs: in the twelfth, one of three reviewers said "no" for part 5 on a reading that the two others did not hold; in the thirteenth, two of three named a step in using the work that part 5 left out. DEF-0273 gives all three the date "at the latest before the form is used for the first program of S1".
+# WHAT CHANGES: 2 paths. src/aieos_bootstrap/concept_form.py: words of the text CRITERIA only. tests/unit/test_concept_form.py: its phrases and one docstring.
+# THE THREE PLACES, old words, then new:
+#   part 5: "What only the person can give or allow, such as money, an account, a password or a step that cannot be undone. This part is left out when there is nothing of the kind." Now: "Everything only the person can give or allow, such as money, an account, a password or a step that cannot be undone, in making or using the work. Left out when there is nothing of the kind." It could be read as steps in making the work alone, and as a few examples; it means steps in making it and in using it, and each of them.
+#   AC3: "No sentence calls it approved". Now: "No sentence calls the concept approved". "It" could be the work.
+#   AC3: "speaks for the one who decides". Now: "speaks for the one who approves it". It was not said what is decided; it is the approval of the concept.
+# TWO CUTS THAT MAKE ROOM, no change of meaning: "As the last step the list is compared" is now "Last, the list is compared"; "All this holds for everything outside the quoted words" is now "All this holds outside the quoted words".
+# NO OTHER WORD: by script, the draft with these places put back is the text of the base, the ends of lines aside. 3488 to 3497 characters; the bound of the test, below a fourteenth of LAUNCH_WORK_ORDER_MAX, is not moved.
+# WHAT PART 5 MEANS is the decision agent's to set where it asks for more (D-12113 (7)); a text that leaves out the steps in using the work would make question 1 milder and is the owner's. This text leaves none out.
+# WHAT IT DOES TO THE BAR: the eight questions of the reviews and the weights of rows A112 and A113 are not touched. Each changed place asks for the same as before or for more. Question 1 asks for the parts of the form, so it follows part 5; question 6 asks whether the concept names what only the person can give or allow, and the form now asks for all of it; question 7 has the same three acts and names the owner of AIEOS, where the form, which may name nothing of AIEOS, says the one who approves the concept. Questions 2 to 5 and 8 rest on no changed word.
+# LOOSE PLACES of L-A and L-B of TASK-382 and of L-A and L-B of TASK-387 that are weighed and not taken, since two characters of room are left below the bound and, under row A113, a small fault that comes from one of them is named and mended in a round and refuses nothing:
+#   "in what the concept leaves out": the wide reading asks for more, the narrow one would ask for less.
+#   a wish that stands only in the short order: the request of each launch shows that none does.
+#   "nothing to see", "made up for an example", "gets", "several places" beside "a point of its own": each needs a definition; the reviews weigh the case.
+#   who else sees the person's things, and cost: a new demand and no reading of an old one; the choice sentence with "keep or lose" holds the worst of it.
+#   part 5 and the title as places of a choice: "every choice that the concept makes" holds them.
+#   a promise without "always" or "never", and which lines of part 3 are promises: question 3 asks for a point for each promise, whatever the form says.
+#   "agrees with the person's words and with itself", and a person whose own words contradict each other: question 6 has the same words; to settle the second is a rule of its own.
+#   "three stages" beside the cut into tasks, "signed off" beside "approved", "lowers a check" as a check that the made thing does: questions 6 and 7 have the same words, and a list of synonyms is never whole.
+#   the lines "---" as signs a person does not know, "do not state", which file holds the idea: the idea file and AC1 settle them for each run.
+#   L-A of TASK-387: words of the code of mcp_server.py and of its tests, which this task does not touch.
+# SPECIFICATIONS: none names the form or quotes a word of it that changes, by search at the base.
+# OLD CONTRACTS: TASK-379, TASK-380, TASK-390 and TASK-391 hold older words and are not changed; all four were refused and are not launched again.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. By a run of all of them over the draft's src in scratch, tests/ being the base's alone, these fail, since they hold the old words: in tests/unit/test_concept_form.py test_the_choices_are_listed_and_compared, test_the_parts_stand_in_their_order, test_the_places_with_two_readings_say_which_one_holds, test_the_words_are_for_a_person_who_does_not_write_code. Any other failing base test is a stop.
+# EVALUATOR PATHS: all 2 paths match both evaluator lists of the workflow (src/aieos_bootstrap/**, tests/unit/**), so the push is reported as an evaluator change. Nothing under .github/ changes.
+# GENESIS: no path of the write set is named in docs/genesis/genesis-charter-v9.md.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'concept_form' -- 'docs/Deferred/DEF-*.md'; 1 file(s), sha256 of that list ce497f521e441011af2a65782e626c706bb44afe53f0eaa40ac509b17ae53346; 1 of them open.
+#   DEF-0273: taken in part (AC1, AC2): the three loose places. It stays open: the duties of the next launch, placing and tracing a concept, the bytes of a Work Order and the two docstrings that wait for launcher.py (TASK-389), `aieos import`, and the writing of software.
+# DUE DATES: a second search, for sentences of the open items that speak of the next change of the form, finds these debts of DEF-0273 and no other.
+# TOUCH LIST (point (6) (b)): the item above. The one caller of the form is launcher.py, which this task does not change; tests/unit/test_cli_run.py reads it by its name.
+# BATCH (point (6) (c)): the third accepted task of batch 39, if it is accepted; it closes no item.
+# BUILT, NOT RUN: no launch and no model session in this task but its reviews.
+# PLANTED FAULTS (AC4), each seen by a test on the scratch draft, 13 in all: part 5 need not name everything; a step, of making or of using not said; a step of making the work alone; a step of using the work alone; part 5 always there; "it" is called approved; the concept may call itself approved; the concept may give a permission; the concept may lower a check; who decides, not said of what; the concept may speak for who approves it; the quoted words are not left out; the list is not compared at the end.
+# SIZE (rule 15): by script on the scratch draft: outside tests 1 file, 5 added and 5 removed lines, 10 changed lines. Tests: 1 file, 12 added and 7 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: critical, risk critical, as TASK-378, TASK-382 and TASK-387: it changes the criteria by which a task of class critical is judged. owner_kept_act is false: no secret, token, setting or permission; no path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of critical: the CI's results, a review of another model in its own session, a decision_agent_review, and a second separate decision_agent_review that stands for human_review. The change touches the evaluator: no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: a dated line on DEF-0273; the roadmap.
+# KNOWN LIMITS: (1) A clearer form does not show that a launched session can meet it; only a launch can. (2) "The one who approves it" does not say who that is: in another project it is the person who asked, here the owner or who stands for them. (3) No code compares a concept with the form; the reviews judge it, by models of one maker with the worker. (4) The tests look for fixed phrases, so an added sentence that contradicts one of them would pass; the reviews read the whole form. (5) The loose places named above stay. (6) "Everything" can make part 5 long where the use of a work has many steps that cannot be undone; the form gives no measure but the size of the idea. (7) Two characters of room are left: the next word that is added needs a cut elsewhere, or a ruling on the bound.
+task: TASK-392
+contract_version: v1
+task_type: implementation
+objective: >-
+  A session that drafts a concept, and those who review it, read the same thing in three places of the form that could be
+  read in two ways.
+traces_to:
+  - docs/plan/v0.2-plan.md
+  - docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md
+input_state:
+  base_commit: 74489d1afd478257629f395580d7253f88415493
+  depends_on: [TASK-387]
+  intent_versions:
+    docs/plan/v0.2-plan.md: 01a904e92c6069f2d223cd6509e0604092e78394f2b1e4ecfc870a7f7780f8fa
+    docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md: c77d78cee62cc29535a5a83f868d86c45fa57de1b8dc203f98dc4be41c601bc7
+write_set:
+  paths:
+    - src/aieos_bootstrap/concept_form.py
+    - tests/unit/test_concept_form.py
+read_set:
+  paths:
+    - docs/plan/v0.2-plan.md
+    - docs/runs/TASK-382-acceptance.md
+    - docs/runs/TASK-387-acceptance.md
+    - docs/runs/thirteenth-real-run-result.md
+    - docs/Deferred/DEF-0273-a-launched-session-can-be-given-only-a-task-of-the-lowest-risk-class.md
+    - src/aieos_bootstrap/launcher.py
+    - tests/unit/test_cli_run.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/integration/**
+  - tests/property/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      The criteria that aieos run writes into the contract of a drafting task say the three places listed above under THE
+      THREE PLACES in their new words, each in one place. A test holds each of them, and a planted return of any one to the
+      words of the base fails a test.
+  - AC2: >-
+      With the three places and the two cuts put back the text is the base's, the ends of lines aside, and the test's bound
+      is not moved.
+  - AC3: >-
+      The docstring of the test that holds the readings names this task and the three places, and is true. No added line is
+      over 120 characters.
+  - AC4: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address; each planted fault of the list above fails a test; the whole suite, one
+      module per run, in a clone, passes; the rule steps, bandit and pyflakes, as the workflow runs them, are clean with the
+      workflow unchanged; the local G0 names TASK-392 and passes its scope.
+  - AC5: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-392; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside those named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC6: >-
+      Reviews and limits, stated at acceptance: a review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, a second decision_agent_review for human_review. Each brief gives the diff of every commit, the form
+      whole and the eight questions with their weights, and asks by name: whether a changed place asks for less than before;
+      whether the form asks for less than a question does in a changed place; whether a changed place still has two readings;
+      whether two sentences of the form contradict each other; and whether a cut changes a meaning. DEF-0273 gets a
+      dated Log line; each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: critical
+autonomy:
+  max_level: L1
+  budgets: {tokens: 300k, wall_time: 2h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC4]}
+  - {gate: G3, check: constitution, args: [AC3, AC5, AC6, INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk critical is satisfied, including (assurance-model.md section 5) an other_model_review and a decision_agent_review as the cross-model pair, a second decision_agent_review that stands for human_review, and the CI's property_test, all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
