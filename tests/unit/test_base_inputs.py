@@ -108,7 +108,7 @@ def ok(out):
 
 POLICY = scope_reconcile.POLICY_PATH
 OWN = {project_rules.POLICY_FILE: 'policy_version: v1\nrisk_rules:\n  - match: { paths: ["main.py", "lib/**"] }\n'
-                                  '    risk: medium\n'}
+                                  '    risk: medium\nparts: []\n'}
 
 
 class Git:
@@ -685,8 +685,8 @@ class TASK082AC6Files(Base):
 
     def test_a_long_list_in_brackets_is_read_once(self):
         """TASK-082 AC2 as TASK-388 AC6 adds to it: a list in brackets over many lines gives the value of the same list
-        on one line, a bracket and a line's end inside quotes among them, and each of its characters is looked at
-        once."""
+        on one line, a bracket and a line's end inside quotes among them, and the search for its end looks at each of
+        its characters once; its value is then read once more (TASK-398 AC6)."""
         items = ['a%d' % k for k in range(300)] + ['"b ] c"', '"d', 'e [ f"', 'g']
         spread = 'x: [%s]\n' % ',\n  '.join(items)
         seen, real = [], base_inputs._open

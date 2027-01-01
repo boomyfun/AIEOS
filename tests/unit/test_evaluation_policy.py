@@ -571,6 +571,7 @@ class AC6TheEvidenceDefiningPaths(unittest.TestCase):
                 'src/aieos_bootstrap/deferred_items.py', 'src/aieos_bootstrap/deferred_touch.py',
                 'src/aieos_bootstrap/eventlog.py', 'src/aieos_bootstrap/gate_records.py', 'src/aieos_bootstrap/gitread.py',
                 'src/aieos_bootstrap/intent_files.py', 'src/aieos_bootstrap/project_constitution.py',
+                'src/aieos_bootstrap/project_parts.py',
                 'src/aieos_bootstrap/project_rules.py', 'src/aieos_bootstrap/records.py',
                 'src/aieos_bootstrap/recovery.py', 'src/aieos_bootstrap/resume_check.py',
                 'src/aieos_bootstrap/scope_drift.py', 'src/aieos_bootstrap/writer.py', '.aieos/intent/**', 'AIEOS-concept.md',

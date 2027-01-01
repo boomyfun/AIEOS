@@ -167,8 +167,9 @@ the grant):
    A reader's findings give "refused" with the reason "inputs", no adapter.start call and no record; among them, in a
    project with rules of its own, a write path that is not the path of one file (task TASK-385). A constitution that is
    missing or refused ends a start earlier, with the reason "stale_trigger" (3b4); but where a project without one of
-   its own holds the evaluation policy at gov-AIEOS's path, 3b4 takes the articles from there and does not read the
-   fixed constitution, so one that is missing, was not read or is out of form ends the start here.
+   its own holds the evaluation policy and the decision matrix at gov-AIEOS's paths, 3b4 takes the articles from the
+   policy and does not read the fixed constitution, so one that is missing, was not read or is out of form ends the
+   start here; without the matrix it ends at 3b4.
 6a. The granted reading (task TASK-374; specification 2 section 7.1; decision matrix row A106): when the step
    "declaration" gave "low", adapter_declaration.granted_reading judges the contract of step 6 and the policy file at
    HEAD; when it answers "critical", that value takes the place of "low" in the inputs of this one start. Its line,
@@ -294,8 +295,8 @@ which can start the programs the transport names (per git's documentation, not r
 only from git 2.44, so a git before 2.44 is not closed, and refusing partial-clone keys would change the refused set
 and is not done here.
 
-Purity: it opens no file, reads no clock and no environment, and starts no process but through gitread; __init__.py
-is not changed.
+Purity: it opens no file but the installed resume_check.py (_installed), reads no clock and no environment, and
+starts no process but through gitread; __init__.py is not changed.
 
 end_outside (task TASK-092; `aieos end <session>`, specification 7 :33, :48; specification 5 :112, :119) ends a
 crashed session from outside the runtime and returns a mapping with exactly OUTSIDE_KEYS; it never raises. Its steps,
@@ -373,7 +374,8 @@ the proposals are a launched session's, and every launch is decided as specifica
 that it writes is found by
 launch and approve since TASK-107 (base_inputs). import_task reads the caller's clock once, an exception to "reads no
 clock" above, and writes through writer.write_contract and writer.append_event, the writer being the one module that
-opens a file. Since task TASK-104 its root is an absolute Windows or POSIX path, as run_task's is, and TASK-097's limit
+opens a file to write it.
+Since task TASK-104 its root is an absolute Windows or POSIX path, as run_task's is, and TASK-097's limit
 (a Windows root only) is closed for import; end, launch_outside and approval_act keep their Windows-only root (a stated
 limit).
 
@@ -733,14 +735,17 @@ def _installed():
     return pathlib.Path(resume_check.__file__).read_bytes()
 
 
-_NO_FOLDER = (['src is a blob, not a tree'], ['src/aieos_bootstrap is a blob, not a tree'])  # base_files' own words
+_NO_FOLDER = tuple(['%s is a %s' % (name, kind)] for name in ('src', 'src/aieos_bootstrap')
+                   for kind in ('blob, not a tree', 'symbolic link', 'submodule'))  # base_files' own words
 
 
 def _engine(repo, head, read):
     """Step 6 (task TASK-385): (the SHA-256 of the installed resume_check.py, None), or (None, findings) when it was not
     read, or when the project holds a file at RESUME_CHECK that was not read or is not the same file, so that no start
     takes a project's other check for the one that judges. A change of the installed file after the import is not seen.
-    A project that holds no such path needs none, also where "src" or a name below it is a file and no folder."""
+    A project that holds no such path needs none, also where "src" or "src/aieos_bootstrap" is a file, a symbolic link
+    or a submodule and no folder (task TASK-398; DEF-0271). What lies behind such a link or in such a submodule is not
+    looked at, so another resume_check.py there is not seen; the installed one judges the start in every case."""
     try:
         code = hashlib.sha256(_installed()).hexdigest()
     except Exception as exc:
@@ -1372,9 +1377,10 @@ def init_project(root, init_layout=None):
 LAUNCH_KEYS = ('result', 'reason', 'findings', 'session_id', 'start', 'run', 'end', 'handoff')
 LAUNCH_REASONS = ('argument', 'clock', 'start', 'contract', 'run', 'end', 'handoff', 'root after', 'capture',
                   'work order')
-# TASK-329 (DEF-0142): the longest text of get_work_order, in characters, with which a session is started. An
+# TASK-329 (DEF-0142): the longest text of get_work_order, in bytes of UTF-8, with which a session is started. An
 # observation of one runtime build (2.1.334), not a guarantee: results of 49,488 and 49,495 characters arrived
-# inline, one of 62,895 was saved to a file that the session did not get to read.
+# inline, one of 62,895 was saved to a file that the session did not get to read. Each was ASCII, a byte a
+# character, so bytes are what was seen (task TASK-398).
 LAUNCH_WORK_ORDER_MAX = 49000
 _WORK_ORDER_ERROR_CUT = 300
 # TASK-225 (DEF-0151): the lease covers the session (the starter's bound, 6600 s) and the capture step up to the
@@ -1494,7 +1500,7 @@ def _launch_forbidden(answer):
 def _launch_work_order(state, work_order, environment):
     """After the write set of step 5 is read and before the starter (TASK-329; DEF-0142): work_order(a copy of the
     granted environment, the launch's time) once; True when the session may start. An error answer, an answer out of
-    form, a raise of an Exception or a text longer than LAUNCH_WORK_ORDER_MAX is a finding and gives False. The text of
+    form, a raise of an Exception or a text over LAUNCH_WORK_ORDER_MAX bytes is a finding and gives False. The text of
     a Work Order is never put in a finding; an error's text is, cut to 300 characters."""
     findings = state['findings']
     try:
@@ -1509,10 +1515,11 @@ def _launch_work_order(state, work_order, environment):
     if is_error:
         findings.append('work order: an error: %s' % text[:_WORK_ORDER_ERROR_CUT])
         return False
-    if len(text) > LAUNCH_WORK_ORDER_MAX:
-        findings.append('work order: %d characters, over the bound' % len(text))
+    size = len(text.encode('utf-8', 'surrogatepass'))
+    if size > LAUNCH_WORK_ORDER_MAX:
+        findings.append('work order: %d bytes, over the bound' % size)
         return False
-    findings.append('work order: %d characters' % len(text))
+    findings.append('work order: %d bytes' % size)
     return True
 
 
@@ -1701,13 +1708,14 @@ def launch_outside(root, task_id, clock, starter, begin=None, contract_at=None, 
 
     The keyword work_order (task TASK-329; DEF-0142; default None; None or callable, else "refused" with reason
     "argument" before the clock and begin are called) gives the text a session would get from get_work_order; the
-    entry line passes mcp_server.work_order_for_tree(claude_starter.MCP_TREE) (task TASK-339; DEF-0258), whose
-    answer is an error when the session's server loads another source tree than this code's, so that no session is
+    entry line passes mcp_server.work_order_for_tree(claude_starter.MCP_TREE) (task TASK-339; DEF-0258), which gives
+    the letters outside ASCII of an error as codes, since a launch prints it, and whose answer is an error when the
+    session's server loads another source tree than this code's, so that no session is
     started on a Work Order measured elsewhere. After the write set is read and before the starter, inside the try
     whose finally makes the end, it is called once with a copy of the granted environment and the launch's time and
-    must give (text, is_error). An error, an answer out of form, a raise or a text longer than LAUNCH_WORK_ORDER_MAX
+    must give (text, is_error). An error, an answer out of form, a raise or a text over LAUNCH_WORK_ORDER_MAX bytes
     gives "refused" with reason "work order": the starter and the capture step are not called, and the end and the
-    handoff are made as after any grant. A pass adds one finding with the number of characters. Limits: the bound is
+    handoff are made as after any grant. A pass adds one finding with the number of bytes. Limits: the bound is
     an observation of one runtime build; the text is measured at the launch, and an approval, a decision, an intent
     claim or a deferred item recorded before the session's own call can change it; with None nothing is checked.
 
@@ -2722,7 +2730,7 @@ class _rules_refused(Exception):
 
 def _run_base(root, head, read):
     """run_task's read_base when none is given (task TASK-383; DEF-0271), by the three answers of project_rules.read:
-    "present" gives the project's own rules at the head and the lines on patterns that meet no file; "refused" raises
+    "present" gives the project's own rules at the head and _own_lines; "refused" raises
     with its findings; "absent" gives scope_reconcile.read_base's answer, and where the fixed file is missing too, a
     raise that says what to write."""
     own = project_rules.read(root, head, read)
@@ -2730,7 +2738,7 @@ def _run_base(root, head, read):
         raise _rules_refused('; '.join(own['findings']))
     if own['result'] == 'present':
         return {'policy_blob': own['blob'], 'policy': own['text'],
-                'told': project_rules.unmet(root, head, own['text'], read)}
+                'told': _own_lines(root, head, own, read)}
     try:
         return scope_reconcile.read_base(root, head, read)
     except Exception:
@@ -2754,10 +2762,17 @@ def _run_unfit(policy):
         "class: the policy's rules are not in form"]
 
 
+def _own_lines(repo, head, own, read):
+    """The lines for the person on a project's own rules (own, a "present" answer): those on its parts (task TASK-398)
+    and those on the patterns of its rules and parts that meet no file at the head (task TASK-384)."""
+    return (project_rules.parts_told(repo, head, own['parts'], read)
+            + project_rules.unmet(repo, head, own['text'], read, own['parts']))
+
+
 def _rule_lines(repo, head, read):
-    """After step 6a (task TASK-384): start's lines on the patterns of a project's own rules that meet no file at the
-    head; none for rules from the fixed file; then project_constitution.told's lines on the articles of a project's own
+    """After step 6a (task TASK-384): start's _own_lines; none for rules from the fixed file;
+    then project_constitution.told's lines on the articles of a project's own
     constitution (task TASK-385). They refuse nothing."""
     own = project_rules.read(repo, head, read)
-    lines = project_rules.unmet(repo, head, own['text'], read) if own['result'] == 'present' else []
+    lines = _own_lines(repo, head, own, read) if own['result'] == 'present' else []
     return lines + project_constitution.told(repo, head, read)

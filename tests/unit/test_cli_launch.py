@@ -1539,7 +1539,7 @@ class TASK329WorkOrder(unittest.TestCase):
     def test_a_pass_runs_the_starter(self):
         """TASK-094 AC1, as TASK-329 AC4 adds: work_order is called once, after contract_at and before the starter, with
         a copy of the granted environment and the launch's time; a text at the bound gives "done" and one finding with
-        the number of characters."""
+        the number of bytes (TASK-398 AC5)."""
         world = World()
         out = launch(world, work_order=work_order_stand_in(world, ('x' * 49000, False), spoil=True))
         self.assertEqual(world.names(), ['clock', 'begin', 'contract_at', 'work_order', 'starter', 'clock', 'finish',
@@ -1547,12 +1547,15 @@ class TASK329WorkOrder(unittest.TestCase):
         self.assertEqual(world.args('work_order'), [(ENV, NOW)])
         self.assertEqual(world.args('starter'), [(ENV,)])
         self.assertEqual((out['result'], out['reason']), ('done', None))
-        self.assertIn('work order: 49000 characters', out['findings'])
+        self.assertIn('work order: 49000 bytes', out['findings'])
 
     def test_a_long_text_is_refused(self):
-        """TASK-094 AC1, as TASK-329 AC4 adds: one character over the bound gives "refused" with reason "work order",
-        no starter, the end and the handoff made, and no finding holds the text."""
-        out = self.refused(('x' * 49001, False), 'work order: 49001 characters, over the bound')
+        """TASK-094 AC1, as TASK-329 AC4 adds: one byte over the bound gives "refused" with reason "work order",
+        no starter, the end and the handoff made, and no finding holds the text. TASK-398 AC5: the bytes of UTF-8 are
+        counted and not the characters, also where a text holds half a pair."""
+        out = self.refused(('x' * 49001, False), 'work order: 49001 bytes, over the bound')
+        self.refused((chr(0x1EBF) * 16334, False), 'work order: 49002 bytes, over the bound')
+        self.refused(('x' * 48999 + chr(0xD800), False), 'work order: 49002 bytes, over the bound')
         self.assertFalse([f for f in out['findings'] if 'xxxx' in f])
 
     def test_an_error_a_wrong_answer_and_a_raise_are_refused(self):
@@ -1593,7 +1596,7 @@ class TASK329WorkOrder(unittest.TestCase):
         self.assertEqual((out['reason'], world.args('work_order')), ('contract', []))
 
     def test_the_bound(self):
-        """TASK-094 AC1, as TASK-329 AC6 adds: the bound is 49000 characters."""
+        """TASK-094 AC1, as TASK-329 AC6 adds: the bound is 49000 bytes."""
         self.assertEqual(launcher.LAUNCH_WORK_ORDER_MAX, 49000)
 
     def test_the_command_hands_it_on(self):

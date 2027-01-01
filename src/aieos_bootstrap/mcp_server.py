@@ -66,13 +66,12 @@ What it does:
   same, since base_inputs reads them from the log at each call.
   The text of every tool answer holds letters outside ASCII as they are and not as codes (DEF-0273). The line of
   JSON around it, which main writes, is ASCII; the client turns that back. `aieos launch` measures the Work Order in
-  characters, and the results behind its bound (launcher.LAUNCH_WORK_ORDER_MAX) were seen while every text was
-  ASCII: a text of as many characters can now be more bytes than any that was seen to arrive.
+  bytes of UTF-8 (launcher.LAUNCH_WORK_ORDER_MAX; task TASK-398), since the results behind its bound were ASCII.
   get_work_order answers the Work Order; work_order_text(environ, now, arguments, read) gives the text and the isError
   of that answer (task TASK-329), and `aieos launch` measures it before it starts a session.
   work_order_for_tree(tree) gives that text only when this code's tree is the one the session's server loads, else
-  an error that names both (task TASK-339), the folders' names as they are; it gives the text of an error of
-  work_order_text with letters outside ASCII as codes, since `aieos launch` puts it in a finding and prints it.
+  an error that names both (task TASK-339); in that error and in the text of an error of work_order_text letters
+  outside ASCII are codes, since `aieos launch` puts it in a finding and prints it.
   query answers only the refs the Work Order holds: an item held in full is
   answered as it is, {ref, hash, content}; an item held as a reference is answered from a second build of the same
   inputs with every budget UNBUDGETED, whose item must carry the same hash; every item of a ref in more than one layer
@@ -484,13 +483,15 @@ def work_order_text(environ, now, arguments=None, read=None):
 def work_order_for_tree(tree):
     """A callee of work_order_text's form for a session whose server loads aieos_bootstrap from the folder tree (task
     TASK-339; DEF-0258). When the folder two levels above this file is not tree, both taken by os.path.realpath and
-    os.path.normcase, the callee compiles nothing and gives (a text that names both folders, True); else it gives what
+    os.path.normcase, the callee compiles nothing and gives (a text that names both folders, letters outside ASCII as
+    codes, True); else it gives what
     work_order_text gives, the text of an error with letters outside ASCII as codes, since a launch prints it and an
     output may not be able to write them. The trees are compared by path, not by content."""
     def measured(environ, now, arguments=None, read=None):
         own = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
         if os.path.normcase(own) != os.path.normcase(os.path.realpath(tree)):
-            return 'server tree: the session\'s server loads %s, this launch measures %s' % (tree, own), True
+            named = 'server tree: the session\'s server loads %s, this launch measures %s' % (tree, own)
+            return named.encode('ascii', 'backslashreplace').decode('ascii'), True
         text, is_error = work_order_text(environ, now, arguments, read)
         return json.dumps(json.loads(text), sort_keys=True) if is_error else text, is_error
     return measured

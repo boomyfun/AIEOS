@@ -1,12 +1,14 @@
 """Integration test of aieos_bootstrap.startup over this repository's history (task TASK-026, rule R13, AC14): the real
-gitread.run gives every commit reachable from HEAD, read only; the writer's functions are stand-ins that keep their
-log in memory and write nothing, and the root given is never written. It needs the repository's full history (a
+gitread.run reads this repository, read only, and the walk decides which commits are reachable from HEAD; the
+writer's functions are stand-ins that keep their log
+in memory and write nothing, and the root given is never written. It needs the repository's full history (a
 shallow clone fails it). The observations it builds are data about accepted commits: they reopen nothing. Each test
 names its criteria in its own docstring."""
 
 import datetime
 import pathlib
 import unittest
+from unittest import mock
 
 from aieos_bootstrap import eventlog
 from aieos_bootstrap import gitread
@@ -60,23 +62,33 @@ class RepositoryHistory(unittest.TestCase):
         commit with no parent; TASK-024's fix commit, whose last paragraph names AIEOS-Task: TASK-024 and no
         AIEOS-Fence, gets exactly one append, a record.added observation of an unfenced write that refers to it; no
         task.submitted is appended (no lease is held), release is not called and expire is called once. TASK-386 AC2:
-        one start of git gives the commits; at most ten of them are read alone."""
-        seen, alone = [], []
+        one start of git gives the commits; at most ten of them are read alone. TASK-398 AC6 (DEF-0237): what the walk
+        takes is looked at, each commit once: every parent that one of them names is there too, and a root."""
+        seen, alone, walked, real = {}, [], [], startup._walk
+
+        def walk(*args):
+            walked.extend(real(*args))
+            return walked
 
         def read(repo, args, *rest):
             r = gitread.run(repo, args, *rest)
             if args[:2] == ['cat-file', '-p'] and r['error'] is None and r['exit'] == 0:
                 alone.append(args[2])
-                seen.append(gitread.parse_commit(r['out']))
+                seen[args[2]] = gitread.parse_commit(r['out'])
             if args[:2] == ['rev-list', '--header'] and r['error'] is None and r['exit'] == 0:
-                seen.extend(gitread.parse_commit(data) for data in gitread.parse_listed(r['out']).values())
+                seen.update((name, gitread.parse_commit(data))
+                            for name, data in gitread.parse_listed(r['out']).items())
             return r
         stand = Stand()
-        r = startup.recover(STATE_ROOT, REPO, 'test', NOW, read=read, read_log=stand.read_log, append=stand.append,
-                            leases=stand.leases, release=stand.release, expire=stand.expire,
-                            submissions=stand.submissions)
+        with mock.patch.object(startup, '_walk', walk):
+            r = startup.recover(STATE_ROOT, REPO, 'test', NOW, read=read, read_log=stand.read_log,
+                                append=stand.append, leases=stand.leases, release=stand.release,
+                                expire=stand.expire, submissions=stand.submissions)
         self.assertEqual((r['result'], r['reason']), ('recovered', None), r['findings'])
-        self.assertTrue(any(p['parents'] == [] for p in seen))
+        names = [name for name, _ in walked]
+        self.assertEqual(len(set(names)), len(names))
+        self.assertEqual({p for name in names for p in seen[name]['parents']} - set(names), set())
+        self.assertTrue(any(seen[name]['parents'] == [] for name in names))
         self.assertLessEqual(len(alone), 10, alone)
         mine = [a for a in stand.appends if FIX in (a[1].get('refers_to'), a[1].get('commit'))]
         self.assertEqual(len(mine), 1)

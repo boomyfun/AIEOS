@@ -8,7 +8,8 @@
    parent of every commit, is taken once and parsed by gitread.parse_commit, up to ``max_commits`` distinct commits
    (default 10000); a read that fails, or a walk past the bound, refuses the whole recovery. One read before the walk
    ("rev-list --header"; task TASK-386) gives the bytes of many commits, each taken only when they hash to the
-   commit's id; a commit it does not give is read alone ("cat-file -p"), and when that one read fails all are.
+   commit's id; a commit it does not give, or gives with other bytes, is read alone ("cat-file -p"), and when that one
+   read fails all are.
 3. The order and the body rule (AC3): the commits go to reconcile parents before children (a post-order that visits
    a commit's parents in the order its header lists them). A commit whose message has fewer than two paragraphs is
    not given, since git would read its only paragraph as the subject and not as a trailer block; when its trailers
@@ -97,7 +98,8 @@ Limits (AC13):
   (10) an unreadable line makes recovery and ``readopt`` refuse the log until it is repaired by hand, and a malformed
       watermark row refuses every start until ``readopt`` replaces it;
   (11) when the process stops between the append of ``readopt`` and its setting of the watermark, or when its second
-      read finds a changed log, its record stands in the log and it has not set the watermark. It does not see a change
+      read finds a changed log, its record was appended and may no longer stand, and the re-adoption's own setting was
+      not made; an append, its own included, can have moved the watermark. It does not see a change
       after its second read: the watermark is then that of the log it read, and the next start checks the log against
       it.
 - The release (task TASK-299): a line at or before the watermark needs no submission row, a line adopted unverified too,
@@ -126,7 +128,8 @@ _REFUSED_WATERMARK = ('log: step 0: the log does not begin with the bytes of the
                       'below it; nothing is appended, released or expired; see aieos readopt')
 _MALFORMED_WATERMARK = ('log: step 0: the watermark row is malformed, so the log cannot be checked against it; '
                         'nothing is appended, released or expired; see aieos readopt')
-_NO_STORE = 'step 0: no local store exists, so the log is not checked against a watermark'
+_NO_STORE = ('step 0: no local store exists, so the log is not checked against a watermark and no session can start; '
+             'run aieos store once for this project on this machine')
 _ADOPTED = ('step 0: the store held no watermark; the present log is adopted as the watermark, with %d task.submitted '
             'lines, which are not verified')
 _READOPT_SUBJECT = ('re-adoption of the event log watermark: %d task.submitted lines not covered by the old watermark')
@@ -216,10 +219,10 @@ def _listed(read, repo, head, max_commits):
 
 def _read_commit(read, repo, commit_id, listed):
     """AC2: the parsed commit, from the listed bytes or by a read of its own; raises _Stop when it cannot be read."""
-    name = 'cat-file -p %s' % commit_id
+    name = 'the commit %s in rev-list --header' % commit_id
     data = listed.get(commit_id)
     if data is None:
-        name, r = _call(read, repo, ['cat-file', '-p', commit_id])
+        name, r = _call(read, repo, ['cat-file', '-p', commit_id])  # the finding names the read that gave the bytes
         data = r['out']
     parsed = gitread.parse_commit(data)
     if parsed['error'] is not None:
@@ -231,8 +234,9 @@ def _read_commit(read, repo, commit_id, listed):
 
 
 def _walk(read, repo, head, max_commits):
-    """AC2, AC3: every commit reachable from head, read once, in a post-order that visits a commit's parents in the
-    order its header lists them (parents before children); raises _Stop on a failed read or past the bound."""
+    """AC2, AC3: every commit reachable from head, each once, in a post-order that visits a commit's parents in the
+    order its header lists them (parents before children); raises _Stop on a failed read or past the bound. A commit
+    that the one read gives and that is not proved by its bytes is read a second time, alone."""
     listed = _listed(read, repo, head, max_commits)
     parsed = {head: _read_commit(read, repo, head, listed)}
     order = []
@@ -347,8 +351,9 @@ def readopt(root, recorder, now, read_log=None, append=None, mark_state=None, se
     checked log followed by exactly one line with the record's event_id (its other keys are not compared). Returns a
     mapping with READOPT_KEYS: result "done", "nothing" (the watermark covers the log and nothing holds it back) or
     "refused" with reason "argument", "no_watermark" (no store or no row), "log" (a damaged log), "changed" or
-    "store"; count is that number for "done", else None. When the record was
-    appended and the watermark was not set, the record stands. An exception of an injected function becomes a result."""
+    "store"; count is that number for "done", else None. When the record was appended and the watermark was not set,
+    the record may no longer stand, and an append, its own included, can have moved the watermark. An exception of an
+    injected function becomes a result."""
     read_log = writer.read_log if read_log is None else read_log
     append = writer.append_event if append is None else append
     mark_state = writer.watermark_state if mark_state is None else mark_state
@@ -386,16 +391,17 @@ def readopt(root, recorder, now, read_log=None, append=None, mark_state=None, se
             return ended('refused', 'changed', ['log: the log changed after it was read; nothing is written'])
         if outcome != 'appended':
             return ended('refused', 'store', ['store: the writer gave %r for the re-adoption record' % outcome])
-        standing = '; the record stands and the re-adoption did not set the watermark'
+        standing = ('; the record was appended and may no longer stand; the re-adoption\'s own setting was not made, '
+                    'and an append, its own included, can have moved the watermark')
         after = read_log(root)
         if not _one_record_line(after, log, event_id):
             return ended('refused', 'store', ['store: the log is not the checked log followed by the re-adoption '
                                               'record%s' % standing])
-        standing = '; the record stands and the watermark may be set'
+        standing = '; the record was appended and the watermark may be set'
         state = getattr(set_mark(root, after), 'result', None)
         if state != 'done':
-            return ended('refused', 'store', ['store: setting the watermark gave %r; the record stands and the '
-                                              're-adoption did not set the watermark' % (state,)])
+            return ended('refused', 'store', ['store: setting the watermark gave %r; the record was appended and the '
+                                              're-adoption\'s own setting was not made' % (state,)])
     except Exception as exc:
         return ended('refused', 'store', ['store: the re-adoption raised %s%s' % (type(exc).__name__, standing)])
     return ended('done', count=count)

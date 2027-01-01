@@ -74,7 +74,7 @@ class TASK384Files(unittest.TestCase):
         paths, found = base_files.list_paths(ROOT, COMMIT, '')
         self.assertIsNone(found, found)
         self.assertEqual(sorted(project_rules._files(ROOT, COMMIT, None)), paths)
-        text = project_rules.rules_text('policy_version: v1\nrisk_rules:\n'
+        text = project_rules.rules_text('parts: []\npolicy_version: v1\nrisk_rules:\n'
                                         '  - match: { paths: ["docs/**", "dosc/**"] }\n    risk: high\n')['text']
         told = project_rules.unmet(ROOT, COMMIT, text)
         self.assertEqual(len(told), 1, told)

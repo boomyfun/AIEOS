@@ -238,7 +238,10 @@ class TASK083AC1WorkOrderTree(unittest.TestCase):
 
     def test_another_tree_is_an_error_and_starts_no_session(self):
         """TASK-083 AC1, as task TASK-339 AC3 adds: for another tree the answer is an error that names both folders,
-        nothing is compiled, and launch_outside keeps the finding and calls no starter."""
+        nothing is compiled, and launch_outside keeps the finding and calls no starter. TASK-398 AC5: a letter outside
+        ASCII in a folder's name is a code there, since a launch prints the finding."""
+        text, is_error = self.measured(str(SRC.parent.parent.parent / ('th' + chr(0x1B0))), Stand())
+        self.assertTrue(is_error and text.isascii() and '\\u01b0' in text, text)
         other = str(SRC.parent.parent.parent / 'elsewhere')
         stand = Stand()
         text, is_error = self.measured(other, stand)
@@ -263,7 +266,8 @@ class TASK083AC1WorkOrderTree(unittest.TestCase):
 
     def test_the_same_tree_gives_the_work_order_text(self):
         """TASK-083 AC1, as task TASK-339 AC3 adds: for this code's own tree, also written with other separators or,
-        where the system ignores it, another case, the answer is what work_order_text gives."""
+        where the system ignores it, another case, the answer is what work_order_text gives (but that the text of an
+        error holds letters outside ASCII as codes; TASK-398 AC5)."""
         forms = [self.OWN, self.OWN.replace(os.sep, '/') + '/']
         if os.path.normcase('A') == os.path.normcase('a'):
             forms.append(self.OWN.swapcase())

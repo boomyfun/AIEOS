@@ -466,7 +466,7 @@ class TASK088AC6Rules(Base):
 
 
 OWN = '.' + 'aieos/project.yaml'
-OWN_RULES = ('policy_version: v2\nrisk_rules:\n  - match: { paths: ["*.md"] }\n    risk: low\n'
+OWN_RULES = ('parts: []\npolicy_version: v2\nrisk_rules:\n  - match: { paths: ["*.md"] }\n    risk: low\n'
              '  - match: { paths: ["app/**", "src/**"] }\n    risk: high\n')
 OWN_PATHS = ('src/aieos_bootstrap/mod.py', 'docs/a.md', '.github/x.yml')
 OWN_READ = [{'match': {'paths': ['docs/a.md']}, 'risk': 'low'}, {'match': {'paths': [OWN_PATHS[0]]}, 'risk': 'high'},
@@ -501,18 +501,20 @@ class TASK088AC6OwnRules(Base):
                      OWN_RULES.replace('"app', '"/app'),  # one that would match no file
                      OWN_RULES.replace('*.md', '**'), OWN_RULES.replace('*.md', 'app/*.py'),  # low below the floor
                      OWN_RULES.replace('app/**', 'src'), OWN_RULES.replace('app/**', 'docs/specs'),  # a folder alone
-                     OWN_RULES.replace('\n', '\r'), '"\\x72isk_rules": []\n', '? "risk_\\\n  rules"\n: []\n'):
+                     OWN_RULES.replace('\n', '\r'), '"\\x72isk_rules": []\n', '? "risk_\\\n  rules"\n: []\n',
+                     'note: "caf\\u00e9"\n', 'part:\n',  # a key that AIEOS does not know (TASK-398)
+                     OWN_RULES.replace('parts: []\n', ''), 'parts: []\n'):  # no line on parts, and that line alone
             repo, base, head = world(files={OWN: text})
             found = self.refused(run(repo, head))
             self.assertTrue(all(f.startswith(OWN + ': ') for f in found), found)
 
     def test_a_policy_file_without_rules_changes_nothing(self):
         """TASK-088 AC6 as TASK-383 adds to it: a policy file that names neither key, as gov-AIEOS's own, gives the very
-        answer of a commit without that file."""
+        answer of a commit without that file, as long as it holds no key that AIEOS does not know (task TASK-398)."""
         repo, base, head = world()
         plain = self.good(run(repo, head))
         real = (HERE.parents[2] / OWN).read_bytes().decode('utf-8')
-        for text in (real, '', '# risk_rules: in a comment\n', 'adapters:\n', 'note: "caf\\u00e9"\n'):
+        for text in (real, '', '# risk_rules: in a comment\n', 'adapters:\n', 'base_branch: "caf\\u00e9"\n'):
             repo, base, head = world(files={OWN: text})
             self.assertEqual(self.good(run(repo, head)), plain)
 
@@ -536,7 +538,7 @@ class TASK088AC6OwnRules(Base):
         found = self.refused(run(repo, head))
         self.assertEqual(len(found), 1, found)
         self.assertTrue(found[0].startswith(OWN + ' states no risk rules; '), found)
-        for words in ('policy_version: v1', 'risk_rules:', '  - match: { paths: [', '    risk: low'):
+        for words in ('policy_version: v1', 'risk_rules:', '  - match: { paths: [', '    risk: low', 'parts: []'):
             self.assertIn(words, found[0])
 
 

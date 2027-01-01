@@ -2058,6 +2058,7 @@ class TASK385AnotherProject(unittest.TestCase):
 
     RULES = ('policy_version: v1\nrisk_rules:\n  - match: { paths: ["docs/**"] }\n    risk: low\n'
              '  - match: { paths: ["app/**"] }\n    risk: medium\n'
+             'parts: []\n'
              'adapters:\n  - adapter: claude-code\n    tier: T3\n    configuration: {runtime: claude-code, '
              'platform: windows-native, version: 1.0, settings: sha256:abc}\n    capabilities: {}\n'
              '    assurance: {preventive: none, runtime: none, posthoc: none}\n    max_risk: low\n')

@@ -8,17 +8,36 @@ import string
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import base_files, capture_submit, governor, project_rules, resume_check, scope_reconcile
+from aieos_bootstrap import base_files, capture_submit, governor, project_parts, project_rules, resume_check
+from aieos_bootstrap import scope_reconcile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RULE = '  - match: { paths: ["%s"] }\n    risk: %s\n'
-GOOD = ('# rules\npolicy_version: v3\n\nrisk_rules:\n' + RULE % ('*.md", "docs/notes/**', 'low') + '  # why\n\n'
-        + RULE % ('app/**', 'critical'))
+GOOD = ('# rules\nparts: []\npolicy_version: v3\n\nrisk_rules:\n' + RULE % ('*.md", "docs/notes/**', 'low')
+        + '  # why\n\n' + RULE % ('app/**', 'critical'))
 ADAPTERS = 'adapters:\n  - adapter: x\n    tier: T0\n'
 
 
 def result(text):
     return project_rules.rules_text(text)['result']
+
+
+def alone(text):
+    """The result that the look for the two keys of the rules gives by itself, with the look at the keys of the whole
+    file (project_parts; task TASK-398) taken out and the line on parts taken as said, so that a fault of the one is not
+    hidden by the other."""
+    for given in ('absent', 'present'):  # a file that names no rules is absent; any other has its line on parts
+        plain = {'result': given, 'parts': [], 'findings': []}
+        with mock.patch.object(project_parts, 'parts_of', lambda text, plain=plain: plain):
+            got = result(text)
+        if got == 'absent':
+            break
+    return got
+
+
+def both(text):
+    """The result of the file, and the one without the look at its keys, as one set."""
+    return {result(text), alone(text)}
 
 
 class TheForm(unittest.TestCase):
@@ -46,11 +65,14 @@ class TheForm(unittest.TestCase):
 
     def test_a_file_that_names_no_rules_is_absent(self):
         """TASK-383 AC3: no key of the rules, a comment that names one, escapes that hide none and this repository's own
-        policy file."""
+        policy file. As TASK-398 AC1 changes it: a key that AIEOS does not know is refused by project_parts, and the
+        look for the rules alone still finds none."""
         real = (ROOT / project_rules.POLICY_FILE).read_bytes().decode('utf-8')
         for text in ('', ADAPTERS, '# risk_rules:\n', '   # policy_version: v1\n', "# the app's risk rules\n", real,
-                     ADAPTERS + 'note: "caf\\u00e9 \\x41 \\U0001F600 \\U0010FFFF"\n'):
-            self.assertEqual(result(text), 'absent', text)
+                     ADAPTERS + 'base_branch: "caf\\u00e9 \\x41 \\U0001F600 \\U0010FFFF"\n'):
+            self.assertEqual(both(text), {'absent'}, text)
+        text = ADAPTERS + 'note: "caf\\u00e9 \\x41 \\U0001F600 \\U0010FFFF"\n'
+        self.assertEqual((result(text), alone(text)), ('refused', 'absent'))
 
     def test_what_names_the_rules_and_is_out_of_form_is_refused(self):
         """TASK-383 AC2: each departure from the form is refused with a finding that names the file, never absent."""
@@ -124,35 +146,42 @@ class TheForm(unittest.TestCase):
             'a key behind braces': '{ x: { y: "a\n# b" }, risk_rules: [] }\n',
             'a line separator': version + 'risk_rules:\n' + RULE % ('a' + chr(0x2028), 'low'),
         }
-        self.assertEqual(result(version + 'risk_rules:\n' + rule), 'present')
+        line = 'parts: []\n'
+        self.assertEqual(result(line + version + 'risk_rules:\n' + rule), 'present')
         for name, text in bad.items():
             got = project_rules.rules_text(text)
             self.assertEqual((got['result'], got['blob'], got['text']), ('refused', None, None), name)
             self.assertEqual(len(got['findings']), 1, name)
             self.assertTrue(got['findings'][0].startswith(project_rules.POLICY_FILE + ': '), name)
             self.assertNotIn('raised', got['findings'][0], name)
+            self.assertNotIn('which parts the project has', got['findings'][0], name)
+            self.assertEqual(alone(text), 'refused', name)
         text = version + 'risk_rules:\n  - match: { paths: ["*", "*"] }\n    risk: high\n'
         for k in range(len(text)):  # one character too many or too few, wherever it stands
             for more in (' ' + text[k:], ',' + text[k:], text[k + 1:]):
                 if text[:k] + more != text[:-1]:  # without the last line feed it is in the form
-                    self.assertEqual(result(text[:k] + more), 'refused', text[:k] + more)
+                    self.assertEqual(both(text[:k] + more), {'refused'}, text[:k] + more)
         for key in ('risk_rules', 'policy_version'):  # one character as an escape, in a key alone and in a second one
             for k in range(len(key)):
                 for form in ('\\x%02x', '\\x%02X', '\\u%04x', '\\u%04X', '\\U%08x', '\\U%08X'):
                     for letter in (key[k], key[k].upper()):
                         hidden = '{ "%s": [] }\n' % (key[:k] + form % ord(letter) + key[k + 1:])
                         for text in (hidden, GOOD + 'x: ' + hidden):
-                            self.assertEqual(result(text), 'refused', text)
+                            self.assertEqual(both(text), {'refused'}, text)
         for digit in '0123456789abcdefABCDEF':  # with rules no escape is taken
             for kind in 'xuU':
-                self.assertEqual(result(GOOD + 'note: "\\' + kind + digit + '"\n'), 'refused', kind + digit)
+                self.assertEqual(both(GOOD + 'base_branch: "\\' + kind + digit + '"\n'), {'refused'}, kind + digit)
         for code in (*range(10), *range(11, 32), *range(0x7F, 0xA0), 0xFEFF, 0x2028, 0x2029):
-            self.assertEqual(result(GOOD + 'note: ' + chr(code) + '\n'), 'refused', hex(code))
+            self.assertEqual(both(GOOD + 'base_branch: ' + chr(code) + '\n'), {'refused'}, hex(code))
         for code in (*range(33, 127), 0xE9, 0x661):  # the first character after the rules; a # begins a comment
             want = 'present' if chr(code) in string.ascii_letters + '_#' else 'refused'
-            self.assertEqual(result(GOOD + chr(code) + 'x: 1\n'), want, chr(code))
+            self.assertEqual(alone(GOOD + chr(code) + 'x: 1\n'), want, chr(code))
+            self.assertEqual(result(GOOD + chr(code) + 'x: 1\n'), 'present' if code == 35 else 'refused', chr(code))
+        for key in project_parts.KNOWN:  # as TASK-398 AC1 changes it: a known key may stand behind the rules
+            if key not in ('policy_version', 'risk_rules', 'parts'):
+                self.assertEqual(result(GOOD + key + ': 1\n'), 'present', key)
         for word in ('match', 'Match ', '"match"', "'match'", "'MATCH'  "):
-            self.assertEqual(result(GOOD + 'more: [{ ' + word + ': x }]\n'), 'refused', word)
+            self.assertEqual(both(GOOD + 'adapters: [{ ' + word + ': x }]\n'), {'refused'}, word)
 
     def test_a_pattern_has_the_one_form(self):
         """TASK-383 AC2: a rule with a pattern out of the form of point 6 of the rules' section 2 is refused, also
@@ -165,7 +194,8 @@ class TheForm(unittest.TestCase):
         for patterns, want in ((good, 'present'), (bad, 'refused')):
             for path in patterns:
                 for paths in (path, 'x.txt", "' + path):
-                    text = 'policy_version: v1\nrisk_rules:\n' + RULE % ('**', 'medium') + RULE % (paths, 'critical')
+                    text = 'parts: []\npolicy_version: v1\nrisk_rules:\n' + RULE % ('**', 'medium')
+                    text += RULE % (paths, 'critical')
                     self.assertEqual(result(text), want, paths)
 
     def test_a_low_rule_that_is_not_for_texts_is_refused(self):
@@ -186,15 +216,17 @@ class TheForm(unittest.TestCase):
         for code in (0x0B, 0x0C, 0x0D, 0x1C, 0x1D, 0x1E, 0x85, 0x2028, 0x2029):
             for text in ('adapters:\nrisk_rules:\npolicy_version: v1\n', '# why\npolicy_version: v1\n',
                          '{ note: a\n# b, risk_rules: [] }\n'):
-                self.assertEqual(result(text.replace('\n', chr(code))), 'refused', (hex(code), text))
+                self.assertEqual(both(text.replace('\n', chr(code))), {'refused'}, (hex(code), text))
 
     def test_a_text_of_two_bytes_a_letter_shows_a_key(self):
         """TASK-383 AC2: a file written in UTF-16, in either byte order, whose bytes also decode as UTF-8, is refused
-        when it names a key, by an escape too, and stays absent when it names none."""
+        when it names a key, by an escape too. As TASK-398 AC1 changes it: one that names none is refused too,
+        since its lines begin with no known key, and the look for the rules alone still finds none."""
         for form in ('utf-16-le', 'utf-16-be'):
             for text, want in (('risk_rules: []\n', 'refused'), ('"\\x72isk_rules": []\n', 'refused'),
                                ('# why\n"policy_\\u0076ersion": v1\n', 'refused'), (ADAPTERS, 'absent')):
-                self.assertEqual(result(text.encode(form).decode('utf-8')), want, (form, text))
+                text = text.encode(form).decode('utf-8')
+                self.assertEqual((result(text), alone(text)), ('refused', want), (form, text))
 
     def test_a_text_that_is_none_is_refused(self):
         """TASK-383 AC2: an argument that is not a text gives "refused" and raises nothing."""
@@ -239,7 +271,7 @@ class TheRead(unittest.TestCase):
     def test_the_path_of_a_submodule_is_neither_refused_nor_told(self):
         """TASK-384 AC3 and AC4, a limit shown and not closed: base_files calls the path a submodule and no tree, and
         the list of files holds that path, so a rule that names it stands without a word."""
-        text = 'policy_version: v1\nrisk_rules:\n' + RULE % ('vendor/lib', 'high')
+        text = 'parts: []\npolicy_version: v1\nrisk_rules:\n' + RULE % ('vendor/lib', 'high')
         for why, want in (('vendor/lib is a submodule', 'present'), ('vendor/lib is a tree, not a blob', 'refused')):
             answers = [({'blob': 'b' * 40, 'text': text}, None), (None, [why])]
             with mock.patch.object(base_files, 'read_file', mock.Mock(side_effect=answers)):
@@ -327,7 +359,8 @@ class TheRead(unittest.TestCase):
         """TASK-388 AC4, a limit shown and not closed (DEF-0254): README.md is one file for the start check, low here,
         and contracts/README.md alone is critical; the matcher that the judge of a session's writes uses and the
         capture of its change take the second as inside a write set that names the first."""
-        text = project_rules.rules_text('policy_version: v1\nrisk_rules:\n' + RULE % ('*.md', 'low'))['text']
+        text = 'parts: []\npolicy_version: v1\nrisk_rules:\n' + RULE % ('*.md', 'low')
+        text = project_rules.rules_text(text)['text']
         given = [{'match': {'paths': r['match']}, 'risk': r['class']} for r in scope_reconcile.rules_from_policy(text)]
         for path, risk in (('README.md', 'low'), ('contracts/README.md', 'critical')):
             inputs = {'contract': {'risk': 'low', 'write_set': {'paths': [path]}},
@@ -340,7 +373,8 @@ class TheRead(unittest.TestCase):
         """TASK-388 AC4: a file at the root gets critical from the fixed list when its name stands there as written.
         In other letters, or as a short name of Windows, it gets the class of the project's own rule alone, here
         low, and a file named like a folder of the list is not covered by the rule on that folder (DEF-0271)."""
-        text = project_rules.rules_text('policy_version: v1\nrisk_rules:\n' + RULE % ('*.md', 'low'))['text']
+        text = 'parts: []\npolicy_version: v1\nrisk_rules:\n' + RULE % ('*.md', 'low')
+        text = project_rules.rules_text(text)['text']
         given = [{'match': {'paths': r['match']}, 'risk': r['class']} for r in scope_reconcile.rules_from_policy(text)]
         for path, risk in (('CLAUDE.md', 'critical'), ('AGENTS.md', 'critical'), ('claude.md', 'low'),
                            ('agents.md', 'low'), ('CLAUDE~1.md', 'low'), ('contracts/a.md', 'critical'),
@@ -361,8 +395,9 @@ class TheRead(unittest.TestCase):
         for found in (None, [], ['cat-file -p exited with 128'], [fixed + ' is a symbolic link'], ['src is missing']):
             self.assertIsNone(project_rules.neither(found), found)
         rule = '  - match: { paths: ["docs/**", "*.md"] }'
-        self.assertIn(rule, words)
-        self.assertEqual(result('policy_version: v1\nrisk_rules:\n' + rule + '\n    risk: low\n'), 'present')
+        for line in ('policy_version: v1', 'risk_rules:', rule, '    risk: low', 'parts: []'):
+            self.assertIn(line, words)
+        self.assertEqual(result('policy_version: v1\nrisk_rules:\n' + rule + '\n    risk: low\nparts: []\n'), 'present')
 
 
 if __name__ == '__main__':

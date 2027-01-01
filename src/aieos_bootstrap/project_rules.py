@@ -3,15 +3,23 @@ DEF-0271; specification 2 section 7: the keys policy_version and risk_rules; spe
 project the rules are those of its own project.yaml). It reads and refuses; it classes nothing and writes nothing.
 
 ``read(repo, commit, run=None)`` reads the policy file at the commit through base_files.read_file (Git's object store,
-never the working tree) and gives a mapping with exactly result, blob, text and findings:
+never the working tree) and gives a mapping with exactly result, blob, text, findings and parts:
 - "present": the file holds its own rules in the one form below; blob is the file's blob id and text the rules' text;
 - "absent": there is no project-state directory, no policy file in it, or a policy file that names none of the two keys;
-- "refused": the file was not read, or it names one of the two keys and is not in the form, or it is below the floor, or
-  one of its patterns is the path of a folder at the commit; findings say why, and for a failed read whether the commit
-  or the file was not read.
+- "refused": the file was not read, or project_parts refuses it (below), or it names one of the two keys and is not in
+  the form, or it is below the floor, or one of its patterns is the path of a folder at the commit; findings say why,
+  and for a failed read whether the commit or the file was not read.
 ``rules_text(text)`` does the same for a text, without blob and without the look at folders. ``unmet(repo, commit, text,
-run=None)`` gives, for a "present" text, one line for each pattern that meets no file at the commit (task TASK-384);
-``neither(found)`` gives the message for a project that has rules in neither place. None of them raises an Exception.
+run=None, parts=())`` gives, for a "present" text, one line for each pattern that meets no file at the commit (task
+TASK-384); ``neither(found)`` gives the message for a project that has rules in neither place. None of them raises an
+Exception. The lines at the left edge of the file and the parts that the project declares are read first, by
+project_parts (task TASK-398; specification 2 section 7.3), so a file is "refused" too where such a line holds no key
+that AIEOS knows, or holds one twice. A file that states rules has to say which parts the project has, or with the line
+``parts: []`` that it names none; without that line it is "refused", and so are parts out of form and a line on parts
+in a file without rules. parts is the list of the parts, empty unless the answer is "present". For each part that is
+marked with auth, payments or crypto a rule, class high, stands in the text behind the project's own rules and before
+the floor's, so a mark can raise a class and lower none. ``parts_told(repo, commit, parts, run=None)`` gives the lines
+on them for the person at a start; launcher tells them only where the answer here is "present".
 Four more functions (task TASK-385) are shared by the readers of a project's own files: ``not_one_file(paths)`` for the
 write paths of a contract, and ``names_a_folder``, ``is_missing`` and ``unmet_patterns``; and three (task TASK-388):
 ``every_file``, the paths under a folder, its links and submodules among them, ``not_a_file``, what stands at a
@@ -23,8 +31,9 @@ reader gets the floor's own critical rule behind the rules stated when none of t
 
 What a caller does with "absent" is the caller's: resume_log_inputs and launcher.run_task then read the fixed file of
 gov-AIEOS (scope_reconcile.POLICY_PATH), as before task TASK-383: the self-build's policy file names neither key;
-launcher.start, which reads the rules here only to tell of patterns that meet no file, then tells nothing. A project
-that has neither file gets no inputs from the first and no class from the second, with the message of neither(found).
+launcher.start, which reads the rules here only to tell its lines on the parts, on their folders and on the patterns
+that meet no file, then tells none of them. A project that has neither file gets no inputs from the first and no class
+from the second, with the message of neither(found).
 "Refused" is never read as "absent": a file that means to state rules and fails the form does not send a caller to
 another file.
 
@@ -73,10 +82,10 @@ to the fixed path of gov-AIEOS, so a project should state its rules.
 import hashlib
 import re
 
-from aieos_bootstrap import base_files, gitread, resume_check, scope_reconcile, writer
+from aieos_bootstrap import base_files, gitread, project_parts, resume_check, scope_reconcile, writer
 
 POLICY_FILE = writer.STATE_DIR + '/project.yaml'
-KEYS = ('result', 'blob', 'text', 'findings')
+KEYS = ('result', 'blob', 'text', 'findings', 'parts')
 _MISSING = ([writer.STATE_DIR + ' is missing'], [POLICY_FILE + ' is missing'])  # base_files' own words
 _CONTROL = re.compile('[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\ufeff\\u2028\\u2029]')
 _NOT_LETTERS = re.compile('[^a-z]')
@@ -86,8 +95,7 @@ _WHOLE = re.compile('\\\\(?:x([0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|U000([0-9a-fA-F]
 _CLOSED = re.compile('["\'] *[,:\\]}]')  # the end of a quoted text, with more behind it
 _VERSION = re.compile('policy_version: v[1-9][0-9]*')
 _RULES = 'risk_rules:'
-_NAME = '(?:\\*\\*(?=[/"])|(?!\\.\\.?[/"])(?:\\*(?!\\*)|[A-Za-z0-9._-])+)'  # one name of a pattern
-_PATTERN = '"' + _NAME + '(?:/' + _NAME + ')*"'
+_PATTERN = project_parts.PATTERN
 _MATCH = re.compile('  - match: \\{ paths: \\[' + _PATTERN + '(?:, ' + _PATTERN + ')*\\] \\}')
 _RISK = re.compile('    risk: (?:low|medium|high|critical)')
 _KEY = re.compile('[A-Za-z_]')
@@ -97,8 +105,8 @@ _TAIL = '\n```\n'
 MAX_LINES = 20
 
 
-def _answer(result, text=None, findings=(), blob=None):
-    return {'result': result, 'blob': blob, 'text': text, 'findings': list(findings)}
+def _answer(result, text=None, findings=(), blob=None, parts=()):
+    return {'result': result, 'blob': blob, 'text': text, 'findings': list(findings), 'parts': list(parts)}
 
 
 def _refused(why):
@@ -121,11 +129,15 @@ def _read(raw):
 
 
 def _rules(text):
+    declared = project_parts.parts_of(text)
+    if declared['result'] == 'refused':
+        return _refused(declared['findings'][0])
     control = _CONTROL.search(text) is not None
     lines = [raw for raw in text.replace('\0', '').split('\n')
              if raw.strip(' ') and (control or not _comment(raw) or _CLOSED.search(raw) is not None)]
     if not any(_named([_read(raw) for raw in lines])):
-        return _answer('absent')
+        return _answer('absent') if declared['result'] == 'absent' else _refused(
+            'it has a line on parts and states no risk rules; write the rules there too, or take that line out')
     if control:
         return _refused('a control character or a byte-order mark')
     if any(_ESCAPE.search(raw) for raw in lines):
@@ -155,9 +167,14 @@ def _rules(text):
                             'each; a path of letters, digits, . _ - and *, with no / at its start or end)' % (k + 1))
     if len(block) % 2:
         return _refused('the last rule of risk_rules has no risk line')
-    text = _HEAD % versions[0] + '\n'.join(block) + _TAIL
+    text = _HEAD % versions[0] + '\n'.join(block + project_parts.high_rules(declared['parts'])) + _TAIL
     low = scope_reconcile.floor_findings(text)
-    return _refused(low[0]) if low else _answer('present', text)
+    if low:
+        return _refused(low[0])
+    if declared['result'] == 'absent':
+        return _refused('it states risk rules and does not say which parts the project has; write at the start of a '
+                        'line "parts: []", which says that it names none, or "parts:" with the parts below it')
+    return _answer('present', text, parts=declared['parts'])
 
 
 def rules_text(text):
@@ -179,10 +196,10 @@ def read(repo, commit, run=None):
     out = rules_text(got['text'])
     if out['result'] != 'present':
         return out
-    for n, pattern in _patterns(out['text']):
+    for who, pattern in _patterns(out['text'], out['parts']):
         if names_a_folder(repo, commit, pattern, run):
-            return _refused('rule %d names the folder "%s" alone, which does not stand for the files below it; '
-                            'write "%s/**"' % (n, pattern, pattern))
+            return _refused('%s names the folder "%s" alone, which does not stand for the files below it; '
+                            'write "%s/**"' % (who, pattern, pattern))
     return dict(out, blob=got['blob'])
 
 
@@ -259,11 +276,13 @@ def _is_commit(repo, commit, run):
         return False
 
 
-def _patterns(text):
-    """(the number of its rule, the pattern) for each pattern of a text that read gave as "present", the floor's own
-    rule left out: it is the last one."""
+def _patterns(text, parts=()):
+    """(who names it, the pattern) for each pattern of a text that read gave as "present" and of its parts. Left out
+    are the floor's own rule, the last one, and before it those of the marked parts, which are named by their parts."""
     rules = scope_reconcile.rules_from_policy(text)[:-1]
-    return [(n, pattern) for n, rule in enumerate(rules, 1) for pattern in rule['match']]
+    own = rules[:len(rules) - sum(1 for part in parts if part['tags'])]
+    return [('rule %d' % n, pattern) for n, rule in enumerate(own, 1) for pattern in rule['match']] + [
+        ('the part ' + part['id'], pattern) for part in parts for pattern in part['paths']]
 
 
 def _files(repo, commit, run):
@@ -340,11 +359,25 @@ def _covers(pattern, path):
     return _meets(pattern + '/*' if pattern.endswith('/**') else pattern, path)
 
 
-def unmet(repo, commit, text, run=None):
-    """One line for each pattern of a "present" text that meets no file at the commit, at most MAX_LINES and then one
-    with the number of the others; or one line alone, that this was not looked at; see the module docstring."""
-    return unmet_patterns(repo, commit, lambda: [('rule %d' % n, p) for n, p in _patterns(text)],
-                          ('policy', 'rules', POLICY_FILE), run)
+def unmet(repo, commit, text, run=None, parts=()):
+    """One line for each pattern of a "present" text, and of its parts when they are given, that meets no file at the
+    commit, at most MAX_LINES and then one with the number of the others; or one line alone, that this was not looked
+    at; see the module docstring. A caller that leaves the parts out gets a marked part's rule by its number."""
+    return unmet_patterns(repo, commit, lambda: _patterns(text, parts), ('policy', 'rules', POLICY_FILE), run)
+
+
+def parts_told(repo, commit, parts, run=None):
+    """The lines on the parts for the person at a start (task TASK-398): project_parts.told, and one for each part
+    whose folder is no folder at the commit, or for which that look failed; at most MAX_LINES of these and then one
+    with the number of the others. Nothing is refused for it: a part may be declared before its folder is made."""
+    out = []
+    for part in parts:
+        if part['folder'] != '.' and not names_a_folder(repo, commit, part['folder'], run):
+            out.append('policy: the folder "%s" of the part %s was not found as a folder at the commit, its letters '
+                       'compared as they are written, or the look for it failed' % (part['folder'], part['id']))
+    more = len(out) - MAX_LINES
+    return project_parts.told(parts) + out[:MAX_LINES] + (
+        ['policy: %d more parts name a folder that was not found' % more] if more > 0 else [])
 
 
 def unmet_patterns(repo, commit, pairs, words, run=None):
@@ -373,4 +406,5 @@ def neither(found):
         return None
     return ('%s states no risk rules; write there the line "policy_version: v1", the line "risk_rules:" and two '
             'lines for each rule, such as \'  - match: { paths: ["docs/**", "*.md"] }\' and "    risk: low" for the '
-            'texts, and the same with "medium" or more for each folder of the program' % POLICY_FILE)
+            'texts, and the same with "medium" or more for each folder of the program, and the line "parts: []", or '
+            '"parts:" with the parts of the project below it' % POLICY_FILE)

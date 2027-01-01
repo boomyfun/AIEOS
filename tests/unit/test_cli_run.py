@@ -1731,7 +1731,7 @@ class TASK163Trace(unittest.TestCase):
 
 
 OWN_FILE = writer.STATE_DIR + '/project.yaml'
-OWN_RULES = ('policy_version: v1\nrisk_rules:\n  - match: { paths: ["*.md"] }\n    risk: low\n'
+OWN_RULES = ('parts: []\npolicy_version: v1\nrisk_rules:\n  - match: { paths: ["*.md"] }\n    risk: low\n'
              '  - match: { paths: ["app/**"] }\n    risk: high\n')
 
 
@@ -1747,14 +1747,34 @@ class TASK383OwnRules(unittest.TestCase):
     def test_a_run_classes_by_the_project_s_own_rules(self):
         """TASK-098 AC1 as TASK-383 AC1 adds to it: a project with rules in its policy file, no workflow and none of
         gov-AIEOS's files gets the class of its own rules; a path that they do not name gets none; a fixed file added
-        there does not count."""
+        there does not count. TASK-398 AC3: that the project names no parts is told, and refuses nothing."""
         every_path = (b'## 3. The rules\n\n```yaml\nrisk_rules:\n'
                       b'  - match: { paths: ["**"] }\n    risk: medium\n```\n')
         for more in ({}, {scope_reconcile.POLICY_PATH: every_path, scope_reconcile.WORKFLOW_PATH: b'x\n'}):
             files = dict({OWN_FILE: OWN_RULES.encode('ascii'), 'a.md': b'x\n', 'app/a.py': b'x\n'}, **more)
-            self.assertEqual(self.classed(files, 'a.md'), ('single', 'low', []))
-            self.assertEqual(self.classed(files, 'app/a.md'), ('drafting', 'high', []))
-            self.assertEqual(self.classed(files, 'b.py'), ('drafting', None, ['class: b.py matches no rule']))
+            for path, want in (('a.md', ('single', 'low', [])), ('app/a.md', ('drafting', 'high', [])),
+                               ('b.py', ('drafting', None, ['class: b.py matches no rule']))):
+                kind, risk, found = self.classed(files, path)
+                self.assertIn('states that it names no parts', found[-1])
+                self.assertEqual((kind, risk, found[:-1]), want)
+
+    def test_a_marked_part_raises_the_class_of_a_run(self):
+        """TASK-098 AC1 as TASK-398 AC2 and AC3 add to it: a text in a part that handles payments is at least high and
+        no single task, one in no part keeps the class of its rule; the marks are told; parts out of form give
+        no class."""
+        part = ('  - id: %s\n    folder: "%s"\n    paths: ["%s/**"]\n    languages: []\n'
+                '    tools: []\n    tags: [%s]\n')
+        parts = 'parts:\n' + part % ('pay', 'pay', 'pay', '"payments"') + part % ('site', 'site', 'site', '')
+        own = OWN_RULES.replace('parts: []\n', parts)
+        files = {'pay/a.md': b'x\n', 'site/a.md': b'x\n', 'app/a.py': b'x\n', 'a.md': b'x\n'}
+        for path, want in (('pay/a.md', ('drafting', 'high')), ('a.md', ('single', 'low'))):
+            kind, risk, found = self.classed(dict(files, **{OWN_FILE: own.encode('ascii')}), path)
+            self.assertEqual((kind, risk), want, found)
+            self.assertEqual(found, ['policy: the part pay handles payments, so each of its files is at least high'])
+        kind, risk, found = self.classed(dict(files, **{OWN_FILE: own.replace('payments', 'money').encode('ascii')}),
+                                         'pay/a.md')
+        self.assertEqual((kind, risk, len(found)), ('drafting', None, 1))
+        self.assertIn('the value of tags in the part pay is out of form', found[0])
 
     def test_rules_out_of_form_give_no_class(self):
         """TASK-098 AC2 as TASK-383 AC2 adds to it: a policy file that names its rules and is out of the form gives no
@@ -1793,7 +1813,7 @@ class TASK383OwnRules(unittest.TestCase):
             self.assertIn(words, found[0])
         self.assertIn('write "app/**"', found[0])
         alone = {OWN_FILE: rules.replace(b'app/**', b'app')}
-        for more, told in (({'my notes.txt': b'x\n'}, 2), ({'app': b'x\n'}, 1), ({'lib/app/a.py': b'x\n'}, 2)):
+        for more, told in (({'my notes.txt': b'x\n'}, 3), ({'app': b'x\n'}, 2), ({'lib/app/a.py': b'x\n'}, 3)):
             kind, risk, found = self.classed(dict(alone, **more), 'a.md')
             self.assertEqual((kind, risk, len(found)), ('single', 'low', told), (more, found))
 
@@ -1802,7 +1822,7 @@ class TASK383OwnRules(unittest.TestCase):
         the class and beside a path that no rule names; where the files are not listed, the finding says that; more than
         twenty are cut; nothing is told of the fixed file's rules."""
         files = {OWN_FILE: OWN_RULES.replace('app/**', 'ap/**').encode('ascii'), 'a.md': b'x\n', 'app/a b.py': b'x\n'}
-        for path, want in (('a.md', ('single', 'low', 1)), ('app/x.py', ('drafting', None, 2))):
+        for path, want in (('a.md', ('single', 'low', 2)), ('app/x.py', ('drafting', None, 3))):
             kind, risk, found = self.classed(files, path)
             self.assertEqual((kind, risk, len(found)), want, found)
             self.assertIn('rule 2 of %s names "ap/**", which meets no file' % OWN_FILE, found[-1])

@@ -338,7 +338,7 @@ class AC8Statements(unittest.TestCase):
                       'core_error for more than one unexpired row', 'hand-kept copy', 'are the owner\'s acts',
                       'at most tier T2, as a target and unmeasured', 'writes nothing',
                       'holds letters outside ASCII as they are and not as codes',
-                      'can now be more bytes than any that was seen to arrive'):
+                      '`aieos launch` measures the Work Order in bytes of UTF-8'):
             self.assertIn(words, doc, words)
         wdoc = ' '.join(writer.session_leases.__doc__.split())
         for words in ('task TASK-078', 'hand-kept copy', 'and the next expire_leases',

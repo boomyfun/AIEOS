@@ -302,6 +302,45 @@ class R2Walk(unittest.TestCase):
         self.assertTrue(any('parent that is not 40' in f for f in r['findings']), r['findings'])
         self.assertEqual(store.calls, [])
 
+    def test_the_one_read_gives_a_merge_and_a_commit_out_of_form(self):
+        """TASK-398 AC6 (DEF-0237), as TASK-386 AC2 asks: a history with a merge, each commit given by the one read, is
+        walked as it is when each is read alone, a commit reached twice once; a commit that its bytes prove and that is
+        out of form refuses, and the finding names the one read and not a read that did not run."""
+        table = {}
+
+        def add(parents, message):
+            data = commit_bytes(parents, message)
+            name = hashlib.sha1(b'commit %d\0' % len(data) + data, usedforsecurity=False).hexdigest()
+            table[name] = data
+            return name
+
+        def walk(head, listed):
+            alone = []
+
+            def read(repo, args):
+                if args[0] == 'rev-list':
+                    out = b''
+                    for name in listed:
+                        top, _, message = table[name].partition(b'\n\n')
+                        lines = b'\n'.join(b'    ' + line for line in message.split(b'\n'))
+                        out += name.encode('ascii') + b'\n' + top + b'\n\n' + lines + b'\0'
+                    return ok(out)
+                alone.append(args[2])
+                return ok(table[args[2]])
+            return startup._walk(read, REPO, head, 10), alone
+        root = add([], PLAIN)
+        left, right = add([root], WORK), add([root], UNFENCED)
+        head = add([left, right], WORK)
+        plain, alone = walk(head, [])
+        self.assertEqual(([name for name, _ in plain], len(alone)), ([root, left, right, head], 4))
+        self.assertEqual(walk(head, list(table)), (plain, []))
+        bad = add(['c' * 64], WORK)
+        for listed, words in (([bad], 'git: the commit %s in rev-list --header names a parent' % bad),
+                              ([], 'git: cat-file -p %s names a parent' % bad)):
+            with self.assertRaises(startup._Stop) as stop:
+                walk(bad, listed)
+            self.assertTrue(stop.exception.findings[0].startswith(words), stop.exception.findings)
+
     def test_the_one_read_gives_the_commits_and_the_walk_decides(self):
         """TASK-386 AC2: with the commits given by the one read, no commit is read alone and the walk is the same as
         with that read refused, failing, raising or out of form; a commit it does not give is read alone; a commit it
@@ -1028,7 +1067,9 @@ class TASK300Watermark(unittest.TestCase):
         self.assertEqual((r['result'], r['reason'], seen), ('refused', 'log', []))
 
     def test_no_store_gives_one_finding(self):
-        """TASK-300 AC4: with no local store nothing is checked and one finding says so."""
+        """TASK-300 AC4: with no local store nothing is checked and one finding says so; TASK-398 AC6: it names the
+        command that makes the store."""
+        self.assertIn('run aieos store once', startup._NO_STORE)
         table, head = line_history(PLAIN)
         store = Store()
         r = startup.recover(FS_ROOT, REPO, REC, NOW, read=Repo(table, head), read_log=store.read_log,
@@ -1088,7 +1129,7 @@ class TASK300Watermark(unittest.TestCase):
 
     def test_readopt_refuses_a_line_written_between_its_append_and_its_read(self):
         """TASK-300 AC5: a line written after the act's record, before the read, gives "refused" with the record
-        standing and the watermark not set."""
+        appended and the watermark not set. TASK-398 AC6: it says that the record may no longer stand."""
         log = submitted_line(cid(2))
         store = Store(log=log)
         reads = []
@@ -1100,14 +1141,16 @@ class TASK300Watermark(unittest.TestCase):
             return store.log
         r, seen = self.readopt(store, mark_of(log + b'x'), read_log=read_log)
         self.assertEqual((r['result'], r['reason'], r['count']), ('refused', 'store', None))
-        self.assertIn('the record stands and the re-adoption did not set the watermark', r['findings'][0])
+        self.assertIn('the record was appended and may no longer stand; the re-adoption\'s own setting was not made, '
+                      'and an append, its own included, can have moved the watermark', r['findings'][0])
         self.assertEqual(len(store.appends()), 1)
         self.assertEqual(seen, [])
 
     def test_readopt_says_whether_the_record_stands(self):
         """TASK-300 AC5: when setting the watermark is refused or raises after the act's record, the finding says that
-        the record stands; when the append itself raises, that it may stand. TASK-386 AC4: it says that the re-adoption
-        did not set the watermark, and when the setting raises, that the watermark may be set."""
+        the record was appended; when the append itself raises, that it may stand. TASK-386 AC4: it says that the
+        re-adoption did not set the watermark, and when the setting raises, that the watermark may be set. TASK-398 AC6:
+        no finding says that the record stands."""
         log = submitted_line(cid(2))
 
         def refused(root, data):
@@ -1117,8 +1160,9 @@ class TASK300Watermark(unittest.TestCase):
             raise RuntimeError('made-up')
 
         for name, append, set_mark, said, appends in (
-                ('refused', None, refused, 'the record stands and the re-adoption did not set the watermark', 1),
-                ('set raises', None, raises, 'the record stands and the watermark may be set', 1),
+                ('refused', None, refused,
+                 'the record was appended and the re-adoption\'s own setting was not made', 1),
+                ('set raises', None, raises, 'the record was appended and the watermark may be set', 1),
                 ('append raises', raises, refused,
                  'the record may stand and the re-adoption did not set the watermark', 0)):
             with self.subTest(name=name):

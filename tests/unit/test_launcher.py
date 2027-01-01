@@ -107,6 +107,8 @@ class Repo:
             value = node[name]
             if isinstance(value, dict):
                 entries.append(('040000', 'tree', self._tree(value), name))
+            elif isinstance(value, tuple):  # a link or a submodule: mode, kind and id (TASK-398)
+                entries.append(value + (name,))
             else:
                 entries.append(('100644', 'blob', self._put('blob', value.encode('utf-8')), name))
         return self._put('tree', ''.join('%s %s %s\t%s\n' % e for e in entries).encode('utf-8'))
@@ -1751,15 +1753,52 @@ class TASK374GrantedReading(Base):
     def test_a_start_tells_a_rule_that_meets_nothing(self):
         """TASK-086 AC1, as TASK-384 AC4 adds to it: with rules in the project's own policy file, one of them for a
         misspelt folder, the start is granted as before and its answer names the rule and the path; with the rules in
-        the fixed file only, no such line is there."""
+        the fixed file only, no such line is there. TASK-398 AC3: with rules of its own the first line says that the
+        project names no parts, or which part has a mark."""
         own = ('policy_version: v1\nrisk_rules:\n  - match: { paths: ["docs/**"] }\n    risk: low\n'
                '  - match: { paths: ["src/**", "scr/**"] }\n    risk: high\n')
-        for text, want in ((own, 1), ('', 0)):
+        part = ('parts:\n  - id: core\n    folder: "src"\n    paths: ["src/**"]\n    languages: []\n    tools: []\n'
+                '    tags: ["auth"]\n')
+        none = own + 'parts: []\n'
+        for text, want in ((none, 2), (own + part, 2), ('', 0)):
             r, _ = self.launch(self.world(self.LIST + self.GRANT + text))
             self.assertEqual(r['result'], 'granted', r['findings'])
             told = [f for f in r['findings'] if f.startswith('policy: ')]
             self.assertEqual(len(told), want, told)
-            self.assertTrue(all('rule 2 of ' in f and '"scr/**"' in f for f in told), told)
+            self.assertTrue(all('rule 2 of ' in f and '"scr/**"' in f for f in told[1:]), told)
+            self.assertTrue(all('the part core handles auth' in f if text != none else 'names no parts' in f
+                                for f in told[:1]), told)
+
+    def test_a_start_tells_the_folder_and_the_pattern_of_a_part(self):
+        """TASK-086 AC1, as TASK-398 AC3 adds to it: the start is granted, and its answer tells by its id the
+        marked part whose folder is not there and whose second pattern meets no file."""
+        own = ('policy_version: v1\nrisk_rules:\n  - match: { paths: ["docs/**"] }\n    risk: low\n'
+               'parts:\n  - id: core\n    folder: "app"\n    paths: ["src/**", "app/**"]\n'
+               '    languages: []\n    tools: []\n    tags: ["auth"]\n')
+        r, _ = self.launch(self.world(self.LIST + self.GRANT + own))
+        self.assertEqual(r['result'], 'granted', r['findings'])
+        told = [f for f in r['findings'] if f.startswith('policy: ')]
+        self.assertEqual([words in f for words, f in zip(
+            ('the part core handles auth', 'the folder "app" of the part core was not found',
+             'policy: the part core of %s/project.yaml names "app/**"' % writer.STATE_DIR), told)], [True] * 3, told)
+        self.assertEqual(len(told), 3, told)
+
+    def test_a_start_with_a_link_or_a_submodule_at_src_is_judged_by_the_installed_check(self):
+        """TASK-086 AC1, as TASK-398 AC4 adds to it: in a project with rules of its own and with src as a symbolic
+        link or a submodule at the head the start is granted; resume_check.check of the package under test judges it,
+        once, and gets the hash of the text that setUpModule puts in the place of the installed file."""
+        own = 'policy_version: v1\nrisk_rules:\n  - match: { paths: ["docs/**"] }\n    risk: low\nparts: []\n'
+        for mode, kind in (('120000', 'blob'), ('160000', 'commit')):
+            repo = self.world(self.LIST + self.GRANT + own)
+            oid = repo._put('blob', b'elsewhere') if kind == 'blob' else 'e' * 40
+            tree = {path: text for path, text in repo.files[repo.head].items()
+                    if not path.startswith(('src/', 'docs/specs/'))}
+            repo.head = repo.commit(dict(tree, src=(mode, kind, oid)), [repo.head], 'src is no folder')
+            with mock.patch.object(resume_check, 'check', wraps=resume_check.check) as judge:
+                r, _ = self.launch(repo)
+            self.assertEqual(r['result'], 'granted', r['findings'])
+            judge.assert_called_once()
+            self.assertEqual(judge.call_args.args[1], hashlib.sha256(RC_TEXT.encode('utf-8')).hexdigest())
 
     def test_a_start_tells_an_article_without_a_scope(self):
         """TASK-086 AC1, as TASK-385 AC1 adds to it: with a constitution of the project's own the start is granted, and
@@ -1787,8 +1826,13 @@ class TASK374GrantedReading(Base):
 
     def test_without_the_grant_nothing_changes(self):
         """TASK-086 AC1, as TASK-374 AC3 adds to it: the same task with no grant or a broken one stays at low and gets
-        no lease; the answer says why."""
-        for text in (self.LIST, self.GRANT + self.LIST + self.GRANT, self.LIST + self.GRANT[:-1] + ' \n'):
+        no lease; the answer says why. As TASK-398 AC1 changes it: a grant that is there twice ends the start before,
+        since a key stands once in the policy file; that holds_grant takes such a text for no grant is tested in
+        test_granted_reading.py."""
+        r, c = self.launch(self.world(self.GRANT + self.LIST + self.GRANT))
+        self.assertEqual((r['result'], r['reason'], c.of('append')), ('refused', 'inputs', []))
+        self.assertTrue(any('names the key granted_work a second time' in f for f in r['findings']), r['findings'])
+        for text in (self.LIST, self.LIST + self.GRANT[:-1] + ' \n'):
             with self.subTest(text=text):
                 r, c = self.launch(self.world(text))
                 self.assertEqual((r['result'], r['decision']), ('not granted', 'STOP: runtime insufficient'))
