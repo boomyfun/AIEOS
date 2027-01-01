@@ -66,6 +66,8 @@ class TheForm(unittest.TestCase):
             'tools': ['python 3.14'], 'tags': ['payments', 'crypto'], 'test': ['python', '-m', 'unittest']})
         self.assertEqual((shop['tags'], shop['start']), ([], ['npm', 'start']))
         self.assertEqual(project_parts.parts_of(GAME)['parts'][0]['languages'], ['C++', 'Ti%sng' % chr(0x1EBF)])
+        for tool in ('cmake  3.31', 'a  b   1', 'Ti%sng  2' % chr(0x1EBF)):
+            self.assertEqual(project_parts.parts_of(GAME.replace('cmake 3.31', tool))['parts'][0]['tools'][0], tool)
 
     def test_a_text_without_the_key_is_absent(self):
         """TASK-398 AC1: no key, each known key with a value or a comment behind it, a comment that names the word, the
@@ -164,10 +166,14 @@ class TheForm(unittest.TestCase):
 
     def test_a_value_on_the_line_of_its_key_ends_there(self):
         """TASK-398 AC1: nothing stands below a key that has its value beside it; a comment is no value."""
-        for text in ('granted_work: [drafting]\n  part:\n', 'granted_work: [drafting]\n# x\n\n  - x\n',
-                     'adapters: |\n  x\n', 'policy_version: v1\n  2\n', 'adapters: "a\n  b"\n'):
+        for text, number, raw in (
+                ('granted_work: [drafting]\n  part:\n', 2, '  part:'),
+                ('granted_work: [drafting]\n# x\n\n  - x\n', 4, '  - x'), ('adapters: |\n  x\n', 2, '  x'),
+                ('policy_version: v1\n  2\n', 2, '  2'), ('adapters: "a\n  b"\n', 2, '  b"')):
             for before, after in (('', ''), (GAME, ''), ('', GAME)):
-                self.assertIn('has its value on its own line', refusal(before + text + after))
+                found = refusal(before + text + after)
+                self.assertIn('has its value on its own line', found)
+                self.assertTrue(found.startswith('line %d, %s, ' % (before.count('\n') + number, ascii(raw))), found)
         self.assertEqual(project_parts.parts_of('adapters: # x\n  - x\n')['result'], 'absent')
 
     def test_a_long_text_is_read_to_its_end(self):
@@ -250,6 +256,12 @@ class TheForm(unittest.TestCase):
                  'the value of paths in the part game-1 is out of form; its names are of letters a to z'),
                 ('["**"]', '[]', 'the value of paths in the part game-1 is out of form'),
                 ('cmake 3.31', 'cmake', 'the value of tools in the part game-1 is out of form'),
+                ('cmake 3.31', 'cmake 3.31 ', 'the value of tools in the part game-1 is out of form'),
+                ('cmake 3.31', ' cmake 3.31', 'the value of tools in the part game-1 is out of form'),
+                ('    build: [', '    %s: [' % ('x' * 99),
+                 "the part game-1 holds a line that is no key of a part: '    %s'" % ('x' * 56)),
+                ('    build: [', '  - id: %s\n    build: [' % ('A' * 99),
+                 "the line '  - id: %s', behind the part game-1, is not" % ('A' * 52)),
                 ('Debug mode', 'a\\b', 'the value of build in the part game-1 is out of form'),
                 ('Debug mode', ' a', 'the value of build in the part game-1 is out of form'),
                 ('    build: [', '    test: ["x"]\n    build: [',

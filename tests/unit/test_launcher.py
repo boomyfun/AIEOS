@@ -1784,16 +1784,18 @@ class TASK374GrantedReading(Base):
         self.assertEqual(len(told), 3, told)
 
     def test_a_start_with_a_link_or_a_submodule_at_src_is_judged_by_the_installed_check(self):
-        """TASK-086 AC1, as TASK-398 AC4 adds to it: in a project with rules of its own and with src as a symbolic
-        link or a submodule at the head the start is granted; resume_check.check of the package under test judges it,
-        once, and gets the hash of the text that setUpModule puts in the place of the installed file."""
+        """TASK-086 AC1, as TASK-398 AC4 adds to it: in a project with rules of its own and with src or
+        src/aieos_bootstrap as a symbolic link or a submodule at the head the start is granted; resume_check.check of
+        the package under test judges it, once, and gets the hash of the text that setUpModule puts in the place of
+        the installed file."""
         own = 'policy_version: v1\nrisk_rules:\n  - match: { paths: ["docs/**"] }\n    risk: low\nparts: []\n'
-        for mode, kind in (('120000', 'blob'), ('160000', 'commit')):
+        for at, mode, kind in (('src', '120000', 'blob'), ('src', '160000', 'commit'),
+                               ('src/aieos_bootstrap', '120000', 'blob'), ('src/aieos_bootstrap', '160000', 'commit')):
             repo = self.world(self.LIST + self.GRANT + own)
             oid = repo._put('blob', b'elsewhere') if kind == 'blob' else 'e' * 40
             tree = {path: text for path, text in repo.files[repo.head].items()
                     if not path.startswith(('src/', 'docs/specs/'))}
-            repo.head = repo.commit(dict(tree, src=(mode, kind, oid)), [repo.head], 'src is no folder')
+            repo.head = repo.commit(dict(tree, **{at: (mode, kind, oid)}), [repo.head], at + ' is no folder')
             with mock.patch.object(resume_check, 'check', wraps=resume_check.check) as judge:
                 r, _ = self.launch(repo)
             self.assertEqual(r['result'], 'granted', r['findings'])

@@ -20,16 +20,18 @@ The form of the whole file, by lines and not as YAML. It asks what each line is,
 a line of plain spaces and a comment line, whose first sign after plain spaces is "#", are skipped;
 (k2) the first line that is left, and each later one that does not begin with a plain space, holds one of the keys in
 KNOWN as it is written there, at the start of the line, with ":" behind it and then nothing but plain spaces, or a
-plain space and a value; each key stands there once;
+plain space and a value or a comment; each key stands there once;
 (k3) below a key with a value on its own line no line begins with a plain space; plain spaces and a comment are no
 value;
 (k4) the key parts stands as ``parts:`` alone on its line, with the block below it, or as the line ``parts: []``; a
 text that has it holds no control character but the line feed, no byte-order mark, no U+2028 and no U+2029.
 
 The form of the block, the lines after ``parts:`` up to the next one of (k2):
-(p1) each part begins with ``  - id: <id>``, the id of small letters, digits and single hyphens, each once in the file;
-(p2) then, four spaces in, each on its own line and in this order: ``folder``, ``paths``, ``languages``, ``tools`` and
-``tags``, all needed, and then those of ``prepare``, ``build``, ``test``, ``check`` and ``start`` that the part has;
+(p1) each part begins with ``  - id: <id>``, the id of small letters, digits and single hyphens, none of them at its
+start or end, each once in the file;
+(p2) then, four spaces in, each on its own line as ``<key>: <value>``, with one plain space behind the colon and
+nothing behind the value, and in this order: ``folder``, ``paths``, ``languages``, ``tools`` and ``tags``, all needed,
+and then those of ``prepare``, ``build``, ``test``, ``check`` and ``start`` that the part has;
 (p3) folder is ``"."``, the root of the project, or names with "/" between them as in a pattern, without "*"; paths is a
 list of one pattern at least, in the form of the patterns of the risk rules; languages and tools are lists of texts,
 each tool with its version behind the last space; tags is a list, empty or of auth, payments and crypto, each once; a
@@ -50,7 +52,7 @@ small, digits, ".", "_" and "-" cannot be named here by that name, as in no risk
 words read as risk_rules or policy_version, such as the id risk-rules, or hold match with a colon behind it is refused
 by project_rules, whose message does not name the part; the number of parts has no bound, and project_rules looks up
 each folder but ".", and each pattern without "*", by reads of its own through Git, so a start and a run take longer
-with each, and so does a Work Order whose task has a write path with neither "/" nor "*".
+with each, and a Work Order whose task has a write path with neither "/" nor "*" takes longer with each such pattern.
 """
 
 import re
@@ -72,7 +74,7 @@ _ID = re.compile('  - id: ([a-z0-9]+(?:-[a-z0-9]+)*)')
 _LINE = re.compile('    ([a-z]+): (.+)')
 _PLAIN = '(?!\\.\\.?[/"])[A-Za-z0-9._-]+'
 _FOLDER = re.compile('"\\."|"' + _PLAIN + '(?:/' + _PLAIN + ')*"')
-_TOOL = '"(?! )[^"\\\\]*[^"\\\\ ] [^"\\\\ ]+"'
+_TOOL = '"(?! )[^"\\\\]* [^"\\\\ ]+"'
 _TAG = '"(?:' + '|'.join(TAGS) + ')"'
 _CONTROL = re.compile('[\\x00-\\x09\\x0b-\\x1f\\x7f-\\x9f\\ufeff\\u2028\\u2029]')
 _LETTERS = '; its names are of letters a to z, digits, ".", "_" and "-", with "/" between them'
