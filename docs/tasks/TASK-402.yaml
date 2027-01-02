@@ -1,0 +1,184 @@
+# Task contract TASK-402 (piece B of v0.2, task 6a: the evaluation of a task takes the rules and the constitution of the project it judges, and the slow test modules are split; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2027-01-02; the next free id).
+# Authority: docs/plan/v0.2-plan.md, row B, section 3 and step 6, which names these two things together; specification 2 sections 7.3 and 10b; the assurance model, section 5; DEF-0271; DEF-0277; D-12029 (5), D-12030 (5), D-12180, D-12203 (5), D-12205, D-12215 (5); the decision that approves this contract.
+# The base commit, the intent_versions values, the search result, the list of base tests, the planted faults and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT STARTS BEING POSSIBLE, in one sentence: for a project that states risk rules of its own, AIEOS can say by that project's own files which class a finished change has and which evidence it needs. Its bound: no task of another project can be judged to its end by it yet, since the evaluation still looks for governor.py, the decision matrix, the CI and the GitHub repository of gov-AIEOS there and is refused, but for a copy of gov-AIEOS that holds the first of them (known limit 1; tasks 6b and 6c of the plan), and no launch in another project follows from it.
+# WHAT THE FIRST SMALL PROGRAM NEEDS IT FOR: each of its tasks is accepted only after an evaluation, and that evaluation has to ask for the evidence that this program's own rules and constitution call for, not for those of AIEOS itself. The split serves every task: a local suite that gets no result for one module stops the work.
+# WHY TWO THINGS IN ONE CONTRACT: the plan's step 6 and D-12215 (5) put the split into this contract. The split changes test modules alone and no line below src, and the other part changes one unit test module for its new behaviour. Each of the two can be read by itself, and together they stay far below the size limit.
+# THE MAIN PURPOSE is the first one: the sources of an evaluation.
+# WHAT IS SO TODAY: evaluation_sources.load_sources reads three fixed files of gov-AIEOS: the evaluation policy, the risk rules and governor.py. A project with rules of its own is refused there; one that was copied from gov-AIEOS with these files would be judged by gov-AIEOS's rules, its delegation among them, and not by its own.
+# WHAT CHANGES IN THE SOURCES:
+#   The loader first asks project_rules.read for the project's own rules at the policy commit. "absent", as in this repository, whose .aieos/project.yaml names neither key of the rules, goes on as before: the same files, the same sources, the same provenance, after one more file is looked for in Git. "refused" is a refusal and is never taken for "absent".
+#   "present": the risk rules and policy_version come from that file, with the rules of its marked parts and the floor (specification 2 sections 7.3 and 10b); the articles come from the project's constitution.yaml, each that has an evidence_required; the profiles of low and medium are those that the assurance model, section 5, gives as defaults. Neither file of gov-AIEOS is read, also where it is there.
+#   High and critical have no profile in another project: what they ask for is open (CR-001 E10), so the governor gives such a change no decision. A part marked with auth, payments or crypto is high, so no change of it can be accepted there by this.
+#   Nobody decides in the person's place there: no delegation, no automatic acceptance for any class, no autonomy level, no rule that is kept for the owner of gov-AIEOS.
+#   A file with the key default_profiles is refused, since nothing reads that key yet and it could ask for more than is asked here. A missing constitution.yaml is refused, and the message names the two lines that are enough.
+#   Letters: a path that a rule or a scope meets only when large and small letters are taken as equal is added to it; to a rule only if some rule meets that path as it is written. So letters can raise a class or add an article, and never the other way round. Equal is meant as Unicode folds letters, so the German sharp s is taken for ss too; that only asks for more. The path stands there as a pattern; where it would so meet another changed path that this rule or scope does not meet, as a file at the root named docs would meet app/docs, the evaluation is refused and the message names that path (any message is cut at 200 signs, as before).
+#   An article without evidence_required has a deterministic check, and no such check runs in another project yet; the provenance names these articles.
+# WHAT GETS STRICTER FOR EVERY PROJECT, this one among them: an evaluation of a task that changed .aieos/project.yaml or .aieos/constitution.yaml, in any letters, is refused, also where that change is the first that puts rules there (D-12029 (5), D-12030 (5)). In this repository every task contract forbids these paths, and no evaluated task of the past changed one: the replay of the real records passes. Also, .aieos/project.yaml is now looked at here: where it cannot be read, holds at its left edge a key that AIEOS does not know, or a line on parts without rules, an evaluation is refused; on the base nobody looked.
+# WHAT GETS MILDER: for gov-AIEOS nothing. For another project that holds no copy of the files of gov-AIEOS nothing is asked for less: it got no evaluation. A project copied from gov-AIEOS with its policy files and then given rules of its own was judged by the copied profiles and is now judged by its own rules and by the defaults of the assurance model; it loses the delegation and every automatic acceptance with them, and high and critical get no decision at all. An article of gov-AIEOS that its own constitution does not hold is no longer asked for there: that is what the rules of its own mean.
+# WHAT CHANGES IN THE TESTS FOR THEIR TIME (DEF-0277), where a module gave no result within the local 110 seconds on a slow day:
+#   tests/integration/test_decision_replay_real_record*.py: four parts in place of three. test_decision_replay_historical_record.py: two parts in place of one. Each part checks that the parts together are all records.
+#   tests/integration/test_base_inputs_repo.py stays one module: its time went into Git, 1436 starts, of which 1073 were equal to an earlier one. An equal read is now made once, as in the replay modules, so a split would mend nothing more.
+#   By script: the same 43 records of the entry and the same 18 of the older engine are replayed as before, and the same 17 test names stand in the modules. No replay is left out or made smaller, and no time limit is raised. Seconds of each module by itself, the middle one of three rounds on the scratch draft: test_base_inputs_repo*.py 5.4, before 18.1; test_decision_replay_historical_record*.py 10.6 and 7.9, before 17.1; test_decision_replay_real_record*.py 14.1 and 10.2 and 7.5 and 7.3, before 16.6 and 11.7 and 9.6. In a whole suite of six at once they take longer and vary much from hour to hour. The first part of the real records gains least; it holds further tests that are not split.
+# WHAT CHANGES, by file: 13 paths. evaluation_sources.py and project_constitution.py (one new function, evidence_of) below src; one docstring each in project_rules.py and evaluate_command.py, which would be untrue from this task on, with one sentence more in the first (DEF-0265); and 9 test modules, two of them new.
+# FILES LEFT ALONE: evaluation.py, evaluation_derive.py, evaluation_policy.py, eval_inputs.py, governor.py, decision_replay.py, scope_drift.py, scope_reconcile.py, scope_review.py, project_parts.py, launcher.py, cli.py, and the list of evidence-defining paths: every module that the loader now imports is in that list already, and the test that says so passes.
+# THE SCOPE STEP OF THE CI workflow (DEF-0254): untouched. It still reads a write path without a folder as that name in any folder, and no launch in another project for a contract with such a write path comes before it is put right, by a decision of its own.
+# THE WALK: no stand-in of the walk (the plan, section 3) falls away by this task: a made-up project that does not hold governor.py still gets no evaluation.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. By a run of all of them over the draft's src in scratch these fail, since they pin the imports of the module or count its reads: in tests/unit/test_evaluation_sources.py test_a_hundred_entities_are_taken_and_a_hundred_and_one_refused_before_a_read, test_every_rev_parse_of_a_load_with_a_read_names_the_policy_ref, test_the_call_form_with_no_read_uses_gitread_run_for_the_files_and_for_the_walk, test_the_imports_are_a_subset. Any other failing base test is a stop.
+# EVALUATOR PATHS: the paths below src and the unit tests match the evaluator lists of the workflow, so the push is reported as an evaluator change. Nothing under .github/ changes.
+# GENESIS: no path of the write set is named in docs/genesis/genesis-charter-v9.md.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'evaluation_sources|evaluate_command|project_constitution|project_rules|load_sources|evidence_of|test_base_inputs_repo|test_decision_replay_historical_record|test_decision_replay_real_record|TASK-402' -- 'docs/Deferred/DEF-*.md'; 22 files, sha256 of that list c6842408a09ca38ff20f30a9c2d2dc49aee3ee20d4081be9b1f346b829f25626; 9 of them open.
+#   DEF-0055: not taken (3): it names evaluate_command.py only for a line that calls the evaluation; its points need a general state projection and the caller's data.
+#   DEF-0100: not taken (4): what it says of project_constitution.py is the scope of an article in prose, which no task needs; the observed read-set waits for a measurement.
+#   DEF-0137: not taken (5): its point on the names of the replay modules is done (TASK-386), and the new modules keep to it; the branches it names stay.
+#   DEF-0165: not taken (5): wordings in evaluate_command.py at two other places; the item stays open either way. They go with the clean-up of small items.
+#   DEF-0185: not taken (4): it waits for a change of the evaluate command's entry in cli.py or of the list of evidence-defining paths; neither changes.
+#   DEF-0194: not taken (4): this is the first task that gives another project sources, which its "Resume when" names, and it was looked at for that. There each class has no automatic acceptance, so the list of that item is never asked; it is due when such a project gets one.
+#   DEF-0265: taken in part (AC5): point (2) of the entry on TASK-398, one sentence of project_rules.py on what "absent" is. Point (3) stands in resume_log_inputs.py, which does not change, and the rest in other files.
+#   DEF-0271: taken in part (AC1 to AC3): the rules and the constitution of another project in the evaluation, and the refusal of a change of them. Left there: the scope drift and its review, the file that no part names, the person's review of a marked part, patterns with many stars, the two messages, links and submodules, the store behind a link, a file at the root that has the name of a folder, a mark that a start misses for a path in other letters, a contract that lists an article which the project's constitution does not hold, and the evaluation's repository, CI and governor; and the small points that the item dates for task 6 in risk-rules-gov-aieos.md, scope_reconcile.py, base_inputs.py and the specifications 4 and 7, since none of these files changes here.
+#   DEF-0277: taken (AC4): all three places. Whether the item is done is ruled at the acceptance, by the times of the suite.
+# TOUCH LIST (point (6) (b)): the items above; specification 2 sections 7.3 and 10b and specification 7 section 3, which say that a product project's sources are not specified or not built, by a revision after the landing.
+# BATCH (point (6) (c)): the second accepted task of batch 40, if it is accepted.
+# PLANTED FAULTS (AC5), each seen by the test module that the script names for it, on the scratch draft, 25 in all: the rules of the project are not looked for; a refused file goes on; a file that was not read has the reason of the form; the key that nothing reads is passed over; a missing constitution goes on; the second file is not in the provenance; the articles without evidence are not told; the delegation of gov-AIEOS holds; a class is taken without the person; medium asks for the unit tests alone; low asks for nothing; an article without a scope is for no path; letters raise no class; letters give a class to a path that no rule meets; letters add no article; a path that letters add reaches another changed path; a path that the rule meets itself is refused; a change of the rules in other letters is taken; a change of the constitution is taken; a change of the rules is taken where there are none yet; words of a rule count as evidence; two modules replay the same half; two modules replay the same quarter; a module counts one part too few; a record of the older engine is left out.
+# EARLY READING: before this contract two readers, one of another model, read its draft and the draft of the code whole. What they found is mended in both or told in the decision that approves this contract. It is no evidence for an acceptance.
+# SIZE (rule 15): by script on the scratch draft: outside tests 4 files, 136 added and 19 removed lines, 155 changed lines. Tests: 9 files, 515 added and 51 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: high, risk high, by the rules of the base for every path. The change touches the evaluator (GOV-003). owner_kept_act is false: no secret, token, setting or permission; no path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high; no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: dated lines on DEF-0194, DEF-0265, DEF-0271 and DEF-0277; the roadmap. Then, its own decision, the revision of specifications 2 and 7.
+# KNOWN LIMITS: (1) An evaluation in another project still ends with a refusal, at governor.py ("src is missing"), unless the project itself holds that file with the hash that its CI pins. (2) That an article counts for some types of task only is not read, so it counts for each task; that asks for more. (3) A name with many stars in a pattern can take very long (DEF-0271); so can a changed path with such a name, where letters add it. (4) A file that no rule meets has no class and the evaluation gives no decision for it; letters alone give it none. (5) The keys autonomy and auto_accept of a project's file are not read: nothing is accepted automatically there whatever they say, and no message says so. (6) The evidence of an article is a list of words that nothing bounds, so a misspelt type is asked for and never found. (7) The scope drift and its review still read the fixed rules of gov-AIEOS (DEF-0271). (8) That a person reviews a marked part is not asked for by name; such a change gets no decision at all. (9) The times of the split modules are measured and no test holds them. (10) An article whose check is deterministic has no evidence_required, so nothing is asked for it, as in gov-AIEOS, and no check of it runs in another project: a change that breaks it is not seen by this. The provenance names these articles. It is to be settled with the project's own checks (task 6b), before an evaluation there can end in an acceptance. (11) A project whose rules file is missing, stands under another name or in other letters, or names no rule (an empty file, or one with adapters alone), states no rules for AIEOS, so "absent" holds as on the base: if it also holds the copied files of gov-AIEOS, those are used, and a constitution.yaml beside them is not looked at. (12) The evidence comparison knows the evidence-defining paths of gov-AIEOS alone. In another project the flag it sets has no effect yet: both places of the governor that read it need the delegation, which is off there. (13) An article that asks for ai_review can get none there, since the governor counts that record only under the delegation, and the command makes no record of a person's review; such a change stays without enough evidence. This is the strict side; it is to be settled before the first small program is evaluated. (14) Where a contract names a path in its intent_versions, the decision matrix of gov-AIEOS is looked for in the evaluated project, and without it the evaluation is refused, reason intent; this goes with tasks 6b and 6c.
+task: TASK-402
+contract_version: v1
+task_type: implementation
+objective: >-
+  When a project states risk rules of its own, the evaluation of one of its tasks takes the class, the profile and the
+  articles from that project's own files and not from those of gov-AIEOS, and gives nobody the right to decide in the
+  person's place. Rules out of form, and a constitution that is out of form or missing beside stated rules, are refused,
+  and never a silent return to the rules of gov-AIEOS; and no task is evaluated that changed the rules it is judged by.
+  For gov-AIEOS nothing gets milder. Beside it, the three groups of slow test modules are made short, with the same
+  records and the same tests.
+traces_to:
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/pre-genesis/assurance-model.md
+  - docs/Deferred/DEF-0271-aieos-evaluate-reads-one-fixed-repository-and-gov-aieos-sources-only.md
+  - docs/Deferred/DEF-0277-two-other-test-modules-come-near-the-local-cap-on-slow-days.md
+input_state:
+  base_commit: b8a050daa192dfdc0e9135cd33101ca097c1392e
+  depends_on: [TASK-398, TASK-401]
+  intent_versions:
+    docs/specs/spec-02-aieos-file-format.md: 4bd068a4dd880bf4bb45b606a8b19f9223cf29e81f00565201913740749df9bc
+    docs/pre-genesis/assurance-model.md: 30d7cf65d27695fae182a1e9c7d9de508552c70f0509c537e9a41da8f02a8ec4
+    docs/Deferred/DEF-0271-aieos-evaluate-reads-one-fixed-repository-and-gov-aieos-sources-only.md: 3b992830d6c2e5f3e0304725bcd1aa1ac573b8b62534313f90159b9effb30d16
+    docs/Deferred/DEF-0277-two-other-test-modules-come-near-the-local-cap-on-slow-days.md: 3813e124eaff00af151c1acf55a3d7a58278df7aec8ecb120a60e25a949dbfaa
+write_set:
+  paths:
+    - src/aieos_bootstrap/evaluate_command.py
+    - src/aieos_bootstrap/evaluation_sources.py
+    - src/aieos_bootstrap/project_constitution.py
+    - src/aieos_bootstrap/project_rules.py
+    - tests/integration/test_base_inputs_repo.py
+    - tests/integration/test_decision_replay_historical_record.py
+    - tests/integration/test_decision_replay_historical_record_2.py
+    - tests/integration/test_decision_replay_real_record.py
+    - tests/integration/test_decision_replay_real_record_2.py
+    - tests/integration/test_decision_replay_real_record_3.py
+    - tests/integration/test_decision_replay_real_record_4.py
+    - tests/unit/test_evaluation_sources.py
+    - tests/unit/test_project_constitution.py
+read_set:
+  paths:
+    - docs/plan/v0.2-plan.md
+    - docs/pre-genesis/CR-001-concept-errata.md
+    - docs/specs/spec-07-cli-and-zero-friction-path.md
+    - docs/specs/evaluation-policy-gov-aieos.md
+    - docs/specs/risk-rules-gov-aieos.md
+    - src/aieos_bootstrap/base_files.py
+    - src/aieos_bootstrap/eval_inputs.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/evaluation_policy.py
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/project_parts.py
+    - src/aieos_bootstrap/scope_reconcile.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      For a policy commit whose .aieos/project.yaml states risk rules in the form of specification 2, with its line on
+      parts, and whose .aieos/constitution.yaml is in form, load_sources gives: risk_rules and policy_version of that file,
+      with the rules of its marked parts and the floor; one article for each that has an evidence_required, with its
+      types, and with the scope "**" where it states none; the profiles of low and medium that assurance-model.md section 5
+      gives as defaults and none for high and critical; no owner-kept rule, no requirement profile but those of the traced
+      ids, no delegation, no automatic acceptance for any class, and level L1. The provenance names the two files by hash
+      and the articles that ask for no evidence. The answer is the same when the policy and the risk rules of gov-AIEOS are
+      there too.
+  - AC2: >-
+      Where project_rules.read answers "absent", the sources and the provenance are those of the base. Where it answers
+      "refused" the loader refuses. It refuses too a project.yaml with rules and the key default_profiles at its left edge,
+      and, where the rules are there, a constitution.yaml that is missing or refused, also when every file of gov-AIEOS is
+      there. The reason is read where one of the two files was not read, rules for the rules and policy for the rest. A
+      project with rules of its own that does not hold governor.py is refused with the reason read.
+  - AC3: >-
+      By governor.derive_inputs over these sources: a path of a marked part is high and has no profile; the floor's
+      critical rule holds; a path that a rule or a scope meets only in other letters gets that rule's class if it is the
+      higher one, and that article, and a path that no rule meets as it is written gets no class. Where a path that is given to a
+      rule or a scope in this way would as a pattern meet another changed path, one that the same rule or scope neither
+      meets as it is written nor is given too, the loader refuses with the reason rules. In every project the loader
+      refuses a task that changed .aieos/project.yaml or .aieos/constitution.yaml, in any letters, also where the policy
+      commit holds no such file; its reason is policy where no step before it refuses.
+  - AC4: >-
+      The replay of the real records stands in four modules and the replay through the older engine in two; by script, at the
+      code commit, the modules together replay the same records as those of the base, each once, and hold the same test
+      names, counted over all these modules, a name that stands in more than one of them once. The text that the parts share is the same in each, and a
+      test wants it. test_base_inputs_repo.py makes an equal read once and keeps its tests and what they compare. No limit
+      of time is raised.
+  - AC5: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address or is over 120 characters; each planted fault of the list above fails the test module
+      named for it; in project_rules.py and evaluate_command.py nothing but the docstring changes, by their syntax trees;
+      the whole suite, one module per run, in a clone, passes; the rule steps, bandit and pyflakes, as the workflow runs
+      them, are clean; the local G0 names TASK-402 and passes its scope.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-402; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside those named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC7: >-
+      Reviews and limits, stated at acceptance: a review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, both of the whole change at the exact commit. Each brief gives the diff of every commit and asks by
+      name: whether a file of another project that is out of form, missing or not read can end in the rules of gov-AIEOS or
+      in less evidence; whether anything of gov-AIEOS gets milder or a past record is judged otherwise; whether a class or
+      an article can be lost by letters; whether a change of a project's own rules can be evaluated; whether anybody can
+      decide there in the person's place; whether a record or a test is lost, weakened or run twice by the split; and
+      whether a sentence says more than the code gives. Each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
