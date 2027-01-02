@@ -11,7 +11,8 @@ the working tree) and gives a mapping with exactly result, blob, articles, block
   commit; findings say why. "Refused" is never read as "absent", so such a file sends no caller to another one.
 ``parse(text)`` does the same for a text, without blob and without the look at folders. ``told(repo, commit, run=None)``
 gives the lines for a person at the start of a session. ``neither(found)`` gives the message for a project that has a
-constitution in neither place. None of them raises an Exception.
+constitution in neither place. ``evidence_of(own)`` gives, for a "present" answer, {id: its evidence_required} of the
+articles that have one (task TASK-402). None of the others raises an Exception.
 
 What a caller does with "absent" is the caller's: resume_log_inputs and base_inputs then read the fixed file of
 gov-AIEOS (scope_reconcile.CONSTITUTION_PATH), since that repository has no constitution.yaml and its past decisions
@@ -29,14 +30,16 @@ advisory), and where wanted ``scope: { paths: ["<pattern>", ...] }``, a pattern 
 ``applicability: { task_types: [<type>, ...] }``. No id is there twice.
 So tool, enforcement and scope.components are refused as any other key is: nothing reads them for another project.
 
-Limits: no check of an article runs in another project, so every article that applies is listed as uncovered and stops
-nothing; an article without a scope is for the whole project and reaches a session only when its contract lists it
+Limits: no check of an article runs in another project, so a start lists every article that applies as uncovered and is
+not stopped by it, while the evaluation of a task asks for its evidence; an article without a scope is for the whole
+project and reaches a session only when its contract lists it
 (specification 3 section 2, check 6), which told says; the types of evidence and of tasks are words that no list bounds
 here, so a misspelt task type makes an article apply to no task and is not told; a scope that meets no file is told and
 refuses nothing, with the limits that project_rules.unmet states; where the look for a folder named alone failed, the
-scope is taken; a file under another name or in another case of its name is a missing one; the evaluation and the
-scope's drift and review do not read this file (DEF-0271, task 6 of piece B); reconcile_values does, for the look at
-each start, and takes an article without a scope for every path there, also one that no contract lists.
+scope is taken; a file under another name or in another case of its name is a missing one; the scope's drift and review
+do not read this file (DEF-0271, task 6 of piece B); reconcile_values does, for the look at each start, and so does
+evaluation_sources, for what the evaluation of a task asks for (task TASK-402): both take an article without a scope for
+every path, also one that no contract lists.
 """
 
 import re
@@ -149,6 +152,13 @@ def told(repo, commit, run=None):
     pairs = [('article ' + name, pattern) for name, pattern in _patterns(own['articles'])]
     return out + (project_rules.unmet_patterns(repo, commit, lambda: pairs,
                                                ('constitution', 'articles', CONSTITUTION_FILE), run) if pairs else [])
+
+
+def evidence_of(own):
+    """{id: [type, ...]} of the articles of a "present" answer that have an evidence_required, by their lines."""
+    form = next(form for name, form, _ in _FIELDS if name == 'evidence_required')
+    found = {a['id']: [form.fullmatch(line) for line in own['blocks'][a['id']].split('\n')] for a in own['articles']}
+    return {name: m.group(1).split(', ') for name, lines in found.items() for m in lines if m is not None}
 
 
 def neither(found):

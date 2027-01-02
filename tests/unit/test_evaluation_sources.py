@@ -19,7 +19,8 @@ from unittest import mock
 
 from aieos_bootstrap import (base_files, base_inputs, eval_inputs, evaluate_command, evaluation,
                              evaluation_derive, evaluation_intake, evaluation_policy, evaluation_sources, eventlog,
-                             gate_records, gitread, governor, intent_map, records, scope_reconcile, writer)
+                             gate_records, gitread, governor, intent_map, project_rules, records, scope_reconcile,
+                             writer)
 
 HERE = pathlib.Path(__file__).resolve()
 ROOT = str(HERE.parents[2])
@@ -458,9 +459,9 @@ class AC2TheTwelveSources(Base):
         timed = [c for c in g.calls if c[2] == base_files.TIMEOUT]
         self.assertTrue(timed)
         revs = [c[1][-1] for c in g.commands('rev-parse')]
-        self.assertEqual(revs[:3], [p, p, p])
-        self.assertTrue(revs[3:])
-        self.assertEqual(set(revs[3:]), {e})
+        self.assertEqual(revs[:4], [p] * 4)  # the look for a project's own rules, then the three files (TASK-402)
+        self.assertTrue(revs[4:])
+        self.assertEqual(set(revs[4:]), {e})
         self.assertTrue(all(c[2] == base_files.TIMEOUT for c in g.commands('rev-parse')))
         walk = [c for c in g.calls if c[2] is None]
         self.assertTrue(walk)
@@ -473,9 +474,9 @@ class AC2TheTwelveSources(Base):
         g, p, e = scenario()
         load(g, p, e)
         calls = [call[1] for call in g.commands('rev-parse')]
-        self.assertEqual(calls[:3], [['rev-parse', '--verify', '--end-of-options', p]] * 3)
-        self.assertTrue(calls[3:])
-        for call in calls[3:]:
+        self.assertEqual(calls[:4], [['rev-parse', '--verify', '--end-of-options', p]] * 4)
+        self.assertTrue(calls[4:])
+        for call in calls[4:]:
             self.assertEqual(call, ['rev-parse', '--verify', '--end-of-options', e])
 
     def test_the_task_change_is_the_union_of_the_commits_sorted_without_duplicate(self):
@@ -1372,7 +1373,7 @@ class AC3TheIntentStep(Base):
         g, p, e = intent_scenario(traced=traced)
         detail = self.refused(load(g, p, e), 'intent')
         self.assertIn('100', detail)
-        self.assertEqual([c[1][-1] for c in g.commands('rev-parse')].count(p), 3)
+        self.assertEqual([c[1][-1] for c in g.commands('rev-parse')].count(p), 4)
 
     def test_a_decision_matrix_that_is_not_read(self):
         g, p, e = intent_scenario()
@@ -1463,6 +1464,145 @@ class AC3TheIntentStep(Base):
         self.assertNotEqual(made['refusal']['reason'], 'gap', made['refusal'])
 
 
+OWN_RULES, OWN_ARTICLES = ES.OWN_FILES
+RULES = ('policy_version: v7\nrisk_rules:\n  - match: { paths: ["docs/**", "*.md"] }\n    risk: low\n'
+         '  - match: { paths: ["**/*.py"] }\n    risk: medium\n'
+         '  - match: { paths: ["app/Pay/**"] }\n    risk: critical\n')
+PARTS = 'parts: []\n'
+MARKED = ('parts:\n  - id: door\n    folder: "app"\n    paths: ["app/door/**"]\n    languages: []\n    tools: []\n'
+          '    tags: ["auth"]\n')
+ARTICLES = ('version: v2\nconstitution:\n  - id: INV-001\n    category: correctness\n    rule: "One"\n'
+            '    check: judgment\n    evidence_required: [human_review, ai_review]\n    severity: blocking\n'
+            '  - id: SEC-002\n    category: security\n    rule: "Two"\n    check: partial\n'
+            '    evidence_required: [property_test]\n    severity: blocking\n    scope: { paths: ["app/Core/**"] }\n'
+            '  - id: SEC-003\n    category: security\n    rule: "evidence_required: [lint]"\n    check: deterministic\n'
+            '    severity: blocking\n')
+
+
+class TheOwnFilesOfAProject(Base):
+    """TASK-402: a project that states rules of its own is judged by them and by its own constitution."""
+
+    def own(self, rules=RULES + PARTS, articles=ARTICLES, changed=('app/x.py',), **more):
+        files = {OWN_RULES: rules, OWN_ARTICLES: articles, GOVERNOR: REAL[GOVERNOR]}
+        files.update(more.pop('files', {}))
+        return load(*scenario(files={k: v for k, v in files.items() if v is not None}, changed=changed), **more)
+
+    def risk(self, answer):
+        """The class and the profile that the governor derives from the sources for the changed paths."""
+        values = {k: v for k, v in answer['sources'].items() if k != 'intent_versions'}
+        got = governor.derive_inputs(dict(values, changed_paths=answer['changed_paths'], contract={
+            'traces_to': ['G1'], 'risk': 'low', 'owner_kept_act': False, 'verification_plan': ['G1']}))
+        return got['risk'], got['evidence_profile']
+
+    def test_the_sources_of_a_project_with_rules_of_its_own(self):
+        """TASK-402 AC1: the twelve sources in their order, no level, and the provenance of the two files."""
+        a = self.own()
+        self.assertEqual((a['result'], list(a['sources'])), ('present', list(KEYS)), a['findings'])
+        s = a['sources']
+        text = project_rules.rules_text(RULES + PARTS)['text']
+        self.assertEqual(s['risk_rules'], scope_reconcile.rules_from_policy(text))
+        self.assertEqual((s['policy_version'], s['level_version']), ('v7', 'L1:v7'))
+        self.assertEqual(s['articles'], [
+            {'id': 'INV-001', 'scope': ['**'], 'evidence_required': ['human_review', 'ai_review']},
+            {'id': 'SEC-002', 'scope': ['app/Core/**'], 'evidence_required': ['property_test']}])
+        fixed = evaluation_policy.read_evaluation_policy(REAL[POLICY])['sources']['default_profiles']
+        self.assertEqual(s['default_profiles'], {k: fixed[k] for k in ('low', 'medium')})
+        self.assertEqual((s['owner_kept_rules'], s['requirement_profiles'], s['delegation']), ([], [], False))
+        self.assertEqual(s['auto_accept'], dict.fromkeys(('low', 'medium', 'high', 'critical'), False))
+        prov = a['provenance']
+        self.assertEqual([x.get('path') for x in prov[:4]], [OWN_RULES, OWN_ARTICLES, None, GOVERNOR])
+        self.assertEqual(prov[0]['sha256'], hashlib.sha256((RULES + PARTS).encode('utf-8')).hexdigest())
+        self.assertEqual(prov[1]['sha256'], hashlib.sha256(ARTICLES.encode('utf-8')).hexdigest())
+        self.assertEqual((prov[2]['source'], prov[2]['ids']), ('articles', ['SEC-003']))
+
+    def test_the_files_of_this_repository_give_nothing_there(self):
+        """TASK-402 AC1: with the policy and the risk rules of gov-AIEOS beside them the answer is the same one, so no
+        delegation and no profile comes from them; and without articles there is no note."""
+        both = self.own(files={POLICY: REAL[POLICY], RISK: REAL[RISK]})
+        self.assertEqual(both['sources'], self.own()['sources'])
+        self.assertNotIn(POLICY, [x.get('path') for x in both['provenance']])
+        a = self.own(articles='version: v1\nconstitution: []\n')
+        self.assertEqual((a['result'], a['sources']['articles']), ('present', []))
+        self.assertEqual([x for x in a['provenance'] if x.get('source') == 'articles'], [])
+
+    def test_a_policy_file_without_rules_leaves_the_fixed_files_in_force(self):
+        """TASK-402 AC2: with a policy file that names neither key the answer is the one without that file."""
+        text = file_text(OWN_RULES)
+        self.assertEqual(project_rules.rules_text(text)['result'], 'absent')
+        a, b = load(*scenario(files=dict(REAL, **{OWN_RULES: text}))), load()
+        self.assertEqual(a['sources'], b['sources'])
+        kept = [[{k: v for k, v in x.items() if k not in ('commit', 'evaluated_commit')} for x in y['provenance']]
+                for y in (a, b)]
+        self.assertEqual(kept[0], kept[1])
+        self.assertTrue(all('sha256' in x for x in kept[0][:3]), kept[0])
+
+    def test_what_is_refused_is_never_read_as_absent(self):
+        """TASK-402 AC2: with every fixed file there, rules out of form, rules below the floor, no line on parts, a key
+        that nothing reads and a constitution that is missing or out of form are each refused."""
+        for name, rules, articles, reason in (
+                ('out of form', RULES.replace('    risk: low', '    risk: none') + PARTS, ARTICLES, 'rules'),
+                ('below the floor', RULES.replace('"*.md"', '"app/**"') + PARTS, ARTICLES, 'rules'),
+                ('no line on parts', RULES, ARTICLES, 'rules'),
+                ('both keys misspelt', RULES.replace('version:', 'versio:').replace('rules:', 'rule:'), ARTICLES,
+                 'rules'),
+                ('a profile of its own', RULES + PARTS + 'default_profiles:\n  low: []\n', ARTICLES, 'policy'),
+                ('no constitution', RULES + PARTS, None, 'policy'),
+                ('a constitution out of form', RULES + PARTS, 'x', 'policy')):
+            with self.subTest(name):
+                fixed = dict(REAL, **{scope_reconcile.CONSTITUTION_PATH: 'x'})
+                self.assertIn(writer.STATE_DIR, self.refused(self.own(rules, articles, files=fixed), reason))
+
+    def test_an_own_file_that_is_not_read_is_refused_as_read(self):
+        """TASK-402 AC2: bytes that are no UTF-8 in either file are refused as a file that was not read."""
+        for path in (OWN_RULES, OWN_ARTICLES):
+            with self.subTest(path):
+                self.assertIn(path, self.refused(self.own(files=dict(REAL, **{path: b'\xff\xfe\x00'})), 'read'))
+
+    def test_a_project_without_the_governor_is_refused_there(self):
+        """TASK-402 AC2: what judges is still looked for in the project, so another project gets no evaluation yet."""
+        self.assertIn('src is missing', self.refused(self.own(files={GOVERNOR: None}), 'read'))
+
+    def test_the_class_and_the_evidence_that_follow(self):
+        """TASK-402 AC3: what the governor derives: a marked part is high, which has no profile; the floor holds;
+        letters raise a class and add an article and give no class to a path that no rule meets as it is written."""
+        one = [{'dimension': 'functional', 'evidence_types': ['unit_test']},
+               {'dimension': 'architecture', 'evidence_types': ['deterministic_rule']},
+               {'dimension': 'INV-001', 'evidence_types': ['human_review', 'ai_review']}]
+        core = one + [{'dimension': 'SEC-002', 'evidence_types': ['property_test']}]
+        for changed, rules, want in (
+                (('app/x.py',), PARTS, ('medium', one)),
+                (('app/Core/x.py',), PARTS, ('medium', core)), (('app/core/x.py',), PARTS, ('medium', core)),
+                (('app/Pay/x.py',), PARTS, ('critical', None)), (('app/pay/x.py',), PARTS, ('critical', None)),
+                (('app/door/x.py',), MARKED, ('high', None)), (('app/Door/x.py',), MARKED, ('high', None)),
+                (('app/door/x.py',), PARTS, ('medium', one)),
+                (('app/Contracts/x.py',), PARTS, ('critical', None)),
+                (('Docs/x.txt',), PARTS, (None, None)), (('app/pay/x.txt',), PARTS, (None, None)),
+                (('docs/a.txt', 'app/pay/x.py'), PARTS, ('critical', None))):
+            with self.subTest(changed, rules=rules):
+                self.assertEqual(self.risk(self.own(RULES + rules, changed=changed)), want)
+
+    def test_letters_reach_no_other_changed_path(self):
+        """TASK-402 AC3: a path at the root or with stars in its name, met by a rule only in other letters, would as a
+        pattern meet another changed path that this rule does not meet: refused. Without that other path it is not."""
+        rule = '  - match: { paths: [%s] }\n    risk: %s\n'
+        rules = RULES + rule % ('"Lib/**", "Kit/**", "Pot/**", "pot/a/x.c"', 'critical')
+        rules += rule % ('"lib/**", "kit/*/x.c", "pot/**"', 'medium') + PARTS
+        self.assertEqual(self.risk(self.own(rules, changed=('pot/*/x.c', 'pot/a/x.c')))[0], 'critical')
+        for own, other in (('lib', 'app/lib'), ('kit/**/x.c', 'kit/a/b/x.c')):
+            with self.subTest(own):
+                self.assertIn(other, self.refused(self.own(rules, changed=(own, other)), 'rules'))
+                self.assertEqual(self.risk(self.own(rules, changed=(own, 'app/x.py')))[0], 'critical')
+
+    def test_a_change_of_the_rules_or_of_the_constitution_is_refused(self):
+        """TASK-402 AC3: in a project with rules of its own and in this repository, in any letters, and also when it is
+        the change that first puts rules there; a file beside them is no such change."""
+        for path in (OWN_RULES, OWN_ARTICLES, OWN_RULES.upper(), OWN_ARTICLES.replace('c', 'C')):
+            with self.subTest(path):
+                self.assertIn(path, self.refused(self.own(changed=('app/x.py', path)), 'policy'))
+                self.assertIn(path, self.refused(load(*scenario(changed=(path,))), 'policy'))
+        self.assertEqual(self.own(changed=(OWN_RULES + '.txt',))['result'], 'present')
+
+
 class AC7TheModule(unittest.TestCase):
     def tree(self):
         return ast.parse(SRC.read_bytes().decode('utf-8'))
@@ -1477,7 +1617,7 @@ class AC7TheModule(unittest.TestCase):
                 names.update(a.name for a in node.names)
         self.assertLessEqual(names, {'hashlib', 'json', 're', 'base_files', 'base_inputs', 'evaluation',
                                      'evaluation_derive', 'evaluation_policy', 'gitread', 'intent_files', 'intent_map',
-                                     'scope_reconcile'})
+                                     'scope_reconcile', 'governor', 'project_constitution', 'project_rules'})
 
     def test_no_name_of_a_process_a_file_or_a_dynamic_call(self):
         banned = {'open', 'eval', 'exec', 'compile', 'input', 'breakpoint', '__builtins__', '__import__'}

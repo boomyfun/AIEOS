@@ -1,9 +1,11 @@
-"""The loader of the evaluation sources (task TASK-158; BT3b-2c-1 of DEF-0136 and DEF-0152; decisions D-7059 to D-7078).
+"""The loader of the evaluation sources (task TASK-158; BT3b-2c-1 of DEF-0136 and DEF-0152; decisions D-7059 to D-7078;
+the own files of another project: task TASK-402, DEF-0271).
 
 Three public functions. The module starts no process of its own, opens no file, reads no clock, no environment and no
 network, and writes nothing. It reads the repository only through base_files.read_file, through base_inputs.contract_at
 and through the two helpers of evaluation that evaluate_task uses for the task's change (evaluation._task_commits and
-evaluation._changed_paths, and evaluation._Stop which they raise); the seam read (default gitread.run) is passed to all
+evaluation._changed_paths, and evaluation._Stop which they raise) and, for a project's own files, through
+project_rules.read and project_constitution.read (below); the seam read (default gitread.run) is passed to all
 of them.
 
 load_sources(repo, policy_ref, evaluated_commit, task_id, ci_logs, read=None, max_commits=1000, *, pin=None) returns a
@@ -65,10 +67,41 @@ scope_reconcile.rules_from_policy gives them, {match, class}; a rule out of form
 refuse the whole read. governor.py gives ruleset_version by evaluation_derive.ruleset_version, checked against the pin.
 For these three files a missing file and a refused read are ONE refusal, reason read.
 
+A project with rules of its own (task TASK-402). Before the three files project_rules.read looks for them in
+project.yaml of the project-state directory at policy_ref. "absent", as in gov-AIEOS, goes on as said above. "refused"
+refuses, with the reason rules, or read where the file was not read, and is never taken for "absent". "present" means
+that neither the policy file nor the risk-rules file of gov-AIEOS is read, though they may be there, and that the
+sources are these:
+- policy_version and risk_rules from project.yaml, with the rules of its marked parts and the floor; a file with the key
+  default_profiles is refused, since nothing reads that key yet and it can ask for more than is asked here;
+- articles from constitution.yaml, each that has an evidence_required, one without a scope for every path; a file that
+  is out of form or missing refuses with the reason policy, also where the constitution of gov-AIEOS is there, and one
+  that was not read with the reason read;
+- default_profiles for low and medium, as assurance-model.md section 5 gives them to every project. What high and
+  critical ask for in another project is open (CR-001 E10), so a change of such a class has no profile and gets no
+  decision;
+- owner_kept_rules [], requirement_profiles [] before the traced ids, delegation False and auto_accept False for each
+  class, so that nobody decides in the person's place. No levels, so each class is at L1.
+Large and small letters: each scope, and each rule for a path that some rule meets as it is written, gets the changed
+paths that it meets only when letters are taken as equal; so that can raise a class or add an article, never the other
+way. A path stands there as a pattern, and one at the root, or with a star in its name, can meet other paths too: where
+it would so meet a changed path that the rule or the scope does not meet, the load is refused with the reason rules.
+In provenance the two files take the place of the policy file and the risk-rules file, and where articles ask for no
+evidence, since their check is deterministic, a note with their ids follows: no check of them runs in another project.
+Limits: governor.py is still read in the evaluated project and checked against the pin, so the evaluation of a project
+that does not hold it ends there with the reason read (task 6 of piece B of docs/plan/v0.2-plan.md); the decision matrix
+of gov-AIEOS is looked for there too where a contract names a path in its intent_versions; an article's applicability by
+the type of the task is not read, so it then counts for each task; a name with many stars in a pattern can take very
+long (DEF-0271).
+In every project a change of project.yaml or constitution.yaml in the project-state directory, in any letters, is
+refused with the reason policy, also when it is the change that first puts rules there; this is asked right after the
+task's change is known.
+
 F1, by name: evaluation_derive.plain_data_problem assumes tree-shaped input; it keeps no identity of the containers it
-walks. This module meets that by construction: every value it passes on is a fresh result of a text parser, never a
-container that a caller gave or that two sources share. One exception: rules_from_policy copies its refused rule with a
-shallow copy, so such copies share one list; no such copy is passed on, because a refused rule refuses the read.
+walks. This module meets that by construction: every value it passes on is a fresh result of a text parser or is made
+in _own, never a container that a caller gave or that two sources share. One exception: rules_from_policy copies its
+refused rule with a shallow copy, so such copies share one list; no such copy is passed on, because a refused rule
+refuses the read.
 
 pinned_governor(ci_logs) returns {value, findings}: the pinned hash of governor.py that the CI printed as the echo of the
 job environment, in the saved logs of gh run view --log (job TAB step TAB timestamp and message). Every log must be in
@@ -96,14 +129,18 @@ from aieos_bootstrap import evaluation
 from aieos_bootstrap import evaluation_derive
 from aieos_bootstrap import evaluation_policy
 from aieos_bootstrap import gitread
+from aieos_bootstrap import governor
 from aieos_bootstrap import intent_files
 from aieos_bootstrap import intent_map
+from aieos_bootstrap import project_constitution
+from aieos_bootstrap import project_rules
 from aieos_bootstrap import scope_reconcile
 
 POLICY_PATH = 'docs/specs/evaluation-policy-gov-aieos.md'
 RISK_PATH = scope_reconcile.POLICY_PATH
 GOVERNOR_PATH = 'src/aieos_bootstrap/governor.py'
 DM_PATH = 'docs/pre-genesis/decision-matrix.md'
+OWN_FILES = (project_rules.POLICY_FILE, project_constitution.CONSTITUTION_FILE)
 JOB = 'checks'
 _MAX_ENTITIES = 100
 _COMMIT = re.compile(r'[0-9a-f]{40}')
@@ -320,15 +357,73 @@ def _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance, profi
     return dict(versions), note
 
 
+def _stated(answer, reason):
+    """The answer of a reader of a project's own file unless it is refused; the reason is read where its finding begins
+    with what was read and not with the file's path, by which both readers say that the file was not read."""
+    if answer['result'] == 'refused':
+        found = answer['findings'][0]
+        raise _Refuse('read' if found.startswith(('policy: ', 'constitution: ')) else reason, found)
+    return answer
+
+
+def _own(repo, policy_ref, read, provenance):
+    """(the text of the risk rules, the sources of _POLICY_KEYS) of a project with rules of its own at policy_ref, or
+    None for one that states none; what is refused, and why these values, is in the module docstring."""
+    rules = _stated(project_rules.read(repo, policy_ref, read), 'rules')
+    if rules['result'] == 'absent':
+        return None
+    policy_text = _read(repo, policy_ref, OWN_FILES[0], read, provenance)
+    if any(line.startswith('default_profiles:') for line in policy_text.splitlines()):
+        raise _Refuse('policy', OWN_FILES[0] + ': the key default_profiles is not read yet, so what it asks for would '
+                                               'not be asked for; take it out')
+    own = _stated(project_constitution.read(repo, policy_ref, read), 'policy')
+    if own['result'] == 'absent':
+        raise _Refuse('policy', OWN_FILES[1] + ' is missing; a project without articles needs two lines there, '
+                                               '"version: v1" and "constitution: []"')
+    _read(repo, policy_ref, OWN_FILES[1], read, provenance)
+    asked = project_constitution.evidence_of(own)
+    silent = [a['id'] for a in own['articles'] if a['id'] not in asked]
+    if silent:
+        why = 'no evidence is asked for: their check is deterministic, and no check of them runs here'
+        provenance.append({'source': 'articles', 'state': why, 'ids': silent})
+    return rules['text'], {
+        'owner_kept_rules': [], 'requirement_profiles': [], 'delegation': False,
+        'articles': [{'id': a['id'], 'scope': ['**'] if a['scope'] is None else list(a['scope']['paths']),
+                      'evidence_required': asked[a['id']]} for a in own['articles'] if a['id'] in asked],
+        'default_profiles': {
+            'low': [{'dimension': 'functional', 'evidence_types': ['build', 'lint']}],
+            'medium': [{'dimension': 'functional', 'evidence_types': ['unit_test']},
+                       {'dimension': 'architecture', 'evidence_types': ['deterministic_rule']}]},
+        'auto_accept': {name: False for name in _RISKS}}
+
+
+def _widened(patterns, paths, changed):
+    """The patterns, and behind them each of the paths that they meet only when large and small letters are taken as
+    equal. Such a path stands there as a pattern; one that so meets another of the changed paths refuses the load."""
+    met = {path for path in changed if any(governor.matches(p, path) for p in patterns)}
+    more = [path for path in paths if path not in met
+            and any(governor.matches(p.casefold(), path.casefold()) for p in patterns)]
+    for path in changed:
+        if path not in met and path not in more and any(governor.matches(p, path) for p in more):
+            raise _Refuse('rules', 'a path that a rule or a scope meets only in other letters would, as a pattern, '
+                                   'meet this one too: ' + path)
+    return patterns + more
+
+
 def _load(repo, policy_ref, evaluated_commit, task_id, ci_logs, read, max_commits, pin):
     why = _argument_error(repo, policy_ref, evaluated_commit, task_id, ci_logs, read, max_commits, pin)
     if why is not None:
         raise _Refuse('argument', why)
     provenance = []
-    policy_text = _read(repo, policy_ref, POLICY_PATH, read, provenance)
-    risk_text = _read(repo, policy_ref, RISK_PATH, read, provenance)
+    own = _own(repo, policy_ref, read, provenance)
+    if own is None:
+        policy_text = _read(repo, policy_ref, POLICY_PATH, read, provenance)
+        risk_text = _read(repo, policy_ref, RISK_PATH, read, provenance)
     governor_text = _read(repo, policy_ref, GOVERNOR_PATH, read, provenance)
-    parsed = evaluation_policy.read_evaluation_policy(policy_text)
+    if own is None:
+        parsed = evaluation_policy.read_evaluation_policy(policy_text)
+    else:
+        risk_text, parsed = own[0], {'result': 'present', 'sources': own[1]}
     if parsed['result'] != 'present':
         finding = parsed['findings'][0]
         line = 'none' if finding['line'] is None else finding['line']
@@ -353,6 +448,9 @@ def _load(repo, policy_ref, evaluated_commit, task_id, ci_logs, read, max_commit
         finding = ruleset['findings'][0]
         raise _Refuse('governor', finding['detail'])
     paths = _walk(repo, task_id, evaluated_commit, read, max_commits)
+    for path in paths:
+        if path.casefold() in OWN_FILES:
+            raise _Refuse('policy', 'the task changes the rules or the constitution of its own project: ' + path)
     sources = {'intent_versions': None}
     for key in _POLICY_KEYS:
         sources[key] = parsed['sources'][key]
@@ -361,6 +459,10 @@ def _load(repo, policy_ref, evaluated_commit, task_id, ci_logs, read, max_commit
     sources['ruleset_version'] = ruleset['value']
     sources['policy_version'] = policy_version
     sources['risk_rules'] = risk_rules
+    if own is not None:
+        met = [path for path in paths if any(governor.matches(m, path) for rule in risk_rules for m in rule['match'])]
+        sources['risk_rules'] = [dict(rule, match=_widened(rule['match'], met, paths)) for rule in risk_rules]
+        sources['articles'] = [dict(a, scope=_widened(a['scope'], paths, paths)) for a in sources['articles']]
     provenance.append(origin)
     profiles = list(sources['requirement_profiles'] or ())
     sources['intent_versions'], note = _intent(repo, policy_ref, evaluated_commit, task_id, read, provenance, profiles)

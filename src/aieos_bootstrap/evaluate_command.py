@@ -61,7 +61,9 @@ A73). It writes only through append and through evaluate_task's append.
 Limits: nothing checks that the base commit is one that the owner or the decision agent trusts; the guard covers only the
 appends of step 7, so with no record left to append step 7 calls nothing and a root without a store is not refused
 there; a refusal in step 7 or 8 may leave records with no decision; the CI texts are the caller's fetch,
-trusted unedited; the sources are those of gov-AIEOS, and with the sources' open gaps a task is refused at step 5.
+trusted unedited; the sources are those of gov-AIEOS or, where a project states rules of its own, that project's (task
+TASK-402), where the governor.py, the decision matrix, the CI and the GitHub repository of gov-AIEOS are still looked
+for, so a project without that governor.py is refused; with the sources' open gaps a task is refused at step 5.
 Limits of the reviews: they are the caller's statement, and nothing checks that a review happened, who wrote the
 file, the models or the decision reference; no record of the class human_authority is made, so a task whose
 owner-kept act is set cannot have its human types met here; a review binds the commit and the intent versions, so

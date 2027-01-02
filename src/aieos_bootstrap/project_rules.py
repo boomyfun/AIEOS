@@ -5,7 +5,8 @@ project the rules are those of its own project.yaml). It reads and refuses; it c
 ``read(repo, commit, run=None)`` reads the policy file at the commit through base_files.read_file (Git's object store,
 never the working tree) and gives a mapping with exactly result, blob, text, findings and parts:
 - "present": the file holds its own rules in the one form below; blob is the file's blob id and text the rules' text;
-- "absent": there is no project-state directory, no policy file in it, or a policy file that names none of the two keys;
+- "absent": there is no project-state directory, no policy file in it, or a policy file that project_parts takes
+  and that names none of the two keys and has no line on parts;
 - "refused": the file was not read, or project_parts refuses it (below), or it names one of the two keys and is not in
   the form, or it is below the floor, or one of its patterns is the path of a folder at the commit; findings say why,
   and for a failed read whether the commit or the file was not read.
@@ -30,7 +31,8 @@ place: a rule that gives low to a pattern that is not for texts is refused here 
 reader gets the floor's own critical rule behind the rules stated when none of them is refused.
 
 What a caller does with "absent" is the caller's: resume_log_inputs and launcher.run_task then read the fixed file of
-gov-AIEOS (scope_reconcile.POLICY_PATH), as before task TASK-383: the self-build's policy file names neither key;
+gov-AIEOS (scope_reconcile.POLICY_PATH), as before task TASK-383: the self-build's policy file names neither key; so
+does evaluation_sources with the three fixed files of an evaluation (task TASK-402);
 launcher.start, which reads the rules here only to tell its lines on the parts, on their folders and on the patterns
 that meet no file, then tells none of them. A project that has neither file gets no inputs from the first and no class
 from the second, with the message of neither(found).
@@ -72,8 +74,9 @@ names the submodule by its own path and no file in it, but it is told where Git 
 is then not in the list (_files); letters are compared as they are written; for the
 start check "docs/**" covers what is below a folder docs and no file of that name (covering; task TASK-388), while the
 lines told here, aieos run, the evaluation and scope drift read it as covering such a file too; no reader takes a list
-of non-task paths from a project's policy file; the evaluation, scope drift and its review still read the fixed file
-only (DEF-0271); a policy file under another name or in another case of its name is a missing one; a file is judged by
+of non-task paths from a project's policy file; scope drift and its review still read the fixed file only (DEF-0271),
+while the evaluation reads the rules here since task TASK-402 (evaluation_sources);
+a policy file under another name or in another case of its name is a missing one; a file is judged by
 its lines and letters, not as YAML, so one that only speaks of risk rules in another value is refused too, and rules
 or a version in the form inside a quoted text are taken as they stand; "absent" sends a project without rules of its own
 to the fixed path of gov-AIEOS, so a project should state its rules.

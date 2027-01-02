@@ -36,6 +36,15 @@ class TheForm(unittest.TestCase):
         got = project_constitution.parse(NONE)
         self.assertEqual((got['result'], got['articles'], got['blocks']), ('present', [], {}))
 
+    def test_the_evidence_that_the_articles_ask_for(self):
+        """TASK-402 AC1: the types of each article that has an evidence_required, in their order, and no other
+        article, also where a rule holds such words."""
+        text = GOOD.replace('No password in a file', '    evidence_required: [lint]')
+        got = project_constitution.parse(text)
+        self.assertEqual(got['result'], 'present')
+        self.assertEqual(project_constitution.evidence_of(got), {'INV-001': ['human_review', 'ai_review']})
+        self.assertEqual(project_constitution.evidence_of(project_constitution.parse(NONE)), {})
+
     def test_a_rule_is_a_text_in_any_language(self):
         """TASK-385 AC1: a rule in letters of another script is taken and stands in its block as it is written."""
         rule = ''.join(chr(c) for c in (0x110, 0x1EB7, 0x63, 0x20, 0x4E2D, 0x20, 0x639))

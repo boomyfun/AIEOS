@@ -13,7 +13,7 @@ from aieos_bootstrap import base_files, decision_replay, gitread
 
 PART = 2
 # ---- from here to the closing line the text is the same in each part (TASK-381)
-PARTS = 3  # the number of these modules; together they replay each decision record that the entry replays
+PARTS = 4  # the number of these modules; together they replay each decision record that the entry replays
 ROOT = str(pathlib.Path(__file__).resolve().parents[2])
 PIN = '798b0e6f19b4316f428655992f618fa003453026c8c4632b9567439c473af5d7'
 # the engine that wrote the older decision.execution records, given as its copy (task TASK-294; DEF-0221 (ii))
