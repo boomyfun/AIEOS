@@ -12,7 +12,7 @@ the working tree) and gives a mapping with exactly result, blob, articles, block
 ``parse(text)`` does the same for a text, without blob and without the look at folders. ``told(repo, commit, run=None)``
 gives the lines for a person at the start of a session. ``neither(found)`` gives the message for a project that has a
 constitution in neither place. ``evidence_of(own)`` gives, for a "present" answer, {id: its evidence_required} of the
-articles that have one (task TASK-402). None of the others raises an Exception.
+articles that have one (task TASK-402); for another answer it can raise. None of the others raises an Exception.
 
 What a caller does with "absent" is the caller's: resume_log_inputs and base_inputs then read the fixed file of
 gov-AIEOS (scope_reconcile.CONSTITUTION_PATH), since that repository has no constitution.yaml and its past decisions

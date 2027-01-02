@@ -81,7 +81,9 @@ sources are these:
   critical ask for in another project is open (CR-001 E10), so a change of such a class has no profile and gets no
   decision;
 - owner_kept_rules [], requirement_profiles [] before the traced ids, delegation False and auto_accept False for each
-  class, so that nobody decides in the person's place. No levels, so each class is at L1.
+  class, so that nobody decides in the person's place. An owner-kept rule only takes a change from the decision agent
+  and from automatic acceptance; both are off here, so the governor decides the same with such a rule and without one.
+  No levels, so each class is at L1.
 Large and small letters: each scope, and each rule for a path that some rule meets as it is written, gets the changed
 paths that it meets only when letters are taken as equal; so that can raise a class or add an article, never the other
 way. A path stands there as a pattern, and one at the root, or with a star in its name, can meet other paths too: where
@@ -94,12 +96,12 @@ of gov-AIEOS is looked for there too where a contract names a path in its intent
 the type of the task is not read, so it then counts for each task; a name with many stars in a pattern can take very
 long (DEF-0271).
 In every project a change of project.yaml or constitution.yaml in the project-state directory, in any letters, is
-refused with the reason policy, also when it is the change that first puts rules there; this is asked right after the
-task's change is known.
+refused, also when it is the change that first puts rules there. This is asked right after the task's change is known,
+and the reason is policy where no step before it refuses.
 
 F1, by name: evaluation_derive.plain_data_problem assumes tree-shaped input; it keeps no identity of the containers it
 walks. This module meets that by construction: every value it passes on is a fresh result of a text parser or is made
-in _own, never a container that a caller gave or that two sources share. One exception: rules_from_policy copies its
+here, never a container that a caller gave or that two sources share. One exception: rules_from_policy copies its
 refused rule with a shallow copy, so such copies share one list; no such copy is passed on, because a refused rule
 refuses the read.
 

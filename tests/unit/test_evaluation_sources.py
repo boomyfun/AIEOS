@@ -102,6 +102,8 @@ class Git:
             for name, value in d.items():
                 if isinstance(value, dict):
                     entries.append(('040000', 'tree', make(value), name))
+                elif isinstance(value, tuple):
+                    entries.append((value[0], 'blob', self.put('blob', value[1]), name))
                 else:
                     data = value if isinstance(value, bytes) else value.encode('utf-8')
                     entries.append(('100644', 'blob', self.put('blob', data), name))
@@ -1601,6 +1603,53 @@ class TheOwnFilesOfAProject(Base):
                 self.assertIn(path, self.refused(self.own(changed=('app/x.py', path)), 'policy'))
                 self.assertIn(path, self.refused(load(*scenario(changed=(path,))), 'policy'))
         self.assertEqual(self.own(changed=(OWN_RULES + '.txt',))['result'], 'present')
+
+    def test_an_own_file_that_is_a_link_or_a_folder_is_refused_as_read(self):
+        """TASK-402 AC2: a link or a folder in the place of either file is never taken for a missing file."""
+        for path in (OWN_RULES, OWN_ARTICLES):
+            for there in (('120000', b'other.yaml'), {'x': 'x'}):
+                with self.subTest(path, there=there):
+                    self.assertIn(path, self.refused(self.own(files=dict(REAL, **{path: there})), 'read'))
+
+    def test_letters_outside_ascii_are_taken_as_equal_too(self):
+        """TASK-402 AC3: a pattern holds letters of ASCII alone and a path may hold others: there a sharp s is taken as
+        two letters s, and a long s as an s."""
+        rules = RULES + '  - match: { paths: ["app/Strasse/**"] }\n    risk: critical\n' + PARTS
+        for changed, want in (('app/stra\u00dfe/x.py', 'critical'), ('app/stra\u00dfse/x.py', 'medium')):
+            with self.subTest(changed):
+                self.assertEqual(self.risk(self.own(rules, changed=(changed,)))[0], want)
+        for path in (OWN_RULES, OWN_ARTICLES):
+            path = path.replace('s/', '\u017f/')
+            with self.subTest(path):
+                self.assertIn(path, self.refused(self.own(changed=(path,)), 'policy'))
+
+    def test_an_owner_kept_rule_would_change_no_decision_there(self):
+        """TASK-402 AC1: no owner-kept rule is given. With nothing delegated the approval of the person counts and that
+        of the decision agent does not, with such a rule for the changed path and without one."""
+        answer = self.own(articles='version: v1\nconstitution: []\n')
+        values = {k: v for k, v in answer['sources'].items() if k != 'intent_versions'}
+        self.assertEqual(values['owner_kept_rules'], [])
+        request = {'task_id': TASK, 'task_content_hash': 'c' * 64, 'evaluated_commit': 'a' * 40,
+                   'intent_versions': {'SPEC-001': 'v2'}, 'task_state': 'IN_REVIEW',
+                   'changed_paths': answer['changed_paths'], 'retry_count': {'used': 0, 'limit': 2}}
+        records = [{'record_id': name, 'fact_kind': 'observation', 'source_class': 'deterministic_tool_external_ci',
+                    'recorder': 'external CI', 'subject': TASK, 'commit': 'a' * 40, 'outcome': 'pass',
+                    'intent_versions': {'SPEC-001': 'v2'}, 'evidence_type': kind, 'dimension': dimension, **more}
+                   for name, kind, dimension, more in (
+                       ('g0', 'scope_check', 'scope', {'gate': 'G0'}), ('g1', 'build', 'functional', {'gate': 'G1'}),
+                       ('u', 'unit_test', 'functional', {}), ('d', 'deterministic_rule', 'architecture', {}))]
+        for kept in ([], [{'match': ['app/**']}]):
+            inputs = governor.derive_inputs(dict(
+                values, owner_kept_rules=kept, changed_paths=answer['changed_paths'], contract={
+                    'traces_to': ['SPEC-001'], 'risk': 'low', 'owner_kept_act': False, 'verification_plan': ['G1']}))
+            self.assertEqual((inputs['owner_kept_act'], inputs['weakens_evidence']), (bool(kept), False))
+            for source, want in (('human_authority', 'ACCEPTED'), ('decision_agent', 'IN_REVIEW')):
+                with self.subTest(source, kept=kept):
+                    approval = {'record_id': 'a', 'fact_kind': 'authority', 'source_class': source, 'subject': TASK,
+                                'recorder': 'an approver', 'decision_ref': 'D-1',
+                                'approval_binding': {'kind': 'acceptance', 'hash': 'c' * 64}}
+                    got = governor.evaluate(request, inputs, records + [approval])
+                    self.assertEqual((got['decision'], got['next_task_state']), ('NEEDS_REVIEW', want))
 
 
 class AC7TheModule(unittest.TestCase):
