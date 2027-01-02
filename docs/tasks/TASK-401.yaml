@@ -1,0 +1,169 @@
+# Task contract TASK-401 (piece B of v0.2, task 6a: a write path without a folder is one file for the three steps that could let another file through; session 4f6b121c-74b3-41a8-80fd-c8ae352bd627, 2027-01-02; the next free id).
+# Authority: docs/plan/v0.2-plan.md, row B, section 3 and step 6; specification 2 section 10b, "What the start check does not see"; DEF-0254 (B1); D-12098, D-12180 (7), D-12198, D-12205, D-12209, D-12215; the decision that approves this contract.
+# The base commit, the intent_versions values, the search result, the list of base tests, the planted faults and the size figures are filled by machine.
+# The CI's G0 reads this contract at the commit that adds this file. That commit holds this file alone and its one parent is the base commit.
+# WHAT STARTS BEING POSSIBLE, in one sentence: a task that may write README.md can have a change of that one file at the root taken, and no longer one of a file of that name in a folder. Its bound: no launch in another project follows from it.
+# WHAT THE FIRST SMALL PROGRAM NEEDS IT FOR: its tasks write files at its root, such as main.py or README.md, and no session is launched in another project for such a write path before this gap is closed.
+# WHY: after the start, steps of AIEOS read a write path without a folder as that name in any folder (DEF-0254, B1). So a task that may write README.md, low, can have a change of contracts/README.md taken with it, which alone would be critical.
+# TWO TASKS WITH THIS RULE ENDED, told openly. TASK-399 and TASK-400 changed five steps, these three and two that err to the strict side (below). TASK-399 was not accepted, since its criterion on the look at the open items promised more than its code did. TASK-400 said that criterion exactly; no review showed a fault that holds, but the readers of another model could not say that there is none, one after two turns and one after a reading that left files out, so it was not accepted either. Their code is not on main or on GitHub, their contracts stay as they are, and nothing of their runs or reviews counts as a pass here. This task is smaller so that it can be read whole: it leaves the two strict steps as they are.
+# THE RULE: an entry of write_set.paths with neither "/" nor "*" is the one file of that name at the root, its letters compared as written. Every other entry is read as before, by the matcher that each step has. One small function says it, scope_drift.holds. It holds for every project, gov-AIEOS among them (D-12180 (7)). It stands in scope_drift.py, which is an evidence-defining path already and imports of this package the governor and the records alone.
+# WHO READS SUCH A WRITE PATH HOW, from this task on:
+#   As the one file at the root, changed here: the judge of a session's Edit and Write (claude_code.py), the capture of what a session left (capture_submit.py), and the scope drift of a commit on the base (scope_drift.py), through which the scope review and the reconciliation get it.
+#   As that name in any folder, as before, on the strict side: the evaluation's walk from the task's commits to the contract's base (evaluation.py), which refuses a commit too many when another commit there changed docs/README.md; and the look at the open items (deferred_touch.py), which shows an item too many, one that names docs/README.md, and which the record of a held acceptance then has to name. Neither takes a change or hides one by it. Both are due with the next task that changes either file, and at the latest before piece B is called done (D-12215 (5)).
+#   As that name in any folder, as before, on the loose side: the scope step of .github/workflows/aieos-checks.yml. A change below .github/ is a decision of its own, due before the first launch in another project (DEF-0254). Until then the CI alone does not catch such a change.
+#   In ways of their own, as before: the class of a write path at the start and the files that the Work Order gives, which in a project with rules of its own take it as one file already and for gov-AIEOS as that name in any folder; the first is strict by it, and the second gives more to read and no right to write. Checks 2 and 6 of the start (resume_check.py: what main changed since the base, and which articles apply) take it as that name in any folder in every project: by it they can stop a start too often or apply an article too many, and never the other way round. The stale check compares no write path.
+#   Wide on purpose, and not touched: the list of forbidden paths, every risk rule and every read-set entry.
+# WHAT CHANGES: 13 paths. The three files named first above; src/aieos_bootstrap/project_rules.py and src/aieos_bootstrap/resume_log_inputs.py, one docstring each, which would be untrue from this task on, and nothing else in them; and 8 test files. Of these test_claude_code_read_hook.py holds the list of modules that the hook side may import: claude_code.py gets scope_drift there, with a new check that scope_drift itself imports of this package the governor and the records alone, beside hashlib and re. test_claude_code_pretool_hook.py and test_project_rules.py held the old reading and hold the new one. test_scope_reconcile.py and test_scope_review.py get one test each that sees the new reading through them.
+# WHAT GETS STRICTER: the judge refuses a file of that name in a folder, the capture refuses it, and the scope drift reports a commit that changes it. A commit whose every path needs no task still makes no claim; and where only the file in the folder needs no task, as in a commit that changes README.md and docs/Lessons/README.md, the claim names the commit and its other paths and not that file, as the scope drift has always left such paths out. The hook gave no approval for such a write before and left it to the person's own settings; now the judge refuses it, and by the hook such a refusal is recorded as a violation and ends the session, as for every other write outside the write set. aieos launch uses the capture's look also for files that stand changed at the project's root after a session, so there too such a file is outside the write set. A contract that means such files writes their paths.
+# WHAT GETS MILDER: no write, check or gate. By script over the past contracts and over made entries and paths, each path that the new reading holds was held by the old one too (AC4). One count that the scope review shows gets smaller: a task's commit under a committed contract with no approval in the log, that changes only files in folders which need no task, such as docs/Lessons/README.md under the write path README.md, was counted there; it was and is no claim. The count is shown and never recorded.
+# IN THE PAST: by script over the contracts of docs/tasks: 347 are read by the contract reader, and one of them, TASK-113, has such a write path, .gitignore; the repository holds one file of that name, at the root, and no commit of any branch here ever changed one in a folder, so no scope drift and no reconciliation of the past reads it otherwise. The 429 different entries of their write sets hold the same of the 2082 tracked paths by the old and by the new reading. 19 more contracts, older ones, are not in the form of that reader; by the search for TASK-399 none has such a write path. Of 34 made entries against 1411 made paths the new reading holds none that the old one did not, and the old one alone holds 1476.
+# FILES LEFT ALONE: evaluation.py, deferred_touch.py, governor.py, resume_check.py, conformance.py, base_inputs.py, context_compiler.py, scope_reconcile.py, scope_review.py, stale.py, launcher.py, metrics_report.py, writer.py, cli.py.
+# THE WALK: no stand-in of the walk (the plan, section 3) falls away by this task.
+# BASE TESTS: the GOV-003 base tests step runs the base's tests against the new tree. By a run of all of them over the draft's src in scratch these fail, since they pin the imports of a module or hold the old reading of such a write path: in tests/unit/test_capture_submit.py test_the_import_set_and_the_public_name; in tests/unit/test_claude_code.py test_imports_calls_and_docstring; in tests/unit/test_claude_code_pretool_hook.py test_a_bare_name_approves_the_file_at_the_root_only; in tests/unit/test_claude_code_read_hook.py test_the_separation_holds_on_the_six_modules; in tests/unit/test_project_rules.py test_a_write_path_at_the_root_after_the_start. Any other failing base test is a stop.
+# EVALUATOR PATHS: all 13 paths match both evaluator lists of the workflow (src/aieos_bootstrap/**, tests/unit/**), so the push is reported as an evaluator change. Nothing under .github/ changes, and the list of evidence-defining paths stays as it is.
+# GENESIS: no path of the write set is named in docs/genesis/genesis-charter-v9.md.
+# RULE 23: the search at the base over docs/Deferred: git grep -l -E 'claude_code[.]py|claude_code[.]judge|capture_submit|scope_drift|project_rules|resume_log_inputs|test_claude_code[.]py|TASK-399|TASK-400|TASK-401' -- 'docs/Deferred/DEF-*.md'; 31 files, sha256 of that list 11f41276902994896bec4ca0d348366139e300565113af746b8cd412738e099c; 13 of them open.
+#   DEF-0030: not taken (3): its open points are the collect step and the workflow, each its own contract.
+#   DEF-0077: not taken (4): it waits for the scope of CC-2; no allowlist changes, and a shell command is still not judged against the write set.
+#   DEF-0090: not taken (4): it waits for the first contract that gives the Resume Check an observed read-set.
+#   DEF-0100: not taken (3): what is open there is specification 3's and the evaluation's reading of the project's own rules, later in task 6a.
+#   DEF-0105: not taken (3): the ignore line of aieos init is task 5 of piece B; gitread.py and base_files.py do not change.
+#   DEF-0187: not taken (3): what a session that changed nothing ends with needs its own design.
+#   DEF-0213: not taken (3): the protection of the log against a changed line needs a design.
+#   DEF-0254: taken in part (AC1 to AC3): B1 for the three steps that could take a wrong change. The two strict steps and the scope step of the CI stay open there with their dates, and so do F5, the letters, the file named like a guarded folder, and the words of launcher.py, metrics_report.py and scope_reconcile.py.
+#   DEF-0256: not taken (6): its points (2) and (3) fail closed and the first small program meets neither (D-12205 (5)); its word on the bound of a Work Order stands in context_compiler.py, which does not change.
+#   DEF-0265: not taken (5): its points (2) and (3) of the entry on TASK-398 stand in the two files of which one docstring changes here. In them no check looks stronger than it is, and the item stays open either way. D-12215 (4) keeps these files to the sentences that this task would make untrue. Its points (a) and (b) of 2027-01-02 concern a test file that changes here (test_claude_code_read_hook.py); they are wording and test strength and are not taken for the same reason.
+#   DEF-0271: not taken (5): the message on a key that is named in a second place stands in project_rules.py; what is refused is right, and the item stays open either way. The rest is task 6 and later.
+#   DEF-0273: not taken (4): the launched session is pieces A and C.
+#   DEF-0277: not taken (3): the split of slow test modules is for the contract after this one (D-12215 (5)); none of these modules changes here.
+# TOUCH LIST (point (6) (b)): the items above; specification 2 section 10b, by a revision after the landing. Its point "What the start check does not see" names TASK-399, an ended task, as the one that builds this, says that five steps change where this task changes three, and tells a contract to write "**/README.md", which aieos launch refuses.
+# BATCH (point (6) (c)): the first accepted task of batch 40, if it is accepted; it closes no item.
+# PLANTED FAULTS (AC5), each seen by every test module that the script names for it, on the scratch draft, 15 in all: the judge of a write reads as before; the capture reads as before; the drift reads as before; an entry with a star is one file; an entry with a slash is one file; every entry is one file; letters are not told apart; the last name alone is compared; a folder of that name is taken; the root file is held by no entry; the matcher gets entry and path in the other order; the forbidden list reads a name as one file; a forbidden name gets the reason of the write set; the hook's look takes the last name alone; scope_drift starts to import a module that runs programs.
+# EARLY READING: before this contract two readers, one of another model, read its draft and the draft of the code whole. What they found is mended in both or told in the decision that approves this contract. It is no evidence for an acceptance.
+# SIZE (rule 15): by script on the scratch draft: outside tests 5 files, 43 added and 19 removed lines, 62 changed lines. Tests: 8 files, 119 added and 25 removed lines. Limits 8 files and 500 lines.
+# CHANGE CLASS: high, risk high, by the rules of the base for every path. The change touches the evaluator (GOV-003). owner_kept_act is false: no secret, token, setting or permission; no path is owner-kept (OPS-002 must report 0).
+# WHO ACCEPTS: the decision agent (A41, A51), with the evidence profile of high; no automatic acceptance (GOV-003, INV-011).
+# OWED AFTER THE LANDING, by the records commit: dated lines on DEF-0254, DEF-0265, DEF-0269, DEF-0271 and DEF-0277; the roadmap. Then, its own decision, the revision of specifications 2, 3, 6 and 7, whose sentences on such a write path are behind the code from then on.
+# KNOWN LIMITS: (1) The scope step of the CI workflow stays wide, as said above; the judge, the capture and the scope drift catch such a change, the last but for a commit whose every path needs no task. (2) Letters are compared as written: with the write path README.md a write to readme.md is refused, though Windows takes both for one file. (3) An entry with "*" and no "/", such as *.md, still stands for that name in any folder; aieos launch refuses such a write path, and so does the start check of a project with rules of its own, while that of gov-AIEOS does not. (4) A write made by a shell command is judged by the capture alone, as before. (5) The judge takes the entry docs/** for a file at the root named docs too, and the capture does not; as before. It compares names and does not look at the disk: a write to a folder that has the very name of an entry is allowed by it, as before. (6) A file that is outside the write set by the new reading and on the forbidden list gets the reason of the write set from the capture; it is refused either way. (7) The judge and the scope drift use one matcher and the capture another, as before; they differ on some entries with "*". (8) The evaluation compares the commits of the task itself with no write set, as before; the capture, the scope drift and the scope step of the CI do.
+task: TASK-401
+contract_version: v1
+task_type: implementation
+objective: >-
+  A write path of a contract that has neither "/" nor "*", such as README.md, is the one file of that name at the root of
+  the project for the three steps of AIEOS that could otherwise take a change of another file with it: the judge of a
+  session's writes, the capture of what it left, and the scope drift with its review and the reconciliation. Today all
+  three take a file of that name in any folder, so a task of a low class can have a file of a critical class taken with
+  it. Nothing gets milder. The steps that read such a path widely and only refuse or show more by it stay as they are.
+traces_to:
+  - docs/specs/spec-02-aieos-file-format.md
+  - docs/Deferred/DEF-0254-a-folder-pattern-of-the-resume-check-also-meets-every-top-level-file.md
+input_state:
+  base_commit: 8b944db467965bc5cbda5f9213f8d30c56bcd0b5
+  depends_on: [TASK-398]
+  intent_versions:
+    docs/specs/spec-02-aieos-file-format.md: 968cf4458f0f8ab974cfa6d59719c7ec0e5ce6d8a7b958454744f6160fb8f023
+    docs/Deferred/DEF-0254-a-folder-pattern-of-the-resume-check-also-meets-every-top-level-file.md: 255babc24159c2c12aa3d2cbb4ea79cccafd71ac05a0a2db486d105bac52e205
+write_set:
+  paths:
+    - src/aieos_bootstrap/capture_submit.py
+    - src/aieos_bootstrap/claude_code.py
+    - src/aieos_bootstrap/project_rules.py
+    - src/aieos_bootstrap/resume_log_inputs.py
+    - src/aieos_bootstrap/scope_drift.py
+    - tests/unit/test_capture_submit.py
+    - tests/unit/test_claude_code.py
+    - tests/unit/test_claude_code_pretool_hook.py
+    - tests/unit/test_claude_code_read_hook.py
+    - tests/unit/test_project_rules.py
+    - tests/unit/test_scope_drift.py
+    - tests/unit/test_scope_reconcile.py
+    - tests/unit/test_scope_review.py
+read_set:
+  paths:
+    - docs/plan/v0.2-plan.md
+    - docs/specs/spec-02-aieos-file-format.md
+    - docs/Deferred/DEF-0254-a-folder-pattern-of-the-resume-check-also-meets-every-top-level-file.md
+    - src/aieos_bootstrap/claude_code_pretool_hook.py
+    - src/aieos_bootstrap/conformance.py
+    - src/aieos_bootstrap/deferred_touch.py
+    - src/aieos_bootstrap/evaluation.py
+    - src/aieos_bootstrap/governor.py
+    - src/aieos_bootstrap/records.py
+    - src/aieos_bootstrap/scope_reconcile.py
+    - src/aieos_bootstrap/scope_review.py
+forbidden:
+  - .aieos/**
+  - .claude/**
+  - .github/**
+  - CLAUDE.md
+  - AIEOS-concept.md
+  - .gitattributes
+  - .gitignore
+  - bench/**
+  - native/**
+  - docs/**
+  - src/aieos_runtime/**
+  - tests/conformance/**
+  - tests/run_tests.py
+constitution: [INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]
+acceptance_criteria:
+  - AC1: >-
+      scope_drift.holds(entry, path, matches) gives, for an entry with neither "/" nor "*", whether the path equals it, and
+      asks no matcher; for every other entry it gives what matches(entry, path) gives. By it the judge of a session's Edit
+      and Write allows README.md at the root when the write set holds README.md alone, and refuses, with its record, that
+      name in a folder and in other letters; and with the same write set the capture takes a change of that file at the root and refuses one of that name in
+      a folder, or in other letters, as outside the write set. The capture's list of forbidden paths is read as before, in
+      any folder.
+  - AC2: >-
+      A commit on the base that names one task and changes a file of that name in a folder, or in other letters, is scope
+      drift when the write set holds the bare name alone, and a change of the file at the root is not. The reconciliation
+      and the scope review get this by the same function. A commit whose every path needs no task makes no claim, as before.
+  - AC3: >-
+      What the changed docstrings of the five files below src say of a write path without a "/" is what the code does; the
+      steps that stay wide are named in those of scope_drift.py, project_rules.py and resume_log_inputs.py. In project_rules.py and resume_log_inputs.py nothing but a docstring changes: by
+      script the syntax trees without docstrings equal those of the base. evaluation.py and deferred_touch.py keep the
+      bytes of the base.
+  - AC4: >-
+      By script at the code commit, in each of the two matchers that the three steps use: for every entry of the write sets
+      of the contracts of docs/tasks that the contract reader reads, against every tracked path, and for made entries
+      against made paths, each path that the new reading holds is held by the matcher alone too, and the new reading raises
+      nowhere that the matcher does not. For the entries of the past contracts both readings hold the same tracked paths,
+      or the difference is told by name; the made ones show that the script sees a difference. The replay modules of the
+      real records pass.
+  - AC5: >-
+      By machine at the code commit (rule 17): SHA-256, size, lines and numstat of each changed path; no added line holds
+      CR, tab, a token or an address or is over 120 characters; each planted fault of the list above fails the test modules
+      named for it; the whole suite, one module per run, in a clone, passes; the rule steps, bandit and pyflakes, as the
+      workflow runs them, are clean; the local G0 names TASK-401 and passes its scope.
+  - AC6: >-
+      CI of the task branch at the code commit: aieos-checks and aieos-native succeed; G0 names TASK-401; OPS-002 reports
+      0 owner-kept paths; the GOV-003 base tests step reports no failing test outside those named under BASE TESTS; the
+      expected shape is written before the push. CI of main after the landing succeeds.
+  - AC7: >-
+      Reviews and limits, stated at acceptance: a review by a Haiku 5.5 reviewer and a decision_agent_review as the
+      cross-model pair, both of the whole change at the exact commit. Each brief gives the diff of every commit and asks by
+      name: whether another step after the start, beside those that this contract names, still reads a write path without a
+      "/" as that name in any folder; whether anything gets milder; whether what stays wide can let a change through or
+      hide one; whether any past record is judged otherwise; whether the hook side gets by its new import anything that
+      writes, opens a file or starts a process; whether a check is lost in a changed test; and whether a sentence says more
+      than the code gives. Each known limit is named.
+capabilities:
+  filesystem: {read: [the repository at base_commit], write: [the paths of write_set]}
+  shell: {allow: ["timeout 110 python tests/run_tests.py < /dev/null"]}
+  network: {allow: []}
+  git: {allow: [commit], forbid: [push, "push --force", rebase, "reset --hard", tag]}
+  secrets: deny
+  external_side_effects: deny
+risk: high
+autonomy:
+  max_level: L1
+  budgets: {tokens: 400k, wall_time: 3h, retries: 3, human_attention: 0m}
+verification_plan:
+  - {gate: G0, check: scope}
+  - {gate: G1, check: build}
+  - {gate: G2, check: tests, args: [AC1, AC2, AC3, AC4, AC5]}
+  - {gate: G3, check: constitution, args: [AC6, AC7, INV-001, INV-002, INV-003, INV-004, INV-007, INV-011, GOV-003, SEC-001, SEC-002, SEC-003, OPS-002, OPS-003]}
+exit_conditions:
+  success: all gates pass AND the evidence profile of risk high is satisfied (other_model_review and decision_agent_review as the cross-model pair), all bound to the evaluated commit, the contract and the pins, before any fast-forward of main AND the task acceptance by the decision agent before any landing step AND the aieos-checks run of the accepted commit succeeds
+  escalate: [needs_out_of_scope_change, spec_conflict, budget_exhausted, retries_exceeded, needs_owner_act]
+owner_kept_act: false
