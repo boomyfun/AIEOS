@@ -147,6 +147,22 @@ class WriteSet(unittest.TestCase):
         self.assertEqual((r['verdict'], r['reason'], r['record']), ('uncovered', 'path', None))
 
 
+class BareEntry(unittest.TestCase):
+    def test_a_name_without_a_folder_is_the_file_at_the_root(self):
+        """TASK-061 AC4, amended by the contract of TASK-401 (its AC1): for the entry README.md an edit or a write of
+        that file at the root is allowed, and one of the same name in a folder, or in other letters, is refused with its
+        record; an entry with "*" or "/" is read as before."""
+        for ws, path, want in ((['README.md'], 'README.md', 'allow'), (['README.md'], 'docs/README.md', 'refuse'),
+                               (['README.md'], 'contracts/README.md', 'refuse'), (['README.md'], 'readme.md', 'refuse'),
+                               (['README.md', 'docs/**'], 'docs/README.md', 'allow'),
+                               (['*.md'], 'docs/README.md', 'allow'), (['**'], 'docs/README.md', 'allow'),
+                               (['docs/README.md'], 'README.md', 'refuse')):
+            for tool in ('Write', 'Edit'):
+                r = call(tool, {'file_path': 'C:/proj/repo/' + path}, ws=ws)
+                self.assertEqual((r['verdict'], r['reason']), (want, 'write_set'), (ws, path, tool))
+                self.assertEqual(r['record'] and r['record']['refers_to'], None if want == 'allow' else path)
+
+
 class Push(unittest.TestCase):
     CASES = ['git push', 'git -C d push', 'git -c a=b push', '/usr/bin/git push', 'git.exe push',
              'echo a && git push', '(git push)', '$(git push)', '`git push`', 'env X=1 git push',
@@ -346,8 +362,9 @@ class Results(unittest.TestCase):
 
 class Purity(unittest.TestCase):
     def test_imports_calls_and_docstring(self):
-        """TASK-061 AC9, TASK-061 AC10: only the standard library and records and governor; no open, process, clock,
-        environment, link resolution, exec or eval; no assert; the docstring's statements."""
+        """TASK-061 AC9, TASK-061 AC10, amended by the contract of TASK-401 (its AC1): only the standard library and
+        records, governor and scope_drift; no open, process, clock, environment, link resolution, exec or eval; no
+        assert; the docstring's statements."""
         text = SRC.read_text(encoding='utf-8')
         tree = ast.parse(text)
         mods = set()
@@ -357,7 +374,8 @@ class Purity(unittest.TestCase):
             elif isinstance(node, ast.ImportFrom):
                 mods.add(node.module + ':' + ','.join(a.name for a in node.names))
             self.assertNotIsInstance(node, ast.Assert)
-        self.assertEqual(mods, {'re', 'aieos_bootstrap:governor', 'aieos_bootstrap:records'})
+        self.assertEqual(mods, {'re', 'aieos_bootstrap:governor', 'aieos_bootstrap:records',
+                                'aieos_bootstrap:scope_drift'})
         ids = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
         for bad in ('open', 'exec', 'eval', 'compile', '__import__', 'subprocess', 'os', 'time', 'datetime',

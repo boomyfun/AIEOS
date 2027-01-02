@@ -16,7 +16,7 @@ malformed input gives an error and no event (fail closed).
 - Detection (AC3; specification 4 line 81): a commit with a parent count other than one gives no event and is named
   as uncovered (a merge's paths are the caller's to read against its first parent, TASK-034). Otherwise it is
   detected when it carries no trailer task, or one trailer task whose contract's write-set does not hold a changed
-  path (aieos_bootstrap.governor.matches). Several trailer tasks, a trailer task with no contract given and a
+  path (holds over aieos_bootstrap.governor.matches). Several trailer tasks, a trailer task with no contract and a
   write-set that cannot be evaluated each make the commit detected and are named as uncovered.
 - Non-task paths (AC4; policy point 7): a changed path is non-task only when the list is given and one of its
   patterns matches the path, its class under the rules is exactly low, no pattern of the evaluator list matches it,
@@ -57,6 +57,12 @@ Limits (TASK-033 AC7 and AC11):
 
 Task TASK-098 adds path_class(rules, path), a public wrapper of _path_class with the same answer, for
 launcher.run_task's classing of a write set at the base (specification 7 section 3 :30); nothing else changes.
+
+Task TASK-401 adds holds(entry, path, matches), the reading of an entry of a write set after the start (DEF-0254, B1),
+used in the detection too. Its other callers are claude_code and capture_submit. The evaluation's walk and the look at
+the open items (deferred_touch) still read such an entry as that name in any folder, by which the one refuses more and
+the other shows more; the start check, the Work Order and the scope step of the CI workflow read it in ways of their
+own.
 """
 
 import hashlib
@@ -181,6 +187,17 @@ def _rule_ok(rule):
             and len(rule['match']) > 0 and rule['class'] in RISKS)
 
 
+def holds(entry, path, matches):
+    """Whether an entry of a contract's write_set.paths holds a path (task TASK-401; DEF-0254, B1). An entry with
+    neither "/" nor "*", such as README.md, is the one file of that name at the root, its letters compared as
+    written. Every other entry is read by the caller's own matcher, called as matches(entry, path). By those
+    matchers alone a pattern without "/" is that name in any folder: right for a risk rule or a forbidden path, too
+    wide for a right to write."""
+    if '/' not in entry and '*' not in entry:
+        return path == entry
+    return matches(entry, path)
+
+
 def _path_class(rules, path):
     """The per-path class of governor.derive_inputs (its risk loop), for one path: the highest class among the rules
     whose match holds the path; a rule whose match cannot be evaluated matches every path, one whose class cannot be
@@ -212,7 +229,7 @@ def _detect(inputs, uncovered):
     if not _patterns_ok(write_set):
         uncovered.add((task, 'write set cannot be evaluated'))
         return True
-    return any(not any(governor.matches(p, path) for p in write_set) for path in paths)
+    return any(not any(holds(p, path, governor.matches) for p in write_set) for path in paths)
 
 
 def _non_task_paths(inputs):

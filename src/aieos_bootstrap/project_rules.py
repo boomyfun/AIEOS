@@ -252,10 +252,10 @@ def covering(rules, paths):
     rule gets, in the place of its patterns, the write paths that it covers as _covers reads them, and a rule that
     covers none is left out. One finding for each write path that no rule covers. Left on the strict side: when one
     contract writes a file at the root and one of the same name in a folder, each also gets the class of the other.
-    Not closed (DEF-0254): the judge of a session's writes (claude_code.judge) and the capture of its change
-    (capture_submit) still read a write path without "/" as that name in any folder, as scope_drift, evaluation and
-    deferred_touch do. So a task that may write README.md, low here, can have a change of contracts/README.md taken
-    too, which alone would be critical."""
+    After the start (task TASK-401) the judge of a session's writes, the capture of its change and scope_drift read a
+    write path with neither "/" nor "*" as the one file at the root too (scope_drift.holds). Not closed (DEF-0254):
+    evaluation's walk and deferred_touch still take it as that name in any folder, by which the one refuses more and
+    the other shows more, and so does the scope step of the CI workflow."""
     out = []
     for rule in rules:
         mine = [path for path in paths if any(_covers(pattern, path) for pattern in rule['match']['paths'])]

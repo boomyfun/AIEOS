@@ -20,9 +20,11 @@ order, each refusal ending the step with no capture and no restore unless stated
 4. The status, read with the argv of the launcher's root check, parsed from its -z output under the form rules of
    launcher._root_entries and with the two status characters kept: " M" is modified, " D" deleted, "??" added; any
    other pair is "staged" (a refusal that names the count and the first twenty pairs).
-5. The scope ("scope"): every path passes conformance.path_ok and matches a write-set pattern under
-   conformance.path_matches (the matcher of the CI's G0 scope step) and no forbidden pattern; a path under the state
-   directory or ".git" in any letter case is refused.
+5. The scope ("scope"): every path passes conformance.path_ok, is held by a write-set entry (scope_drift.holds over
+   conformance.path_matches, which gives what the matcher of the CI's G0 scope step gives for every path that passes
+   conformance.path_ok) and matches no forbidden pattern under that matcher alone; a path under the state directory or
+   ".git" in any letter case is refused. A write-set entry with neither "/" nor "*" is the one file at the root
+   (TASK-401), where the CI's step still takes that name in any folder.
 6. No changed path: result "none", no capture, no submit.
 7. capture(repo, "refs/heads/task/<id>", base_head, paths, message, identity, state_name); the message is a subject,
    a body of one sentence and a last paragraph of the two trailers AIEOS-Task and AIEOS-Fence. A refusal is "capture";
@@ -47,6 +49,7 @@ import re
 
 from aieos_bootstrap import conformance
 from aieos_bootstrap import gitread
+from aieos_bootstrap import scope_drift
 from aieos_bootstrap import submit
 
 _TIMEOUT = 30
@@ -205,7 +208,7 @@ def _scope(paths, write_set, forbidden, state_name):
             bad.append((path, 'a path that is not well formed'))
         elif path.split('/')[0].lower() == state or any(n.lower() == '.git' for n in path.split('/')):
             bad.append((path, 'a path under the state directory or .git'))
-        elif not any(conformance.path_matches(p, path) for p in write_set):
+        elif not any(scope_drift.holds(p, path, conformance.path_matches) for p in write_set):
             bad.append((path, 'a path outside the write set'))
         elif any(conformance.path_matches(p, path) for p in forbidden):
             bad.append((path, 'a path under a forbidden pattern'))

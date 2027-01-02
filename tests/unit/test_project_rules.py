@@ -8,8 +8,8 @@ import string
 import unittest
 from unittest import mock
 
-from aieos_bootstrap import base_files, capture_submit, governor, project_parts, project_rules, resume_check
-from aieos_bootstrap import scope_reconcile
+from aieos_bootstrap import base_files, capture_submit, claude_code, governor, project_parts, project_rules
+from aieos_bootstrap import resume_check, scope_drift, scope_reconcile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RULE = '  - match: { paths: ["%s"] }\n    risk: %s\n'
@@ -356,9 +356,9 @@ class TheRead(unittest.TestCase):
         self.assertEqual(resume_check._task_risk(inputs), ('medium', []))
 
     def test_a_write_path_at_the_root_after_the_start(self):
-        """TASK-388 AC4, a limit shown and not closed (DEF-0254): README.md is one file for the start check, low here,
-        and contracts/README.md alone is critical; the matcher that the judge of a session's writes uses and the
-        capture of its change take the second as inside a write set that names the first."""
+        """TASK-388 AC4, a limit that TASK-401 closes (its AC1; DEF-0254): README.md is one file for the start check,
+        low here, and contracts/README.md alone is critical; the matcher alone takes the second as meant by the first,
+        and neither scope_drift.holds, nor the judge of a session's writes, nor the capture of its change does."""
         text = 'parts: []\npolicy_version: v1\nrisk_rules:\n' + RULE % ('*.md', 'low')
         text = project_rules.rules_text(text)['text']
         given = [{'match': {'paths': r['match']}, 'risk': r['class']} for r in scope_reconcile.rules_from_policy(text)]
@@ -367,7 +367,12 @@ class TheRead(unittest.TestCase):
                       'risk_rules': project_rules.covering(given, [path])[0]}
             self.assertEqual(resume_check._task_risk(inputs), (risk, []))
             self.assertTrue(governor.matches('README.md', path))
-            self.assertEqual(capture_submit._scope([path], ['README.md'], [], '.' + 'aieos'), [])
+            self.assertEqual(scope_drift.holds('README.md', path, governor.matches), path == 'README.md')
+            call = {'tool_name': 'Write', 'tool_input': {'file_path': 'C:\\p\\' + path, 'content': 'x'}}
+            judged = claude_code.judge(call, 'C:\\p', 'TASK-100', ['README.md'], [], 'obs-1', 'a test')
+            self.assertEqual(judged['verdict'], 'allow' if path == 'README.md' else 'refuse')
+            found = capture_submit._scope([path], ['README.md'], [], '.' + 'aieos')
+            self.assertEqual(found == [], path == 'README.md', found)
 
     def test_names_near_the_fixed_list_at_the_root(self):
         """TASK-388 AC4: a file at the root gets critical from the fixed list when its name stands there as written.

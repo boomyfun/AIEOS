@@ -57,8 +57,9 @@ The readers, each this task's choice where TASK-088's contract says so:
   up (not_a_file), and one that no rule covers (covering);
   and risk_rules then holds, for each rule, the write paths that it covers and not its patterns, a rule that covers
   none left out, so that a file at the root gets the class of the rules that name it (task TASK-388). Not every later
-  step reads such a path as one file: the judge of a session's writes and the capture of its change take it as that
-  name in any folder (project_rules.covering; DEF-0254). With the fixed file's rules,
+  step reads such a path as one file: the judge of a session's writes, the capture of its change and scope_drift do
+  since TASK-401, while evaluation's walk, deferred_touch and the scope step of the CI workflow take it as that name
+  in any folder (project_rules.covering; DEF-0254). With the fixed file's rules,
   as for gov-AIEOS, the write paths and the rules are read as before.
 
 Limits, stated (DEF-0100 carries those for specification 3's next revision): seven of the 22 inputs; observed_read_set

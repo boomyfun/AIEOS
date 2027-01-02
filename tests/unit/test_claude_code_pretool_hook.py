@@ -1535,9 +1535,15 @@ class Task336TheNamedPath(unittest.TestCase):
                 self.withheld((entry,), WIN_ROOT + path)
 
     def test_a_bare_name_approves_the_file_at_the_root_only(self):
-        """TASK-336 AC1: a bare name entry approves the file at the root and not one of the same name in a folder."""
+        """TASK-336 AC1: a bare name entry approves the file at the root and not one of the same name in a folder, which
+        the judge refuses and records since TASK-401 (its AC1); the hook's own look at the name gives it no approval
+        either."""
         self.approved(('a.py',), WIN_ROOT + '\\a.py')
-        self.withheld(('a.py',), WIN_ROOT + '\\src\\a.py')
+        c = Calls(contract=readable(('a.py',)))
+        self.assertEqual(main_over(edit_call(WIN_ROOT + '\\src\\a.py'), c)[:2], (2, ''))
+        self.assertEqual(c.passed()['evidence_type'], 'write_outside_write_set')
+        for path, named in (('\\a.py', True), ('\\src\\a.py', False)):
+            self.assertIs(hook._named_as_itself(WIN_ROOT, WIN_ROOT + path, ['a.py']), named, path)
 
     def test_other_white_space_at_the_end_gets_no_allow(self):
         """TASK-336 AC4: a name that ends in other white space, U+00A0, gets no allow object: under a wildcard entry

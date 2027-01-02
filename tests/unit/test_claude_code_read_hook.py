@@ -35,7 +35,7 @@ SRC = pathlib.Path(__file__).resolve().parents[2] / 'src' / 'aieos_bootstrap'
 HOOK_SIDE = ('claude_code.py', 'claude_code_hook.py', 'claude_code_channel.py', 'claude_code_reads.py',
              'claude_code_store.py', 'claude_code_read_hook.py', 'claude_code_pretool_hook.py',
              'claude_code_shell_allow.py')
-OWN_IMPORTS = {'claude_code.py': {'governor', 'records'}, 'claude_code_hook.py': {'claude_code'},
+OWN_IMPORTS = {'claude_code.py': {'governor', 'records', 'scope_drift'}, 'claude_code_hook.py': {'claude_code'},
                'claude_code_channel.py': {'adapter', 'claude_code', 'claude_code_hook'}, 'claude_code_reads.py': set(),
                'claude_code_store.py': {'writer'},
                'claude_code_read_hook.py': {'claude_code_reads', 'claude_code_store', 'writer'},
@@ -488,11 +488,15 @@ class R5WhatTheModulesDo(unittest.TestCase):
 
     def test_the_separation_holds_on_the_six_modules(self):
         """TASK-068 AC5 and TASK-068 AC9: the separation check gives no finding on the hook-side modules. TASK-076 AC7:
-        eight of them, claude_code_shell_allow among them with its own imports."""
+        eight of them, claude_code_shell_allow among them with its own imports. Since TASK-401 (its AC1) claude_code
+        imports scope_drift too, which imports of this package the governor and the records alone."""
         self.assertEqual(len(HOOK_SIDE), 8)
         for name in HOOK_SIDE:
             with self.subTest(name=name):
                 self.assertEqual(separation_findings(name, (SRC / name).read_bytes().decode('utf-8')), [])
+        tree = ast.parse((SRC / 'scope_drift.py').read_bytes().decode('utf-8'))
+        found = {a.name for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names}
+        self.assertEqual(found, {'hashlib', 're', 'governor', 'records'})
 
     def test_the_separation_finds_hostile_samples(self):
         """TASK-068 AC5 and TASK-068 AC9: hostile samples are each found: writer.remove_reads in the channel's name;

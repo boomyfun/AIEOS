@@ -121,11 +121,13 @@ def imports(tree):
 class TASK148AC1Module(unittest.TestCase):
     def test_the_import_set_and_the_public_name(self):
         """TASK-148 AC1: capture_submit.py imports only datetime, hashlib, re and aieos_bootstrap's conformance,
-        gitread and submit (no process, file, clock or aieos_runtime module), names no open, exec, eval, compile,
-        __import__, subprocess or os.system, and defines no public name but capture_and_submit."""
+        gitread, submit and, since TASK-401 AC1, scope_drift (no process, file, clock or aieos_runtime module), names
+        no open, exec, eval, compile, __import__, subprocess or os.system, and defines no public name but
+        capture_and_submit."""
         tree = tree_of('capture_submit.py')
         self.assertEqual(imports(tree), {'datetime', 'hashlib', 're', 'aieos_bootstrap.conformance',
-                                         'aieos_bootstrap.gitread', 'aieos_bootstrap.submit'})
+                                         'aieos_bootstrap.gitread', 'aieos_bootstrap.scope_drift',
+                                         'aieos_bootstrap.submit'})
         plain = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)}
         attrs = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
         for banned in ('open', 'exec', 'eval', 'compile', '__import__', 'subprocess', 'system', 'time'):
@@ -408,6 +410,23 @@ class TASK148AC2Status(unittest.TestCase):
             self.assertEqual((out['result'], out['reason']), ('refused', 'scope'), path)
             self.assertEqual(fake.names(), ['config', 'head', 'status'], path)
             self.assertTrue(any(f.endswith(why) for f in out['findings']), (path, out['findings']))
+
+    def test_a_name_without_a_folder_is_the_file_at_the_root(self):
+        """TASK-401 AC1: with the write-set entry notes.txt a change of that file at the root is captured and one of the
+        same name in a folder or in other letters is out of scope; "*.txt" is read as before, and so is a forbidden
+        name, in any folder."""
+        for write_set, forbidden, path, want in (
+                (['notes.txt'], FORBIDDEN, 'notes.txt', 'done'), (['notes.txt'], FORBIDDEN, 'a/notes.txt', 'refused'),
+                (['notes.txt'], FORBIDDEN, 'Notes.txt', 'refused'),
+                (['*.txt'], FORBIDDEN, 'a/notes.txt', 'done'), (['a/**'], ['notes.txt'], 'a/notes.txt', 'refused')):
+            fake = Fake(status=answer(b' M ' + path.encode() + b'\0'))
+            out = run(fake, write_set=write_set, forbidden=forbidden)
+            self.assertEqual(out['result'], want, (write_set, path, out['findings']))
+            self.assertEqual('capture' in fake.names(), want == 'done', (write_set, path))
+            self.assertEqual(any(f.endswith('a path outside the write set') for f in out['findings']),
+                             want == 'refused' and write_set == ['notes.txt'], (write_set, path))
+            self.assertEqual(any(f.endswith('a path under a forbidden pattern') for f in out['findings']),
+                             forbidden == ['notes.txt'], (write_set, path))
 
     def test_the_scope_findings_are_bounded(self):
         """TASK-148 AC2: a scope refusal names the count and at most twenty paths, each cut to 80 characters."""

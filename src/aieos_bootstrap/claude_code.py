@@ -6,9 +6,10 @@ Two pure functions over one hook-input mapping, the object Claude Code gives a h
 1. ``normalise_path(root, cwd, path)``: a Windows path, lexically, against the project root (AC3).
 2. ``judge(hook_input, root, task_id, write_set, allowlist, record_id, recorder)``: sorts the call into a concern and
    gives a verdict, "allow", "refuse" or "uncovered" (AC2 to AC8):
-   - write (tool names Write and Edit): the path of tool_input.file_path against the lease's write-set, matched by
-     governor.matches, the matcher the core's write-set scope check uses (scope_drift), so the adapter's allow and
-     refuse stay in step with the gate's;
+   - write (tool names Write and Edit): the path of tool_input.file_path against the lease's write-set, read by
+     scope_drift.holds over governor.matches, as the scope drift of a commit on the base reads it; an entry with neither
+     "/" nor "*" is the one file at the root (TASK-401); the capture of what a session left reads every other entry by
+     another matcher, conformance.path_matches, so it can refuse a path that is allowed here;
    - shell (Bash and PowerShell): the text of tool_input.command, first for ``git push`` (AC5), then against the
      allowlist (AC6), which is the caller's (specification 5 section 11 point 6), never a default of this module;
    - read (Read, Grep and Glob): nothing is judged; the observed read-set record is part CC-2's;
@@ -89,16 +90,18 @@ What these functions show, and what they do not (AC9):
 - Open points left as limits: specification 5 section 11 points 4 (the read-set record's evidence_type), 6 (the
   allowlist's content), 10 (an abnormal session end) and 12 (a bound on repeated STOP: violation). A record names the
   session only in the recorder's words (this module writes no ``session`` key; records.py accepts one since TASK-077).
-  This module is called only by its tests; nothing is installed or measured.
+  claude_code_hook judges by it; whether a hook is installed is not said here.
 
-Purity: it imports only the standard library and aieos_bootstrap's records and governor; it starts no process, opens
-no file, reads no clock or environment, resolves no link and makes no network or model call. The module keeps no state.
+Purity: it imports only the standard library and aieos_bootstrap's records, governor and scope_drift; it starts no
+process, opens no file, reads no clock or environment, resolves no link and makes no network or model call. The module
+keeps no state.
 """
 
 import re
 
 from aieos_bootstrap import governor
 from aieos_bootstrap import records
+from aieos_bootstrap import scope_drift
 
 RECORDER = 'the Claude Code adapter (aieos_bootstrap.claude_code)'
 WRITE_TOOLS = ('Write', 'Edit')
@@ -328,7 +331,7 @@ def _judge(hook_input, root, task_id, write_set, allowlist, record_id, recorder)
         status, value = normalise_path(root, None, path)
         if status == 'uncovered':
             return _result('uncovered', 'write', 'path', [value])
-        if status == 'ok' and any(governor.matches(p, value) for p in write_set):
+        if status == 'ok' and any(scope_drift.holds(p, value, governor.matches) for p in write_set):
             return _result('allow', 'write', 'write_set')
         return _refuse('write', 'write_set', _record(record_id, recorder, task_id, 'write_outside_write_set', value))
     if tool in SHELL_TOOLS:

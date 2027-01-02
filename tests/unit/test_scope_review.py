@@ -181,6 +181,15 @@ class Computation(Base):
         self.assertEqual((got['unapproved'], got['left'], len(got['line'])), (1, 0, 4))
         self.assertNotIn(inside, [c['commit'] for c in got['claims']])
 
+    def test_a_write_path_without_a_folder_is_the_file_at_the_root(self):
+        """TASK-401 AC2: under the write set a.py a commit of the task that changes a.py at the root is no claim, and
+        one that changes that name in a folder or in other letters is one, outside the write set."""
+        self.review(self.commit('a', 'docs/tasks/TASK-1.yaml', CONTRACT.replace(b'    - src/a.py\n', b'    - a.py\n')))
+        commits = [self.commit('x\n\nAIEOS-Task: TASK-1', path) for path in ('a.py', 'src/a.py', 'A.py')]
+        self.assertEqual([(c['commit'], c['paths'], c['why']) for c in self.claims()['claims']],
+                         [(commits[1], ['src/a.py'], 'outside the write set'),
+                          (commits[2], ['A.py'], 'outside the write set')])
+
     def test_an_approval_of_another_version_gives_no_contract(self):
         self.review(self.first)
         inside = self.commit('in the write set\n\nAIEOS-Task: TASK-1', 'src/a.py')

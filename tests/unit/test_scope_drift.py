@@ -426,13 +426,13 @@ class Naming(unittest.TestCase):
     def test_every_test_names_its_criteria(self):
         """TASK-033 AC12 and TASK-033 AC13, as task TASK-098 widens it: every test method of this module's test classes
         names "TASK-033 AC" in its docstring and no other task's criterion in qualified form, but the methods of the
-        class PathClass, which name task TASK-098's criteria and no other's (read from the loaded objects, no file
-        opened)."""
+        class PathClass, which name task TASK-098's criteria and no other's, and those of the class Holds, which name
+        task TASK-401's (read from the loaded objects, no file opened)."""
         seen = added = 0
         for cls in list(globals().values()):
             if not (isinstance(cls, type) and issubclass(cls, unittest.TestCase)):
                 continue
-            task = '098' if cls.__name__ == 'PathClass' else '033'
+            task = {'PathClass': '098', 'Holds': '401'}.get(cls.__name__, '033')
             for name, fn in vars(cls).items():
                 if name.startswith('test_'):
                     seen += 1
@@ -442,6 +442,28 @@ class Naming(unittest.TestCase):
                     self.assertEqual([t for t in re.findall(r'TASK-(\d+) AC', doc) if t != task], [], name)
         self.assertGreater(seen, 20)
         self.assertEqual(added, 2)
+
+
+class Holds(unittest.TestCase):
+    def test_which_entries_are_one_file(self):
+        """TASK-401 AC1: an entry with neither "/" nor "*" holds the equal path alone and asks no matcher; every other
+        entry gives what the matcher gives, called once with the entry and the path."""
+        for path, want in (('README.md', True), ('docs/README.md', False), ('README.MD', False),
+                           ('README.md/x', False)):
+            self.assertIs(scope_drift.holds('README.md', path, None), want, path)
+        for entry in ('*.md', '**', 'docs/**', 'docs/README.md'):
+            for answer in (True, False):
+                asked = mock.Mock(return_value=answer)
+                self.assertIs(scope_drift.holds(entry, 'x/y.md', asked), answer, entry)
+                asked.assert_called_once_with(entry, 'x/y.md')
+
+    def test_a_file_of_that_name_in_a_folder_is_drift(self):
+        """TASK-401 AC2: a task's commit that changes src/x.py under the write set x.py is a claim, as is one that
+        changes X.py, and one that changes x.py at the root is not."""
+        for path, want in (('x.py', False), ('src/x.py', True), ('X.py', True)):
+            res = scope_drift.claims(inputs(trailer_tasks=['TASK-1'], changed_paths=[path],
+                                            contracts={'TASK-1': ['x.py']}))
+            self.assertEqual((res['detected'], len(res['events']), res['error']), (want, int(want), None), path)
 
 
 class PathClass(unittest.TestCase):

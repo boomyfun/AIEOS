@@ -915,6 +915,17 @@ class Hardening(unittest.TestCase):
         self.assertEqual(out['facts']['contracts'], {'TASK-090': hashlib.sha256(CONTRACT).hexdigest()})
         self.assertEqual((out['detected'], len(out['appended'])), (True, 1), out)
 
+    def test_a_write_path_without_a_folder_is_the_file_at_the_root(self):
+        """TASK-401 AC2: under the write set x.py a commit of the task that changes x.py at the root is not detected,
+        and one that changes that name in a folder or in other letters is, with one appended event."""
+        for path, want in (('x.py', False), ('src/x.py', True), ('X.py', True)):
+            repo, p, c = world([path], trailer='AIEOS-Task: TASK-090')
+            mem = Memory()
+            approve(mem, 'TASK-090', CONTRACT)
+            out, _ = run(repo, c, mem, {'TASK-090': {'contract_bytes': CONTRACT, 'write_set': ['x.py']}})
+            self.assertEqual((out['result'], out['detected'], len(out['appended'])), ('reconciled', want, int(want)),
+                             (path, out))
+
     def test_a_mixed_trailer_passes_no_trailer_task(self):
         """TASK-035 AC6 (DEF-0061 t5): one trailer in form and one out of form pass no trailer task: the commit is
         detected and named "trailer out of form"."""
@@ -1039,10 +1050,10 @@ class MergesAndEventIds(unittest.TestCase):
 
 class Naming(unittest.TestCase):
     def test_every_test_names_its_criteria(self):
-        """TASK-034 AC14, TASK-035 AC7 and TASK-176 AC6 (as amended by TASK-228 AC5, TASK-229 AC5 and TASK-384 AC1):
-        every test function of this module names "TASK-034 ACn", "TASK-035 ACn", "TASK-176 ACn", "TASK-228 ACn",
-        "TASK-229 ACn" or "TASK-384 ACn" (at least one) in its own docstring, and no other task's AC in qualified
-        form."""
+        """TASK-034 AC14, TASK-035 AC7 and TASK-176 AC6 (as amended by TASK-228 AC5, TASK-229 AC5, TASK-384 AC1 and
+        TASK-401 AC2): every test function of this module names "TASK-034 ACn", "TASK-035 ACn", "TASK-176 ACn",
+        "TASK-228 ACn", "TASK-229 ACn", "TASK-384 ACn" or "TASK-401 ACn" (at least one) in its own docstring, and no
+        other task's AC in qualified form."""
         # The loaded classes' docstrings are read, not this file (TASK-034 AC14: the tests open only package sources).
         tests = [(cls.__name__, name, getattr(cls, name).__doc__ or '') for cls in list(globals().values())
                  if isinstance(cls, type) and issubclass(cls, unittest.TestCase) for name in vars(cls)
@@ -1051,8 +1062,8 @@ class Naming(unittest.TestCase):
         for cls_name, name, doc in tests:
             named = set(re.findall(r'(TASK-\d+) AC', doc))
             self.assertTrue(named, (cls_name, name))
-            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-176', 'TASK-228', 'TASK-229', 'TASK-384'},
-                                 (cls_name, name))
+            self.assertLessEqual(named, {'TASK-034', 'TASK-035', 'TASK-176', 'TASK-228', 'TASK-229', 'TASK-384',
+                                         'TASK-401'}, (cls_name, name))
 
 
 if __name__ == '__main__':
